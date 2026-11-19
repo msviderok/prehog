@@ -1,8 +1,23 @@
 import { Button } from '@/components/ui/button'
+import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { Dialog as DialogPrimitive } from '@msviderok/base-ui-solid/dialog'
+import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
-import { XIcon } from 'lucide-solid'
 import { mergeProps, splitProps, type ComponentProps } from 'solid-js'
+
+const dialogVariants = cva('', {
+  variants: {
+    variant: {
+      default: '',
+      scenery: '',
+    },
+  },
+  defaultVariants: {
+    variant: 'default',
+  },
+})
+
+export type DialogVariants = VariantProps<typeof dialogVariants>
 
 function Dialog(props: DialogPrimitive.Root.Props) {
   const [local, rest] = splitProps(props, ['onOpenChange'])
@@ -23,10 +38,6 @@ function DialogTrigger(props: DialogPrimitive.Trigger.Props) {
   return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
 }
 
-function DialogPortal(props: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
-}
-
 function DialogClose(props: DialogPrimitive.Close.Props) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
 }
@@ -37,7 +48,7 @@ function DialogOverlay(props: DialogPrimitive.Backdrop.Props) {
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       class={cn(
-        'fixed inset-0 isolate z-2 bg-glass-ph-dark-cornflower-blue/50 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        `fixed -inset-100 isolate z-2 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 bg-glass-black/50`,
         local.class,
       )}
       {...rest}
@@ -45,47 +56,21 @@ function DialogOverlay(props: DialogPrimitive.Backdrop.Props) {
   )
 }
 
-function DialogContent(
-  props: DialogPrimitive.Popup.Props & {
-    showCloseButton?: boolean
-    wrapperClass?: string
-  },
-) {
-  const mergedProps = mergeProps({ showCloseButton: false }, props)
-  const [local, rest] = splitProps(mergedProps, ['class', 'children', 'showCloseButton', 'wrapperClass'])
+function DialogContent(props: DialogPrimitive.Popup.Props) {
+  const [local, rest] = splitProps(props, ['class'])
+  const { scene } = useGlobalState()
   return (
-    <DialogPortal>
-      <div class="z-1 fixed inset-0 flex items-center justify-center">
-        <div class="relative w-full h-(--real-scene-height)">
-          <div class={cn('size-full')}>
-            <DialogPrimitive.Popup
-              data-slot="dialog-content"
-              class={cn(
-                'fixed left-1/2 top-1/2 z-50 grid w-full max-w-[calc(100%-4rem)] max-h-[calc(100%-4rem)] -translate-x-1/2 -translate-y-1/2 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
-                local.class,
-              )}
-              {...rest}
-            >
-              {local.children}
-              {local.showCloseButton && (
-                <DialogPrimitive.Close
-                  data-slot="dialog-close"
-                  render={{
-                    component: Button,
-                    variant: 'ghost',
-                    class: 'absolute top-2 right-2',
-                    size: 'icon-sm',
-                  }}
-                >
-                  <XIcon />
-                  <span class="sr-only">Close</span>
-                </DialogPrimitive.Close>
-              )}
-            </DialogPrimitive.Popup>
-          </div>
-        </div>
-      </div>
-    </DialogPortal>
+    <DialogPrimitive.Portal data-slot="dialog-portal" container={scene.viewportRef()}>
+      <DialogPrimitive.Popup
+        data-slot="dialog-content"
+        class={cn(
+          `flex flex-col gap-8 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 rounded-lg p-8 bg-ph-light-beige shadow-lg w-[min(1800px,calc(100dvw/var(--scale)-2rem))]`,
+
+          local.class,
+        )}
+        {...rest}
+      />
+    </DialogPrimitive.Portal>
   )
 }
 
@@ -142,7 +127,6 @@ export {
   DialogFooter,
   DialogHeader,
   DialogOverlay,
-  DialogPortal,
   DialogTitle,
   DialogTrigger,
 }

@@ -1,5 +1,5 @@
 import { Crons } from '@convex-dev/crons'
-import { components } from './_generated/api'
+import { components, internal } from './_generated/api'
 import { internalMutation } from './_generated/server'
 import { CRON_NAME_OFFLINE_CHECKER } from './helpers'
 import * as Chats from './model/chats'
@@ -46,7 +46,13 @@ export const markOfflineIfEmpty = internalMutation({
       .collect()
 
     if (stillOnline.length === 0) {
-      await crons.delete(ctx, { name: CRON_NAME_OFFLINE_CHECKER })
+      await ctx.scheduler.runAfter(0, internal.presence.deleteCronIfEmpty)
     }
+  },
+})
+
+export const deleteCronIfEmpty = internalMutation({
+  handler: async (ctx) => {
+    await crons.delete(ctx, { name: CRON_NAME_OFFLINE_CHECKER })
   },
 })

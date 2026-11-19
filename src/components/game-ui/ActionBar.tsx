@@ -52,8 +52,8 @@ export function ActionBar() {
           <CardCloseAction onClick={() => setOpen(false)} />
         </CardHeader>
         <CardContent class="p-0 transition-opacity delay-50 duration-300">
-          <Tabs value={activeTab()} onValueChange={setActiveTab}>
-            <TabsList variant="line">
+          <Tabs variant="line" value={activeTab()} onValueChange={setActiveTab}>
+            <TabsList>
               <TabsTrigger value="chats">Chats</TabsTrigger>
               <TabsTrigger value="users">Unconnected users</TabsTrigger>
             </TabsList>

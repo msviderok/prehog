@@ -38,7 +38,7 @@ export function Scenery() {
         <InteractiveNode.Asset routeId="/_authed/main/" asset="experience.png" x={8} y={51.8} scale={SCALE} />
         <InteractiveNode.Marker.Root x={6} y={MARKER_Y} />
 
-        <InteractiveNode.Popover anchorX={10} anchorY={50} side="top" align="end">
+        <InteractiveNode.Popover anchorX={10} anchorY={50} positionerProps={{ side: 'top', align: 'end' }}>
           <PopoverHeader>
             <PopoverTitle>Hawg</PopoverTitle>
             <Separator />
@@ -94,7 +94,7 @@ export function Scenery() {
           <InteractiveNode.Marker.Pill goTo="tour" label="Explore" offsetX={0.1} offsetY={-43} />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={21.5} anchorY={80} side="bottom" align="center">
+        <InteractiveNode.Popover anchorX={21.5} anchorY={80} positionerProps={{ side: 'bottom', align: 'center' }}>
           <PopoverHeader>
             <PopoverTitle>Experience</PopoverTitle>
           </PopoverHeader>
@@ -155,14 +155,14 @@ export function Scenery() {
           />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={30} anchorY={34} side="top" align="center">
+        <InteractiveNode.Popover anchorX={30} anchorY={34} positionerProps={{ side: 'top', align: 'center' }}>
           <PopoverHeader>
             <PopoverTitle>Wardrobe</PopoverTitle>
           </PopoverHeader>
           <PopoverDescription>You can change your clothes here – free of charge!</PopoverDescription>
         </InteractiveNode.Popover>
 
-        <InteractiveNode.Dialog class="size-150 rounded-3xl">
+        <InteractiveNode.Dialog>
           <WardrobeCarousel />
         </InteractiveNode.Dialog>
       </InteractiveNode.Root>
@@ -177,7 +177,7 @@ export function Scenery() {
         />
         <InteractiveNode.Marker.Root x={38} y={MARKER_Y} />
 
-        <InteractiveNode.Popover anchorX={40.6} anchorY={53} side="top" align="end">
+        <InteractiveNode.Popover anchorX={40.6} anchorY={53} positionerProps={{ side: 'top', align: 'end' }}>
           <PopoverHeader>
             <PopoverTitle>Personal Projects</PopoverTitle>
           </PopoverHeader>
@@ -194,7 +194,7 @@ export function Scenery() {
           <InteractiveNode.Marker.Pill offsetX={5.5} offsetY={-22.2} label="Explore" goTo="application" />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={54} anchorY={80} side="bottom" align="end">
+        <InteractiveNode.Popover anchorX={54} anchorY={80} positionerProps={{ side: 'bottom', align: 'end' }}>
           <PopoverHeader>
             <PopoverTitle>My Job Application for PostHog</PopoverTitle>
           </PopoverHeader>
@@ -212,7 +212,7 @@ export function Scenery() {
         />
         <InteractiveNode.Marker.Root x={60} y={MARKER_Y} />
 
-        <InteractiveNode.Popover anchorX={55} anchorY={46}>
+        <InteractiveNode.Popover anchorX={55} anchorY={46} positionerProps={{}}>
           <PopoverHeader>
             <PopoverTitle>Wardrobe</PopoverTitle>
           </PopoverHeader>
@@ -223,7 +223,7 @@ export function Scenery() {
         <InteractiveNode.Asset routeId="/_authed/main/" asset="building_1.png" x={63.35} y={-0.1} scale={SCALE} />
         <InteractiveNode.Marker.Root x={65} y={MARKER_Y} />
 
-        <InteractiveNode.Popover anchorX={65} anchorY={46}>
+        <InteractiveNode.Popover anchorX={65} anchorY={46} positionerProps={{}}>
           <PopoverHeader>
             <PopoverTitle>Drawboard</PopoverTitle>
           </PopoverHeader>
@@ -240,7 +240,7 @@ export function Scenery() {
           <InteractiveNode.Marker.Pill onInteract={() => {}} label="Interact" />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={83} anchorY={48} side="right" align="end">
+        <InteractiveNode.Popover anchorX={83} anchorY={48} positionerProps={{ side: 'right', align: 'end' }}>
           <PopoverHeader>
             <PopoverTitle>Personal Stuff</PopoverTitle>
           </PopoverHeader>
@@ -251,7 +251,7 @@ export function Scenery() {
         <InteractiveNode.Asset x={82} y={46} scale={SCALE} routeId="/_authed/main/" asset="temp1_with_table.png" />
         <InteractiveNode.Marker.Root x={82} y={MARKER_Y} />
 
-        <InteractiveNode.Popover anchorX={82.4} anchorY={58.58} side="left" align="end">
+        <InteractiveNode.Popover anchorX={82.4} anchorY={58.58} positionerProps={{ side: 'left', align: 'end' }}>
           <span>hey, yo</span>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
@@ -259,14 +259,14 @@ export function Scenery() {
         <InteractiveNode.Asset x={86.44} y={43.2} scale={SCALE} routeId="/_authed/main/" asset="temp2.png" />
         <InteractiveNode.Marker.Root x={86} y={MARKER_Y} />
 
-        <InteractiveNode.Popover anchorX={87.3} anchorY={60} side="left" align="end">
+        <InteractiveNode.Popover anchorX={87.3} anchorY={60} positionerProps={{ side: 'left', align: 'end' }}>
           <span>wassup, homie</span>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
       <InteractiveNode.Root id="last-door">
         <InteractiveNode.Marker.Root x={95} y={MARKER_Y} />
 
-        <InteractiveNode.Popover anchorX={95} anchorY={46}>
+        <InteractiveNode.Popover anchorX={95} anchorY={46} positionerProps={{}}>
           <PopoverHeader>
             <PopoverTitle>This is the end, my friend.</PopoverTitle>
           </PopoverHeader>
@@ -395,7 +395,7 @@ function WardrobeCarousel() {
           class="flex-1 px-8"
           onPress={() => {
             batch(() => {
-              player.setHat(initialData.hat)
+              // player.setHat(initialData.hat)
               player.setSkin(initialData.skin)
               // interaction.finish('cancel')
             })

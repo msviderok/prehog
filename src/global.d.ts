@@ -78,7 +78,7 @@ declare global {
             popover: {
               anchorRef: Accessor<HTMLButtonElement | undefined>
               setAnchorRef: Setter<HTMLButtonElement | undefined>
-              positioner: Pick<PopoverPrimitive.Positioner.Props, 'side' | 'align' | 'class'>
+              positioner: PopoverPrimitive.Positioner.Props
             }
             dialog: {}
             marker: {
@@ -98,6 +98,8 @@ declare global {
   type InteractiveNodeOf<K extends InteractiveNode['type']> = Extract<InteractiveNode, { type: K }>
 
   interface Slot {
+    ref: HTMLElement | undefined
+    setRef: <T extends HTMLElement>(el: T) => void
     component: () => JSX.Element
     containerRef: Accessor<HTMLElement | undefined>
     setContainerRef: Setter<HTMLElement | undefined>
@@ -116,7 +118,7 @@ declare global {
   type CommonPlayerAction = 'idle' | 'walk'
 
   interface CommonPlayerProps<Actions extends string> {
-    ref: HTMLDivElement | undefined
+    ref: HTMLDivElement
     x: number
     facingDirection: Accessor<FacingDirection>
     isWalking: Accessor<boolean>
@@ -162,7 +164,7 @@ declare global {
 
   interface Scene {
     /** Ref to the scene container element */
-    ref: HTMLElement | undefined
+    ref: HTMLElement
     /** Ref to the scene background element */
     backgroundRef: HTMLElement | undefined
     /** Ref to the scene popup container element */
@@ -213,6 +215,8 @@ declare global {
     | {
         type: 'dialog'
         nodeId: string
+        onStart: () => void
+        onFinish: () => void
       }
   interface Interaction {
     hostRef: Accessor<HTMLElement | undefined>
@@ -221,7 +225,7 @@ declare global {
     data: Accessor<InteractionData>
     setData: Setter<InteractionData>
     start: (initialData: Exclude<InteractionData, { type: 'idle' }>) => void
-    finish: (type: 'confirm' | 'cancel') => void
+    finish: (type?: 'confirm' | 'cancel') => void
   }
 
   interface GlobalState {

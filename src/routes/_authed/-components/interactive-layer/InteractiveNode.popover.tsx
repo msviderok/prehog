@@ -9,16 +9,14 @@ export function Popover(
   props: ParentProps<{
     anchorX: number
     anchorY: number
-    side?: PopoverPrimitive.Positioner.Props['side']
-    align?: PopoverPrimitive.Positioner.Props['align']
-    class?: PopoverPrimitive.Positioner.Props['class']
+    positionerProps: PopoverPrimitive.Positioner.Props
   }>,
 ) {
   const { gameState } = useGlobalState()
   const { id, node } = useInteractiveNode<'popover'>()
   const sceneName = useSceneContext()
 
-  node.data.popover.positioner = { side: props.side, align: props.align, class: props.class }
+  node.data.popover.positioner = props.positionerProps
 
   gameState.scene(sceneName).nodes.registerSlot(id, 'popoverContent', () => <>{props.children}</>)
   gameState.scene(sceneName).nodes.registerSlot(id, 'popoverAnchor', () => (

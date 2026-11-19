@@ -1,23 +1,16 @@
-import { cn } from 'cn'
-import { splitProps, type ComponentProps } from 'solid-js'
+import { splitProps, type ComponentProps, type ParentProps } from 'solid-js'
 import { useGlobalState } from '../GlobalStateContext'
 import { useSceneContext } from '../Scene.context'
 import { useInteractiveNode } from './context'
+import { cn } from 'cn'
 
 export function Dialog(props: ComponentProps<'div'>) {
-  const [local, rest] = splitProps(props, ['class', 'ref'])
-  const { gameState, dialog } = useGlobalState()
+  const { gameState } = useGlobalState()
   const { id } = useInteractiveNode<'popover'>()
   const sceneName = useSceneContext()
-  gameState.scene(sceneName).nodes.registerSlot(id, 'dialogContent', () => (
-    <div
-      class={cn('relative flex items-center justify-center rounded-3xl', local.class)}
-      ref={(el) => {
-        typeof local.ref === 'function' ? local.ref(el) : (local.ref = el)
-        dialog.ref = el
-      }}
-      {...rest}
-    />
-  ))
+  gameState.scene(sceneName).nodes.registerSlot(id, 'dialogContent', () => {
+    const [local, rest] = splitProps(props, ['class'])
+    return <div class={cn('flex flex-col gap-10', local.class)} {...rest} />
+  })
   return null
 }

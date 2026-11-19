@@ -1,5 +1,5 @@
 import { Prose } from '@/components/Prose'
-import { KeycapButton } from '@/components/ui/button'
+import { KeycapButton, KeycapLeft, KeycapRight } from '@/components/ui/button'
 import { PopoverDescription, PopoverFooter, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
 import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
@@ -7,6 +7,11 @@ import { cn } from 'cn'
 import { animate } from 'motion'
 import { Asset } from '../-components/Asset'
 import { useGlobalState } from '../-components/GlobalStateContext'
+import { Portal } from 'solid-js/web'
+import { createEffect, createSignal, onMount } from 'solid-js'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DialogContent, DialogHeader } from '@/components/ui/dialog'
+import { Card, CardCaption, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 const MARKER_Y = 90
 const POPOVER_Y = MARKER_Y - 18
@@ -78,7 +83,11 @@ export function Scenery() {
           </InteractiveNode.Asset>
           <InteractiveNode.Marker.Root x={34.5} y={MARKER_Y} />
 
-          <InteractiveNode.Popover anchorX={34.5} anchorY={POPOVER_Y} side="top" align="center">
+          <InteractiveNode.Popover
+            anchorX={34.5}
+            anchorY={POPOVER_Y}
+            positionerProps={{ side: 'top', align: 'center' }}
+          >
             <PopoverHeader>
               <PopoverTitle>Stage 2</PopoverTitle>
             </PopoverHeader>
@@ -103,7 +112,7 @@ export function Scenery() {
           </InteractiveNode.Asset>
           <InteractiveNode.Marker.Root x={50} y={MARKER_Y} />
 
-          <InteractiveNode.Popover anchorX={50} anchorY={POPOVER_Y} side="top" align="center">
+          <InteractiveNode.Popover anchorX={50} anchorY={POPOVER_Y} positionerProps={{ side: 'top', align: 'center' }}>
             <PopoverHeader>
               <PopoverTitle>Stage 3</PopoverTitle>
             </PopoverHeader>
@@ -128,7 +137,11 @@ export function Scenery() {
           </InteractiveNode.Asset>
           <InteractiveNode.Marker.Root x={65.4} y={MARKER_Y} />
 
-          <InteractiveNode.Popover anchorX={65.4} anchorY={POPOVER_Y} side="top" align="center">
+          <InteractiveNode.Popover
+            anchorX={65.4}
+            anchorY={POPOVER_Y}
+            positionerProps={{ side: 'top', align: 'center' }}
+          >
             <PopoverHeader>
               <PopoverTitle>Stage 4</PopoverTitle>
             </PopoverHeader>
@@ -153,7 +166,11 @@ export function Scenery() {
           </InteractiveNode.Asset>
           <InteractiveNode.Marker.Root x={80.8} y={MARKER_Y} />
 
-          <InteractiveNode.Popover anchorX={80.8} anchorY={POPOVER_Y} side="top" align="center">
+          <InteractiveNode.Popover
+            anchorX={80.8}
+            anchorY={POPOVER_Y}
+            positionerProps={{ side: 'top', align: 'center' }}
+          >
             <PopoverHeader>
               <PopoverTitle>Stage 5</PopoverTitle>
             </PopoverHeader>
@@ -169,28 +186,66 @@ export function Scenery() {
 }
 
 function Stage1() {
-  const { scene, dialog, player, gameState, interaction } = useGlobalState()
+  const { player, gameState, interaction } = useGlobalState()
   let assetContainerRef!: HTMLDivElement
+  let dialogContainerRef!: HTMLDivElement
+  const [activeTab, setActiveTab] = createSignal(0)
 
+  onMount(() => {
+    player.setLocked(true)
+    interaction.start({
+      type: 'dialog',
+      nodeId: 'stage1',
+      onStart: () => {
+        document.startViewTransition({
+          types: ['tour-stage1'],
+          update: () => {
+            // gameState.scene().nodes.slots['stage1']?.asset?.setContainerRef(dialogContainerRef)
+          },
+        })
+      },
+      onFinish: () => {
+        document.startViewTransition({
+          types: ['tour-stage1'],
+          update: () => {
+            // gameState.scene().nodes.slots['stage1']?.asset?.setContainerRef(assetContainerRef)
+          },
+        })
+      },
+    })
+  })
   return (
     <InteractiveNode.Root id="stage1">
       <Period class="top-[70%] left-[19.6%]" from={2016} />
-
-      <div ref={assetContainerRef}>
-        <InteractiveNode.Asset routeId="/_authed/tour/" asset="stage1.png" x={18} y={30}>
-          <Asset
-            routeId="/_authed/tour/"
-            asset="shadow.png"
-            x={0}
-            y={30}
-            class="[--tx:0] brightness-70"
-            highlight={false}
-          />
-        </InteractiveNode.Asset>
-      </div>
       <InteractiveNode.Marker.Root x={20} y={MARKER_Y} />
 
-      <InteractiveNode.Popover anchorX={22} anchorY={POPOVER_Y} side="right" align="start" class="max-w-100">
+      <InteractiveNode.Asset
+        routeId="/_authed/tour/"
+        asset="stage1.png"
+        x={18}
+        y={30}
+        class="[view-transition-name:stage1]"
+      >
+        <Asset
+          routeId="/_authed/tour/"
+          asset="shadow.png"
+          x={0}
+          y={30}
+          class="[--tx:0] brightness-70 [view-transition-name:stage1-shadow]"
+          highlight={false}
+        />
+      </InteractiveNode.Asset>
+
+      <InteractiveNode.Popover
+        anchorX={22}
+        anchorY={POPOVER_Y}
+        positionerProps={{
+          side: 'right',
+          align: 'start',
+          class: 'max-w-100',
+          collisionAvoidance: { fallbackAxisSide: 'none', align: 'none', side: 'none' },
+        }}
+      >
         <PopoverHeader>
           <PopoverTitle class="italic">The Journey Begins</PopoverTitle>
         </PopoverHeader>{' '}
@@ -202,17 +257,28 @@ function Stage1() {
           <KeycapButton.Container>
             <KeycapButton.Keycap
               size="sm"
+              disabled={interaction.isActive()}
               onPress={() => {
-                const assetSlot = gameState.scene().nodes.slots['stage1']?.asset
-                if (player.isLocked()) {
-                  animate(scene.ref, { scale: 1, x: 0, y: 0 })
-                  interaction.finish('cancel')
-                  assetSlot?.setContainerRef(assetContainerRef)
-                } else {
-                  animate(scene.ref, { scale: SCALE, x: sceneX(10), y: sceneY(0) })
-                  interaction.start({ type: 'dialog', nodeId: 'stage1' })
-                  assetSlot?.setContainerRef(dialog.ref)
-                }
+                interaction.start({
+                  type: 'dialog',
+                  nodeId: 'stage1',
+                  onStart: () => {
+                    document.startViewTransition({
+                      types: ['tour-stage1'],
+                      update: () => {
+                        // gameState.scene().nodes.slots['stage1']?.asset?.setContainerRef(dialogContainerRef)
+                      },
+                    })
+                  },
+                  onFinish: () => {
+                    document.startViewTransition({
+                      types: ['tour-stage1'],
+                      update: () => {
+                        // gameState.scene().nodes.slots['stage1']?.asset?.setContainerRef(assetContainerRef)
+                      },
+                    })
+                  },
+                })
               }}
             />
             <KeycapButton.Label>Tell me more!</KeycapButton.Label>
@@ -220,7 +286,54 @@ function Stage1() {
         </PopoverFooter>
       </InteractiveNode.Popover>
 
-      <InteractiveNode.Dialog class="size-150 rounded-3xl">123</InteractiveNode.Dialog>
+      <InteractiveNode.Dialog>
+        <Tabs variant="scenery" class="gap-10">
+          {/*<div ref={dialogContainerRef} class="size-100" />*/}
+
+          <DialogHeader>
+            <TabsList>
+              <TabsTrigger value="yedynka">Yedynka</TabsTrigger>
+              <TabsTrigger value="pa">PettersonApps</TabsTrigger>
+            </TabsList>
+          </DialogHeader>
+
+          <TabsContent value="yedynka" class="gap-4 flex flex-col">
+            <CardHeader>
+              <CardCaption>PHP Backend Developer</CardCaption>
+              <CardTitle>Wordpress, Yii2 and legacy PHP codebase from '98.</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Prose>
+                <p>
+                  2016, the end of the second year of the university and I landed my first <i>real</i> programming job.
+                </p>
+                <p>
+                  This was the place where it <b>"clicked"</b> for me and I unlocked the problem-solving part of my
+                  brain I never before thought existed.
+                </p>
+
+                <p>
+                  Back at 2016 the company was oriented on the internal market so I've got an opportunity to work on a
+                  bunch of interesting projects involving a few well-known brands in Ukraine (and outside!) right from
+                  the start!
+                </p>
+              </Prose>
+
+              <div class="shadow-sm bg-white">
+                <Tabs variant="scenery">
+                  <TabsList>
+                    <TabsTrigger>123</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+            </CardContent>
+          </TabsContent>
+
+          <TabsContent value="pa">
+            <p>Stuff about PettersonApps</p>
+          </TabsContent>
+        </Tabs>
+      </InteractiveNode.Dialog>
     </InteractiveNode.Root>
   )
 }

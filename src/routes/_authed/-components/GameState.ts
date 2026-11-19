@@ -138,7 +138,13 @@ export class GameState {
           },
           registerSlot(interactiveNodeId: string, slot: keyof NodeSlots, component: () => JSX.Element) {
             const [containerRef, setContainerRef] = createSignal<HTMLElement>()
-            setSlots(interactiveNodeId, slot, () => ({ component, containerRef, setContainerRef }))
+            setSlots(interactiveNodeId, slot, () => ({
+              ref: undefined,
+              setRef: (el) => setSlots(interactiveNodeId, slot, 'ref', el),
+              component,
+              containerRef,
+              setContainerRef,
+            }))
           },
           byType<K extends InteractiveNode['type'], R = Map<string, InteractiveNodeOf<K>>>(type: K): R {
             return this.views.get(type) as R
@@ -159,7 +165,10 @@ export class GameState {
     this.#registerWindowResizeListener()
     this.#registerStaticCssVariables()
     this.#registerLastKnownXPositionsListener(props.initialState)
-    this.update()
+
+    onMount(() => {
+      this.update()
+    })
   }
 
   public scene(): SceneCache

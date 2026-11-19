@@ -57,7 +57,7 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
   if (import.meta.hot) {
     import.meta.hot.on('vite:afterUpdate', () => {
       gameState.updateSceneCssVariables()
-      player.setLocked(false)
+      // player.setLocked(false)
     })
   }
 
@@ -128,7 +128,7 @@ function createPlayer(initialState: InitialState) {
   const isJumping = createMemo(() => action().startsWith('jump-'))
   const player: GlobalState['player'] = {
     x: 0,
-    ref: undefined,
+    ref: undefined as any,
     renderedSlotRef,
     setRenderedSlotRef,
     isWalking,
@@ -216,7 +216,6 @@ function createPlayer(initialState: InitialState) {
   const { data: currentHat } = useQuery(api.gameState.getMyHat, {}, { initialData: initialState.hat })
   createEffect(
     on(currentHat, (h) => {
-      console.log(h)
       if (h != null && h !== player.hat()) setHat(h)
     }),
   )
@@ -250,8 +249,12 @@ function createInteraction(props: Pick<GlobalState, 'player' | 'dialog'>) {
     data,
     setData,
     start(initialData) {
+      props.player.setLocked(true)
+
+      const root = document.documentElement
       switch (initialData.type) {
         case 'marker-enter': {
+          root.classList.add('marker-enter')
           debounce(() => props.dialog.open(initialData.nodeId), PLAYER_JUMP_ANIMATION_MS)()
           if (initialData.isDrama) {
             const dramaticMusic = SOUNDS.music.dramatic
@@ -261,43 +264,35 @@ function createInteraction(props: Pick<GlobalState, 'player' | 'dialog'>) {
           break
         }
 
-        case 'dialog': {
-          props.dialog.open(initialData.nodeId, 'black')
-          break
-        }
-      }
-
-      batch(() => {
-        props.player.setLocked(true)
-        setData(initialData)
-      })
-    },
-    finish() {
-      batch(() => {
-        batch(() => {
-          props.player.setLocked(false)
-          setData({ type: 'idle' })
-          if (props.dialog.isOpen()) props.dialog.close()
-        })
-      })
-    },
-  }
-
-  createEffect(
-    on(interaction.data, (currentInteraction) => {
-      const root = document.documentElement
-      switch (currentInteraction.type) {
-        case 'marker-enter':
         case 'scene-change': {
           root.classList.add('marker-enter')
           break
         }
 
-        default:
-          root.classList.remove('marker-enter')
+        case 'dialog': {
+          props.dialog.open(initialData.nodeId, 'black')
+          root.dataset.activeNode = initialData.nodeId
+          initialData.onStart()
+          break
+        }
       }
-    }),
-  )
+
+      setData(initialData)
+    },
+    finish() {
+      const root = document.documentElement
+      batch(() => {
+        props.player.setLocked(false)
+        setData({ type: 'idle' })
+        if (props.dialog.isOpen()) props.dialog.close()
+        root.classList.remove('marker-enter')
+        delete root.dataset.activeNode
+
+        const d = this.data()
+        if (d.type === 'dialog') d.onFinish()
+      })
+    },
+  }
 
   return interaction
 }
@@ -326,6 +321,7 @@ function createDialog(): GlobalState['dialog'] {
   const [activeNodeId, setActiveNodeId] = createSignal<string>()
   const [variant, setVariant] = createSignal<SceneryDialogVariant>('blue')
   return {
+    ref: undefined as any,
     activeNodeId,
     isOpen: createMemo(() => activeNodeId() != null),
     variant,
@@ -352,7 +348,7 @@ function createScene(): GlobalState['scene'] {
     centerCameraAtPlayer(player: MyPlayer, sceneCache: SceneCache) {
       const cameraLeftX = getCameraOffset(player, sceneCache)
       scene.tx = cameraLeftX * sceneCache.static.worldUnitX
-      scene.ref?.style.setProperty('--scene-tx', `${-Math.round(scene.tx)}px`)
+      scene.ref.style.setProperty('--scene-tx', `${-Math.round(scene.tx)}px`)
     },
   }
   return scene

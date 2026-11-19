@@ -1,4 +1,4 @@
-import { KeycapButton } from '@/components/ui/button'
+import { KeycapButton, KeycapDown, KeycapLeft, KeycapRight, KeycapUp } from '@/components/ui/button'
 import { defaultProps } from '@/lib/utils'
 import { cn } from 'cn'
 import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-solid'
@@ -270,34 +270,24 @@ export function CarouselPrevious(
       )}
     >
       <Show when={orientation() === 'horizontal'}>
-        <KeycapButton.Keycap
-          data-slot="carousel-previous"
+        <KeycapLeft
           size="lg"
-          hotkey="A"
           sound={{ keydown: 'carouselChangeSlideHorizontal', keyup: null }}
-          class={cn(variant() === 'default' && '*:first:relative *:first:-top-1', local.class)}
           disabled={!canScrollPrev()}
           onPress={scrollPrev}
           onHold={scrollPrev}
           {...rest}
-        >
-          <MoveLeftIcon class="absolute bottom-0 size-8" />
-        </KeycapButton.Keycap>
+        />
       </Show>
       <Show when={orientation() === 'vertical'}>
-        <KeycapButton.Keycap
-          data-slot="carousel-previous"
+        <KeycapUp
           size="lg"
-          hotkey="W"
           sound={{ keydown: 'carouselChangeSlideVertical', keyup: null }}
-          class={cn(variant() === 'default' && '*:first:relative *:first:top-1 *:first:right-2', local.class)}
           disabled={!canScrollPrev()}
           onPress={scrollPrev}
           onHold={scrollPrev}
           {...rest}
-        >
-          <MoveUpIcon class="absolute right-0 size-8" />
-        </KeycapButton.Keycap>
+        />
       </Show>
     </div>
   )
@@ -315,34 +305,24 @@ export function CarouselNext(props: JSX.HTMLAttributes<HTMLButtonElement>) {
       )}
     >
       <Show when={orientation() === 'horizontal'}>
-        <KeycapButton.Keycap
-          data-slot="carousel-next"
+        <KeycapRight
           size="lg"
-          hotkey="D"
           sound={{ keydown: 'carouselChangeSlideHorizontal', keyup: null }}
-          class={cn(variant() === 'default' && '*:first:relative *:first:-top-1', local.class)}
           disabled={!canScrollNext()}
           onPress={scrollNext}
           onHold={scrollNext}
           {...rest}
-        >
-          <MoveRightIcon class="absolute bottom-0 size-8" />
-        </KeycapButton.Keycap>
+        />
       </Show>
       <Show when={orientation() === 'vertical'}>
-        <KeycapButton.Keycap
-          data-slot="carousel-next"
+        <KeycapDown
           size="lg"
-          hotkey="S"
           sound={{ keydown: 'carouselChangeSlideVertical', keyup: null }}
-          class={cn(variant() === 'default' && '*:first:relative *:first:top-1 *:first:right-2', local.class)}
           disabled={!canScrollNext()}
           onPress={scrollNext}
           onHold={scrollNext}
           {...rest}
-        >
-          <MoveDownIcon class="absolute right-0 size-8" />
-        </KeycapButton.Keycap>
+        />
       </Show>
     </div>
   )

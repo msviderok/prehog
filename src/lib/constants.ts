@@ -1,7 +1,7 @@
 import type { Doc } from '../../convex/_generated/dataModel'
 
 /* The ratio of the game content height to the window height. */
-export const GAME_CONTENT_HEIGHT_RATIO = 0.7
+export const GAME_CONTENT_HEIGHT_RATIO = 1
 
 /**
  * Whether the browser supports setting the audio output device.

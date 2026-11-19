@@ -42,15 +42,18 @@ export function PopoverLayer() {
             <Show when={currentlyRenderedElement()?.data.popover.anchorRef()}>
               {(anchor) => (
                 <PopoverPrimitive.Positioner
+                  {...currentlyRenderedElement()?.data.popover.positioner}
                   class={cn('isolate z-50', currentlyRenderedElement()?.data.popover.positioner.class)}
                   align={currentlyRenderedElement()?.data.popover.positioner.align}
                   side={currentlyRenderedElement()?.data.popover.positioner.side}
-                  anchor={anchor()}
-                  arrowPadding={15}
-                  alignOffset={0}
-                  sideOffset={0}
-                  trackAnchor={true}
-                  collisionAvoidance={{ align: 'none' }}
+                  anchor={currentlyRenderedElement()?.data.popover.positioner.anchor ?? anchor()}
+                  arrowPadding={currentlyRenderedElement()?.data.popover.positioner.arrowPadding ?? 15}
+                  alignOffset={currentlyRenderedElement()?.data.popover.positioner.alignOffset ?? 0}
+                  sideOffset={currentlyRenderedElement()?.data.popover.positioner.sideOffset ?? 0}
+                  trackAnchor={currentlyRenderedElement()?.data.popover.positioner.trackAnchor ?? true}
+                  collisionAvoidance={
+                    currentlyRenderedElement()?.data.popover.positioner.collisionAvoidance ?? { align: 'none' }
+                  }
                 >
                   <PopoverPrimitive.Popup
                     data-slot="popover-content"

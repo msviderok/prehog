@@ -46,12 +46,14 @@
     "solid-js": "catalog:",
     "solid-motionone": "catalog:",
     "svix": "catalog:",
+    "tailwind-variants": "catalog:",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:",
     "valibot": "catalog:"
   },
   "devDependencies": {
     "@clerk/backend": "catalog:",
+    "@shadcn/lint": "catalog:",
     "@tailwindcss/typography": "catalog:",
     "@total-typescript/ts-reset": "catalog:",
     "@types/howler": "catalog:",

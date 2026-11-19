@@ -121,6 +121,7 @@ export default defineConfig(({ mode }) => {
         'typescript/prefer-for-of': 'warn',
         'typescript/triple-slash-reference': 'error',
         'vite-plus/prefer-vite-plus-imports': 'error',
+        'shadcn/no-arbitrary-values': 'warn',
       },
       options: {
         typeAware: true,
@@ -131,6 +132,7 @@ export default defineConfig(({ mode }) => {
           name: 'vite-plus',
           specifier: 'vite-plus/oxlint-plugin',
         },
+        '@shadcn/lint',
       ],
     },
     server: {

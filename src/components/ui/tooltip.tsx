@@ -9,7 +9,7 @@ const tooltipVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-ph-mustard-yellow rounded-base border-2 border-border text-border',
+        default: 'bg-ph-mustard-yellow rounded-lg border-2 border-border text-border',
         action: 'bg-transparent',
       },
     },
