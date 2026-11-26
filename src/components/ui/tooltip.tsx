@@ -2,22 +2,26 @@ import { defaultProps } from '@/lib/utils'
 import { cn } from 'cn'
 import { Tooltip as TooltipPrimitive } from '@msviderok/base-ui-solid/tooltip'
 import { createContext, mergeProps, splitProps, useContext } from 'solid-js'
-import { cva, type VariantProps } from 'class-variance-authority'
+import { tv, type VariantProps } from 'tailwind-variants/lite'
 
-const tooltipVariants = cva(
-  'group z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 px-3 py-1.5 outline-none text-xs has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
-  {
-    variants: {
-      variant: {
-        default: 'bg-ph-mustard-yellow rounded-lg border-2 border-border text-border',
-        action: 'bg-transparent',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
+const tooltipVariants = tv({
+  slots: {
+    popup:
+      'group text-xs z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 px-3 py-1.5 outline-none has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+    arrow:
+      'data-[side=bottom]:top-[-7px] data-[side=left]:right-[-12px] data-[side=left]:rotate-90 data-[side=right]:left-[-12px] data-[side=right]:-rotate-90 data-[side=top]:bottom-[-7px] data-[side=top]:rotate-180',
+    positioner: 'isolate z-50',
+  },
+  variants: {
+    variant: {
+      default: { popup: 'rounded-lg border-2 border-border bg-ph-mustard-yellow text-border' },
+      action: { popup: 'bg-transparent' },
     },
   },
-)
+  defaultVariants: {
+    variant: 'default',
+  },
+})
 
 type InferredTooltipVariantProps = VariantProps<typeof tooltipVariants>
 const TooltipContext = createContext<InferredTooltipVariantProps>({ variant: 'default' })
@@ -47,7 +51,7 @@ function TooltipPopup(props: TooltipPrimitive.Popup.Props) {
   return (
     <TooltipPrimitive.Popup
       data-slot="tooltip-content"
-      class={tooltipVariants({ class: local.class, variant: ctx.variant })}
+      class={cn(tooltipVariants({ variant: ctx.variant }).popup(), local.class)}
       {...rest}
     />
   )
@@ -55,14 +59,7 @@ function TooltipPopup(props: TooltipPrimitive.Popup.Props) {
 
 function TooltipArrow(props: TooltipPrimitive.Arrow.Props) {
   return (
-    <TooltipPrimitive.Arrow
-      data-slot="tooltip-arrow"
-      {...props}
-      class={cn(
-        'data-[side=bottom]:top-[-7px] data-[side=left]:right-[-12px] data-[side=left]:rotate-90 data-[side=right]:left-[-12px] data-[side=right]:-rotate-90 data-[side=top]:bottom-[-7px] data-[side=top]:rotate-180',
-        props.class,
-      )}
-    >
+    <TooltipPrimitive.Arrow data-slot="tooltip-arrow" {...props} class={cn(tooltipVariants().arrow(), props.class)}>
       <svg width="20" height="10" viewBox="0 0 20 10" fill="none">
         <path
           d="M9.66437 2.60207L4.80758 6.97318C4.07308 7.63423 3.11989 8 2.13172 8H0V10H20V8H18.5349C17.5468 8 16.5936 7.63423 15.8591 6.97318L11.0023 2.60207C10.622 2.2598 10.0447 2.25979 9.66437 2.60207Z"
@@ -90,7 +87,7 @@ function TooltipPositioner(componentProps: TooltipPrimitive.Positioner.Props) {
     sideOffset: 10,
   })
   const [local, rest] = splitProps(props, ['class'])
-  return <TooltipPrimitive.Positioner class={cn('isolate z-50', local.class)} {...rest} />
+  return <TooltipPrimitive.Positioner class={cn(tooltipVariants().positioner(), local.class)} {...rest} />
 }
 
 const TooltipPortal = TooltipPrimitive.Portal

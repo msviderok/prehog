@@ -27,7 +27,7 @@ export function PopoverContent(props: PopoverPrimitive.Popup.Props) {
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           class={cn(
-            'group z-50 rounded-lg origin-(--transform-origin) p-4 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 transition-all [--arrow-offset:2px]',
+            'group z-50 origin-(--transform-origin) rounded-lg p-4 transition-all outline-none [--arrow-offset:2px] data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
             local.class,
           )}
           {...rest}
@@ -53,7 +53,7 @@ export function PopoverFooter(props: ComponentProps<'div'>) {
   return (
     <div
       data-slot="popover-footer"
-      class={cn('flex items-center justify-between gap-1 text-base mt-3', local.class)}
+      class={cn('mt-3 flex items-center justify-between gap-1 text-base', local.class)}
       {...rest}
     />
   )
@@ -65,22 +65,12 @@ export function PopoverArrow(props: ComponentProps<'div'>) {
       data-slot="popover-arrow"
       {...props}
       class={cn(
-        `data-[side=bottom]:top-[calc(-9px+var(--arrow-offset))]
-        data-[side=left]:right-[calc(-14px+var(--arrow-offset))]
-        data-[side=left]:rotate-90
-        data-[side=right]:left-[calc(-14px+var(--arrow-offset))]
-        data-[side=right]:-rotate-90
-        data-[side=top]:bottom-[calc(-9px+var(--arrow-offset))]
-        data-[side=top]:rotate-180`,
+        `data-[side=bottom]:top-[calc(-9px+var(--arrow-offset))] data-[side=left]:right-[calc(-14px+var(--arrow-offset))] data-[side=left]:rotate-90 data-[side=right]:left-[calc(-14px+var(--arrow-offset))] data-[side=right]:-rotate-90 data-[side=top]:bottom-[calc(-9px+var(--arrow-offset))] data-[side=top]:rotate-180`,
         props.class,
       )}
     >
       <PopoverArrowIcon
-        class={cn(`
-          *:nth-[0]:fill-glass-ph-very-dark-cornflower-blue/5
-          *:nth-[1]:fill-(--bc)
-          *:nth-[2]:fill-(--bc)
-        `)}
+        class={cn(`*:nth-[0]:fill-glass-ph-very-dark-cornflower-blue/5 *:nth-[1]:fill-(--bc) *:nth-[2]:fill-(--bc)`)}
       />
     </PopoverPrimitive.Arrow>
   )

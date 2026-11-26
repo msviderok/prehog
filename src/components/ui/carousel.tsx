@@ -174,7 +174,7 @@ export function Carousel<T extends readonly any[]>(componentProps: CarouselProps
         }}
         class={cn(
           'relative grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]',
-          orientation() === 'horizontal' && 'w-full h-min',
+          orientation() === 'horizontal' && 'h-min w-full',
           orientation() === 'vertical' && 'size-full',
           local.class,
         )}
@@ -199,7 +199,7 @@ export function CarouselContent<T extends readonly any[], U extends JSX.Element>
   const { carouselRef, list, orientation } = ctx
 
   return (
-    <div ref={carouselRef} class="overflow-hidden min-h-0 [--cspace:0.25rem]" data-slot="carousel-content">
+    <div ref={carouselRef} class="min-h-0 overflow-hidden [--cspace:0.25rem]" data-slot="carousel-content">
       <div
         class={cn(
           'flex size-full items-center',
@@ -226,7 +226,7 @@ export function CarouselItem<T extends any>(props: ComponentProps<'div'> & { val
       aria-roledescription="slide"
       data-slot="carousel-item"
       class={cn(
-        'flex items-center justify-center basis-1/3 min-w-0 min-h-0 shrink-0 grow-0 relative aspect-square',
+        'relative flex aspect-square min-h-0 min-w-0 shrink-0 grow-0 basis-1/3 items-center justify-center',
         orientation() === 'horizontal' && 'pl-(--cspace)',
         orientation() === 'vertical' && 'pt-(--cspace)',
         local.class,
@@ -236,7 +236,7 @@ export function CarouselItem<T extends any>(props: ComponentProps<'div'> & { val
       <Motion.div class={cn('size-[calc(100%-var(--cspace))]')} animate={{ scale: isInView() ? 1 : 0.8 }}>
         <Card
           class={cn(
-            'py-4 size-full relative',
+            'relative size-full py-4',
             variant() === 'default' && 'border-6 bg-glass-ph-dark-grey/20!',
             variant() === 'default' && isInView() && 'bg-glass-ph-soft-green/20!',
 
@@ -263,7 +263,7 @@ export function CarouselPrevious(
         'absolute z-1',
         variant() === 'default' &&
           orientation() === 'horizontal' &&
-          'left-0 top-1/2 translate-x-[-110%] -translate-y-1/2',
+          'top-1/2 left-0 translate-x-[-110%] -translate-y-1/2',
         variant() === 'default' &&
           orientation() === 'vertical' &&
           'top-0 left-1/2 -translate-x-1/2 translate-y-[-110%]',
@@ -295,12 +295,13 @@ export function CarouselPrevious(
 
 export function CarouselNext(props: JSX.HTMLAttributes<HTMLButtonElement>) {
   const [local, rest] = splitProps(props, ['class'])
+
   const { orientation, scrollNext, canScrollNext, variant } = useCarousel()
   return (
     <div
       class={cn(
         'absolute z-1',
-        orientation() === 'horizontal' && 'right-0 top-1/2 translate-x-[110%] -translate-y-1/2',
+        orientation() === 'horizontal' && 'top-1/2 right-0 translate-x-[110%] -translate-y-1/2',
         orientation() === 'vertical' && 'bottom-0 left-1/2 -translate-x-1/2 translate-y-[120%]',
       )}
     >
@@ -325,37 +326,5 @@ export function CarouselNext(props: JSX.HTMLAttributes<HTMLButtonElement>) {
         />
       </Show>
     </div>
-  )
-}
-
-export function CarouselConfirm() {
-  const { onConfirm } = useCarousel()
-  return (
-    <KeycapButton.Keycap
-      data-slot="carousel-next"
-      size="lg"
-      hotkey="Enter"
-      class="touch-manipulation flex-1 px-8 pl-16"
-      onPress={onConfirm}
-    >
-      <CornerDownLeftIcon class="absolute left-4 stroke-3" />
-      <span class="text-base absolute bottom-0">to confirm</span>
-    </KeycapButton.Keycap>
-  )
-}
-
-export function CarouselDiscard() {
-  const { onDiscard } = useCarousel()
-  return (
-    <KeycapButton.Keycap
-      data-slot="carousel-next"
-      size="lg"
-      hotkey="Escape"
-      label="Esc"
-      class="touch-manipulation flex-1 px-8"
-      onPress={onDiscard}
-    >
-      <span class="text-base absolute bottom-0">to discard</span>
-    </KeycapButton.Keycap>
   )
 }

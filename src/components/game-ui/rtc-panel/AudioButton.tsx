@@ -27,7 +27,6 @@ export function AudioButton(props: ParentProps<{ label: string; class?: string; 
           <DropdownMenuTrigger
             size="icon"
             variant="outline"
-            animate="scale-icon"
             class="h-10 aria-expanded:[&_svg]:rotate-z-180"
             disabled={rtc.audioPermissions() === 'denied'}
             onPressedChange={async (pressed) => {

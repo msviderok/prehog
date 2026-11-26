@@ -1,17 +1,20 @@
 import { Prose } from '@/components/Prose'
-import { KeycapButton, KeycapLeft, KeycapRight } from '@/components/ui/button'
+import { KeycapButton } from '@/components/ui/button'
+import { CardCaption, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DialogHeader } from '@/components/ui/dialog'
 import { PopoverDescription, PopoverFooter, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
-import { animate } from 'motion'
+import { createSignal, onMount } from 'solid-js'
 import { Asset } from '../-components/Asset'
 import { useGlobalState } from '../-components/GlobalStateContext'
-import { Portal } from 'solid-js/web'
-import { createEffect, createSignal, onMount } from 'solid-js'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { DialogContent, DialogHeader } from '@/components/ui/dialog'
-import { Card, CardCaption, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+import { Link } from '@tanstack/solid-router'
+import { Motion } from 'solid-motionone'
+import { ExternalLinkIcon, Link2Icon, LinkIcon } from 'lucide-solid'
+import { StageDialog } from './-StageDialog';
 
 const MARKER_Y = 90
 const POPOVER_Y = MARKER_Y - 18
@@ -26,29 +29,29 @@ export function Scenery() {
           routeId="/_authed/tour/"
           asset="Wood_13-256x256.png"
           repeat
-          class="w-full h-60 top-[unset] bottom-0 hue-rotate-120 brightness-60"
+          class="top-[unset] bottom-0 h-60 w-full brightness-60 hue-rotate-120"
         />
         <Asset
           routeId="/_authed/tour/"
           asset="Dirt_05-128x128.png"
           repeat
-          class="w-full h-60 top-[unset] bottom-0 opacity-50"
+          class="top-[unset] bottom-0 h-60 w-full opacity-50"
         />
         <Asset
           routeId="/_authed/application/"
           asset="pilar.png"
-          class="bottom-55 top-[unset] -left-10 w-250 hue-rotate-335 opacity-70"
+          class="top-[unset] bottom-55 -left-10 w-250 opacity-70 hue-rotate-335"
         />
         <Asset
           routeId="/_authed/application/"
           asset="pilar.png"
-          class="bottom-55 top-[unset] left-[unset] -right-10 w-250 hue-rotate-335 opacity-70"
+          class="top-[unset] -right-10 bottom-55 left-[unset] w-250 opacity-70 hue-rotate-335"
         />
 
         <Asset routeId="/_authed/tour/" asset="evolution.png" class="absolute-center-x brightness-70" />
 
         <div class="absolute top-10 left-20 translate-x-(--scene-tx)">
-          <Prose class="text-3xl text-ph-light-beige max-w-200">
+          <Prose class="max-w-200 text-3xl text-ph-light-beige">
             <p class="text-[6rem] comic">Experience</p>
             <p class="">
               So here is my journey. Feel free to roam around to check out my evolution from being a PHP dev working to
@@ -77,7 +80,7 @@ export function Scenery() {
               asset="shadow.png"
               x={0}
               y={35}
-              class="[--tx:0] brightness-70"
+              class="brightness-70 [--tx:0]"
               highlight={false}
             />
           </InteractiveNode.Asset>
@@ -106,7 +109,7 @@ export function Scenery() {
               asset="shadow.png"
               x={0}
               y={40}
-              class="[--tx:60px] brightness-70"
+              class="brightness-70 [--tx:60px]"
               highlight={false}
             />
           </InteractiveNode.Asset>
@@ -131,7 +134,7 @@ export function Scenery() {
               asset="shadow.png"
               x={0}
               y={40}
-              class="[--tx:60px] brightness-70"
+              class="brightness-70 [--tx:60px]"
               highlight={false}
             />
           </InteractiveNode.Asset>
@@ -160,7 +163,7 @@ export function Scenery() {
               asset="shadow.png"
               x={0}
               y={40}
-              class="[--tx:60px] brightness-70"
+              class="brightness-70 [--tx:60px]"
               highlight={false}
             />
           </InteractiveNode.Asset>
@@ -189,7 +192,6 @@ function Stage1() {
   const { player, gameState, interaction } = useGlobalState()
   let assetContainerRef!: HTMLDivElement
   let dialogContainerRef!: HTMLDivElement
-  const [activeTab, setActiveTab] = createSignal(0)
 
   onMount(() => {
     player.setLocked(true)
@@ -231,7 +233,7 @@ function Stage1() {
           asset="shadow.png"
           x={0}
           y={30}
-          class="[--tx:0] brightness-70 [view-transition-name:stage1-shadow]"
+          class="brightness-70 [--tx:0] [view-transition-name:stage1-shadow]"
           highlight={false}
         />
       </InteractiveNode.Asset>
@@ -249,7 +251,7 @@ function Stage1() {
         <PopoverHeader>
           <PopoverTitle class="italic">The Journey Begins</PopoverTitle>
         </PopoverHeader>{' '}
-        <PopoverDescription class="text-base text-blue-200 " render={{ component: Prose }}>
+        <PopoverDescription class="text-base text-blue-200" render={{ component: Prose }}>
           <p>It is spring of 2016.</p>
           <p>I'm at the end of my second year of uni and I land my first ever programming job!</p>
         </PopoverDescription>
@@ -286,8 +288,14 @@ function Stage1() {
         </PopoverFooter>
       </InteractiveNode.Popover>
 
+      <StageDialog
+        items={[{
+        
+      }]}
+      />
+
       <InteractiveNode.Dialog>
-        <Tabs variant="scenery" class="gap-10">
+        <Tabs>
           {/*<div ref={dialogContainerRef} class="size-100" />*/}
 
           <DialogHeader>
@@ -297,13 +305,17 @@ function Stage1() {
             </TabsList>
           </DialogHeader>
 
-          <TabsContent value="yedynka" class="gap-4 flex flex-col">
+          <TabsContent
+            value="yedynka"
+            class="@container flex min-h-0 grid-rows-[minmax(0,1fr)] flex-col gap-4"
+            vibe="notebook"
+          >
             <CardHeader>
               <CardCaption>PHP Backend Developer</CardCaption>
               <CardTitle>Wordpress, Yii2 and legacy PHP codebase from '98.</CardTitle>
             </CardHeader>
-            <CardContent>
-              <Prose>
+            <CardContent class="grid min-h-0 auto-cols-fr grid-flow-col @max-6xl:grid-flow-row">
+              <Prose class="px-3">
                 <p>
                   2016, the end of the second year of the university and I landed my first <i>real</i> programming job.
                 </p>
@@ -319,17 +331,65 @@ function Stage1() {
                 </p>
               </Prose>
 
-              <div class="shadow-sm bg-white">
-                <Tabs variant="scenery">
-                  <TabsList>
-                    <TabsTrigger>123</TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </div>
+              {/*<div class="bg-white shadow-sm">*/}
+
+              <Tabs orientation="vertical" size="sm" class="min-h-0">
+                <TabsList>
+                  <TabsTrigger value={0} />
+                  <TabsTrigger value={1} />
+                </TabsList>
+
+                <TabsContent value={0} class={cn('gap-2 p-4')}>
+                  <CardHeader class="p-0">
+                    <div class="flex w-full items-center justify-between">
+                      <CardTitle class="text-2xl text-ph-warm-red">Ukranïer</CardTitle>
+                      <Motion.a
+                        href="https://www.ukrainer.net/en/"
+                        class="flex gap-2 text-xl text-ph-cornflower-blue underline-offset-4 hover:underline"
+                      >
+                        ukrainer.net
+                        <ExternalLinkIcon class="size-5" />
+                      </Motion.a>
+                    </div>
+                  </CardHeader>
+                  <Separator variant="thick" class="my-2 px-2" />
+                  <CardContent class="grid min-h-0 grid-flow-col">
+                    <Prose class="">
+                      <h3>Context</h3>
+                      <p>
+                        It started at 2016 as an encyclopedic blog about one team's expedition into the deep – and
+                        generally unknown – parts of Ukraine.
+                      </p>
+
+                      <p>
+                        <span>Today, 10 years after, they grew to </span>
+                        <q>
+                          <i>
+                            a community and organization that has been researching Ukraine and the Ukrainian context
+                            since 2016, telling stories to Ukrainian audiences and broadcasting them to the world in
+                            dozens of languages.
+                          </i>
+                        </q>
+                      </p>
+                      <p>
+                        <span>Today, 10 years after, they grew to </span>
+                        <q>
+                          <i>
+                            a community and organization that has been researching Ukraine and the Ukrainian context
+                            since 2016, telling stories to Ukrainian audiences and broadcasting them to the world in
+                            dozens of languages.
+                          </i>
+                        </q>
+                      </p>
+                    </Prose>
+                  </CardContent>
+                </TabsContent>
+                <TabsContent value={1}></TabsContent>
+              </Tabs>
             </CardContent>
           </TabsContent>
 
-          <TabsContent value="pa">
+          <TabsContent value="pa" vibe="notebook">
             <p>Stuff about PettersonApps</p>
           </TabsContent>
         </Tabs>
@@ -342,7 +402,7 @@ function Period(props: { from: string | number; to?: string | number; class?: st
   return (
     <div
       class={cn(
-        'game-transform font-bold tracking-wider translate-x-(--scene-tx) absolute text-2xl text-black flex items-center gap-1 select-none',
+        'absolute flex translate-x-(--scene-tx) game-transform items-center gap-1 text-2xl font-bold tracking-wider text-black select-none',
         props.class,
       )}
     >

@@ -1,4 +1,3 @@
-import type { Tabs as TabsPrimitive } from '@msviderok/base-ui-solid/tabs'
 import { createContext, useContext } from 'solid-js'
 import type { SetStoreFunction, Store } from 'solid-js/store'
 import type { TabsVariants } from './tabs'
@@ -11,11 +10,10 @@ interface Items {
   readonly isNextDisabled: boolean
 }
 
-export type TabsContext = TabsVariants &
-  Required<Pick<TabsPrimitive.Root.Props, 'orientation'>> & {
-    items: Store<Items>
-    setItems: SetStoreFunction<Items>
-  }
+export type TabsContext = TabsVariants & {
+  items: Store<Items>
+  setItems: SetStoreFunction<Items>
+}
 
 export const TabsContext = createContext<TabsContext>()
 

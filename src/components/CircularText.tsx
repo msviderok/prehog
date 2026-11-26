@@ -12,7 +12,7 @@ export function CircularText(componentProps: { text: string; spinDuration?: numb
   return (
     <Motion.div
       class={cn(
-        'size-full absolute top-0 font-black text-accent text-center cursor-pointer origin-center',
+        'absolute top-0 size-full origin-center cursor-pointer text-center font-black text-accent',
         props.class,
       )}
       // animate={{ rotate: [10, 0, -10, 0, 10] }}
@@ -35,7 +35,7 @@ export function CircularText(componentProps: { text: string; spinDuration?: numb
 
           return (
             <span
-              class="absolute inline-block inset-0 text-xl transition-all duration-500 ease-[cubic-bezier(0,0,0,1)]"
+              class="absolute inset-0 inline-block text-xl transition-all duration-500 ease-[cubic-bezier(0,0,0,1)]"
               style={{ transform, '-webkit-transform': transform }}
             >
               {letter()}

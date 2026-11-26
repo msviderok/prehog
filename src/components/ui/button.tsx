@@ -1,76 +1,58 @@
 import { SOUNDS } from '@/audio'
 import { defaultProps } from '@/lib/utils'
 import { debounce } from '@solid-primitives/scheduled'
-import { createHotkeys, formatForDisplay, type Hotkey, type HotkeyCallback } from '@tanstack/solid-hotkeys'
-import { cva, type VariantProps } from 'class-variance-authority'
+import { createFormatForDisplay, createHotkeys, type Hotkey, type HotkeyCallback } from '@tanstack/solid-hotkeys'
 import { cn } from 'cn'
 import { MoveDownIcon, MoveLeftIcon, MoveRightIcon, MoveUpIcon } from 'lucide-solid'
 import { createEffect, createMemo, createSignal, splitProps, type ComponentProps } from 'solid-js'
+import { tv, type VariantProps } from 'tailwind-variants/lite'
 import { Button as ButtonPrimitive } from './button-primitive'
 
-export const buttonVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-base transition-all gap-2 [&_svg]:shrink-0 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-transparent focus-visible:ring-offset-accent/30 focus-visible:ring-offset-1 disabled:*:pointer-events-none disabled:opacity-50 border-2 hover:[--boxShadowY-dynamic:3px] active:[--boxShadowY-dynamic:0px] cursor-pointer disabled:cursor-not-allowed will-change-[transform,colors] [&_svg]:will-change-transform [&_svg]:transition-transform ease-out duration-150 [&_svg]:ease-out [&_svg]:duration-150',
-  {
-    variants: {
-      variant: {
-        outline:
-          'not-disabled:not-focus:hover:inset-shadow-tint-(--v-color)/50 not-disabled:hover:inset-shadow-tint-(--v-color)/50 not-disabled:hover:inset-shadow-[0_0_10px_0px] not-disabled:active:inset-shadow-tint-(--v-color)/50 not-disabled:active:inset-shadow-[0_0_10px_4px] not-disabled:aria-expanded:inset-shadow-tint-(--v-color)/50 not-disabled:aria-expanded:inset-shadow-[0_0_10px_2px]',
-        toggle:
-          'aria-expanded:bg-(--v-color) not-aria-expanded:bg-muted aria-expanded:opacity-100 not-aria-expanded:opacity-50 aria-expanded:border-tint-(--v-color)/50 not-aria-expanded:border-tint-muted/30',
-        plain: 'border-none hover:text-accent focus-visible:text-accent bg-foreground/5',
-        keycap: cn(`
-          bg-white border-black/20! text-shade-ph-dark-cornflower-blue/50
-          relative isolate size-8! text-xl!
-          origin-center
-          [--s:0.2em]
-          [--boxShadowY-dynamic:var(--s)]
-          -top-(--s)
-          shadow-gray-400
-          [box-shadow:0_var(--boxShadowY-dynamic)_0_0_var(--tw-shadow-color)]
-          data-[pressed=true]:[--boxShadowY-dynamic:0]
-          data-[pressed=true]:translate-y-(--s)
-          active:[--boxShadowY-dynamic:0px]
-          active:translate-y-(--s)
-          aria-disabled:opacity-100
-          aria-disabled:bg-gray-100
-          aria-disabled:text-gray-400
-          aria-disabled:shadow-gray-300
-          aria-disabled:[--boxShadowY-dynamic:var(--s)]!
-          aria-disabled:translate-y-0!
-          aria-disabled:inset-shadow-[0_1px_2px_0_rgb(0_0_0/0.06)]
-          group-[&]/tabs-list:[--s:0]
-          group-[&]/tabs-list:border-4
-          group-[&]/tabs-list:border-black!
-          group-[&]/tabs-list:first:border-r-0
-          group-[&]/tabs-list:first:rounded-r-none
-          group-[&]/tabs-list:last:border-l-0
-          group-[&]/tabs-list:last:rounded-l-none
-        `),
-      },
-      inside: {
-        tabs: '',
-      },
-      // animate: {
-      //   'scale-icon':
-      //     'not-disabled:not-aria-expanded:hover:[&_svg]:scale-90 not-disabled:hover:active:[&_svg]:scale-80 aria-expanded:[&_svg]:scale-85',
-      // },
-      size: {
-        default: 'h-10 px-4 py-2 [&_svg]:size-5',
-        md: 'h-8 p-4 text-xs [&_svg]:size-4',
-        sm: 'h-6 p-3 text-xs [&_svg]:size-4',
-        icon: 'size-8 [&_svg]:size-4.5',
-        'icon-xs': 'size-6 [&_svg]:size-3.5',
-        lg: 'h-20! p-4 min-w-20 w-auto! text-5xl!',
-      },
+// not-disabled:hover:inset-shadow-[0_0_10px_0px] not-disabled:hover:inset-shadow-tint-(--v-color)/50 not-disabled:not-focus:hover:inset-shadow-tint-(--v-color)/50 not-disabled:active:inset-shadow-[0_0_10px_4px] not-disabled:active:inset-shadow-tint-(--v-color)/50 not-disabled:aria-expanded:inset-shadow-[0_0_10px_2px] not-disabled:aria-expanded:inset-shadow-tint-(--v-color)/50
+
+export const buttonVariants = tv({
+  base: cn(
+    'relative isolate inline-flex origin-center cursor-pointer items-center justify-center rounded-base border-2 border-black/20 bg-white whitespace-nowrap text-shade-ph-dark-cornflower-blue/50 shadow-gray-400 transition-all duration-150 ease-out will-change-[transform,colors] focus-visible:ring-1 focus-visible:ring-transparent focus-visible:ring-offset-1 focus-visible:ring-offset-accent/30 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 disabled:*:pointer-events-none aria-disabled:bg-gray-100 aria-disabled:text-gray-400 aria-disabled:opacity-100 aria-disabled:shadow-gray-300 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-150 [&_svg]:ease-out [&_svg]:will-change-transform not-disabled:not-aria-expanded:hover:[&_svg]:scale-90 not-disabled:hover:active:[&_svg]:scale-80 aria-expanded:[&_svg]:scale-85',
+
+    // oxfmt-ignore
+    `
+    [box-shadow:0_var(--boxShadowY-dynamic)_0_0_var(--tw-shadow-color)]
+    [--boxShadowY-dynamic:var(--s)]
+    [--s:0.2em]
+    hover:[--boxShadowY-dynamic:3px]
+    active:translate-y-(--s)
+    active:[--boxShadowY-dynamic:0px]
+    aria-disabled:translate-y-0!
+    aria-disabled:inset-shadow-[0_1px_2px_0_rgb(0_0_0/0.06)]
+    aria-disabled:[--boxShadowY-dynamic:var(--s)]!
+    data-[pressed=true]:translate-y-(--s)
+    data-[pressed=true]:[--boxShadowY-dynamic:0]
+    `,
+
+    // oxfmt-ignore
+    `
+    `,
+  ),
+
+  variants: {
+    variant: {
+      outline:
+        'not-disabled:hover:inset-shadow-[0_0_10px_0px] not-disabled:hover:inset-shadow-tint-(--v-color)/50 not-disabled:not-focus:hover:inset-shadow-tint-(--v-color)/50 not-disabled:active:inset-shadow-[0_0_10px_4px] not-disabled:active:inset-shadow-tint-(--v-color)/50 not-disabled:aria-expanded:inset-shadow-[0_0_10px_2px] not-disabled:aria-expanded:inset-shadow-tint-(--v-color)/50',
     },
-    defaultVariants: {
-      variant: 'outline',
-      size: 'default',
+    size: {
+      default: 'h-16 w-auto min-w-16 gap-2 p-4 text-4xl [&_svg]:size-6.5',
+      sm: 'h-10 p-1 text-xl [&_svg]:size-5',
     },
   },
-)
+  defaultVariants: {
+    variant: 'outline',
+    size: 'default',
+  },
+})
 
-type ButtonProps = ButtonPrimitive.Props & VariantProps<typeof buttonVariants>
+export type ExtraButtonProps = VariantProps<typeof buttonVariants>
+
+type ButtonProps = ButtonPrimitive.Props & ExtraButtonProps
 
 export function Button(componentProps: ButtonProps) {
   const props = defaultProps(componentProps, { variant: 'outline', animate: 'default' })
@@ -104,6 +86,7 @@ function KeycapButtonImpl(componentProps: KeycapProps) {
     'sound',
   ])
   const [pressed, setPressed] = createSignal(false)
+  const formatForDisplay = createFormatForDisplay()
 
   let interval: NodeJS.Timeout | undefined
   let cleared = false
@@ -192,7 +175,6 @@ function KeycapButtonImpl(componentProps: KeycapProps) {
 
   return (
     <Button
-      variant="keycap"
       disabled={local.disabled}
       class={cn('touch-manipulation', local.class)}
       ref={(el) => {
@@ -209,12 +191,12 @@ function KeycapButtonImpl(componentProps: KeycapProps) {
 
 function KeycapButtonContainer(props: ComponentProps<'div'>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <div class={cn('flex items-center justify-center gap-3 w-max', local.class)} {...rest} />
+  return <div class={cn('flex w-max items-center justify-center gap-3', local.class)} {...rest} />
 }
 
 function KeycapButtonLabel(props: ComponentProps<'span'>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <span class={cn('comic text-xl', local.class)} {...rest} />
+  return <span class={cn('text-xl comic', local.class)} {...rest} />
 }
 
 export const KeycapButton = {
@@ -227,7 +209,7 @@ export function KeycapLeft(props: KeycapProps) {
   const [local, rest] = splitProps(props, ['class'])
   return (
     <KeycapButton.Keycap hotkey="A" class={cn('*:first:relative *:first:-top-1', local.class)} {...rest}>
-      <MoveLeftIcon class="absolute bottom-0 size-8" />
+      <MoveLeftIcon class="absolute bottom-0" />
     </KeycapButton.Keycap>
   )
 }

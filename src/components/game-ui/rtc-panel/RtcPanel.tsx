@@ -83,14 +83,14 @@ function RtcPanelContent() {
         <Show when={theirUser()}>{(u) => <CardTitle>{u().fullname}</CardTitle>}</Show>
         <Show when={callStatus() === 'in-progress'}>
           <Separator orientation="vertical" />
-          <span class="text-muted font-light tracking-widest">{duration()}</span>
+          <span class="font-light tracking-widest text-muted">{duration()}</span>
         </Show>
       </CardHeader>
 
       <CardContent>
         <VideoView ref={remoteRef} type="them-view" />
 
-        <div class="absolute bottom-3 right-3 w-30">
+        <div class="absolute right-3 bottom-3 w-30">
           <VideoView ref={myRef} type="my-view" />
         </div>
       </CardContent>
@@ -141,7 +141,7 @@ function VideoView(props: { type: 'my-view' | 'them-view'; ref: HTMLVideoElement
 
   return (
     <div
-      class="group/video relative size-full aspect-video"
+      class="group/video relative aspect-video size-full"
       data-whos={props.type}
       data-audio={typeof audio() === 'boolean' ? audio() : 'none'}
       data-video={typeof video() === 'boolean' ? video() : 'none'}
@@ -152,7 +152,7 @@ function VideoView(props: { type: 'my-view' | 'them-view'; ref: HTMLVideoElement
         playsinline
         muted={props.type === 'my-view'}
         ref={props.ref}
-        class="border size-full object-cover"
+        class="size-full border object-cover"
       />
 
       <NoVideoView
@@ -163,7 +163,7 @@ function VideoView(props: { type: 'my-view' | 'them-view'; ref: HTMLVideoElement
       <Button
         variant="outline"
         size="icon-xs"
-        class="absolute bottom-1 right-1 v-destructive pointer-events-none group-data-[audio=true]/video:opacity-0 group-data-[audio=false]/video:opacity-100 group-data-[audio=none]/video:hidden group-data-[whos=them-view]/video:top-2 group-data-[whos=them-view]/video:left-2 group-data-[call-established=false]/video:opacity-0"
+        class="pointer-events-none absolute right-1 bottom-1 v-destructive group-data-[audio=false]/video:opacity-100 group-data-[audio=none]/video:hidden group-data-[audio=true]/video:opacity-0 group-data-[call-established=false]/video:opacity-0 group-data-[whos=them-view]/video:top-2 group-data-[whos=them-view]/video:left-2"
       >
         <MicOffIcon class="size-4" />
       </Button>
@@ -182,7 +182,7 @@ function NoVideoView(props: ComponentProps<'div'> & ParentProps<{ type: 'my-view
   return (
     <div
       class={cn(
-        '@container bg-card border-white border size-full flex items-center justify-center flex-col gap-2',
+        '@container flex size-full flex-col items-center justify-center gap-2 border border-white bg-card',
         local.class,
       )}
       {...rest}
@@ -206,7 +206,7 @@ function NoVideoView(props: ComponentProps<'div'> & ParentProps<{ type: 'my-view
       <span
         class={cn(
           'flex items-center justify-center gap-1 tracking-wide',
-          local.type === 'my-view' && 'font-light text-[clamp(0.625rem,8cqi,4rem)]',
+          local.type === 'my-view' && 'text-[clamp(0.625rem,8cqi,4rem)] font-light',
         )}
       >
         <Show when={callStatus() === 'awaiting-response' && myRole() === 'host' && props.type !== 'my-view'}>
@@ -231,7 +231,6 @@ const Actions = {
       <AudioButton label="Start Call" class="v-tertiary">
         <Button
           variant="outline"
-          animate="scale-icon"
           disabled={rtc.audioPermissions() === 'denied'}
           onClick={async () => {
             await rtc.checkAudioPermissions()
@@ -251,7 +250,6 @@ const Actions = {
       <VideoButton label="Start Video" class="v-tertiary">
         <Button
           variant="outline"
-          animate="scale-icon"
           disabled={rtc.videoPermissions() === 'denied'}
           onClick={async () => {
             await rtc.checkVideoPermissions()
@@ -360,7 +358,6 @@ const Actions = {
         <ButtonGroup>
           <Button
             variant="outline"
-            animate="scale-icon"
             class="v-muted"
             onClick={() => {
               cancelCall.mutate({})

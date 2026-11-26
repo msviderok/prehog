@@ -25,7 +25,6 @@ export function VideoButton(props: ParentProps<{ label: string; class?: string }
           <DropdownMenuTrigger
             variant="outline"
             size="icon"
-            animate="scale-icon"
             class="h-10"
             disabled={rtc.videoPermissions() === 'denied'}
             onClick={async () => {

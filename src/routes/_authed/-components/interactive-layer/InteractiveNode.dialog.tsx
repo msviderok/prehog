@@ -10,7 +10,7 @@ export function Dialog(props: ComponentProps<'div'>) {
   const sceneName = useSceneContext()
   gameState.scene(sceneName).nodes.registerSlot(id, 'dialogContent', () => {
     const [local, rest] = splitProps(props, ['class'])
-    return <div class={cn('flex flex-col gap-10', local.class)} {...rest} />
+    return <div class={cn('flex size-full flex-col gap-10', local.class)} {...rest} />
   })
   return null
 }

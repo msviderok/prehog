@@ -58,7 +58,7 @@ export const Player = {
 
     const otherPlayer = createInteractiveNode(props.id, 'player', {
       x: 0,
-      ref: undefined,
+      ref: undefined as any,
       batchQueue: [],
       facingDirection: createMemo(() => state()?.movementDir ?? 'right'),
       isAdmin: createMemo(() => isAdmin() ?? false),

@@ -9,7 +9,7 @@ export const Route = createFileRoute('/_authed')({
   async beforeLoad({ context, matches }) {
     const { scene } = await context.convexHttpClient.query(api.gameState.currentScene)
     const currentPage = matches.find((m) => m.staticData.scene === scene)
-    if (!currentPage) throw redirect({ to: `/${scene}` })
+    if (!currentPage) throw redirect({ to: `/${scene}` as any })
   },
   pendingComponent() {
     return <Loading type="clerk" />
@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_authed')({
       <GameEngine>
         <main
           class={cn(
-            'h-screen w-screen max-w-screen max-h-screen min-w-screen min-h-screen flex items-center overflow-hidden justify-center',
+            'flex h-screen max-h-screen min-h-screen w-screen max-w-screen min-w-screen items-center justify-center overflow-hidden',
           )}
         >
           <Outlet />

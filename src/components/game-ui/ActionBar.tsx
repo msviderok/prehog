@@ -20,16 +20,16 @@ export function ActionBar() {
   const unconnectedUsers = useQuery(api.users.unconnectedUsers, {}, { keepPreviousData: true })
 
   return (
-    <div data-interactive="true" class="fixed top-0 left-0 p-4 flex z-1 items-start gap-4 w-full">
-      <div class="flex flex-col gap-1 *:border &:border-red-500 whitespace-break-spaces" />
+    <div data-interactive="true" class="fixed top-0 left-0 z-1 flex w-full items-start gap-4 p-4">
+      <div class="&:border-red-500 flex flex-col gap-1 whitespace-break-spaces *:border" />
       <Card
         data-open={open()}
-        class="w-14 h-14 transition-all ease-out overflow-hidden whitespace-nowrap border-none data-open:size-90 ring-0! bg-transparent data-open:ring-1! data-open:bg-card *:data-[slot=card-content]:opacity-0 data-open:*:data-[slot=card-content]:opacity-100"
+        class="h-14 w-14 overflow-hidden border-none bg-transparent whitespace-nowrap ring-0! transition-all ease-out data-open:size-90 data-open:bg-card data-open:ring-1!"
       >
         <CardHeader class="flex items-center justify-between gap-2">
-          <div class="grid grid-cols-[auto_1fr] grid-rows-2 gap-x-3 group cursor-pointer">
+          <div class="group grid cursor-pointer grid-cols-[auto_1fr] grid-rows-2 gap-x-3">
             <Avatar
-              class="row-span-full self-center outline-accent outline-2 md:size-7"
+              class="row-span-full self-center outline-2 outline-accent md:size-7"
               role="button"
               onPointerDown={() => setOpen((v) => !v)}
             >
@@ -39,19 +39,19 @@ export function ActionBar() {
             <CardTitle
               // @ts-expect-error content is a valid attribute
               content={user.user()?.fullName ?? ''}
-              class="after:absolute after:top-0 after:left-0 after:size-full relative after:content-[attr(content)] after:text-accent after:w-0 after:whitespace-nowrap after:overflow-hidden group-hover:after:w-full after:transition-all after:duration-300 after:ease-out group-hover:text-foreground/50 transition-colors duration-300 linear opacity-0 group-data-open/card:opacity-100"
+              class="linear relative opacity-0 transition-colors duration-300 group-hover:text-foreground/50 group-data-open/card:opacity-100 after:absolute after:top-0 after:left-0 after:size-full after:w-0 after:overflow-hidden after:whitespace-nowrap after:text-accent after:transition-all after:duration-300 after:ease-out after:content-[attr(content)] group-hover:after:w-full"
             >
               {user.user()?.fullName}
             </CardTitle>
 
-            <div class="text-xs text-tint-muted/30 col-2 flex items-center gap-1 opacity-0 group-data-open/card:opacity-100">
-              <ChevronsLeftIcon class="h-3.5 relative -top-px transition-all group-hover:animate-shakeX group-hover:opacity-100 opacity-0 w-0 group-hover:w-3.5" />
+            <div class="text-xs col-2 flex items-center gap-1 text-tint-muted/30 opacity-0 group-data-open/card:opacity-100">
+              <ChevronsLeftIcon class="relative -top-px h-3.5 w-0 opacity-0 transition-all group-hover:w-3.5 group-hover:animate-shakeX group-hover:opacity-100" />
               <span class="-translate-x-1 group-hover:translate-x-0">Click to open Clerk settings</span>
             </div>
           </div>
           <CardCloseAction onClick={() => setOpen(false)} />
         </CardHeader>
-        <CardContent class="p-0 transition-opacity delay-50 duration-300">
+        <CardContent class="p-0 opacity-0 transition-opacity delay-50 duration-300 group-data-open/card:opacity-100">
           <Tabs variant="line" value={activeTab()} onValueChange={setActiveTab}>
             <TabsList>
               <TabsTrigger value="chats">Chats</TabsTrigger>
@@ -62,7 +62,7 @@ export function ActionBar() {
               <Show
                 when={usersWithChat.data()?.length}
                 fallback={
-                  <div class="text-sm text-muted font-extralight tracking-wide flex flex-col items-center min-h-40 justify-center gap-2">
+                  <div class="flex min-h-40 flex-col items-center justify-center gap-2 text-sm font-extralight tracking-wide text-muted">
                     <span>You don't have any chats yet</span>
                     <Button size="md" variant="plain" onClick={() => setActiveTab('users')}>
                       <MessageSquarePlusIcon />
@@ -78,13 +78,13 @@ export function ActionBar() {
               <Show
                 when={unconnectedUsers.data()?.length}
                 fallback={
-                  <div class="text-sm text-muted font-extralight tracking-wide flex flex-col items-center min-h-40 justify-center gap-1">
+                  <div class="flex min-h-40 flex-col items-center justify-center gap-1 text-sm font-extralight tracking-wide text-muted">
                     <span>You already connected with them all.</span>
                     <span class="text-sm font-bold">Impressive!</span>
                   </div>
                 }
               >
-                <div class="flex flex-col w-full gap-1">
+                <div class="flex w-full flex-col gap-1">
                   <For each={unconnectedUsers.data()}>{(user) => <UnconnectedUserListItem {...user} />}</For>
                 </div>
               </Show>
