@@ -32,7 +32,36 @@ export async function ensureUserExists(ctx: MutationCtx, userData: UserJSON | { 
     .withIndex('by_clerkId', (q) => q.eq('externalId', clerkUserId))
     .unique()
 
-  if (user) return
+  if (user) {
+    const [pos, state, batch] = await Promise.all([
+      ctx.db.get('game_user_positions', user.gameUserPositionId),
+      ctx.db.get('game_user_state', user.gameUserStateId),
+      ctx.db.get('game_event_batches', user.gameEventBatchesId),
+    ])
+
+    const patch: Partial<Pick<typeof user, 'gameUserPositionId' | 'gameUserStateId' | 'gameEventBatchesId'>> = {}
+    if (!pos) {
+      patch.gameUserPositionId = await ctx.db.insert('game_user_positions', { x: SCENE.main.playerInitialX })
+    }
+    if (!state) {
+      patch.gameUserStateId = await ctx.db.insert('game_user_state', {
+        isWalking: false,
+        isRunning: false,
+        movementDir: 'right',
+        scene: 'main',
+        hat: 0,
+        skin: 0,
+        y: SCENE.main.playerInitialY,
+      })
+    }
+    if (!batch) {
+      patch.gameEventBatchesId = await ctx.db.insert('game_event_batches', { batch: [] })
+    }
+    if (Object.keys(patch).length > 0) {
+      await ctx.db.patch('users', user._id, patch)
+    }
+    return
+  }
 
   const newHeartbeatId = await ctx.db.insert('heartbeats', { lastSeen: Date.now() })
   const newPresenceId = await ctx.db.insert('presence', { isOnline: false, heartbeatId: newHeartbeatId })

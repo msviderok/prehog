@@ -1,29 +1,56 @@
 import { defaultProps } from '@/lib/utils'
 import { Tabs as TabsPrimitive } from '@msviderok/base-ui-solid/tabs'
 import { cn } from 'cn'
-import { onCleanup, onMount, splitProps } from 'solid-js'
+import { onCleanup, onMount, Show, splitProps } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { Dynamic } from 'solid-js/web'
 import { tv, type VariantProps } from 'tailwind-variants/lite'
-import { KeycapDown, KeycapLeft, KeycapRight, KeycapUp, type KeycapProps } from './button'
-import { TabsContext, useTabsContext } from './tabs.context'
+import { KeycapDown, KeycapLeft, KeycapRight, KeycapUp, type KeycapProps } from '../game-ui/KeycapButton'
 import { Card, type CardProps } from './card'
+import { TabsContext, useTabsContext } from './tabs.context'
 
 const tabsVariants = tv({
   slots: {
     base: 'flex size-full',
-    list: 'inline-flex size-min items-center justify-center',
+    list: 'inline-flex items-center justify-center',
     innerList: 'flex',
     trigger:
-      "relative inline-flex items-center justify-center rounded-base bg-white whitespace-nowrap text-black focus-visible:outline-hidden disabled:pointer-events-none has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none data-[selected=]:border-black data-[selected=]:bg-ph-mustard-yellow! [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
-    content: 'tabs-content flex-1 text-black outline-none',
-    buttonPrev: 'border-black [--s:0]',
-    buttonNext: 'border-black [--s:0]',
+      "relative inline-flex cursor-pointer items-center justify-center whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden disabled:pointer-events-none aria-disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+    content: 'tabs-content flex-1 outline-none',
+    buttonPrev: 'border-border [--s:0]',
+    buttonNext: 'border-border [--s:0]',
   },
   variants: {
+    variant: {
+      keycap: {
+        list: 'size-min',
+        trigger:
+          'font-display rounded-base bg-notebook-bg text-ph-pure-black has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 data-[selected=]:border-ph-pure-black data-[selected=]:bg-ph-mustard-yellow!',
+        content: 'text-foreground',
+      },
+      line: {
+        base: 'flex-col gap-2',
+        list: 'w-full justify-start border-b border-border px-2',
+        innerList: 'flex w-full flex-row gap-1',
+        trigger:
+          'rounded-t-sm border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground data-[selected=]:border-accent data-[selected=]:text-foreground',
+        content: 'p-2 text-sm text-foreground',
+      },
+    },
     size: {
-      default: {
-        base: '',
+      default: {},
+      sm: {},
+    },
+    orientation: {
+      horizontal: {},
+      vertical: {},
+    },
+  },
+  compoundVariants: [
+    {
+      variant: 'keycap',
+      size: 'default',
+      class: {
         list: 'gap-4 p-2',
         innerList: 'gap-4',
         trigger: 'h-16 gap-2 border-3 p-6 text-2xl',
@@ -31,8 +58,11 @@ const tabsVariants = tv({
         buttonPrev: 'border-3',
         buttonNext: 'border-3',
       },
-      sm: {
-        base: '',
+    },
+    {
+      variant: 'keycap',
+      size: 'sm',
+      class: {
         list: 'gap-2 p-2',
         innerList: 'gap-2',
         trigger: 'h-12 gap-1.5 border-2 p-4 text-xl',
@@ -40,26 +70,29 @@ const tabsVariants = tv({
         buttonNext: 'size-12 border-2',
       },
     },
-    orientation: {
-      horizontal: {
+    {
+      variant: 'keycap',
+      orientation: 'horizontal',
+      class: {
         base: 'flex-col gap-8',
         list: 'grid h-auto w-min grid-cols-[auto_1fr_auto] grid-rows-1',
         innerList: 'flex flex-row',
         trigger: 'flex-1',
-        buttonPrev: '',
-        buttonNext: '',
       },
-      vertical: {
+    },
+    {
+      variant: 'keycap',
+      orientation: 'vertical',
+      class: {
         base: 'flex-row gap-0 rounded-base shadow-md',
         list: 'grid h-full grid-rows-[auto_1fr_auto] rounded-l-base bg-shade-ph-light-beige/10',
         innerList: 'flex w-min flex-col gap-0',
         trigger: 'w-12 flex-none not-first:rounded-t-none not-last:rounded-b-none not-last:border-b-0',
-        buttonPrev: '',
-        buttonNext: '',
       },
     },
-  },
+  ],
   defaultVariants: {
+    variant: 'keycap',
     orientation: 'horizontal',
     size: 'default',
   },
@@ -69,7 +102,7 @@ export type TabsVariants = VariantProps<typeof tabsVariants>
 
 function Tabs(componentProps: TabsPrimitive.Root.Props & TabsVariants) {
   const props = defaultProps(componentProps, tabsVariants.defaultVariants)
-  const [local, rest] = splitProps(props, ['class', 'orientation', 'value', 'onValueChange', 'size'])
+  const [local, rest] = splitProps(props, ['class', 'orientation', 'value', 'onValueChange', 'size', 'variant'])
   const [items, setItems] = createStore<TabsContext['items']>({
     hashmap: {},
     activeTab: 0,
@@ -84,9 +117,14 @@ function Tabs(componentProps: TabsPrimitive.Root.Props & TabsVariants) {
     },
   })
 
+  const isKeycap = () => (local.variant ?? 'keycap') === 'keycap'
+
   return (
     <TabsContext.Provider
       value={{
+        get variant() {
+          return local.variant
+        },
         get size() {
           return local.size
         },
@@ -99,11 +137,17 @@ function Tabs(componentProps: TabsPrimitive.Root.Props & TabsVariants) {
     >
       <TabsPrimitive.Root
         data-slot="tabs"
+        data-variant={local.variant}
         orientation={local.orientation}
         data-size={local.size}
         class={cn(tabsVariants(local).base(), local.class)}
-        value={items.activeTab}
-        onValueChange={(v) => setItems('activeTab', v)}
+        value={isKeycap() ? items.activeTab : local.value}
+        onValueChange={(v, details) => {
+          if (isKeycap()) {
+            setItems('activeTab', v as number)
+          }
+          local.onValueChange?.(v, details)
+        }}
         {...rest}
       />
     </TabsContext.Provider>
@@ -113,13 +157,18 @@ function Tabs(componentProps: TabsPrimitive.Root.Props & TabsVariants) {
 function TabsList(props: TabsPrimitive.List.Props) {
   const ctx = useTabsContext()
   const [local, rest] = splitProps(props, ['class', 'children'])
+  const isKeycap = () => (ctx.variant ?? 'keycap') === 'keycap'
   return (
     <TabsPrimitive.List data-slot="tabs-list" class={cn(tabsVariants(ctx).list(), local.class)} {...rest}>
-      <TabPrev />
-      <div class={cn(tabsVariants(ctx).innerList(), ctx.orientation === 'vertical' && '[counter-reset:step]')}>
-        {props.children}
+      <Show when={isKeycap()}>
+        <TabPrev />
+      </Show>
+      <div class={cn(tabsVariants(ctx).innerList(), isKeycap() && ctx.orientation === 'vertical' && '[counter-reset:step]')}>
+        {local.children}
       </div>
-      <TabNext />
+      <Show when={isKeycap()}>
+        <TabNext />
+      </Show>
     </TabsPrimitive.List>
   )
 }
@@ -127,44 +176,63 @@ function TabsList(props: TabsPrimitive.List.Props) {
 function TabsTrigger(props: TabsPrimitive.Tab.Props) {
   const ctx = useTabsContext()
   const [local, rest] = splitProps(props, ['class', 'value', 'children'])
+  const isKeycap = () => (ctx.variant ?? 'keycap') === 'keycap'
 
-  onMount(() => ctx.setItems('hashmap', local.value, ctx.items.list.length))
-  onCleanup(() =>
-    ctx.setItems(
-      'hashmap',
-      produce((draft) => delete draft[local.value]),
-    ),
-  )
+  onMount(() => {
+    if (isKeycap()) ctx.setItems('hashmap', local.value, ctx.items.list.length)
+  })
+  onCleanup(() => {
+    if (isKeycap()) {
+      ctx.setItems(
+        'hashmap',
+        produce((draft) => delete draft[local.value]),
+      )
+    }
+  })
 
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
-      value={ctx.items.hashmap[local.value]}
+      value={isKeycap() ? ctx.items.hashmap[local.value] : local.value}
       class={cn(
         tabsVariants(ctx).trigger(),
-        ctx.orientation === 'vertical' && '[counter-increment:step] before:content-[counter(step)]',
+        isKeycap() && ctx.orientation === 'vertical' && '[counter-increment:step] before:content-[counter(step)]',
         local.class,
       )}
       {...rest}
     >
-      {ctx.orientation === 'vertical' ? null : local.children}
+      {isKeycap() && ctx.orientation === 'vertical' ? null : local.children}
     </TabsPrimitive.Tab>
   )
 }
 
 function TabsContent(props: Pick<TabsPrimitive.Panel.Props, 'value' | 'keepMounted'> & CardProps) {
   const ctx = useTabsContext()
-  const [local, rest] = splitProps(props, ['class', 'value'])
+  const [local, rest] = splitProps(props, ['class', 'value', 'surface', 'variant', 'keepMounted'])
+  const isKeycap = () => (ctx.variant ?? 'keycap') === 'keycap'
 
   return (
-    <TabsPrimitive.Panel
-      keepMounted
-      data-slot="tabs-content"
-      value={ctx.items.hashmap[local.value]}
-      class={cn(tabsVariants(ctx).content(), ctx.orientation === 'vertical' && 'shadow-none', local.class)}
-      render={(p) => <Card variant="scenery" {...p} />}
-      {...rest}
-    />
+    <Show
+      when={isKeycap()}
+      fallback={
+        <TabsPrimitive.Panel
+          keepMounted={local.keepMounted}
+          data-slot="tabs-content"
+          value={local.value}
+          class={cn(tabsVariants(ctx).content(), local.class)}
+          {...rest}
+        />
+      }
+    >
+      <TabsPrimitive.Panel
+        keepMounted={local.keepMounted ?? true}
+        data-slot="tabs-content"
+        value={ctx.items.hashmap[local.value]}
+        class={cn(tabsVariants(ctx).content(), ctx.orientation === 'vertical' && 'shadow-none', local.class)}
+        render={(p) => <Card variant={local.variant ?? 'scenery'} surface={local.surface ?? 'paper'} {...p} />}
+        {...rest}
+      />
+    </Show>
   )
 }
 

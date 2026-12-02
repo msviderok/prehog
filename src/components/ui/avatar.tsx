@@ -1,19 +1,16 @@
-import { api } from '@/convex/api'
-import type { Doc } from '@/convex/dataModel'
-import { cn } from 'cn'
 import { Avatar as AvatarPrimitive } from '@msviderok/base-ui-solid/avatar'
-import { useQuery } from 'convex-solidjs'
-import { createContext, createMemo, splitProps, useContext, type ComponentProps } from 'solid-js'
+import { cn } from 'cn'
+import { createMemo, splitProps, type ComponentProps } from 'solid-js'
 import { tv, type VariantProps } from 'tailwind-variants/lite'
 
 const avatarVariants = tv({
   slots: {
-    base: 'group/avatar relative flex shrink-0 rounded-full outline items-center select-none',
+    base: 'group/avatar relative flex shrink-0 items-center rounded-full outline select-none',
     image: 'aspect-square size-full rounded-full object-cover',
     fallback:
       'flex size-full items-center justify-center rounded-full bg-muted text-xs text-muted-foreground group-data-[variant=on-call]/avatar:text-5xl',
     badge:
-      'absolute right-0 bottom-0 z-10 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground bg-blend-color ring-2 ring-background select-none size-2 [&>svg]:hidden group-data-[loading=true]/avatar:animate-bounce delay-1500',
+      'absolute right-0 bottom-0 z-10 inline-flex size-2 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background select-none delay-1500 group-data-[loading=true]/avatar:animate-bounce [&>svg]:hidden',
     group: 'group/avatar-group flex -space-x-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-background',
     groupCount:
       'relative flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs/relaxed text-muted-foreground ring-2 ring-background group-has-data-[size=lg]/avatar-group:size-10 group-has-data-[size=sm]/avatar-group:size-6 [&>svg]:size-4 group-has-data-[size=lg]/avatar-group:[&>svg]:size-5 group-has-data-[size=sm]/avatar-group:[&>svg]:size-3',
@@ -29,55 +26,33 @@ const avatarVariants = tv({
   },
 })
 
-const AvatarContext = createContext<{ user: Doc<'users'> | undefined }>({ user: undefined })
+export type AvatarVariants = VariantProps<typeof avatarVariants>
 
-function Avatar(
-  props: AvatarPrimitive.Root.Props &
-    VariantProps<typeof avatarVariants> & { user?: Doc<'users'>; isLoading?: boolean },
-) {
-  const [local, rest] = splitProps(props, ['class', 'user', 'variant', 'isLoading'])
+function Avatar(props: AvatarPrimitive.Root.Props & AvatarVariants & { isLoading?: boolean }) {
+  const [local, rest] = splitProps(props, ['class', 'variant', 'isLoading'])
   return (
-    <AvatarContext.Provider
-      value={{
-        get user() {
-          return local.user
-        },
-      }}
-    >
-      <AvatarPrimitive.Root
-        data-slot="avatar"
-        data-loading={local.isLoading}
-        data-variant={local.variant}
-        class={cn(avatarVariants({ variant: local.variant }).base(), local.class)}
-        {...rest}
-      >
-        {props.children}
-      </AvatarPrimitive.Root>
-    </AvatarContext.Provider>
-  )
-}
-
-function AvatarImage(props: AvatarPrimitive.Image.Props) {
-  const [local, rest] = splitProps(props, ['class', 'src'])
-  const context = useContext(AvatarContext)
-  return (
-    <AvatarPrimitive.Image
-      data-slot="avatar-image"
-      class={cn(avatarVariants().image(), local.class)}
-      src={local.src ?? context?.user?.avatar}
+    <AvatarPrimitive.Root
+      data-slot="avatar"
+      data-loading={local.isLoading}
+      data-variant={local.variant}
+      class={cn(avatarVariants({ variant: local.variant }).base(), local.class)}
       {...rest}
     />
   )
 }
 
+function AvatarImage(props: AvatarPrimitive.Image.Props) {
+  const [local, rest] = splitProps(props, ['class'])
+  return <AvatarPrimitive.Image data-slot="avatar-image" class={cn(avatarVariants().image(), local.class)} {...rest} />
+}
+
 function AvatarFallback(props: AvatarPrimitive.Fallback.Props & { fullName?: string | null }) {
   const [local, rest] = splitProps(props, ['class', 'children', 'fullName'])
-  const context = useContext(AvatarContext)
   const getUserFallback = createMemo(() => {
-    const fullName = props.fullName ?? context.user?.fullname
+    const fullName = local.fullName
     if (fullName == null) return ''
     const [firstname = '', lastname = ''] = fullName.split(' ')
-    return `${firstname[0]}${lastname[0]}`
+    return `${firstname[0] ?? ''}${lastname[0] ?? ''}`
   })
 
   return (
@@ -86,7 +61,7 @@ function AvatarFallback(props: AvatarPrimitive.Fallback.Props & { fullName?: str
       class={cn(avatarVariants().fallback(), local.class)}
       {...rest}
     >
-      {props.children ?? getUserFallback()}
+      {local.children ?? getUserFallback()}
     </AvatarPrimitive.Fallback>
   )
 }
@@ -98,17 +73,11 @@ function AvatarBadge(props: ComponentProps<'span'>) {
 
 function AvatarBadgeOnline(props: ComponentProps<'span'> & { isOnline?: boolean; inline?: boolean }) {
   const [local, rest] = splitProps(props, ['class', 'isOnline', 'style', 'inline'])
-  const context = useContext(AvatarContext)
-  const { data: isOnline } = useQuery(
-    api.users.isOnline,
-    () => ({ userId: context.user?._id as any }),
-    () => ({ enabled: context.user != null }),
-  )
   return (
     <AvatarBadge
-      data-online={isOnline() ?? local.isOnline}
+      data-online={local.isOnline}
       class={cn(
-        'opacity-0 data-[online=true]:opacity-100 data-[online=true]:bg-blue-400 group-data-[loading=true]/avatar:animate-bounce',
+        'opacity-0 data-[online=true]:bg-status-online data-[online=true]:opacity-100 group-data-[loading=true]/avatar:animate-bounce',
         local.inline && 'relative -top-0.5',
         local.class,
       )}

@@ -205,3 +205,11 @@ html:active-view-transition-type(warp-backwards) {
 
 html:active-view-transition-type(tour-stage1) {
 }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

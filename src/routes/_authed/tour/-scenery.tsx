@@ -44,7 +44,7 @@ export function Scenery() {
         <Asset routeId="/_authed/tour/" asset="evolution.png" class="absolute-center-x brightness-70" />
 
         <div class="absolute top-10 left-20 translate-x-(--scene-tx)">
-          <Prose class="max-w-200 text-3xl text-ph-light-beige">
+          <Prose scrollable={false} class="max-w-200 text-3xl text-ph-light-beige">
             <p class="text-[6rem] comic">Experience</p>
             <p class="">
               So here is my journey. Feel free to roam around to check out my evolution from being a PHP dev working to

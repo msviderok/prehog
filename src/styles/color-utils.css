@@ -50,8 +50,8 @@
     pointer-events: none;
     background: conic-gradient(
         from var(--rz, 0),
-        color-mix(in oklch, --value(--color- *, [*]), black 70%) 50%,
-        --value(--color- *, [*]) 100%
+        color-mix(in oklch, --value(--color-*, [*]), black 70%) 50%,
+        --value(--color-*, [*]) 100%
       )
       border-box;
     mask:

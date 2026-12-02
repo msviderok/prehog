@@ -80,12 +80,6 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
         modal="trap-focus"
         open={dialog.isOpen()}
         dismissible={false}
-        onOpenChange={(open, _e, reason) => {
-          const intData = interaction.data()
-          if (reason === 'escape-key' && dialog.isOpen() && intData.type === 'dialog') {
-            interaction.finish()
-          }
-        }}
       >
         <PopoverPrimitive.Root open={popover.isOpen()}>
           <GameInnerImplementaion>
@@ -283,6 +277,7 @@ function createInteraction(props: Pick<GlobalState, 'player' | 'dialog'>) {
     },
     finish() {
       const root = document.documentElement
+      const prevData = this.data()
       batch(() => {
         props.player.setLocked(false)
         setData({ type: 'idle' })
@@ -290,8 +285,7 @@ function createInteraction(props: Pick<GlobalState, 'player' | 'dialog'>) {
         root.classList.remove('marker-enter')
         delete root.dataset.activeNode
 
-        const d = this.data()
-        if (d.type === 'dialog') d.onFinish()
+        if (prevData.type === 'dialog') prevData.onFinish()
       })
     },
   }
@@ -367,7 +361,12 @@ function useKeyboardManager(): void {
     on(
       () => heldKeys(),
       (held) => {
-        if (player.isLocked()) return
+        const activeEl = document.activeElement
+        const isTypingInField =
+          activeEl instanceof HTMLInputElement ||
+          activeEl instanceof HTMLTextAreaElement ||
+          (activeEl instanceof HTMLElement && activeEl.isContentEditable)
+        if (player.isLocked() || isTypingInField) return
 
         const keys = new Set(held.map((k) => k.toLowerCase()))
         const left = keys.has('a') || keys.has('arrowleft')
@@ -422,7 +421,12 @@ function useKeyboardManager(): void {
       requireReset: true,
       conflictBehavior: 'allow',
       get enabled() {
-        return player.isLocked() === false
+        const activeEl = document.activeElement
+        const isTypingInField =
+          activeEl instanceof HTMLInputElement ||
+          activeEl instanceof HTMLTextAreaElement ||
+          (activeEl instanceof HTMLElement && activeEl.isContentEditable)
+        return player.isLocked() === false && !isTypingInField
       },
     },
   )

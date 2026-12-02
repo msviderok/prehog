@@ -5,7 +5,7 @@ import { cn } from 'cn'
 import { useQuery } from 'convex-solidjs'
 import { differenceInCalendarDays, formatDate } from 'date-fns'
 import { createMemo, Match, Show, splitProps, Switch, type ComponentProps } from 'solid-js'
-import { Avatar, AvatarBadgeOnline, AvatarFallback, AvatarImage } from '../ui/avatar'
+import { UserAvatar } from './UserAvatar'
 import { Skeleton } from '../ui/skeleton'
 import { ChatMessage } from './ChatMessages'
 
@@ -22,18 +22,14 @@ export function UserCard(
   return (
     <div
       class={cn(
-        'flex gap-3 items-center p-2 overflow-hidden relative border-b border-muted/30',
+        'relative flex items-center gap-3 overflow-hidden border-b border-border/50 p-2',
         local.variant === 'default' &&
-          'hover:bg-tint-card/10 data-pressed:bg-blue-200/10 cursor-pointer transition-colors duration-50 ease-out',
+          'cursor-pointer transition-colors duration-50 ease-out hover:bg-surface-hover data-pressed:bg-surface-pressed',
         local.class,
       )}
       {...rest}
     >
-      <Avatar user={local.user} isLoading={local.isLoading}>
-        <AvatarImage />
-        <AvatarFallback />
-        <AvatarBadgeOnline />
-      </Avatar>
+      <UserAvatar user={local.user} isLoading={local.isLoading} />
 
       <div class="font-light grid grid-cols-2 grid-rows-2 items-center w-full">
         <span class={cn(!chat() && 'row-span-full text-sm')}>{props.user.fullname}</span>
@@ -71,17 +67,17 @@ function LastActivity(props: { chat: Doc<'chats'>; user: Doc<'users'> } & Varian
     })
     return (
       <Show when={lastMessage()}>
-        <span class="text-muted justify-self-end">{timestamp()}</span>
+        <span class="justify-self-end text-muted-foreground">{timestamp()}</span>
       </Show>
     )
   }
 
   function IsTyping() {
-    return <span class="font-bold h-full text-blue-400 typing">Typing</span>
+    return <span class="typing h-full font-bold text-status-online">Typing</span>
   }
 
   function NoMessages() {
-    return <p class="text-tint-muted/10 truncate italic">This converstaion has no messages yet.</p>
+    return <p class="truncate text-muted-foreground italic">This conversation has no messages yet.</p>
   }
 
   function LastMessage() {
@@ -99,7 +95,11 @@ function LastActivity(props: { chat: Doc<'chats'>; user: Doc<'users'> } & Varian
       <div class="flex items-center gap-1 text-xs overflow-hidden col-span-2 select-none h-full">
         <Switch>
           <Match when={props.variant === 'chat'}>
-            {isOnline() ? <span class="text-blue-400">Online</span> : <span class="text-muted">Offline</span>}
+            {isOnline() ? (
+              <span class="text-status-online">Online</span>
+            ) : (
+              <span class="text-muted-foreground">Offline</span>
+            )}
           </Match>
           <Match when={props.variant === 'default'}>
             <Show when={isTyping() !== true} fallback={<IsTyping />}>

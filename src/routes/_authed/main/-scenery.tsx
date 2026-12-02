@@ -395,9 +395,9 @@ function WardrobeCarousel() {
           class="flex-1 px-8"
           onPress={() => {
             batch(() => {
-              // player.setHat(initialData.hat)
+              if (initialData.hat != null) player.setHat(initialData.hat)
               player.setSkin(initialData.skin)
-              // interaction.finish('cancel')
+              interaction.finish('cancel')
             })
           }}
         >

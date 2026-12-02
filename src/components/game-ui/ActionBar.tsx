@@ -28,14 +28,18 @@ export function ActionBar() {
       >
         <CardHeader class="flex items-center justify-between gap-2">
           <div class="group grid cursor-pointer grid-cols-[auto_1fr] grid-rows-2 gap-x-3">
-            <Avatar
-              class="row-span-full self-center outline-2 outline-accent md:size-7"
-              role="button"
-              onPointerDown={() => setOpen((v) => !v)}
+            <button
+              type="button"
+              aria-label="Toggle action bar"
+              aria-expanded={open()}
+              class="row-span-full self-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden"
+              onClick={() => setOpen((v) => !v)}
             >
-              <AvatarImage src={user.user()?.imageUrl} />
-              <AvatarFallback fullName={user.user()?.fullName} />
-            </Avatar>
+              <Avatar class="outline-2 outline-accent md:size-7">
+                <AvatarImage src={user.user()?.imageUrl} />
+                <AvatarFallback fullName={user.user()?.fullName} />
+              </Avatar>
+            </button>
             <CardTitle
               // @ts-expect-error content is a valid attribute
               content={user.user()?.fullName ?? ''}
@@ -44,7 +48,7 @@ export function ActionBar() {
               {user.user()?.fullName}
             </CardTitle>
 
-            <div class="text-xs col-2 flex items-center gap-1 text-tint-muted/30 opacity-0 group-data-open/card:opacity-100">
+            <div class="col-2 flex items-center gap-1 text-xs text-muted-foreground opacity-0 group-data-open/card:opacity-100">
               <ChevronsLeftIcon class="relative -top-px h-3.5 w-0 opacity-0 transition-all group-hover:w-3.5 group-hover:animate-shakeX group-hover:opacity-100" />
               <span class="-translate-x-1 group-hover:translate-x-0">Click to open Clerk settings</span>
             </div>
@@ -62,7 +66,7 @@ export function ActionBar() {
               <Show
                 when={usersWithChat.data()?.length}
                 fallback={
-                  <div class="flex min-h-40 flex-col items-center justify-center gap-2 text-sm font-extralight tracking-wide text-muted">
+                  <div class="flex min-h-40 flex-col items-center justify-center gap-2 text-sm font-extralight tracking-wide text-muted-foreground">
                     <span>You don't have any chats yet</span>
                     <Button size="md" variant="plain" onClick={() => setActiveTab('users')}>
                       <MessageSquarePlusIcon />
@@ -78,7 +82,7 @@ export function ActionBar() {
               <Show
                 when={unconnectedUsers.data()?.length}
                 fallback={
-                  <div class="flex min-h-40 flex-col items-center justify-center gap-1 text-sm font-extralight tracking-wide text-muted">
+                  <div class="flex min-h-40 flex-col items-center justify-center gap-1 text-sm font-extralight tracking-wide text-muted-foreground">
                     <span>You already connected with them all.</span>
                     <span class="text-sm font-bold">Impressive!</span>
                   </div>

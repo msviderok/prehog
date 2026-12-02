@@ -40,7 +40,7 @@ export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpCl
   },
   shellComponent() {
     return (
-      <html class="dark size-full overfow-hidden">
+      <html class="dark size-full overflow-hidden">
         <head>
           <HydrationScript />
           <HeadContent />

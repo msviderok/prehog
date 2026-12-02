@@ -27,11 +27,13 @@ import {
   type ComponentProps,
   type ParentProps,
 } from 'solid-js'
-import { Avatar, AvatarBadgeOnline, AvatarFallback, AvatarImage } from '../../ui/avatar'
+import { AvatarBadgeOnline } from '../../ui/avatar'
 import { Button } from '../../ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '../../ui/card'
 import { Separator } from '../../ui/separator'
 import { Toggle } from '../../ui/toggle'
+import { useFloatingContext } from '../FloatingContext'
+import { UserAvatar } from '../UserAvatar'
 import { AudioButton } from './AudioButton'
 import {
   useHandleIceCandidates,
@@ -58,6 +60,7 @@ export function RtcPanel() {
 function RtcPanelContent() {
   let myRef!: HTMLVideoElement
   let remoteRef!: HTMLVideoElement
+  const floatingContext = useFloatingContext()
   const duration = useCallDuration()
   const { rtc } = useGlobalState()
   const { data: callStatus } = useQuery(api.activeCall.status, {})
@@ -77,17 +80,17 @@ function RtcPanelContent() {
   onCleanup(() => rtc.cleanup())
 
   return (
-    <Card variant="rtc-panel">
-      <CardHeader>
+    <Card class="grid h-min w-100 grid-rows-[auto_1fr_auto]">
+      <CardHeader ref={floatingContext?.handleRef} class="flex cursor-move items-center gap-2 bg-shade-card/50">
         <AvatarBadgeOnline isOnline inline />
         <Show when={theirUser()}>{(u) => <CardTitle>{u().fullname}</CardTitle>}</Show>
         <Show when={callStatus() === 'in-progress'}>
           <Separator orientation="vertical" />
-          <span class="font-light tracking-widest text-muted">{duration()}</span>
+          <span class="font-light tracking-widest text-muted-foreground">{duration()}</span>
         </Show>
       </CardHeader>
 
-      <CardContent>
+      <CardContent class="relative flex aspect-video size-full flex-col items-center justify-center gap-2 p-0">
         <VideoView ref={remoteRef} type="them-view" />
 
         <div class="absolute right-3 bottom-3 w-30">
@@ -95,33 +98,35 @@ function RtcPanelContent() {
         </div>
       </CardContent>
 
-      <CardFooter>
-        <ButtonGroup>
-          <Switch>
-            <Match when={myRole() === 'host' && callStatus() === 'preparing'}>
-              <Actions.StartAudioCall />
-              {/*<Actions.StartVideoCall />*/}
-              <Actions.CancelCall />
-            </Match>
+      <CardFooter class="justify-center bg-shade-card/50">
+        <div class="grid auto-cols-fr grid-flow-col gap-2">
+          <ButtonGroup>
+            <Switch>
+              <Match when={myRole() === 'host' && callStatus() === 'preparing'}>
+                <Actions.StartAudioCall />
+                {/*<Actions.StartVideoCall />*/}
+                <Actions.CancelCall />
+              </Match>
 
-            <Match when={myRole() === 'host' && callStatus() === 'awaiting-response'}>
-              <Actions.AudioToggle />
-              <Actions.VideoToggle />
-              <Actions.EndCall />
-            </Match>
+              <Match when={myRole() === 'host' && callStatus() === 'awaiting-response'}>
+                <Actions.AudioToggle />
+                <Actions.VideoToggle />
+                <Actions.EndCall />
+              </Match>
 
-            <Match when={myRole() === 'participant' && callStatus() === 'awaiting-response'}>
-              <Actions.AcceptCall />
-              <Actions.DeclineCall />
-            </Match>
+              <Match when={myRole() === 'participant' && callStatus() === 'awaiting-response'}>
+                <Actions.AcceptCall />
+                <Actions.DeclineCall />
+              </Match>
 
-            <Match when={callStatus() === 'in-progress'}>
-              <Actions.AudioToggle />
-              <Actions.VideoToggle />
-              <Actions.EndCall />
-            </Match>
-          </Switch>
-        </ButtonGroup>
+              <Match when={callStatus() === 'in-progress'}>
+                <Actions.AudioToggle />
+                <Actions.VideoToggle />
+                <Actions.EndCall />
+              </Match>
+            </Switch>
+          </ButtonGroup>
+        </div>
       </CardFooter>
     </Card>
   )
@@ -182,24 +187,22 @@ function NoVideoView(props: ComponentProps<'div'> & ParentProps<{ type: 'my-view
   return (
     <div
       class={cn(
-        '@container flex size-full flex-col items-center justify-center gap-2 border border-white bg-card',
+        '@container flex size-full flex-col items-center justify-center gap-2 border border-border bg-card',
         local.class,
       )}
       {...rest}
     >
       <Show when={user()}>
         {(u) => (
-          <Avatar
+          <UserAvatar
             variant="on-call"
             user={u()}
+            showOnlineBadge={false}
             class={cn(
               callStatus() === 'awaiting-response' && 'animate-bounce repeat-infinite',
               local.type === 'my-view' && 'size-[clamp(1.5rem,20cqi,3rem)]!',
             )}
-          >
-            <AvatarImage />
-            <AvatarFallback />
-          </Avatar>
+          />
         )}
       </Show>
 

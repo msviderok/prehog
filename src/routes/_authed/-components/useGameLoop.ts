@@ -81,7 +81,7 @@ export function useGameLoop() {
       otherPlayer.hitbox.x1 = otherPlayer.data.x - sceneCache.static.playerHalfWidth
       otherPlayer.hitbox.x2 = otherPlayer.data.x + sceneCache.static.playerHalfWidth
       const otherPlayerPaintX = Math.round(otherPlayer.data.x * sceneCache.static.worldUnitX)
-      otherPlayer.data.ref?.style.setProperty('--tx', `${otherPlayerPaintX}px`)
+      otherPlayer.data.ref?.style.setProperty('--tx', `calc(${otherPlayerPaintX}px + var(--scene-tx, 0px))`)
     }
   }
 

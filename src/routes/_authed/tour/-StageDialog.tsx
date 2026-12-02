@@ -1,16 +1,17 @@
 import { Prose } from '@/components/Prose'
-import { KeycapButton } from '@/components/ui/button'
+import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { CardCaption, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DialogClose, DialogHeader } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { ExternalLinkIcon } from 'lucide-solid'
 import { For, Show, type JSX } from 'solid-js'
 import { Motion } from 'solid-motionone'
 
 export function StageDialog(props: {
-  onClose: () => void
+  onClose?: () => void
   items: Array<{
     value: string
     trigger: JSX.Element
@@ -24,6 +25,7 @@ export function StageDialog(props: {
     } | null>
   }>
 }) {
+  const { interaction } = useGlobalState()
   return (
     <InteractiveNode.Dialog>
       <Tabs>
@@ -37,8 +39,9 @@ export function StageDialog(props: {
               <KeycapButton.Keycap
                 size="default"
                 hotkey="Escape"
-                onPress={(...args) => {
-                  console.log(123)
+                onPress={() => {
+                  props.onClose?.()
+                  interaction.finish()
                 }}
                 {...p}
               />
@@ -50,7 +53,8 @@ export function StageDialog(props: {
           {(i) => (
             <TabsContent
               value={i.value}
-              vibe="notebook"
+              variant="scenery"
+              surface="notebook"
               class="@container flex min-h-0 grid-rows-[minmax(0,1fr)] flex-col"
             >
               <Show when={i.projects} fallback={i.description}>
@@ -68,7 +72,12 @@ export function StageDialog(props: {
 
                     <For each={i.projects}>
                       {(p, idx) => (
-                        <TabsContent value={idx()} class={p ? 'gap-2 p-4' : undefined}>
+                        <TabsContent
+                          value={idx()}
+                          variant="scenery"
+                          surface="paper"
+                          class={p ? 'gap-2 p-4' : undefined}
+                        >
                           <Show when={p} keyed>
                             {(project) => (
                               <>

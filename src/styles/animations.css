@@ -263,6 +263,24 @@
     filter: drop-shadow(0 0 10px var(--c)) drop-shadow(0px -10px 5px var(--cc));
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulseY,
+  .animate-blink-neon-sign,
+  .animate-blink-neon,
+  .animate-blink-neon-text,
+  .animate-blink-bright,
+  .animate-flactuate-height,
+  .animate-spinX,
+  .animate-spinY,
+  .animate-spinZ,
+  .animate-shakeX,
+  .animate-truckMoving,
+  .animate-truckWheelSpin,
+  .animate-shadow-orbit {
+    animation: none !important;
+  }
+}
 /*
 @keyframes shadowOrbit {
   0%,

@@ -45,11 +45,14 @@ function ChatPanelContent(props: { chat: Doc<'chats'>; user: Doc<'users'> }) {
   })
 
   return (
-    <Card variant="chat-panel">
-      <CardHeader>
+    <Card class="w-[calc(100vw-1rem)] max-w-100">
+      <CardHeader
+        ref={floatingContext.handleRef}
+        class="flex cursor-move items-center justify-between border-b-2 border-border py-0 pl-1"
+      >
         <UserCard variant="chat" user={props.user} />
         <div class="flex items-center gap-2">
-          <CardAction>
+          <CardAction data-no-drag="true">
             <Toggle
               variant="outline"
               size="icon-xs"
@@ -69,7 +72,7 @@ function ChatPanelContent(props: { chat: Doc<'chats'>; user: Doc<'users'> }) {
 
       <ChatMessages {...props.chat} />
 
-      <CardFooter>
+      <CardFooter class="p-2.5">
         <ChatTextarea {...props.chat} />
       </CardFooter>
     </Card>

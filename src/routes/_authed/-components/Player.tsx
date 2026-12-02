@@ -82,7 +82,8 @@ export const Player = {
         otherPlayer.hitbox.x2 = s.x + staticCache.playerWidth
         otherPlayer.hitbox.y1 = staticCache.playerHitboxY1
         otherPlayer.hitbox.y2 = staticCache.playerHitboxY2
-        otherPlayer.data.ref?.style.setProperty('--tx', `${otherPlayer.data.x}px`)
+        const paintX = Math.round(otherPlayer.data.x * staticCache.worldUnitX)
+        otherPlayer.data.ref?.style.setProperty('--tx', `calc(${paintX}px + var(--scene-tx, 0px))`)
       })
     })
 
@@ -102,7 +103,7 @@ export const Player = {
           </TooltipPortal>
         </Tooltip>
 
-        <PlayerDiv player={otherPlayer.data} />
+        <PlayerDiv ref={(el) => (otherPlayer.data.ref = el)} player={otherPlayer.data} />
       </>
     )
   },

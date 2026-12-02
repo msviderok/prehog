@@ -33,7 +33,7 @@ export function ChatMessages(props: Doc<'chats'>) {
         'max-h-80 min-h-80 overflow-auto py-2',
         messages() &&
           messages()!.length === 0 &&
-          'relative before:absolute before:h-full before:w-full before:top-0 before:left-0 before:flex before:items-center before:justify-center before:content-["This_conversation_is_empty."] before:text-muted before:italic before:text-sm before:font-thin',
+          'relative before:absolute before:h-full before:w-full before:top-0 before:left-0 before:flex before:items-center before:justify-center before:content-["This_conversation_is_empty."] before:text-muted-foreground before:italic before:text-sm before:font-thin',
       )}
     >
       <div
@@ -41,12 +41,12 @@ export function ChatMessages(props: Doc<'chats'>) {
           'grid auto-rows-auto min-h-full gap-px *:[overflow-anchor:none]',
 
           // ALL messages
-          '*:max-w-[80%] *:p-1.5 *:px-3 *:rounded-lg *:text-white *:animate-in *:wrap-break-word *:[word-break:break-word] *:font-light',
+          '*:max-w-[80%] *:p-1.5 *:px-3 *:rounded-base *:text-foreground *:animate-in *:wrap-break-word *:[word-break:break-word] *:font-light',
 
           // ALL messages' main element containing an actual message
           `*:after:content-(--date)
           *:after:text-[11px]
-          *:after:text-white/40
+          *:after:text-foreground/50
           *:after:font-extralight
           *:after:block
           *:after:h-0
@@ -62,37 +62,37 @@ export function ChatMessages(props: Doc<'chats'>) {
           /* ––– MY MESSAGES ––– */
 
           // all messages in a group
-          `*:data-[whos=mine]:bg-sky-800
+          `*:data-[whos=mine]:bg-chat-mine
           *:data-[whos=mine]:justify-self-end
-          *:data-[whos=mine]:rounded-bl-lg
+          *:data-[whos=mine]:rounded-bl-base
           *:data-[whos=mine]:rounded-br-none`,
 
           // every "next" message
-          `[&_[data-whos=mine]+[data-whos=mine]]:rounded-l-lg
+          `[&_[data-whos=mine]+[data-whos=mine]]:rounded-l-base
           [&_[data-whos=mine]+[data-whos=mine]]:rounded-r-none
           [&_[data-whos=mine]+[data-whos=mine]]:border-t
-          [&_[data-whos=mine]+[data-whos=mine]]:border-sky-900`,
+          [&_[data-whos=mine]+[data-whos=mine]]:border-background/30`,
 
           // last message in a group
-          `[&_[data-whos=mine]:not(:has(+[data-whos=mine]))]:rounded-b-lg
+          `[&_[data-whos=mine]:not(:has(+[data-whos=mine]))]:rounded-b-base
           [&_[data-whos=mine]:not(:has(+[data-whos=mine]))]:mb-2`,
 
           /* ––– THEIR MESSAGES ––– */
 
           // all messages in a group
-          `*:data-[whos=their]:bg-slate-700
+          `*:data-[whos=their]:bg-chat-their
           *:data-[whos=their]:justify-self-start
-          *:data-[whos=their]:rounded-br-lg
+          *:data-[whos=their]:rounded-br-base
           *:data-[whos=their]:rounded-bl-none`,
 
           // every "next" message
-          `[&_[data-whos=their]+[data-whos=their]]:rounded-r-lg
+          `[&_[data-whos=their]+[data-whos=their]]:rounded-r-base
           [&_[data-whos=their]+[data-whos=their]]:rounded-l-none
           [&_[data-whos=their]+[data-whos=their]]:border-t
-          [&_[data-whos=their]+[data-whos=their]]:border-slate-800`,
+          [&_[data-whos=their]+[data-whos=their]]:border-background/30`,
 
           // last message in a group
-          '[&_[data-whos=their]:not(:has(+[data-whos=their]))]:rounded-b-lg',
+          '[&_[data-whos=their]:not(:has(+[data-whos=their]))]:rounded-b-base',
         )}
       >
         <For each={messages()}>{(message) => <ChatMessage type="chat" message={message} />}</For>

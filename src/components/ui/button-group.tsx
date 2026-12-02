@@ -7,19 +7,19 @@ import { cn } from 'cn'
 
 const buttonGroupVariants = tv({
   slots: {
-    base: "grid grid-flow-col w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 has-data-[slot=button-group]:gap-2 has-[select[aria-hidden=true]:last-child]:[&_[data-slot=select-trigger]:last-of-type]:rounded-r-md [&_[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&_input]:auto-cols-fr",
+    base: "grid grid-flow-col w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 has-data-[slot=button-group]:gap-2 has-[select[aria-hidden=true]:last-child]:[&_[data-slot=select-trigger]:last-of-type]:rounded-r-base [&_[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&_input]:auto-cols-fr",
     wrapper: 'flex flex-col justify-center items-center gap-0',
-    text: "flex items-center gap-2 rounded-md text-xs/relaxed tracking-wide font-normal [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 row-2 justify-center mt-1",
+    text: "flex items-center gap-2 rounded-base text-xs/relaxed tracking-wide font-normal [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 row-2 justify-center mt-1",
     separator:
       'relative self-stretch bg-input data-horizontal:mx-px data-horizontal:w-auto data-vertical:my-px data-vertical:h-auto',
   },
   variants: {
     orientation: {
       horizontal: {
-        base: '*:data-slot:rounded-r-none [&_[data-slot]:not(:has(~[data-slot]))]:rounded-r-md! [&_[data-slot]~[data-slot]]:rounded-l-none [&_[data-slot]~[data-slot]]:border-l-0',
+        base: '*:data-slot:rounded-r-none [&_[data-slot]:not(:has(~[data-slot]))]:rounded-r-base! [&_[data-slot]~[data-slot]]:rounded-l-none [&_[data-slot]~[data-slot]]:border-l-0',
       },
       vertical: {
-        base: 'flex-col *:data-slot:rounded-b-none [&_[data-slot]:not(:has(~[data-slot]))]:rounded-b-md! [&_[data-slot]~[data-slot]]:rounded-t-none [&_[data-slot]~[data-slot]]:border-t-0',
+        base: 'flex-col *:data-slot:rounded-b-none [&_[data-slot]:not(:has(~[data-slot]))]:rounded-b-base! [&_[data-slot]~[data-slot]]:rounded-t-none [&_[data-slot]~[data-slot]]:border-t-0',
       },
     },
   },

@@ -16,30 +16,9 @@
 @import './typeset.css';
 
 :root {
-  --background: oklch(0.207 0.01 285.49);
-  --foreground: oklch(0.986 0.001 106.42);
-  --primary: oklch(0.713 0.153 21.68);
-  --primary-foreground: oklch(0.207 0.01 285.49);
-  --secondary: oklch(0.793 0.12 185.6);
-  --secondary-foreground: oklch(0.207 0.01 285.49);
-  --tertiary: oklch(0.478 0.094 251.79);
-  --tertiary-light: oklch(0.478 0.094 251.79);
-  --tertiary-foreground: oklch(0.207 0.01 285.49);
-  --accent: oklch(0.918 0.243 96.79);
-  --accent-foreground: oklch(0.207 0.01 285.49);
-  --muted: oklch(0.505 0.018 285.27);
-  --muted-foreground: oklch(0.736 0.013 106.71);
-  --card: oklch(0.247 0.013 285.37);
-  --card-foreground: oklch(0.986 0.001 106.42);
-  --popover: oklch(0.247 0.013 285.37);
-  --popover-foreground: oklch(0.986 0.001 106.42);
-  --destructive: oklch(0.636 0.208 25.38);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0 0 0);
-  --input: oklch(0.986 0.001 106.42);
-  --ring: oklch(0.986 0.001 106.42);
-  --shadow-color: oklch(0 0 0);
-
+  /* Raw Prehog palette primitives */
+  --ph-pure-black: oklch(0 0 0);
+  --ph-pure-white: oklch(1 0 0);
   --ph-very-dark-cornflower-blue: oklch(0.2062 0.0385 263.23);
   --ph-dark-cornflower-blue: oklch(0.481 0.096 252.15);
   --ph-dark-grey: oklch(0.46 0 0);
@@ -60,6 +39,95 @@
 
   --bg-image: url('../routes/-assets/bg_pattern.png');
   --notebook-bg: oklch(0.979 0.0123 81.52);
+
+  /* Default surface: HUD (dark charcoal chrome) */
+  --background: oklch(0.207 0.01 285.49);
+  --foreground: oklch(0.986 0.001 106.42);
+  --primary: oklch(0.713 0.153 21.68);
+  --primary-foreground: oklch(0.207 0.01 285.49);
+  --secondary: oklch(0.793 0.12 185.6);
+  --secondary-foreground: oklch(0.207 0.01 285.49);
+  --tertiary: oklch(0.478 0.094 251.79);
+  --tertiary-foreground: oklch(0.986 0.001 106.42);
+  --accent: oklch(0.918 0.243 96.79);
+  --accent-foreground: oklch(0.207 0.01 285.49);
+  --muted: oklch(0.32 0.014 285.3);
+  --muted-foreground: oklch(0.78 0.012 106.71);
+  --card: oklch(0.247 0.013 285.37);
+  --card-foreground: oklch(0.986 0.001 106.42);
+  --popover: oklch(0.247 0.013 285.37);
+  --popover-foreground: oklch(0.986 0.001 106.42);
+  --destructive: oklch(0.636 0.208 25.38);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.36 0.014 285.37);
+  --input: oklch(0.4 0.015 285.37);
+  --ring: oklch(0.918 0.243 96.79);
+  --shadow-color: oklch(0 0 0);
+
+  /* Semantic HUD & status tokens */
+  --status-online: oklch(0.72 0.14 230);
+  --status-warning: var(--ph-mustard-yellow);
+  --status-info: var(--ph-cornflower-blue);
+  --chat-mine: oklch(0.44 0.11 236);
+  --chat-their: oklch(0.35 0.024 258);
+  --surface-hover: oklch(0.3 0.014 285.37);
+  --surface-pressed: oklch(0.18 0.01 285.49);
+  --focus-ring: var(--ring);
+
+  /* Scales */
+  --radius: 6px;
+  --z-scene: 10;
+  --z-marker: 20;
+  --z-hud: 40;
+  --z-popover: 50;
+  --z-modal: 60;
+  --z-tooltip: 70;
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 350ms;
+}
+
+/* Surface: Paper / Notebook (StageDialog, reading cards, prose) */
+[data-surface='paper'],
+[data-surface='notebook'] {
+  --background: var(--notebook-bg);
+  --foreground: oklch(0.16 0.01 285.49);
+  --card: var(--notebook-bg);
+  --card-foreground: oklch(0.16 0.01 285.49);
+  --popover: var(--notebook-bg);
+  --popover-foreground: oklch(0.16 0.01 285.49);
+  --muted: var(--ph-light-beige);
+  --muted-foreground: oklch(0.42 0.02 65);
+  --border: var(--ph-pure-black);
+  --input: oklch(0.42 0.02 65);
+  --ring: var(--ph-dark-cornflower-blue);
+  --surface-hover: var(--ph-light-beige);
+  --surface-pressed: var(--ph-beige);
+  color: var(--foreground);
+}
+
+[data-surface='notebook'] {
+  --background: var(--notebook-bg);
+  --card: var(--notebook-bg);
+}
+
+/* Surface: Scenery (World Popovers, Markers, Keycap prompts, Tooltips) */
+[data-surface='scenery'] {
+  --background: color-mix(in oklch, var(--ph-very-dark-cornflower-blue) 88%, transparent);
+  --foreground: var(--ph-light-cornflower-blue);
+  --card: color-mix(in oklch, var(--ph-very-dark-cornflower-blue) 88%, transparent);
+  --card-foreground: var(--ph-light-cornflower-blue);
+  --popover: color-mix(in oklch, var(--ph-very-dark-cornflower-blue) 90%, transparent);
+  --popover-foreground: var(--ph-light-cornflower-blue);
+  --muted: var(--ph-dark-cornflower-blue);
+  --muted-foreground: var(--ph-light-cornflower-blue);
+  --accent: var(--ph-mustard-yellow);
+  --accent-foreground: oklch(0.16 0.01 285.49);
+  --border: var(--ph-light-cornflower-blue);
+  --ring: var(--ph-mustard-yellow);
+  --surface-hover: var(--ph-dark-cornflower-blue);
+  --surface-pressed: var(--ph-very-dark-cornflower-blue);
+  color: var(--foreground);
 }
 
 @theme inline {
@@ -86,6 +154,15 @@
   --color-ring: var(--ring);
   --color-shadow-color: var(--shadow-color);
 
+  --color-status-online: var(--status-online);
+  --color-status-warning: var(--status-warning);
+  --color-status-info: var(--status-info);
+  --color-chat-mine: var(--chat-mine);
+  --color-chat-their: var(--chat-their);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-pressed: var(--surface-pressed);
+  --color-focus-ring: var(--focus-ring);
+
   --color-ph-pure-black: var(--ph-pure-black);
   --color-ph-very-dark-cornflower-blue: var(--ph-very-dark-cornflower-blue);
   --color-ph-dark-cornflower-blue: var(--ph-dark-cornflower-blue);
@@ -105,11 +182,21 @@
   --color-ph-light-beige: var(--ph-light-beige);
   --color-ph-pure-white: var(--ph-pure-white);
   --color-ph-flooring: var(--ph-flooring);
+  --color-notebook-bg: var(--notebook-bg);
 
   --font-sans: 'Grandstander', sans-serif;
-  --radius-base: 6px;
+  --font-hud: 'Space Grotesk', sans-serif;
+  --font-display: 'Grandstander', sans-serif;
+  --font-heading: 'Grandstander', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius: 6px;
+  --radius-base: var(--radius);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+
   --font-weight-base: 500;
-  --font-weight-heading: 800;
 
   --shadow-2xs: 1px 1px 0 0 var(--shadow-color);
   --shadow-xs: 2px 2px 0 0 var(--shadow-color);
@@ -133,7 +220,7 @@
   h4,
   h5,
   h6 {
-    @apply font-heading;
+    @apply font-heading font-extrabold;
   }
 
   p {
@@ -145,9 +232,9 @@
 
 .typeset-notes {
   --typeset-font-body: var(--font-sans);
-  --typeset-font-heading: var(--font-sans);
-  --typeset-font-mono: var(--font-sans);
-  --typeset-size: 22px;
+  --typeset-font-heading: var(--font-heading);
+  --typeset-font-mono: var(--font-mono);
+  --typeset-size: 18px;
   --typeset-leading: 1.6;
   --typeset-flow: 1em;
 }

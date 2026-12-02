@@ -6,30 +6,30 @@ import * as Users from './model/users'
 import { badData } from './errors'
 import type { Doc } from './_generated/dataModel'
 
-function pickInitialData(pos: Doc<'game_user_positions'>, state: Doc<'game_user_state'>) {
+function pickInitialData(pos: Doc<'game_user_positions'> | null, state: Doc<'game_user_state'> | null) {
   return {
-    x: pos.x,
-    isWalking: state.isWalking,
-    direction: state.movementDir,
-    hat: state.hat,
-    skin: state.skin,
-    scene: state.scene,
+    x: pos?.x ?? SCENE.main.playerInitialX,
+    isWalking: state?.isWalking ?? false,
+    direction: state?.movementDir ?? ('right' as const),
+    hat: state?.hat ?? 0,
+    skin: state?.skin ?? 0,
+    scene: state?.scene ?? ('main' as const),
   }
 }
 
 export const getMyPosition = query({
   handler: async (ctx) => {
     const user = await Users.getCurrentUser(ctx)
-    const pos = (await ctx.db.get('game_user_positions', user.gameUserPositionId))!
-    return { x: pos.x }
+    const pos = await ctx.db.get('game_user_positions', user.gameUserPositionId)
+    return { x: pos?.x ?? SCENE.main.playerInitialX }
   },
 })
 
 export const getMyInitialState = query({
   handler: async (ctx) => {
     const user = await Users.getCurrentUser(ctx)
-    const pos = (await ctx.db.get('game_user_positions', user.gameUserPositionId))!
-    const state = (await ctx.db.get('game_user_state', user.gameUserStateId))!
+    const pos = await ctx.db.get('game_user_positions', user.gameUserPositionId)
+    const state = await ctx.db.get('game_user_state', user.gameUserStateId)
     return pickInitialData(pos, state)
   },
 })
@@ -40,8 +40,8 @@ export const getInitialState = mutation({
   },
   handler: async (ctx, args) => {
     const user = (await ctx.db.get('users', args.userId))!
-    const pos = (await ctx.db.get('game_user_positions', user.gameUserPositionId))!
-    const state = (await ctx.db.get('game_user_state', user.gameUserStateId))!
+    const pos = await ctx.db.get('game_user_positions', user.gameUserPositionId)
+    const state = await ctx.db.get('game_user_state', user.gameUserStateId)
     return pickInitialData(pos, state)
   },
 })
@@ -69,7 +69,11 @@ export const sendMyBatch = mutation({
     const existingBatch = await ctx.db.get('game_event_batches', user.gameEventBatchesId)
     const batch = args.batch.map((i) => ({ ...i, t: now + i.t }))
 
-    await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: batch[batch.length - 1].x ?? 0 })
+    const lastX = batch[batch.length - 1]?.x ?? 0
+    const existingPos = await ctx.db.get('game_user_positions', user.gameUserPositionId)
+    if (existingPos) {
+      await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: lastX })
+    }
 
     if (existingBatch) {
       await ctx.db.patch('game_event_batches', existingBatch._id, { batch })

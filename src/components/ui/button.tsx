@@ -1,242 +1,74 @@
-import { SOUNDS } from '@/audio'
 import { defaultProps } from '@/lib/utils'
-import { debounce } from '@solid-primitives/scheduled'
-import { createFormatForDisplay, createHotkeys, type Hotkey, type HotkeyCallback } from '@tanstack/solid-hotkeys'
 import { cn } from 'cn'
-import { MoveDownIcon, MoveLeftIcon, MoveRightIcon, MoveUpIcon } from 'lucide-solid'
-import { createEffect, createMemo, createSignal, splitProps, type ComponentProps } from 'solid-js'
+import { splitProps } from 'solid-js'
 import { tv, type VariantProps } from 'tailwind-variants/lite'
 import { Button as ButtonPrimitive } from './button-primitive'
 
-// not-disabled:hover:inset-shadow-[0_0_10px_0px] not-disabled:hover:inset-shadow-tint-(--v-color)/50 not-disabled:not-focus:hover:inset-shadow-tint-(--v-color)/50 not-disabled:active:inset-shadow-[0_0_10px_4px] not-disabled:active:inset-shadow-tint-(--v-color)/50 not-disabled:aria-expanded:inset-shadow-[0_0_10px_2px] not-disabled:aria-expanded:inset-shadow-tint-(--v-color)/50
-
 export const buttonVariants = tv({
   base: cn(
-    'relative isolate inline-flex origin-center cursor-pointer items-center justify-center rounded-base border-2 border-black/20 bg-white whitespace-nowrap text-shade-ph-dark-cornflower-blue/50 shadow-gray-400 transition-all duration-150 ease-out will-change-[transform,colors] focus-visible:ring-1 focus-visible:ring-transparent focus-visible:ring-offset-1 focus-visible:ring-offset-accent/30 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 disabled:*:pointer-events-none aria-disabled:bg-gray-100 aria-disabled:text-gray-400 aria-disabled:opacity-100 aria-disabled:shadow-gray-300 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-150 [&_svg]:ease-out [&_svg]:will-change-transform not-disabled:not-aria-expanded:hover:[&_svg]:scale-90 not-disabled:hover:active:[&_svg]:scale-80 aria-expanded:[&_svg]:scale-85',
-
-    // oxfmt-ignore
-    `
-    [box-shadow:0_var(--boxShadowY-dynamic)_0_0_var(--tw-shadow-color)]
-    [--boxShadowY-dynamic:var(--s)]
-    [--s:0.2em]
-    hover:[--boxShadowY-dynamic:3px]
-    active:translate-y-(--s)
-    active:[--boxShadowY-dynamic:0px]
-    aria-disabled:translate-y-0!
-    aria-disabled:inset-shadow-[0_1px_2px_0_rgb(0_0_0/0.06)]
-    aria-disabled:[--boxShadowY-dynamic:var(--s)]!
-    data-[pressed=true]:translate-y-(--s)
-    data-[pressed=true]:[--boxShadowY-dynamic:0]
-    `,
-
-    // oxfmt-ignore
-    `
-    `,
+    'relative isolate inline-flex origin-center cursor-pointer items-center justify-center rounded-base font-medium whitespace-nowrap transition-all duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 disabled:*:pointer-events-none aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-150 [&_svg]:ease-out',
   ),
 
   variants: {
     variant: {
-      outline:
-        'not-disabled:hover:inset-shadow-[0_0_10px_0px] not-disabled:hover:inset-shadow-tint-(--v-color)/50 not-disabled:not-focus:hover:inset-shadow-tint-(--v-color)/50 not-disabled:active:inset-shadow-[0_0_10px_4px] not-disabled:active:inset-shadow-tint-(--v-color)/50 not-disabled:aria-expanded:inset-shadow-[0_0_10px_2px] not-disabled:aria-expanded:inset-shadow-tint-(--v-color)/50',
+      default: 'border border-border bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80',
+      outline: 'border border-border bg-card text-card-foreground hover:bg-surface-hover active:bg-surface-pressed',
+      ghost: 'border border-transparent bg-transparent text-foreground hover:bg-surface-hover active:bg-surface-pressed',
+      plain: 'border-0 bg-transparent text-foreground shadow-none hover:bg-surface-hover active:bg-surface-pressed',
+      destructive:
+        'border border-border bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80',
+      keycap: cn(
+        'font-display border-2 border-ph-pure-black/20 bg-notebook-bg text-shade-ph-dark-cornflower-blue/50 shadow-ph-grey will-change-[transform,colors] aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:opacity-100 aria-disabled:shadow-border not-disabled:not-aria-expanded:hover:[&_svg]:scale-90 not-disabled:hover:active:[&_svg]:scale-80 aria-expanded:[&_svg]:scale-85',
+        // oxfmt-ignore
+        `
+        [box-shadow:0_var(--boxShadowY-dynamic)_0_0_var(--tw-shadow-color)]
+        [--boxShadowY-dynamic:var(--s)]
+        [--s:0.2em]
+        hover:[--boxShadowY-dynamic:3px]
+        active:translate-y-(--s)
+        active:[--boxShadowY-dynamic:0px]
+        aria-disabled:translate-y-0!
+        aria-disabled:inset-shadow-[0_1px_2px_0_rgb(0_0_0/0.06)]
+        aria-disabled:[--boxShadowY-dynamic:var(--s)]!
+        data-[pressed=true]:translate-y-(--s)
+        data-[pressed=true]:[--boxShadowY-dynamic:0]
+        `,
+      ),
     },
     size: {
-      default: 'h-16 min-w-16 gap-2 p-4 text-4xl [&_svg]:size-6.5',
-      sm: 'h-10 min-w-10 p-1 text-xl [&_svg]:size-5',
+      xs: 'h-6 gap-1 px-2 text-xs [&_svg]:size-3.5',
+      sm: 'h-8 gap-1.5 px-2.5 text-xs [&_svg]:size-4',
+      md: 'h-9 gap-2 px-3 text-sm [&_svg]:size-4',
+      default: 'h-9 gap-2 px-3.5 text-sm [&_svg]:size-4',
+      lg: 'h-10 gap-2 px-4 text-base [&_svg]:size-5',
+      'icon-xs': 'size-6 p-0 [&_svg]:size-3.5',
+      'icon-sm': 'size-7 p-0 [&_svg]:size-4',
+      icon: 'size-9 p-0 [&_svg]:size-4',
+      keycap: 'h-16 min-w-16 gap-2 p-4 text-4xl [&_svg]:size-6.5',
+      'keycap-sm': 'h-10 min-w-10 p-1 text-xl [&_svg]:size-5',
     },
   },
   defaultVariants: {
-    variant: 'outline',
+    variant: 'default',
     size: 'default',
   },
 })
 
 export type ExtraButtonProps = VariantProps<typeof buttonVariants>
 
-type ButtonProps = ButtonPrimitive.Props & ExtraButtonProps
+export type ButtonProps = ButtonPrimitive.Props & ExtraButtonProps
 
 export function Button(componentProps: ButtonProps) {
-  const props = defaultProps(componentProps, { variant: 'outline', animate: 'default' })
+  const props = defaultProps(componentProps, { variant: 'default' as const, size: 'default' as const })
   const [local, rest] = splitProps(props, ['class', 'size', 'variant'])
   return <ButtonPrimitive data-slot="button" class={cn(buttonVariants(local))} {...rest} />
 }
 
-export interface KeycapProps extends ButtonProps {
-  /** @default "E" */
-  hotkey?: Hotkey
-  label?: string
-  onPress: HotkeyCallback
-  onHold?: () => void
-  sound?: {
-    keydown?: Sound['ui'] | null
-    keyup?: Sound['ui'] | null
-  }
-}
-
-function KeycapButtonImpl(componentProps: KeycapProps) {
-  let ref!: HTMLButtonElement
-  const [local, rest] = splitProps(componentProps, [
-    'hotkey',
-    'onPress',
-    'ref',
-    'disabled',
-    'class',
-    'children',
-    'label',
-    'onHold',
-    'sound',
-  ])
-  const [pressed, setPressed] = createSignal(false)
-  const formatForDisplay = createFormatForDisplay()
-
-  let interval: NodeJS.Timeout | undefined
-  let cleared = false
-
-  const soundKeyup = createMemo(() => {
-    if (local.sound?.keyup === null) return
-    if (local.sound?.keyup === undefined) return SOUNDS.ui['keyup']
-    return SOUNDS.ui[local.sound.keyup]
-  })
-  const soundKeydown = createMemo(() => {
-    if (local.sound?.keydown === null) return
-    if (local.sound?.keydown === undefined) return SOUNDS.ui['keydown']
-    return SOUNDS.ui[local.sound.keydown]
-  })
-
-  function playSoundKeyup() {
-    const up = soundKeyup()
-    if (!up) return
-    up.play('_sprite' in up && 'default' in (up._sprite as string[]) ? 'default' : undefined)
-  }
-
-  function playSoundKeydown() {
-    const down = soundKeydown()
-    const up = soundKeyup()
-    if (!down) return
-    if (up && up.playing()) up.stop()
-    down.play('_sprite' in down && 'default' in (down._sprite as string[]) ? 'default' : undefined)
-  }
-
-  function stopInterval() {
-    if (interval) clearInterval(interval)
-    interval = undefined
-  }
-
-  const hold = debounce(() => {
-    if (interval) clearInterval(interval)
-    interval = setInterval(() => (cleared ? stopInterval() : local.onHold?.()), 200)
-    local.onHold?.()
-  }, 200)
-
-  function release() {
-    cleared = true
-    hold.clear()
-    stopInterval()
-    cleared = false
-  }
-
-  createEffect(() => ref.setAttribute('data-pressed', pressed() ? 'true' : 'false'))
-  createEffect(() => local.disabled && pressed() && setPressed(false))
-
-  createHotkeys(
-    [
-      {
-        hotkey: local.hotkey ?? 'E',
-        options: {
-          eventType: 'keydown',
-          get enabled() {
-            return !local.disabled
-          },
-        },
-        callback: () => {
-          if (local.disabled) return
-          setPressed(true)
-          hold()
-          playSoundKeydown()
-        },
-      },
-      {
-        hotkey: local.hotkey ?? 'E',
-        options: {
-          eventType: 'keyup',
-          get enabled() {
-            return !local.disabled
-          },
-        },
-        callback: (e, ctx) => {
-          setPressed(false)
-          release()
-          playSoundKeyup()
-          local.onPress(e, ctx)
-        },
-      },
-    ],
-    { requireReset: true, conflictBehavior: 'allow' },
-  )
-
-  return (
-    <Button
-      disabled={local.disabled}
-      class={cn('touch-manipulation', local.class)}
-      ref={(el) => {
-        ref = el
-        typeof local.ref === 'function' ? local.ref(el) : (local.ref = el)
-      }}
-      {...rest}
-    >
-      <span>{local.label ?? formatForDisplay(local.hotkey ?? 'E', { separatorToken: '' })}</span>
-      {local.children}
-    </Button>
-  )
-}
-
-function KeycapButtonContainer(props: ComponentProps<'div'>) {
-  const [local, rest] = splitProps(props, ['class'])
-  return <div class={cn('flex w-max items-center justify-center gap-3', local.class)} {...rest} />
-}
-
-function KeycapButtonLabel(props: ComponentProps<'span'>) {
-  const [local, rest] = splitProps(props, ['class'])
-  return <span class={cn('text-xl comic', local.class)} {...rest} />
-}
-
-export const KeycapButton = {
-  Container: KeycapButtonContainer,
-  Keycap: KeycapButtonImpl,
-  Label: KeycapButtonLabel,
-}
-
-export function KeycapLeft(props: KeycapProps) {
-  const [local, rest] = splitProps(props, ['class'])
-  return (
-    <KeycapButton.Keycap hotkey="A" class={cn('*:first:relative *:first:-top-1', local.class)} {...rest}>
-      <MoveLeftIcon class="absolute bottom-0" />
-    </KeycapButton.Keycap>
-  )
-}
-
-export function KeycapRight(props: KeycapProps) {
-  const [local, rest] = splitProps(props, ['class'])
-  return (
-    <KeycapButton.Keycap hotkey="D" class={cn('*:first:relative *:first:-top-1', local.class)} {...rest}>
-      <MoveRightIcon class="absolute bottom-0 size-8" />
-    </KeycapButton.Keycap>
-  )
-}
-
-export function KeycapUp(props: KeycapProps) {
-  const [local, rest] = splitProps(props, ['class'])
-  return (
-    <KeycapButton.Keycap hotkey="W" class={cn('*:first:relative *:first:top-1 *:first:right-2', local.class)} {...rest}>
-      <MoveUpIcon class="absolute right-0 size-8" />
-    </KeycapButton.Keycap>
-  )
-}
-
-export function KeycapDown(props: KeycapProps) {
-  const [local, rest] = splitProps(props, ['class'])
-  return (
-    <KeycapButton.Keycap hotkey="S" class={cn('*:first:relative *:first:top-1 *:first:right-2', local.class)} {...rest}>
-      <MoveDownIcon class="absolute right-0 size-8" />
-    </KeycapButton.Keycap>
-  )
-}
+export {
+  KeycapButton,
+  KeycapDown,
+  KeycapLeft,
+  KeycapRight,
+  KeycapUp,
+  type KeycapProps,
+} from '../game-ui/KeycapButton'
