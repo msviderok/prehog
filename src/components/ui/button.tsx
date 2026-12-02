@@ -40,8 +40,8 @@ export const buttonVariants = tv({
         'not-disabled:hover:inset-shadow-[0_0_10px_0px] not-disabled:hover:inset-shadow-tint-(--v-color)/50 not-disabled:not-focus:hover:inset-shadow-tint-(--v-color)/50 not-disabled:active:inset-shadow-[0_0_10px_4px] not-disabled:active:inset-shadow-tint-(--v-color)/50 not-disabled:aria-expanded:inset-shadow-[0_0_10px_2px] not-disabled:aria-expanded:inset-shadow-tint-(--v-color)/50',
     },
     size: {
-      default: 'h-16 w-auto min-w-16 gap-2 p-4 text-4xl [&_svg]:size-6.5',
-      sm: 'h-10 p-1 text-xl [&_svg]:size-5',
+      default: 'h-16 min-w-16 gap-2 p-4 text-4xl [&_svg]:size-6.5',
+      sm: 'h-10 min-w-10 p-1 text-xl [&_svg]:size-5',
     },
   },
   defaultVariants: {

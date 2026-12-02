@@ -1,4 +1,4 @@
-import { DialogOverlay, DialogContent } from '@/components/ui/dialog'
+import { DialogContent, DialogOverlay } from '@/components/ui/dialog'
 import { createMemo, Show } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 import { useGlobalState } from '../GlobalStateContext'

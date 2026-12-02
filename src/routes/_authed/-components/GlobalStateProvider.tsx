@@ -81,8 +81,10 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
         open={dialog.isOpen()}
         dismissible={false}
         onOpenChange={(open, _e, reason) => {
-          console.log(open, reason)
-          if (reason === 'escape-key') return
+          const intData = interaction.data()
+          if (reason === 'escape-key' && dialog.isOpen() && intData.type === 'dialog') {
+            interaction.finish()
+          }
         }}
       >
         <PopoverPrimitive.Root open={popover.isOpen()}>

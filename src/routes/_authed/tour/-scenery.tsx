@@ -1,20 +1,13 @@
 import { Prose } from '@/components/Prose'
 import { KeycapButton } from '@/components/ui/button'
-import { CardCaption, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { DialogHeader } from '@/components/ui/dialog'
 import { PopoverDescription, PopoverFooter, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
 import { createSignal, onMount } from 'solid-js'
 import { Asset } from '../-components/Asset'
 import { useGlobalState } from '../-components/GlobalStateContext'
-import { Separator } from '@/components/ui/separator'
-import { Link } from '@tanstack/solid-router'
-import { Motion } from 'solid-motionone'
-import { ExternalLinkIcon, Link2Icon, LinkIcon } from 'lucide-solid'
-import { StageDialog } from './-StageDialog';
+import { StageDialog } from './-StageDialog'
 
 const MARKER_Y = 90
 const POPOVER_Y = MARKER_Y - 18
@@ -193,29 +186,6 @@ function Stage1() {
   let assetContainerRef!: HTMLDivElement
   let dialogContainerRef!: HTMLDivElement
 
-  onMount(() => {
-    player.setLocked(true)
-    interaction.start({
-      type: 'dialog',
-      nodeId: 'stage1',
-      onStart: () => {
-        document.startViewTransition({
-          types: ['tour-stage1'],
-          update: () => {
-            // gameState.scene().nodes.slots['stage1']?.asset?.setContainerRef(dialogContainerRef)
-          },
-        })
-      },
-      onFinish: () => {
-        document.startViewTransition({
-          types: ['tour-stage1'],
-          update: () => {
-            // gameState.scene().nodes.slots['stage1']?.asset?.setContainerRef(assetContainerRef)
-          },
-        })
-      },
-    })
-  })
   return (
     <InteractiveNode.Root id="stage1">
       <Period class="top-[70%] left-[19.6%]" from={2016} />
@@ -289,33 +259,14 @@ function Stage1() {
       </InteractiveNode.Popover>
 
       <StageDialog
-        items={[{
-        
-      }]}
-      />
-
-      <InteractiveNode.Dialog>
-        <Tabs>
-          {/*<div ref={dialogContainerRef} class="size-100" />*/}
-
-          <DialogHeader>
-            <TabsList>
-              <TabsTrigger value="yedynka">Yedynka</TabsTrigger>
-              <TabsTrigger value="pa">PettersonApps</TabsTrigger>
-            </TabsList>
-          </DialogHeader>
-
-          <TabsContent
-            value="yedynka"
-            class="@container flex min-h-0 grid-rows-[minmax(0,1fr)] flex-col gap-4"
-            vibe="notebook"
-          >
-            <CardHeader>
-              <CardCaption>PHP Backend Developer</CardCaption>
-              <CardTitle>Wordpress, Yii2 and legacy PHP codebase from '98.</CardTitle>
-            </CardHeader>
-            <CardContent class="grid min-h-0 auto-cols-fr grid-flow-col @max-6xl:grid-flow-row">
-              <Prose class="px-3">
+        items={[
+          {
+            value: 'yedynka',
+            trigger: 'Yedynka',
+            role: 'PHP Backend Developer',
+            title: "Wordpress, Yii2 and legacy PHP codebase from '98.",
+            description: (
+              <>
                 <p>
                   2016, the end of the second year of the university and I landed my first <i>real</i> programming job.
                 </p>
@@ -329,71 +280,53 @@ function Stage1() {
                   bunch of interesting projects involving a few well-known brands in Ukraine (and outside!) right from
                   the start!
                 </p>
-              </Prose>
+              </>
+            ),
+            projects: [
+              {
+                title: 'Ukranïer',
+                link: { href: 'https://www.ukrainer.net/en/', children: 'ukrainer.net' },
+                content: (
+                  <>
+                    <h3>Context</h3>
+                    <p>
+                      It started at 2016 as an encyclopedic blog about one team's expedition into the deep – and
+                      generally unknown – parts of Ukraine.
+                    </p>
 
-              {/*<div class="bg-white shadow-sm">*/}
-
-              <Tabs orientation="vertical" size="sm" class="min-h-0">
-                <TabsList>
-                  <TabsTrigger value={0} />
-                  <TabsTrigger value={1} />
-                </TabsList>
-
-                <TabsContent value={0} class={cn('gap-2 p-4')}>
-                  <CardHeader class="p-0">
-                    <div class="flex w-full items-center justify-between">
-                      <CardTitle class="text-2xl text-ph-warm-red">Ukranïer</CardTitle>
-                      <Motion.a
-                        href="https://www.ukrainer.net/en/"
-                        class="flex gap-2 text-xl text-ph-cornflower-blue underline-offset-4 hover:underline"
-                      >
-                        ukrainer.net
-                        <ExternalLinkIcon class="size-5" />
-                      </Motion.a>
-                    </div>
-                  </CardHeader>
-                  <Separator variant="thick" class="my-2 px-2" />
-                  <CardContent class="grid min-h-0 grid-flow-col">
-                    <Prose class="">
-                      <h3>Context</h3>
-                      <p>
-                        It started at 2016 as an encyclopedic blog about one team's expedition into the deep – and
-                        generally unknown – parts of Ukraine.
-                      </p>
-
-                      <p>
-                        <span>Today, 10 years after, they grew to </span>
-                        <q>
-                          <i>
-                            a community and organization that has been researching Ukraine and the Ukrainian context
-                            since 2016, telling stories to Ukrainian audiences and broadcasting them to the world in
-                            dozens of languages.
-                          </i>
-                        </q>
-                      </p>
-                      <p>
-                        <span>Today, 10 years after, they grew to </span>
-                        <q>
-                          <i>
-                            a community and organization that has been researching Ukraine and the Ukrainian context
-                            since 2016, telling stories to Ukrainian audiences and broadcasting them to the world in
-                            dozens of languages.
-                          </i>
-                        </q>
-                      </p>
-                    </Prose>
-                  </CardContent>
-                </TabsContent>
-                <TabsContent value={1}></TabsContent>
-              </Tabs>
-            </CardContent>
-          </TabsContent>
-
-          <TabsContent value="pa" vibe="notebook">
-            <p>Stuff about PettersonApps</p>
-          </TabsContent>
-        </Tabs>
-      </InteractiveNode.Dialog>
+                    <p>
+                      <span>Today, 10 years after, they grew to </span>
+                      <q>
+                        <i>
+                          a community and organization that has been researching Ukraine and the Ukrainian context since
+                          2016, telling stories to Ukrainian audiences and broadcasting them to the world in dozens of
+                          languages.
+                        </i>
+                      </q>
+                    </p>
+                    <p>
+                      <span>Today, 10 years after, they grew to </span>
+                      <q>
+                        <i>
+                          a community and organization that has been researching Ukraine and the Ukrainian context since
+                          2016, telling stories to Ukrainian audiences and broadcasting them to the world in dozens of
+                          languages.
+                        </i>
+                      </q>
+                    </p>
+                  </>
+                ),
+              },
+              null,
+            ],
+          },
+          {
+            value: 'pa',
+            trigger: 'PettersonApps',
+            description: <p>Stuff about PettersonApps</p>,
+          },
+        ]}
+      />
     </InteractiveNode.Root>
   )
 }
