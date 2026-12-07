@@ -1,8 +1,25 @@
+import { PopoverDescription, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
 import { Asset } from '@/routes/_authed/-components/Asset'
+import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
+import { PosthogJobApplication, type JobApplicationSectionId } from './-PosthogJobApplication'
+
+const MARKER_Y = 72
+const POPOVER_Y = 52
 
 export function Scenery() {
+  const { interaction } = useGlobalState()
+
+  const openSectionDialog = (nodeId: string) => {
+    interaction.start({
+      type: 'dialog',
+      nodeId,
+      onStart: () => {},
+      onFinish: () => {},
+    })
+  }
+
   return (
     <Scene.Elements>
       <Asset
@@ -138,7 +155,7 @@ export function Scenery() {
             routeId="/_authed/application/"
             asset="truck_wheel.png"
             scale={0.3}
-            class="bottom-[2.5%] left-[2%] delay-75 rotate-45 top-[unset]  origin-center animate-truckWheelSpin [--tx:0] z-1"
+            class="bottom-[2.5%] left-[2%] delay-75 rotate-45 top-[unset] origin-center animate-truckWheelSpin [--tx:0] z-1"
           />
         </Asset>
         <Asset routeId="/_authed/application/" asset="c_asset_normal.png" scale={0.8} x={65} y={28} />
@@ -160,9 +177,101 @@ export function Scenery() {
       <div data-interactive class="transform-3d">
         <InteractiveNode.Root id="door">
           <InteractiveNode.Preload.Route route="main" />
-          <InteractiveNode.Marker.Root x={10} y={72}>
+          <InteractiveNode.Marker.Root x={10} y={MARKER_Y}>
             <InteractiveNode.Marker.Pill label="Go back" goTo="main" />
           </InteractiveNode.Marker.Root>
+        </InteractiveNode.Root>
+
+        {/* 1. Do-Not-Cross Hog — Things We Care About */}
+        <InteractiveNode.Root id="hog-values">
+          <InteractiveNode.Marker.Root x={22} y={MARKER_Y}>
+            <InteractiveNode.Marker.Pill
+              label="Read values"
+              onInteract={() => openSectionDialog('hog-values')}
+            />
+          </InteractiveNode.Marker.Root>
+          <InteractiveNode.Popover
+            anchorX={22}
+            anchorY={POPOVER_Y}
+            positionerProps={{ side: 'top', align: 'start', class: 'max-w-96' }}
+          >
+            <PopoverHeader>
+              <PopoverTitle>Things We Care About</PopoverTitle>
+            </PopoverHeader>
+            <PopoverDescription>
+              Transparency, autonomy, shipping fast, time for building, and being weird.
+            </PopoverDescription>
+          </InteractiveNode.Popover>
+          <ApplicationDialog section="content-section-1" onClose={() => interaction.finish()} />
+        </InteractiveNode.Root>
+
+        {/* 2. Drill Hog — Who We're Looking For & What You'll Do */}
+        <InteractiveNode.Root id="hog-role">
+          <InteractiveNode.Marker.Root x={38} y={MARKER_Y}>
+            <InteractiveNode.Marker.Pill
+              label="Explore role"
+              onInteract={() => openSectionDialog('hog-role')}
+            />
+          </InteractiveNode.Marker.Root>
+          <InteractiveNode.Popover
+            anchorX={38}
+            anchorY={POPOVER_Y}
+            positionerProps={{ side: 'top', align: 'center', class: 'max-w-96' }}
+          >
+            <PopoverHeader>
+              <PopoverTitle>Who We&apos;re Looking For &amp; What You&apos;ll Do</PopoverTitle>
+            </PopoverHeader>
+            <PopoverDescription>
+              Enthusiastic drivers, end-to-end ownership, talking to users, Support Hero, and writing docs.
+            </PopoverDescription>
+          </InteractiveNode.Popover>
+          <ApplicationDialog section="content-section-2" onClose={() => interaction.finish()} />
+        </InteractiveNode.Root>
+
+        {/* 3. Truck Hog — Requirements */}
+        <InteractiveNode.Root id="hog-requirements">
+          <InteractiveNode.Marker.Root x={58} y={MARKER_Y}>
+            <InteractiveNode.Marker.Pill
+              label="Check requirements"
+              onInteract={() => openSectionDialog('hog-requirements')}
+            />
+          </InteractiveNode.Marker.Root>
+          <InteractiveNode.Popover
+            anchorX={58}
+            anchorY={POPOVER_Y}
+            positionerProps={{ side: 'top', align: 'center', class: 'max-w-96' }}
+          >
+            <PopoverHeader>
+              <PopoverTitle>Requirements</PopoverTitle>
+            </PopoverHeader>
+            <PopoverDescription>
+              Built things agents actually use, full-stack experience, 0 to 1 execution, and strong writing.
+            </PopoverDescription>
+          </InteractiveNode.Popover>
+          <ApplicationDialog section="content-section-4" onClose={() => interaction.finish()} />
+        </InteractiveNode.Root>
+
+        {/* 4. Noting Hog — Nice to Have & Full Spec */}
+        <InteractiveNode.Root id="hog-nice-to-have">
+          <InteractiveNode.Marker.Root x={78} y={MARKER_Y}>
+            <InteractiveNode.Marker.Pill
+              label="Open full spec"
+              onInteract={() => openSectionDialog('hog-nice-to-have')}
+            />
+          </InteractiveNode.Marker.Root>
+          <InteractiveNode.Popover
+            anchorX={78}
+            anchorY={POPOVER_Y}
+            positionerProps={{ side: 'top', align: 'end', class: 'max-w-96' }}
+          >
+            <PopoverHeader>
+              <PopoverTitle>Nice to Have &amp; Full Spec</PopoverTitle>
+            </PopoverHeader>
+            <PopoverDescription>
+              High-growth SaaS, TypeScript/React/Solid depth, AI-native products, plus the full job spec.
+            </PopoverDescription>
+          </InteractiveNode.Popover>
+          <ApplicationDialog section="content-section-5" onClose={() => interaction.finish()} />
         </InteractiveNode.Root>
 
         <Scene.Players />
@@ -176,58 +285,10 @@ export function Scenery() {
   )
 }
 
-{
-  /*<ul>
-  <li>
-    Things we care about
-    <ul>
-      <li>Transparency</li>
-      <li>Autonomy</li>
-      <li>Shipping fast</li>
-      <li>Time for building</li>
-      <li>Ambition</li> -> GONE IN A NEW VERSION
-      <li>Being weird</li>
-    </ul>
-  </li>
-
-  <li>
-    Who we're looking for
-    <ul>
-      <li>Enthusiastic drivers</li>
-      <li>Optimistic problem solvers</li>
-      <li>Grown ups</li>
-      <li>Genuine builders</li>
-    </ul>
-  </li>
-
-  <li>
-    What you'll be doing
-    <ul>
-      <li>Owning products and features from beginning to end</li>
-      <li>Collaborating with design (when necessary)</li>
-      <li>Talking to users</li>
-      <li>Doing support</li>
-      <li>Writing docs</li>
-    </ul>
-  </li>
-
-  <li>
-    Requirements
-    <ul>
-      <li>You've built things agents actually use</li>
-      <li>Full-stack experience with relevant technologies</li>
-      <li>Experience taking a project from 0 to 1</li>
-      <li>Strong writing skills</li>
-    </ul>
-  </li>
-
-  <li>
-    Nice to have
-    <ul>
-      <li>Have worked at a high-growth SaaS company before</li>
-      <li>Extensive knowledge of Django and/or TypeScript-based React</li>
-      <li>Experience building AI-native products, or integrating AI into existing software</li>
-    </ul>
-  </li>
-</ul>*/
+function ApplicationDialog(props: { section: JobApplicationSectionId; onClose: () => void }) {
+  return (
+    <InteractiveNode.Dialog class="gap-0">
+      <PosthogJobApplication activeSection={props.section} onClose={props.onClose} />
+    </InteractiveNode.Dialog>
+  )
 }

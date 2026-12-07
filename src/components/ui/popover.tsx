@@ -1,13 +1,13 @@
 import { Popover as PopoverPrimitive } from '@msviderok/base-ui-solid/popover'
 import { cn } from 'cn'
-import { splitProps, type ComponentProps } from 'solid-js'
+import { Show, splitProps, type ComponentProps } from 'solid-js'
 import { tv, type VariantProps } from 'tailwind-variants/lite'
-import { PopoverArrowIcon } from '../PopoverArrow'
+import { PopoverArrowIcon, SceneryPopoverArrowIcon } from '../PopoverArrow'
 
 export const popoverVariants = tv({
   slots: {
     popup:
-      'group z-(--z-popover) origin-(--transform-origin) rounded-base p-4 transition-all duration-200 ease-out outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+      'group z-(--z-popover) origin-(--transform-origin) rounded-base p-4 transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 data-closed:opacity-0',
     arrow:
       'data-[side=bottom]:top-[calc(-9px+var(--arrow-offset))] data-[side=left]:right-[calc(-14px+var(--arrow-offset))] data-[side=left]:rotate-90 data-[side=right]:left-[calc(-14px+var(--arrow-offset))] data-[side=right]:-rotate-90 data-[side=top]:bottom-[calc(-9px+var(--arrow-offset))] data-[side=top]:rotate-180',
     arrowIcon: '*:nth-[1]:fill-popover *:nth-[2]:fill-(--bc) *:nth-[3]:fill-(--bc)',
@@ -15,14 +15,16 @@ export const popoverVariants = tv({
   variants: {
     variant: {
       default: {
-        popup: 'border border-border bg-popover text-popover-foreground shadow-md [--arrow-offset:1px] [--bc:var(--border)]',
+        popup:
+          'border border-border bg-popover text-popover-foreground shadow-md [--arrow-offset:1px] [--bc:var(--border)]',
         arrowIcon: '*:nth-[1]:fill-popover *:nth-[2]:fill-(--bc) *:nth-[3]:fill-(--bc)',
       },
       scenery: {
         popup:
-          'flex flex-col gap-4 rounded-lg border-2 border-(--bc) bg-glass-ph-very-dark-cornflower-blue/5 text-ph-light-cornflower-blue delay-100 animate-pulseY [--arrow-offset:0px] [--bc:var(--ph-light-cornflower-blue)] data-starting-style:opacity-0 data-ending-style:opacity-0 data-closed:opacity-0',
-        arrowIcon:
-          '*:nth-[1]:fill-glass-ph-very-dark-cornflower-blue/5 *:nth-[2]:fill-(--bc) *:nth-[3]:fill-(--bc)',
+          'pointer-events-auto flex flex-col gap-3 rounded-lg border-[3px] border-ph-pure-black bg-notebook-bg p-4 text-foreground shadow-md notebook delay-75 animate-pulseY [--arrow-offset:-2px] [--bc:var(--ph-pure-black)]',
+        arrow:
+          'data-[side=bottom]:top-[-11px] data-[side=left]:right-[-17px] data-[side=left]:rotate-90 data-[side=right]:left-[-17px] data-[side=right]:-rotate-90 data-[side=top]:bottom-[-11px] data-[side=top]:rotate-180',
+        arrowIcon: 'drop-shadow-none',
       },
     },
   },
@@ -78,7 +80,10 @@ export function PopoverHeader(props: ComponentProps<'div'>) {
   return (
     <div
       data-slot="popover-header"
-      class={cn('flex flex-col gap-1 group-data-[variant=scenery]:gap-2', local.class)}
+      class={cn(
+        'flex flex-col gap-1 group-data-[variant=scenery]:-mx-4 group-data-[variant=scenery]:-mt-4 group-data-[variant=scenery]:rounded-t-[7px] group-data-[variant=scenery]:border-b-2 group-data-[variant=scenery]:border-ph-pure-black group-data-[variant=scenery]:bg-ph-mustard-yellow group-data-[variant=scenery]:px-4 group-data-[variant=scenery]:py-2.5',
+        local.class,
+      )}
       {...rest}
     />
   )
@@ -89,7 +94,10 @@ export function PopoverFooter(props: ComponentProps<'div'>) {
   return (
     <div
       data-slot="popover-footer"
-      class={cn('mt-3 flex items-center justify-between gap-1 text-base', local.class)}
+      class={cn(
+        'mt-1 flex items-center justify-between gap-2 text-base group-data-[variant=scenery]:border-t-2 group-data-[variant=scenery]:border-dashed group-data-[variant=scenery]:border-ph-pure-black/25 group-data-[variant=scenery]:pt-3',
+        local.class,
+      )}
       {...rest}
     />
   )
@@ -97,10 +105,13 @@ export function PopoverFooter(props: ComponentProps<'div'>) {
 
 export function PopoverArrow(props: ComponentProps<'div'> & PopoverVariants) {
   const [local, rest] = splitProps(props, ['class', 'variant'])
-  const styles = () => popoverVariants({ variant: local.variant ?? 'default' })
+  const variant = () => local.variant ?? 'default'
+  const styles = () => popoverVariants({ variant: variant() })
   return (
     <PopoverPrimitive.Arrow data-slot="popover-arrow" {...rest} class={cn(styles().arrow(), local.class)}>
-      <PopoverArrowIcon class={cn(styles().arrowIcon())} />
+      <Show when={variant() === 'scenery'} fallback={<PopoverArrowIcon class={cn(styles().arrowIcon())} />}>
+        <SceneryPopoverArrowIcon class={cn(styles().arrowIcon())} />
+      </Show>
     </PopoverPrimitive.Arrow>
   )
 }
@@ -115,7 +126,10 @@ export function PopoverTitle(props: PopoverPrimitive.Title.Props) {
   return (
     <PopoverPrimitive.Title
       data-slot="popover-title"
-      class={cn('font-display text-3xl font-medium', local.class)}
+      class={cn(
+        'font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground group-data-[variant=scenery]:text-ph-pure-black',
+        local.class,
+      )}
       {...rest}
     />
   )
@@ -123,5 +137,11 @@ export function PopoverTitle(props: PopoverPrimitive.Title.Props) {
 
 export function PopoverDescription(props: PopoverPrimitive.Description.Props) {
   const [local, rest] = splitProps(props, ['class'])
-  return <PopoverPrimitive.Description data-slot="popover-description" class={cn('', local.class)} {...rest} />
+  return (
+    <PopoverPrimitive.Description
+      data-slot="popover-description"
+      class={cn('text-base leading-relaxed text-foreground/90 [&_p+p]:mt-2', local.class)}
+      {...rest}
+    />
+  )
 }

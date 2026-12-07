@@ -4,7 +4,7 @@ import { debounce } from '@solid-primitives/scheduled'
 import { createFormatForDisplay, createHotkeys, type Hotkey, type HotkeyCallback } from '@tanstack/solid-hotkeys'
 import { cn } from 'cn'
 import { MoveDownIcon, MoveLeftIcon, MoveRightIcon, MoveUpIcon } from 'lucide-solid'
-import { createEffect, createMemo, createSignal, splitProps, type ComponentProps } from 'solid-js'
+import { createEffect, createMemo, createSignal, onCleanup, splitProps, type ComponentProps } from 'solid-js'
 
 export interface KeycapProps extends Omit<ButtonProps, 'size' | 'variant'> {
   /** @default "E" */
@@ -84,6 +84,7 @@ function KeycapButtonImpl(componentProps: KeycapProps) {
 
   createEffect(() => ref.setAttribute('data-pressed', pressed() ? 'true' : 'false'))
   createEffect(() => local.disabled && pressed() && setPressed(false))
+  onCleanup(release)
 
   createHotkeys(
     [
@@ -152,7 +153,7 @@ function KeycapButtonContainer(props: ComponentProps<'div'>) {
 
 function KeycapButtonLabel(props: ComponentProps<'span'>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <span class={cn('font-display text-xl comic', local.class)} {...rest} />
+  return <span class={cn('font-display text-lg font-extrabold tracking-tight text-foreground', local.class)} {...rest} />
 }
 
 export const KeycapButton = {
@@ -164,8 +165,8 @@ export const KeycapButton = {
 export function KeycapLeft(props: KeycapProps) {
   const [local, rest] = splitProps(props, ['class'])
   return (
-    <KeycapButton.Keycap hotkey="A" class={cn('*:first:relative *:first:-top-1', local.class)} {...rest}>
-      <MoveLeftIcon class="absolute bottom-0" />
+    <KeycapButton.Keycap hotkey="A" class={cn('*:first:relative *:first:-top-1.5', local.class)} {...rest}>
+      <MoveLeftIcon class="absolute bottom-0.5 size-4" />
     </KeycapButton.Keycap>
   )
 }
@@ -173,8 +174,8 @@ export function KeycapLeft(props: KeycapProps) {
 export function KeycapRight(props: KeycapProps) {
   const [local, rest] = splitProps(props, ['class'])
   return (
-    <KeycapButton.Keycap hotkey="D" class={cn('*:first:relative *:first:-top-1', local.class)} {...rest}>
-      <MoveRightIcon class="absolute bottom-0 size-8" />
+    <KeycapButton.Keycap hotkey="D" class={cn('*:first:relative *:first:-top-1.5', local.class)} {...rest}>
+      <MoveRightIcon class="absolute bottom-0.5 size-4" />
     </KeycapButton.Keycap>
   )
 }
@@ -182,8 +183,8 @@ export function KeycapRight(props: KeycapProps) {
 export function KeycapUp(props: KeycapProps) {
   const [local, rest] = splitProps(props, ['class'])
   return (
-    <KeycapButton.Keycap hotkey="W" class={cn('*:first:relative *:first:top-1 *:first:right-2', local.class)} {...rest}>
-      <MoveUpIcon class="absolute right-0 size-8" />
+    <KeycapButton.Keycap hotkey="W" class={cn('*:first:relative *:first:right-2', local.class)} {...rest}>
+      <MoveUpIcon class="absolute right-1 size-4" />
     </KeycapButton.Keycap>
   )
 }
@@ -191,8 +192,8 @@ export function KeycapUp(props: KeycapProps) {
 export function KeycapDown(props: KeycapProps) {
   const [local, rest] = splitProps(props, ['class'])
   return (
-    <KeycapButton.Keycap hotkey="S" class={cn('*:first:relative *:first:top-1 *:first:right-2', local.class)} {...rest}>
-      <MoveDownIcon class="absolute right-0 size-8" />
+    <KeycapButton.Keycap hotkey="S" class={cn('*:first:relative *:first:right-2', local.class)} {...rest}>
+      <MoveDownIcon class="absolute right-1 size-4" />
     </KeycapButton.Keycap>
   )
 }

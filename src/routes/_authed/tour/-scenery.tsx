@@ -1,17 +1,22 @@
-import { Prose } from '@/components/Prose'
-import { KeycapButton } from '@/components/ui/button'
+import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { PopoverDescription, PopoverFooter, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
 import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
-import { createSignal, onMount } from 'solid-js'
+import { For } from 'solid-js'
 import { Asset } from '../-components/Asset'
 import { useGlobalState } from '../-components/GlobalStateContext'
+import { PostHogImaginationDialog } from './-PostHogImaginationDialog'
 import { StageDialog } from './-StageDialog'
+import { TOUR_STAGES, type TourStageConfig } from './-tourStages'
+import {
+  isStageSceneAssetTransitioning,
+  isStageTransitionPending,
+  openStageWithTransition,
+} from './-viewTransition'
 
 const MARKER_Y = 90
 const POPOVER_Y = MARKER_Y - 18
-const SCALE = 1.5
 
 export function Scenery() {
   return (
@@ -44,13 +49,13 @@ export function Scenery() {
         <Asset routeId="/_authed/tour/" asset="evolution.png" class="absolute-center-x brightness-70" />
 
         <div class="absolute top-10 left-20 translate-x-(--scene-tx)">
-          <Prose scrollable={false} class="max-w-200 text-3xl text-ph-light-beige">
-            <p class="text-[6rem] comic">Experience</p>
-            <p class="">
+          <div class="flex max-w-200 flex-col gap-4 text-3xl leading-snug text-ph-light-beige">
+            <p class="text-[6rem] leading-none comic">Experience</p>
+            <p>
               So here is my journey. Feel free to roam around to check out my evolution from being a PHP dev working to
               whatever I am today.
             </p>
-          </Prose>
+          </div>
         </div>
       </Scene.Background.Bare>
 
@@ -64,194 +69,78 @@ export function Scenery() {
           </InteractiveNode.Marker.Root>
         </InteractiveNode.Root>
 
-        <Stage1 />
+        <For each={TOUR_STAGES}>{(stage, idx) => <TourStage stage={stage} index={idx()} />}</For>
 
-        <InteractiveNode.Root id="stage2">
-          <InteractiveNode.Asset routeId="/_authed/tour/" asset="stage2.png" x={31.5} y={25}>
-            <Asset
-              routeId="/_authed/tour/"
-              asset="shadow.png"
-              x={0}
-              y={35}
-              class="brightness-70 [--tx:0]"
-              highlight={false}
-            />
-          </InteractiveNode.Asset>
-          <InteractiveNode.Marker.Root x={34.5} y={MARKER_Y} />
-
-          <InteractiveNode.Popover
-            anchorX={34.5}
-            anchorY={POPOVER_Y}
-            positionerProps={{ side: 'top', align: 'center' }}
-          >
-            <PopoverHeader>
-              <PopoverTitle>Stage 2</PopoverTitle>
-            </PopoverHeader>
-            <PopoverDescription>
-              This is stage 2 of my experience. Probably should tell smth about my post-PettersonApps era.
-            </PopoverDescription>
-          </InteractiveNode.Popover>
-
-          <Period class="top-[70%] left-[34.1%]" from={2019} />
-        </InteractiveNode.Root>
-
-        <InteractiveNode.Root id="stage3">
-          <InteractiveNode.Asset routeId="/_authed/tour/" asset="stage3.png" x={46} y={20}>
-            <Asset
-              routeId="/_authed/tour/"
-              asset="shadow.png"
-              x={0}
-              y={40}
-              class="brightness-70 [--tx:60px]"
-              highlight={false}
-            />
-          </InteractiveNode.Asset>
-          <InteractiveNode.Marker.Root x={50} y={MARKER_Y} />
-
-          <InteractiveNode.Popover anchorX={50} anchorY={POPOVER_Y} positionerProps={{ side: 'top', align: 'center' }}>
-            <PopoverHeader>
-              <PopoverTitle>Stage 3</PopoverTitle>
-            </PopoverHeader>
-            <PopoverDescription>
-              This is stage 3 of my experience. The whole OverlayAnalytics journey begins...
-            </PopoverDescription>
-          </InteractiveNode.Popover>
-
-          <Period class="top-[70%] left-[49.55%]" from={2021} />
-        </InteractiveNode.Root>
-
-        <InteractiveNode.Root id="stage4">
-          <InteractiveNode.Asset routeId="/_authed/tour/" asset="stage4.png" x={61.5} y={20}>
-            <Asset
-              routeId="/_authed/tour/"
-              asset="shadow.png"
-              x={0}
-              y={40}
-              class="brightness-70 [--tx:60px]"
-              highlight={false}
-            />
-          </InteractiveNode.Asset>
-          <InteractiveNode.Marker.Root x={65.4} y={MARKER_Y} />
-
-          <InteractiveNode.Popover
-            anchorX={65.4}
-            anchorY={POPOVER_Y}
-            positionerProps={{ side: 'top', align: 'center' }}
-          >
-            <PopoverHeader>
-              <PopoverTitle>Stage 4</PopoverTitle>
-            </PopoverHeader>
-            <PopoverDescription>
-              This is stage 4 of my experience. Valora and everything afterwards like Base UI should be described here.
-            </PopoverDescription>
-          </InteractiveNode.Popover>
-
-          <Period class="top-[70%] left-[64.9%]" from={2024} />
-        </InteractiveNode.Root>
-
-        <InteractiveNode.Root id="stage5">
-          <InteractiveNode.Asset routeId="/_authed/tour/" asset="stage4.png" x={75} y={20}>
-            <Asset
-              routeId="/_authed/tour/"
-              asset="shadow.png"
-              x={0}
-              y={40}
-              class="brightness-70 [--tx:60px]"
-              highlight={false}
-            />
-          </InteractiveNode.Asset>
-          <InteractiveNode.Marker.Root x={80.8} y={MARKER_Y} />
-
-          <InteractiveNode.Popover
-            anchorX={80.8}
-            anchorY={POPOVER_Y}
-            positionerProps={{ side: 'top', align: 'center' }}
-          >
-            <PopoverHeader>
-              <PopoverTitle>Stage 5</PopoverTitle>
-            </PopoverHeader>
-            <PopoverDescription>
-              This is stage 5 of my experience. What do I imagine for myself in PostHog?
-            </PopoverDescription>
-          </InteractiveNode.Popover>
-          <Period class="top-[70%] left-[79.9%]" from={2025} to="- ..." />
-        </InteractiveNode.Root>
+        <Stage5 />
       </Scene.Elements>
     </>
   )
 }
 
-function Stage1() {
-  const { player, gameState, interaction } = useGlobalState()
-  let assetContainerRef!: HTMLDivElement
-  let dialogContainerRef!: HTMLDivElement
+function TourStage(props: { stage: TourStageConfig; index: number }) {
+  const { interaction, popover } = useGlobalState()
+
+  const periodLabel = () =>
+    props.stage.period.to ? `${props.stage.period.from} ${props.stage.period.to}` : String(props.stage.period.from)
+
+  const handleOpen = () => {
+    openStageWithTransition(props.stage.id, () => {
+      interaction.start({
+        type: 'dialog',
+        nodeId: props.stage.id,
+        onStart: () => {},
+        onFinish: () => {},
+      })
+    })
+  }
 
   return (
-    <InteractiveNode.Root id="stage1">
-      <Period class="top-[70%] left-[19.6%]" from={2016} />
-      <InteractiveNode.Marker.Root x={20} y={MARKER_Y} />
+    <InteractiveNode.Root id={props.stage.id}>
+      <Period class={props.stage.period.class} from={props.stage.period.from} to={props.stage.period.to} />
+      <InteractiveNode.Marker.Root x={props.stage.markerX} y={MARKER_Y} />
 
       <InteractiveNode.Asset
         routeId="/_authed/tour/"
-        asset="stage1.png"
-        x={18}
-        y={30}
-        class="[view-transition-name:stage1]"
+        asset={props.stage.asset.name}
+        x={props.stage.asset.x}
+        y={props.stage.asset.y}
+        class={cn(isStageSceneAssetTransitioning(props.stage.id) && '[view-transition-name:tour-stage-asset]')}
       >
         <Asset
+          data-asset-shadow=""
           routeId="/_authed/tour/"
           asset="shadow.png"
           x={0}
-          y={30}
-          class="brightness-70 [--tx:0] [view-transition-name:stage1-shadow]"
+          y={props.stage.asset.shadowY}
+          class={cn(props.stage.asset.shadowTxClass)}
           highlight={false}
         />
       </InteractiveNode.Asset>
 
       <InteractiveNode.Popover
-        anchorX={22}
+        anchorX={props.stage.popover.anchorX}
         anchorY={POPOVER_Y}
-        positionerProps={{
-          side: 'right',
-          align: 'start',
-          class: 'max-w-100',
-          collisionAvoidance: { fallbackAxisSide: 'none', align: 'none', side: 'none' },
-        }}
+        positionerProps={props.stage.popover.positionerProps}
       >
         <PopoverHeader>
-          <PopoverTitle class="italic">The Journey Begins</PopoverTitle>
-        </PopoverHeader>{' '}
-        <PopoverDescription class="text-base text-blue-200" render={{ component: Prose }}>
-          <p>It is spring of 2016.</p>
-          <p>I'm at the end of my second year of uni and I land my first ever programming job!</p>
+          <PopoverTitle class={cn(props.stage.popover.titleItalic && 'italic')}>
+            {props.stage.popover.title}
+          </PopoverTitle>
+        </PopoverHeader>
+        <PopoverDescription class="text-base">
+          {props.stage.popover.description()}
         </PopoverDescription>
         <PopoverFooter>
           <KeycapButton.Container>
             <KeycapButton.Keycap
               size="sm"
-              disabled={interaction.isActive()}
-              onPress={() => {
-                interaction.start({
-                  type: 'dialog',
-                  nodeId: 'stage1',
-                  onStart: () => {
-                    document.startViewTransition({
-                      types: ['tour-stage1'],
-                      update: () => {
-                        // gameState.scene().nodes.slots['stage1']?.asset?.setContainerRef(dialogContainerRef)
-                      },
-                    })
-                  },
-                  onFinish: () => {
-                    document.startViewTransition({
-                      types: ['tour-stage1'],
-                      update: () => {
-                        // gameState.scene().nodes.slots['stage1']?.asset?.setContainerRef(assetContainerRef)
-                      },
-                    })
-                  },
-                })
-              }}
+              hotkey="E"
+              disabled={
+                interaction.isActive() ||
+                isStageTransitionPending(props.stage.id) ||
+                popover.activeNodeId() !== props.stage.id
+              }
+              onPress={handleOpen}
             />
             <KeycapButton.Label>Tell me more!</KeycapButton.Label>
           </KeycapButton.Container>
@@ -259,73 +148,86 @@ function Stage1() {
       </InteractiveNode.Popover>
 
       <StageDialog
-        items={[
-          {
-            value: 'yedynka',
-            trigger: 'Yedynka',
-            role: 'PHP Backend Developer',
-            title: "Wordpress, Yii2 and legacy PHP codebase from '98.",
-            description: (
-              <>
-                <p>
-                  2016, the end of the second year of the university and I landed my first <i>real</i> programming job.
-                </p>
-                <p>
-                  This was the place where it <b>"clicked"</b> for me and I unlocked the problem-solving part of my
-                  brain I never before thought existed.
-                </p>
+        stageId={props.stage.id}
+        chapterLabel={`Chapter 0${props.index + 1}`}
+        periodLabel={periodLabel()}
+        title={props.stage.popover.title}
+        asset={props.stage.asset.name}
+        assetAlt={props.stage.asset.alt}
+        items={props.stage.items}
+      />
+    </InteractiveNode.Root>
+  )
+}
 
-                <p>
-                  Back at 2016 the company was oriented on the internal market so I've got an opportunity to work on a
-                  bunch of interesting projects involving a few well-known brands in Ukraine (and outside!) right from
-                  the start!
-                </p>
-              </>
-            ),
-            projects: [
-              {
-                title: 'Ukranïer',
-                link: { href: 'https://www.ukrainer.net/en/', children: 'ukrainer.net' },
-                content: (
-                  <>
-                    <h3>Context</h3>
-                    <p>
-                      It started at 2016 as an encyclopedic blog about one team's expedition into the deep – and
-                      generally unknown – parts of Ukraine.
-                    </p>
+function Stage5() {
+  const { interaction, popover } = useGlobalState()
+  const stageId = 'stage5'
 
-                    <p>
-                      <span>Today, 10 years after, they grew to </span>
-                      <q>
-                        <i>
-                          a community and organization that has been researching Ukraine and the Ukrainian context since
-                          2016, telling stories to Ukrainian audiences and broadcasting them to the world in dozens of
-                          languages.
-                        </i>
-                      </q>
-                    </p>
-                    <p>
-                      <span>Today, 10 years after, they grew to </span>
-                      <q>
-                        <i>
-                          a community and organization that has been researching Ukraine and the Ukrainian context since
-                          2016, telling stories to Ukrainian audiences and broadcasting them to the world in dozens of
-                          languages.
-                        </i>
-                      </q>
-                    </p>
-                  </>
-                ),
-              },
-              null,
-            ],
-          },
-          {
-            value: 'pa',
-            trigger: 'PettersonApps',
-            description: <p>Stuff about PettersonApps</p>,
-          },
-        ]}
+  const handleOpen = () => {
+    openStageWithTransition(stageId, () => {
+      interaction.start({
+        type: 'dialog',
+        nodeId: stageId,
+        onStart: () => {},
+        onFinish: () => {},
+      })
+    })
+  }
+
+  return (
+    <InteractiveNode.Root id={stageId}>
+      <Period class="top-[70%] left-[79.9%]" from={2025} to="- ..." />
+      <InteractiveNode.Marker.Root x={80.8} y={MARKER_Y} />
+
+      <InteractiveNode.Asset
+        routeId="/_authed/tour/"
+        asset="stage4.png"
+        x={75}
+        y={20}
+        class={cn(isStageSceneAssetTransitioning(stageId) && '[view-transition-name:tour-stage-asset]')}
+      >
+        <Asset
+          data-asset-shadow=""
+          routeId="/_authed/tour/"
+          asset="shadow.png"
+          x={0}
+          y={40}
+          class="[--tx:60px]"
+          highlight={false}
+        />
+      </InteractiveNode.Asset>
+
+      <InteractiveNode.Popover
+        anchorX={80.8}
+        anchorY={POPOVER_Y}
+        positionerProps={{ side: 'top', align: 'center', class: 'max-w-100' }}
+      >
+        <PopoverHeader>
+          <PopoverTitle>Imagining PostHog</PopoverTitle>
+        </PopoverHeader>
+        <PopoverDescription class="text-base">
+          <p>What do I imagine being at PostHog looks like? Play through Week 1 to Year 1 and pick the path.</p>
+        </PopoverDescription>
+        <PopoverFooter>
+          <KeycapButton.Container>
+            <KeycapButton.Keycap
+              size="sm"
+              hotkey="E"
+              disabled={
+                interaction.isActive() || isStageTransitionPending(stageId) || popover.activeNodeId() !== stageId
+              }
+              onPress={handleOpen}
+            />
+            <KeycapButton.Label>Tell me more!</KeycapButton.Label>
+          </KeycapButton.Container>
+        </PopoverFooter>
+      </InteractiveNode.Popover>
+
+      <PostHogImaginationDialog
+        stageId={stageId}
+        asset="stage4.png"
+        assetAlt="Stage 5 — Imagining PostHog (2025 and beyond)"
       />
     </InteractiveNode.Root>
   )
@@ -340,16 +242,7 @@ function Period(props: { from: string | number; to?: string | number; class?: st
       )}
     >
       <span>{props.from}</span>
-      {/*<ArrowRightIcon class="relative -top-0.5 stroke-3 size-5" />*/}
       {props.to && <span>{props.to}</span>}
     </div>
   )
-}
-
-function sceneX(x: number) {
-  return `calc(var(--scene-tx) * -${SCALE} + ${(SCALE - 1) * 50 - x * SCALE}%)`
-}
-
-function sceneY(y: number) {
-  return `${(SCALE - 1) * 50 - y * SCALE}%`
 }

@@ -1,0 +1,686 @@
+import { api } from '@/convex/api'
+import { SCENE, SKIN_INDEX } from '@/lib/constants'
+import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
+import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
+import { useLocation, useNavigate } from '@tanstack/solid-router'
+import { cn } from 'cn'
+import {
+  BugIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CopyIcon,
+  GripHorizontalIcon,
+  RotateCcwIcon,
+  UnlockIcon,
+  XIcon,
+} from 'lucide-solid'
+import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
+import { Portal } from 'solid-js/web'
+import { Button } from '../ui/button'
+
+interface FloatShadowConfig {
+  lift: number
+  amp: number
+  duration: number
+  restBrightness: number
+  restOpacity: number
+  lowBrightness: number
+  lowOpacity: number
+  lowScale: number
+  peakBrightness: number
+  peakOpacity: number
+  peakBlur: number
+  peakScale: number
+}
+
+const DEFAULT_CONFIG: FloatShadowConfig = {
+  lift: -14,
+  amp: -16,
+  duration: 2.2,
+  restBrightness: 0.2,
+  restOpacity: 0.88,
+  lowBrightness: 0.22,
+  lowOpacity: 0.75,
+  lowScale: 0.94,
+  peakBrightness: 0.32,
+  peakOpacity: 0.3,
+  peakBlur: 3,
+  peakScale: 0.8,
+}
+
+const DEFAULTS_ENDPOINT = '/__dev/asset-float-defaults'
+const STORAGE_POS_KEY = 'prehog:debug-panel-pos'
+const ROUTES = [
+  { label: 'Main', scene: 'main', to: '/main' },
+  { label: 'Tour', scene: 'tour', to: '/tour' },
+  { label: 'App', scene: 'application', to: '/application' },
+  { label: 'Pet', scene: 'pet', to: '/pet' },
+  { label: 'Personal', scene: 'personal', to: '/personal' },
+] as const
+const SKIN_ENTRIES = Object.entries(SKIN_INDEX) as Array<[keyof typeof SKIN_INDEX, number]>
+
+function loadSavedPos(): { x: number; y: number } {
+  if (typeof window === 'undefined') return { x: 16, y: 16 }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_POS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as { x?: number; y?: number }
+      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+        return {
+          x: Math.max(8, Math.min(window.innerWidth - 320, parsed.x)),
+          y: Math.max(8, Math.min(window.innerHeight - 64, parsed.y)),
+        }
+      }
+    }
+  } catch {
+    // ignore invalid storage
+  }
+  return { x: Math.max(16, window.innerWidth - 336), y: 16 }
+}
+
+function applyCssVars(cfg: FloatShadowConfig) {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement.style
+  root.setProperty('--asset-float-lift', `${cfg.lift}px`)
+  root.setProperty('--asset-float-amp', `${cfg.amp}px`)
+  root.setProperty('--asset-float-duration', `${cfg.duration}s`)
+  root.setProperty('--asset-shadow-rest-brightness', `${cfg.restBrightness}`)
+  root.setProperty('--asset-shadow-rest-opacity', `${cfg.restOpacity}`)
+  root.setProperty('--asset-shadow-low-brightness', `${cfg.lowBrightness}`)
+  root.setProperty('--asset-shadow-low-opacity', `${cfg.lowOpacity}`)
+  root.setProperty('--asset-shadow-low-scale', `${cfg.lowScale}`)
+  root.setProperty('--asset-shadow-peak-brightness', `${cfg.peakBrightness}`)
+  root.setProperty('--asset-shadow-peak-opacity', `${cfg.peakOpacity}`)
+  root.setProperty('--asset-shadow-peak-blur', `${cfg.peakBlur}px`)
+  root.setProperty('--asset-shadow-peak-scale', `${cfg.peakScale}`)
+}
+
+function clearCssVars() {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement.style
+  for (const prop of [
+    '--asset-float-lift',
+    '--asset-float-amp',
+    '--asset-float-duration',
+    '--asset-shadow-rest-brightness',
+    '--asset-shadow-rest-opacity',
+    '--asset-shadow-low-brightness',
+    '--asset-shadow-low-opacity',
+    '--asset-shadow-low-scale',
+    '--asset-shadow-peak-brightness',
+    '--asset-shadow-peak-opacity',
+    '--asset-shadow-peak-blur',
+    '--asset-shadow-peak-scale',
+  ]) {
+    root.removeProperty(prop)
+  }
+}
+
+export function DebugPanel() {
+  const { gameState, player, scene, popover, dialog, interaction } = useGlobalState()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const setScene = useSingleFlightMutation(api.gameState.setScene)
+
+  const [open, setOpen] = createSignal(false)
+  const [collapsed, setCollapsed] = createSignal(false)
+  const [tab, setTab] = createSignal<'float' | 'scene'>('float')
+  const [pos, setPos] = createSignal(loadSavedPos())
+  const [dragging, setDragging] = createSignal(false)
+  const [config, setConfig] = createSignal<FloatShadowConfig>({ ...DEFAULT_CONFIG })
+  const [forceFloatAll, setForceFloatAll] = createSignal(false)
+  const [showHitboxes, setShowHitboxes] = createSignal(false)
+  const [copied, setCopied] = createSignal(false)
+  const [teleporting, setTeleporting] = createSignal(false)
+  const [saveState, setSaveState] = createSignal<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [telemetry, setTelemetry] = createSignal({ x: 0, tx: 0, scale: '1' })
+
+  async function teleportToScene(newScene: (typeof ROUTES)[number]['scene']) {
+    if (teleporting()) return
+    setTeleporting(true)
+    try {
+      if (interaction.isActive()) interaction.finish()
+      const targetX = SCENE[newScene].playerInitialX
+      gameState.initiateSceneChange(newScene)
+      await setScene.mutate({ scene: newScene, x: targetX })
+      await navigate({ to: `/${newScene}` })
+      gameState.update(newScene)
+    } finally {
+      gameState.sceneChangeSettled()
+      setTeleporting(false)
+    }
+  }
+
+  let panelRef: HTMLDivElement | undefined
+  let dragStart = { pointerX: 0, pointerY: 0, startX: 0, startY: 0 }
+  let saveTimer: number | undefined
+  let savedResetTimer: number | undefined
+  let saveSeq = 0
+
+  function schedulePersist(nextConfig: FloatShadowConfig) {
+    if (typeof window === 'undefined') return
+    if (saveTimer) window.clearTimeout(saveTimer)
+    if (savedResetTimer) window.clearTimeout(savedResetTimer)
+    setSaveState('saving')
+    const seq = ++saveSeq
+    saveTimer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(DEFAULTS_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(nextConfig),
+        })
+        if (seq !== saveSeq) return
+        if (!response.ok) {
+          setSaveState('error')
+          return
+        }
+        setSaveState('saved')
+        savedResetTimer = window.setTimeout(() => {
+          if (seq === saveSeq) setSaveState('idle')
+        }, 1600)
+      } catch {
+        if (seq === saveSeq) setSaveState('error')
+      }
+    }, 250)
+  }
+
+  createEffect(() => {
+    applyCssVars(config())
+  })
+
+  createEffect(() => {
+    if (typeof document === 'undefined') return
+    if (forceFloatAll()) document.documentElement.setAttribute('data-debug-float-all', 'true')
+    else document.documentElement.removeAttribute('data-debug-float-all')
+  })
+
+  createEffect(() => {
+    if (typeof document === 'undefined') return
+    if (showHitboxes()) document.documentElement.setAttribute('data-debug-hitboxes', 'true')
+    else document.documentElement.removeAttribute('data-debug-hitboxes')
+  })
+
+  onMount(() => {
+    void fetch(DEFAULTS_ENDPOINT)
+      .then((res) => (res.ok ? (res.json() as Promise<FloatShadowConfig>) : null))
+      .then((loaded) => {
+        if (loaded) setConfig(loaded)
+      })
+      .catch(() => {})
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault()
+        setOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+
+    const timer = window.setInterval(() => {
+      if (!open() || collapsed() || tab() !== 'scene') return
+      const scaleVal = getComputedStyle(document.documentElement).getPropertyValue('--scale').trim() || '1'
+      setTelemetry({
+        x: Math.round(player.__gameloop.tx * 100) / 100,
+        tx: Math.round(scene.tx),
+        scale: Number(scaleVal).toFixed(2),
+      })
+    }, 150)
+
+    onCleanup(() => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.clearInterval(timer)
+      if (saveTimer) window.clearTimeout(saveTimer)
+      if (savedResetTimer) window.clearTimeout(savedResetTimer)
+      document.documentElement.removeAttribute('data-debug-float-all')
+      document.documentElement.removeAttribute('data-debug-hitboxes')
+      clearCssVars()
+    })
+  })
+
+  function updateField<K extends keyof FloatShadowConfig>(key: K, value: FloatShadowConfig[K]) {
+    const next = { ...config(), [key]: value }
+    setConfig(next)
+    schedulePersist(next)
+  }
+
+  const resetConfig = () => {
+    const next = { ...DEFAULT_CONFIG }
+    setConfig(next)
+    setForceFloatAll(false)
+    schedulePersist(next)
+  }
+
+  const copyCss = async () => {
+    const c = config()
+    const snippet = [
+      '/* Float & Shadow Debug Values */',
+      `--asset-float-lift: ${c.lift}px;`,
+      `--asset-float-amp: ${c.amp}px;`,
+      `--asset-float-duration: ${c.duration}s;`,
+      `--asset-shadow-rest-brightness: ${c.restBrightness};`,
+      `--asset-shadow-rest-opacity: ${c.restOpacity};`,
+      `--asset-shadow-low-brightness: ${c.lowBrightness};`,
+      `--asset-shadow-low-opacity: ${c.lowOpacity};`,
+      `--asset-shadow-low-scale: ${c.lowScale};`,
+      `--asset-shadow-peak-brightness: ${c.peakBrightness};`,
+      `--asset-shadow-peak-opacity: ${c.peakOpacity};`,
+      `--asset-shadow-peak-blur: ${c.peakBlur}px;`,
+      `--asset-shadow-peak-scale: ${c.peakScale};`,
+    ].join('\n')
+    try {
+      await navigator.clipboard.writeText(snippet)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // clipboard unavailable
+    }
+  }
+
+  const handlePointerDown = (e: PointerEvent) => {
+    const target = e.target as HTMLElement | null
+    if (target?.closest('button')) return
+    e.preventDefault()
+    const handle = e.currentTarget as HTMLElement
+    handle.setPointerCapture(e.pointerId)
+    setDragging(true)
+    const current = pos()
+    dragStart = { pointerX: e.clientX, pointerY: e.clientY, startX: current.x, startY: current.y }
+  }
+
+  const handlePointerMove = (e: PointerEvent) => {
+    if (!dragging()) return
+    const width = panelRef?.offsetWidth ?? 310
+    const height = panelRef?.offsetHeight ?? 48
+    const nextX = Math.max(8, Math.min(window.innerWidth - width - 8, dragStart.startX + (e.clientX - dragStart.pointerX)))
+    const nextY = Math.max(8, Math.min(window.innerHeight - height - 8, dragStart.startY + (e.clientY - dragStart.pointerY)))
+    setPos({ x: nextX, y: nextY })
+  }
+
+  const handlePointerUp = (e: PointerEvent) => {
+    if (!dragging()) return
+    setDragging(false)
+    try {
+      const handle = e.currentTarget as HTMLElement
+      handle.releasePointerCapture(e.pointerId)
+    } catch {
+      // ignore if not captured
+    }
+    try {
+      window.localStorage.setItem(STORAGE_POS_KEY, JSON.stringify(pos()))
+    } catch {
+      // ignore storage failure
+    }
+  }
+
+  return (
+    <Portal>
+      <Show
+        when={open()}
+        fallback={
+          <button
+            type="button"
+            data-surface="hud"
+            data-interactive="true"
+            onClick={() => setOpen(true)}
+            title="Open Debug Panel (Alt+D)"
+            class="fixed right-4 bottom-4 z-(--z-tooltip) inline-flex cursor-pointer items-center gap-1.5 rounded-base border border-border bg-card px-2.5 py-1.5 font-mono text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-surface-hover"
+          >
+            <BugIcon class="size-3.5 text-accent" />
+            Debug
+          </button>
+        }
+      >
+        <div
+          ref={panelRef}
+          data-surface="hud"
+          data-interactive="true"
+          style={{ transform: `translate3d(${pos().x}px, ${pos().y}px, 0)` }}
+          class={cn(
+            'fixed top-0 left-0 z-(--z-tooltip) flex w-78 flex-col overflow-hidden rounded-base border border-border bg-card/95 font-hud text-xs text-card-foreground shadow-lg backdrop-blur-sm select-none',
+            dragging() && 'ring-2 ring-ring',
+          )}
+          onKeyDown={(e) => {
+            if ((e.target as HTMLElement | null)?.tagName === 'INPUT') e.stopPropagation()
+          }}
+        >
+          {/* Draggable header */}
+          <div
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            class={cn(
+              'flex items-center justify-between gap-2 border-b border-border bg-background/70 px-2.5 py-2',
+              dragging() ? 'cursor-grabbing' : 'cursor-grab',
+            )}
+          >
+            <div class="flex items-center gap-1.5">
+              <GripHorizontalIcon class="size-3.5 text-muted-foreground" />
+              <BugIcon class="size-3.5 text-accent" />
+              <span class="font-mono text-xs font-semibold tracking-tight text-foreground">Prehog Debug</span>
+              <Show when={saveState() !== 'idle'}>
+                <span
+                  class={cn(
+                    'rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-medium',
+                    saveState() === 'saving' && 'bg-muted text-muted-foreground',
+                    saveState() === 'saved' && 'bg-ph-soft-green/20 text-ph-soft-green',
+                    saveState() === 'error' && 'bg-destructive/20 text-destructive',
+                  )}
+                >
+                  {saveState() === 'saving' ? 'saving…' : saveState() === 'saved' ? 'saved' : 'save failed'}
+                </span>
+              </Show>
+            </div>
+
+            <div class="flex items-center gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={collapsed() ? 'Expand debug panel' : 'Collapse debug panel'}
+                onClick={() => setCollapsed((v) => !v)}
+              >
+                <Show when={collapsed()} fallback={<ChevronUpIcon />}>
+                  <ChevronDownIcon />
+                </Show>
+              </Button>
+              <Button variant="ghost" size="icon-xs" aria-label="Hide debug panel" onClick={() => setOpen(false)}>
+                <XIcon />
+              </Button>
+            </div>
+          </div>
+
+          <Show when={!collapsed()}>
+            {/* Tabs */}
+            <div class="grid grid-cols-2 border-b border-border bg-background/40 p-1">
+              <button
+                type="button"
+                onClick={() => setTab('float')}
+                class={cn(
+                  'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
+                  tab() === 'float' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Float &amp; Shadow
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('scene')}
+                class={cn(
+                  'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
+                  tab() === 'scene' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Scene &amp; Player
+              </button>
+            </div>
+
+            <div class="flex max-h-[70dvh] flex-col gap-3 overflow-y-auto p-3">
+              <Show when={tab() === 'float'}>
+                {/* Preview toggle */}
+                <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-background/50 px-2.5 py-1.5">
+                  <span class="text-xs font-medium text-foreground">Force float all statues</span>
+                  <input
+                    type="checkbox"
+                    checked={forceFloatAll()}
+                    onChange={(e) => setForceFloatAll(e.currentTarget.checked)}
+                    class="size-3.5 accent-accent"
+                  />
+                </label>
+
+                {/* Hog float sliders */}
+                <div class="flex flex-col gap-2">
+                  <span class="font-mono text-[11px] font-semibold text-muted-foreground">Hog Float</span>
+                  <DebugSlider
+                    label="Lift"
+                    value={config().lift}
+                    min={-40}
+                    max={0}
+                    step={1}
+                    unit="px"
+                    onInput={(v) => updateField('lift', v)}
+                  />
+                  <DebugSlider
+                    label="Bounce"
+                    value={config().amp}
+                    min={-40}
+                    max={0}
+                    step={1}
+                    unit="px"
+                    onInput={(v) => updateField('amp', v)}
+                  />
+                  <DebugSlider
+                    label="Duration"
+                    value={config().duration}
+                    min={0.6}
+                    max={5}
+                    step={0.1}
+                    unit="s"
+                    onInput={(v) => updateField('duration', v)}
+                  />
+                </div>
+
+                {/* Shadow sliders */}
+                <div class="flex flex-col gap-2 border-t border-border/70 pt-2.5">
+                  <span class="font-mono text-[11px] font-semibold text-muted-foreground">Shadow · Resting</span>
+                  <DebugSlider
+                    label="Brightness"
+                    value={config().restBrightness}
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    onInput={(v) => updateField('restBrightness', v)}
+                  />
+                  <DebugSlider
+                    label="Opacity"
+                    value={config().restOpacity}
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    onInput={(v) => updateField('restOpacity', v)}
+                  />
+                </div>
+
+                <div class="flex flex-col gap-2 border-t border-border/70 pt-2.5">
+                  <span class="font-mono text-[11px] font-semibold text-muted-foreground">Shadow · Low Float</span>
+                  <DebugSlider
+                    label="Brightness"
+                    value={config().lowBrightness}
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    onInput={(v) => updateField('lowBrightness', v)}
+                  />
+                  <DebugSlider
+                    label="Opacity"
+                    value={config().lowOpacity}
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    onInput={(v) => updateField('lowOpacity', v)}
+                  />
+                  <DebugSlider
+                    label="Scale"
+                    value={config().lowScale}
+                    min={0.5}
+                    max={1.2}
+                    step={0.02}
+                    onInput={(v) => updateField('lowScale', v)}
+                  />
+                </div>
+
+                <div class="flex flex-col gap-2 border-t border-border/70 pt-2.5">
+                  <span class="font-mono text-[11px] font-semibold text-muted-foreground">Shadow · Peak Float</span>
+                  <DebugSlider
+                    label="Brightness"
+                    value={config().peakBrightness}
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    onInput={(v) => updateField('peakBrightness', v)}
+                  />
+                  <DebugSlider
+                    label="Opacity"
+                    value={config().peakOpacity}
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    onInput={(v) => updateField('peakOpacity', v)}
+                  />
+                  <DebugSlider
+                    label="Blur"
+                    value={config().peakBlur}
+                    min={0}
+                    max={10}
+                    step={0.5}
+                    unit="px"
+                    onInput={(v) => updateField('peakBlur', v)}
+                  />
+                  <DebugSlider
+                    label="Scale"
+                    value={config().peakScale}
+                    min={0.4}
+                    max={1.1}
+                    step={0.02}
+                    onInput={(v) => updateField('peakScale', v)}
+                  />
+                </div>
+
+                {/* Actions */}
+                <div class="flex items-center gap-2 border-t border-border/70 pt-2.5">
+                  <Button variant="outline" size="xs" class="flex-1" onClick={copyCss}>
+                    <Show when={copied()} fallback={<CopyIcon />}>
+                      <CheckIcon class="text-ph-soft-green" />
+                    </Show>
+                    {copied() ? 'Copied CSS' : 'Copy CSS'}
+                  </Button>
+                  <Button variant="ghost" size="xs" onClick={resetConfig}>
+                    <RotateCcwIcon />
+                    Reset
+                  </Button>
+                </div>
+              </Show>
+
+              <Show when={tab() === 'scene'}>
+                {/* Telemetry */}
+                <div class="grid grid-cols-2 gap-1.5 rounded-sm border border-border bg-background/50 p-2 font-mono text-[11px] tabular-nums">
+                  <span class="text-muted-foreground">route</span>
+                  <span class="truncate text-right text-foreground">{location().pathname}</span>
+                  <span class="text-muted-foreground">player.x</span>
+                  <span class="text-right text-foreground">{telemetry().x}</span>
+                  <span class="text-muted-foreground">camera.tx</span>
+                  <span class="text-right text-foreground">{telemetry().tx}px</span>
+                  <span class="text-muted-foreground">--scale</span>
+                  <span class="text-right text-foreground">{telemetry().scale}</span>
+                  <span class="text-muted-foreground">popover</span>
+                  <span class="truncate text-right text-foreground">{popover.activeNodeId() ?? '—'}</span>
+                  <span class="text-muted-foreground">dialog</span>
+                  <span class="truncate text-right text-foreground">{dialog.activeNodeId() ?? '—'}</span>
+                  <span class="text-muted-foreground">action</span>
+                  <span class="text-right text-foreground">
+                    {player.action()} {player.isLocked() ? '(locked)' : ''}
+                  </span>
+                </div>
+
+                {/* Room teleport */}
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-mono text-[11px] font-semibold text-muted-foreground">Teleport Room</span>
+                  <div class="grid grid-cols-5 gap-1">
+                    <For each={ROUTES}>
+                      {(route) => (
+                        <Button
+                          variant={location().pathname.startsWith(route.to) ? 'default' : 'outline'}
+                          size="xs"
+                          disabled={teleporting()}
+                          onClick={() => void teleportToScene(route.scene)}
+                        >
+                          {route.label}
+                        </Button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+
+                {/* Skin switcher */}
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-mono text-[11px] font-semibold text-muted-foreground">Player Skin</span>
+                  <div class="grid grid-cols-2 gap-1">
+                    <For each={SKIN_ENTRIES}>
+                      {([skinName, skinIdx]) => (
+                        <Button
+                          variant={player.skin() === skinIdx ? 'default' : 'outline'}
+                          size="xs"
+                          onClick={() => player.setSkin(skinIdx)}
+                        >
+                          {skinName}
+                        </Button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+
+                {/* Debug toggles & actions */}
+                <div class="flex flex-col gap-2 border-t border-border/70 pt-2.5">
+                  <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-background/50 px-2.5 py-1.5">
+                    <span class="text-xs font-medium text-foreground">Show hitboxes</span>
+                    <input
+                      type="checkbox"
+                      checked={showHitboxes()}
+                      onChange={(e) => setShowHitboxes(e.currentTarget.checked)}
+                      class="size-3.5 accent-accent"
+                    />
+                  </label>
+
+                  <div class="flex items-center gap-1.5">
+                    <Button variant="outline" size="xs" class="flex-1" onClick={() => player.setLocked(false)}>
+                      <UnlockIcon />
+                      Unlock player
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      class="flex-1"
+                      disabled={!interaction.isActive()}
+                      onClick={() => interaction.finish()}
+                    >
+                      Close dialog
+                    </Button>
+                  </div>
+                </div>
+              </Show>
+            </div>
+          </Show>
+        </div>
+      </Show>
+    </Portal>
+  )
+}
+
+function DebugSlider(props: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  unit?: string
+  onInput: (value: number) => void
+}) {
+  return (
+    <label class="grid grid-cols-[76px_1fr_44px] items-center gap-2">
+      <span class="truncate text-[11px] text-muted-foreground">{props.label}</span>
+      <input
+        type="range"
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        value={props.value}
+        onInput={(e) => props.onInput(Number(e.currentTarget.value))}
+        class="h-1.5 w-full cursor-pointer accent-accent"
+      />
+      <span class="text-right font-mono text-[11px] text-foreground tabular-nums">
+        {props.value}
+        {props.unit ?? ''}
+      </span>
+    </label>
+  )
+}

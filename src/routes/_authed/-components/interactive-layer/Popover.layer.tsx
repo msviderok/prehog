@@ -37,7 +37,7 @@ export function PopoverLayer() {
       />
 
       <PopoverPrimitive.Portal keepMounted container={scene.ref}>
-        <div class="fixed inset-0 z-1">
+        <div class="pointer-events-none fixed inset-0 z-3">
           <div class="absolute top-0 left-0 size-full translate-x-(--scene-tx)">
             <Show when={currentlyRenderedElement()?.data.popover.anchorRef()}>
               {(anchor) => (
@@ -47,7 +47,7 @@ export function PopoverLayer() {
                   align={currentlyRenderedElement()?.data.popover.positioner.align}
                   side={currentlyRenderedElement()?.data.popover.positioner.side}
                   anchor={currentlyRenderedElement()?.data.popover.positioner.anchor ?? anchor()}
-                  arrowPadding={currentlyRenderedElement()?.data.popover.positioner.arrowPadding ?? 15}
+                  arrowPadding={currentlyRenderedElement()?.data.popover.positioner.arrowPadding ?? 52}
                   alignOffset={currentlyRenderedElement()?.data.popover.positioner.alignOffset ?? 0}
                   sideOffset={currentlyRenderedElement()?.data.popover.positioner.sideOffset ?? 0}
                   trackAnchor={currentlyRenderedElement()?.data.popover.positioner.trackAnchor ?? true}

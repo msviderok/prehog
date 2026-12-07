@@ -1,0 +1,15 @@
+/* Auto-updated by Prehog Debug Panel (dev). These are the live game defaults. */
+:root {
+  --asset-float-lift: -14px;
+  --asset-float-amp: -16px;
+  --asset-float-duration: 2.2s;
+  --asset-shadow-rest-brightness: 0.2;
+  --asset-shadow-rest-opacity: 0.88;
+  --asset-shadow-low-brightness: 0.22;
+  --asset-shadow-low-opacity: 0.75;
+  --asset-shadow-low-scale: 0.94;
+  --asset-shadow-peak-brightness: 0.32;
+  --asset-shadow-peak-opacity: 0.3;
+  --asset-shadow-peak-blur: 3px;
+  --asset-shadow-peak-scale: 0.8;
+}

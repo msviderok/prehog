@@ -9,6 +9,7 @@
 @import './utils.css';
 @import './animations.css';
 @import './player.css';
+@import './asset-float.defaults.css';
 @import './asset.component.css';
 @import './marker.component.css';
 @import './hitbox.utility.css';
@@ -111,22 +112,22 @@
   --card: var(--notebook-bg);
 }
 
-/* Surface: Scenery (World Popovers, Markers, Keycap prompts, Tooltips) */
+/* Surface: Scenery (Hand-inked World Popovers, RPG Placards, Keycap prompts) */
 [data-surface='scenery'] {
-  --background: color-mix(in oklch, var(--ph-very-dark-cornflower-blue) 88%, transparent);
-  --foreground: var(--ph-light-cornflower-blue);
-  --card: color-mix(in oklch, var(--ph-very-dark-cornflower-blue) 88%, transparent);
-  --card-foreground: var(--ph-light-cornflower-blue);
-  --popover: color-mix(in oklch, var(--ph-very-dark-cornflower-blue) 90%, transparent);
-  --popover-foreground: var(--ph-light-cornflower-blue);
-  --muted: var(--ph-dark-cornflower-blue);
-  --muted-foreground: var(--ph-light-cornflower-blue);
+  --background: var(--notebook-bg);
+  --foreground: oklch(0.16 0.01 285.49);
+  --card: var(--notebook-bg);
+  --card-foreground: oklch(0.16 0.01 285.49);
+  --popover: var(--notebook-bg);
+  --popover-foreground: oklch(0.16 0.01 285.49);
+  --muted: var(--ph-light-beige);
+  --muted-foreground: oklch(0.42 0.02 65);
   --accent: var(--ph-mustard-yellow);
   --accent-foreground: oklch(0.16 0.01 285.49);
-  --border: var(--ph-light-cornflower-blue);
-  --ring: var(--ph-mustard-yellow);
-  --surface-hover: var(--ph-dark-cornflower-blue);
-  --surface-pressed: var(--ph-very-dark-cornflower-blue);
+  --border: var(--ph-pure-black);
+  --ring: var(--ph-dark-cornflower-blue);
+  --surface-hover: var(--ph-light-beige);
+  --surface-pressed: var(--ph-beige);
   color: var(--foreground);
 }
 
@@ -231,10 +232,10 @@
 @custom-variant data-pressed (&[data-pressed]);
 
 .typeset-notes {
-  --typeset-font-body: var(--font-sans);
+  --typeset-font-body: var(--font-hud);
   --typeset-font-heading: var(--font-heading);
   --typeset-font-mono: var(--font-mono);
-  --typeset-size: 18px;
-  --typeset-leading: 1.6;
-  --typeset-flow: 1em;
+  --typeset-size: 16.5px;
+  --typeset-leading: 1.65;
+  --typeset-flow: 0.95em;
 }

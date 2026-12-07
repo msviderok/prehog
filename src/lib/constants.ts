@@ -84,7 +84,7 @@ export const SCENE: Record<
   tour: { width: 6000, height: COMMON_SCENE_HEIGHT, playerInitialX: 8, playerInitialY: 80 },
   application: { width: 1920, height: COMMON_SCENE_HEIGHT, playerInitialX: 1, playerInitialY: 62 },
   pet: { width: 5000, height: COMMON_SCENE_HEIGHT, playerInitialX: 1, playerInitialY: 80 },
-  personal: { width: 0, height: COMMON_SCENE_HEIGHT, playerInitialX: 1, playerInitialY: 0 },
+  personal: { width: 4200, height: COMMON_SCENE_HEIGHT, playerInitialX: 8, playerInitialY: 80 },
 }
 
 export const EVENT_MARKER_SIZE = { width: 80, height: 16 } as const

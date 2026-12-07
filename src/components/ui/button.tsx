@@ -6,7 +6,7 @@ import { Button as ButtonPrimitive } from './button-primitive'
 
 export const buttonVariants = tv({
   base: cn(
-    'relative isolate inline-flex origin-center cursor-pointer items-center justify-center rounded-base font-medium whitespace-nowrap transition-all duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 disabled:*:pointer-events-none aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-150 [&_svg]:ease-out',
+    'relative isolate inline-flex origin-center cursor-pointer items-center justify-center rounded-base font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 disabled:*:pointer-events-none aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-150 [&_svg]:ease-out',
   ),
 
   variants: {
@@ -18,13 +18,13 @@ export const buttonVariants = tv({
       destructive:
         'border border-border bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80',
       keycap: cn(
-        'font-display border-2 border-ph-pure-black/20 bg-notebook-bg text-shade-ph-dark-cornflower-blue/50 shadow-ph-grey will-change-[transform,colors] aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:opacity-100 aria-disabled:shadow-border not-disabled:not-aria-expanded:hover:[&_svg]:scale-90 not-disabled:hover:active:[&_svg]:scale-80 aria-expanded:[&_svg]:scale-85',
+        'font-display border-2 border-ph-pure-black bg-notebook-bg text-ph-pure-black shadow-ph-pure-black will-change-[transform,colors] hover:bg-ph-light-beige aria-disabled:bg-ph-light-beige/70 aria-disabled:text-ph-pure-black/45 aria-disabled:opacity-100 aria-disabled:shadow-ph-pure-black/35 not-disabled:not-aria-expanded:hover:[&_svg]:scale-90 not-disabled:hover:active:[&_svg]:scale-80 aria-expanded:[&_svg]:scale-85',
         // oxfmt-ignore
         `
         [box-shadow:0_var(--boxShadowY-dynamic)_0_0_var(--tw-shadow-color)]
         [--boxShadowY-dynamic:var(--s)]
-        [--s:0.2em]
-        hover:[--boxShadowY-dynamic:3px]
+        [--s:3px]
+        hover:[--boxShadowY-dynamic:2px]
         active:translate-y-(--s)
         active:[--boxShadowY-dynamic:0px]
         aria-disabled:translate-y-0!
@@ -44,8 +44,8 @@ export const buttonVariants = tv({
       'icon-xs': 'size-6 p-0 [&_svg]:size-3.5',
       'icon-sm': 'size-7 p-0 [&_svg]:size-4',
       icon: 'size-9 p-0 [&_svg]:size-4',
-      keycap: 'h-16 min-w-16 gap-2 p-4 text-4xl [&_svg]:size-6.5',
-      'keycap-sm': 'h-10 min-w-10 p-1 text-xl [&_svg]:size-5',
+      keycap: 'h-12 min-w-12 gap-2 px-3.5 text-2xl font-bold [&_svg]:size-5',
+      'keycap-sm': 'h-10 min-w-10 p-1 text-lg font-bold [&_svg]:size-4',
     },
   },
   defaultVariants: {

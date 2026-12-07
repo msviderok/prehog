@@ -9,3 +9,18 @@ export function PopoverArrowIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
     </svg>
   )
 }
+
+export function SceneryPopoverArrowIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
+  return (
+    <svg width="24" height="12" viewBox="0 0 24 12" fill="none" aria-hidden="true" {...props}>
+      <path d="M2 12L12 2L22 12Z" class="fill-notebook-bg group-data-[side=bottom]:fill-ph-mustard-yellow" />
+      <path
+        d="M2 11.5L12 2L22 11.5"
+        stroke="var(--ph-pure-black)"
+        stroke-width="3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  )
+}

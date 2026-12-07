@@ -1,37 +1,442 @@
 import { Prose } from '@/components/Prose'
+import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { ChevronDownIcon, ClockIcon, MapPinIcon } from 'lucide-solid'
-import type { JSX } from 'solid-js'
+import { DialogClose, DialogTitle } from '@/components/ui/dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { cn } from 'cn'
+import { CheckCircle2Icon, ChevronDownIcon, ClockIcon, MapPinIcon, PenLineIcon } from 'lucide-solid'
+import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from 'solid-js'
 
-export function PosthogJobApplication() {
+export type JobApplicationSectionId =
+  | 'content-section-0'
+  | 'content-section-1'
+  | 'content-section-2'
+  | 'content-section-3'
+  | 'content-section-4'
+  | 'content-section-5'
+
+type NavSectionId = Exclude<JobApplicationSectionId, 'content-section-0'>
+
+interface ReceiptItem {
+  label: string
+  detail: string
+  tag?: string
+}
+
+interface SectionBrief {
+  id: NavSectionId
+  shortLabel: string
+  title: string
+  crewRole: string
+  summary: string
+  receipts: ReceiptItem[]
+  authorPrompt: {
+    heading: string
+    prompt: string
+  }
+}
+
+const SECTION_BRIEFS: SectionBrief[] = [
+  {
+    id: 'content-section-1',
+    shortLabel: 'Values',
+    title: 'Things we care about',
+    crewRole: 'Do-Not-Cross Hog',
+    summary: 'Transparency, autonomy, shipping fast, time for building, and being weird.',
+    receipts: [
+      {
+        label: 'Transparency',
+        tag: 'handcrafted-checkpoint · 8b0c788',
+        detail:
+          'Tagged Dec 2, 2026 as a permanent, verifiable Git boundary separating 7 months of hand-written code (94 commits, 13,763 lines of TS/TSX/CSS) from the final 2-week AI-assisted ship sprint.',
+      },
+      {
+        label: 'Autonomy & shipping fast',
+        tag: 'base-ui-solid · convex-solidjs',
+        detail:
+          'Chose SolidJS + TanStack Start + Convex and ported the missing ecosystem adapters (@msviderok/base-ui-solid, @msviderok/shadcn-to-solid, convex-solidjs) instead of waiting on upstream.',
+      },
+      {
+        label: 'Being weird',
+        tag: 'Zero-canvas CSS RPG',
+        detail:
+          'Built a multiplayer 2D game world in pure CSS + SolidJS with 4 skins, synchronized hat keyframes, 28 audio cues, and a construction crew of hogs just for a job application.',
+      },
+    ],
+    authorPrompt: {
+      heading: '[Author note] Your personal take on PostHog values',
+      prompt:
+        'Write your angle here: which PostHog handbook value resonates most with how you actually work, and what is one real moment from a past team where you pushed for autonomy or shipping fast?',
+    },
+  },
+  {
+    id: 'content-section-2',
+    shortLabel: 'Who we want',
+    title: "Who we're looking for",
+    crewRole: 'Drill Hog',
+    summary: 'Enthusiastic drivers, optimistic problem solvers, grown ups, and genuine builders.',
+    receipts: [
+      {
+        label: 'Genuine builder',
+        tag: '94 handcrafted commits',
+        detail:
+          'Seven months of nights-and-weekends building: a delta-time requestAnimationFrame loop (createRAFLoop.ts), custom Vite asset codegen plugin (assets.plugin.ts), and 114 PNG assets.',
+      },
+      {
+        label: 'Optimistic problem solver',
+        tag: '75a8f91 · cross-browser fixes',
+        detail:
+          'Tracked down and fixed Firefox empty media-device enumeration quirks, @dnd-kit/solid SSR double-mounts, browser back/forward navigation blocking, and an expensive CSS drop-shadow bottleneck.',
+      },
+    ],
+    authorPrompt: {
+      heading: '[Author note] Ownership & low-ego teamwork story',
+      prompt:
+        'Write your angle here: add a concrete example of a messy cross-team or production problem you drove end-to-end without waiting for permission.',
+    },
+  },
+  {
+    id: 'content-section-3',
+    shortLabel: "What you'll do",
+    title: "What you'll be doing",
+    crewRole: 'Drill Hog',
+    summary: 'Owning products end-to-end, collaborating with design, talking to users, support hero, and docs.',
+    receipts: [
+      {
+        label: 'End-to-end product ownership',
+        tag: 'InteractiveNode + Multiplayer',
+        detail:
+          'Designed and wired the full loop in Prehog: Clerk <-> Convex auth webhooks (convex/clerk.ts), live multiplayer presence and collisions (convex/gameState.ts), and the composable InteractiveNode world layer.',
+      },
+      {
+        label: 'PostHog telemetry wired in',
+        tag: 'posthog-js · @posthog/convex',
+        detail:
+          'Integrated PostHog on both the client and Convex backend (convex/posthog.ts) so in-world interactions are observable.',
+      },
+    ],
+    authorPrompt: {
+      heading: '[Author note] Talking to users, Support Hero & docs',
+      prompt:
+        'Write your angle here: share how you work directly with users, handle support/on-call rotations, and document features you ship.',
+    },
+  },
+  {
+    id: 'content-section-4',
+    shortLabel: 'Requirements',
+    title: 'Requirements',
+    crewRole: 'Truck Hog',
+    summary: 'Built things agents actually use, full-stack experience, 0 -> 1 execution, and strong writing.',
+    receipts: [
+      {
+        label: '0 -> 1 execution',
+        tag: '460-line WebRTC stack',
+        detail:
+          'Took Prehog from zero to a multi-room multiplayer web app with live chat, a 460-line from-scratch peer-to-peer WebRTC audio/video engine (createRtcState.ts), and a custom Vite asset pipeline.',
+      },
+      {
+        label: 'Full-stack TypeScript',
+        tag: 'SolidJS · TanStack Start · Convex',
+        detail:
+          'End-to-end TypeScript across reactive UI, Convex queries/mutations/webhooks, Tailwind v4, Vite+ (vp), validated env schemas (@t3-oss/env-core), and open-source library ports.',
+      },
+      {
+        label: 'Built for agents',
+        tag: 'Next sprint slot',
+        detail:
+          'Prehog Chatbot + MCP server slot is scoped for the ship sprint so agents can inspect and interact with the world directly.',
+      },
+    ],
+    authorPrompt: {
+      heading: '[Author note] Agent tooling scars & writing samples',
+      prompt:
+        'Write your angle here: link or describe APIs, MCP servers, evals, or machine-readable docs you have built for agents, plus a piece of technical writing you are proud of.',
+    },
+  },
+  {
+    id: 'content-section-5',
+    shortLabel: 'Nice to have',
+    title: 'Nice to have',
+    crewRole: 'Noting Hog',
+    summary: 'High-growth SaaS background, Django / TypeScript React, and AI-native product experience.',
+    receipts: [
+      {
+        label: 'TypeScript & component-system depth',
+        tag: 'base-ui-solid · tailwind-variants',
+        detail:
+          'Ported Base UI and shadcn primitives to SolidJS, migrated styling to tailwind-variants slots, and unified sprite animation with typed CSS @property declarations.',
+      },
+      {
+        label: 'Pragmatic AI-native workflow',
+        tag: 'handcrafted-checkpoint -> main',
+        detail:
+          'Drew a clear line at handcrafted-checkpoint (8b0c788) before bringing in AI tooling to lock UI design tokens, build sprite helpers, and ship cleanly.',
+      },
+    ],
+    authorPrompt: {
+      heading: '[Author note] SaaS, React/Django & AI-native background',
+      prompt:
+        'Write your angle here: call out your high-growth SaaS experience, TypeScript/React (or Django) depth, and any AI-native products or integrations you have shipped.',
+    },
+  },
+]
+
+const SECTION_BRIEF_MAP: Record<NavSectionId, SectionBrief> = {
+  'content-section-1': SECTION_BRIEFS[0]!,
+  'content-section-2': SECTION_BRIEFS[1]!,
+  'content-section-3': SECTION_BRIEFS[2]!,
+  'content-section-4': SECTION_BRIEFS[3]!,
+  'content-section-5': SECTION_BRIEFS[4]!,
+}
+
+const SECTION_IDS: JobApplicationSectionId[] = [
+  'content-section-0',
+  'content-section-1',
+  'content-section-2',
+  'content-section-3',
+  'content-section-4',
+  'content-section-5',
+]
+
+const SECTION_LABELS: Record<JobApplicationSectionId, string> = {
+  'content-section-0': 'About PostHog',
+  'content-section-1': 'Things we care about',
+  'content-section-2': "Who we're looking for",
+  'content-section-3': "What you'll be doing",
+  'content-section-4': 'Requirements',
+  'content-section-5': 'Nice to have',
+}
+
+function normalizeSectionId(value?: string): JobApplicationSectionId {
+  if (value && (SECTION_IDS as string[]).includes(value)) {
+    return value as JobApplicationSectionId
+  }
+  return 'content-section-1'
+}
+
+function toNavSectionId(id: JobApplicationSectionId): NavSectionId {
+  return id === 'content-section-0' ? 'content-section-1' : id
+}
+
+export function PosthogJobApplication(props: { activeSection?: string; onClose?: () => void }) {
+  const [selectedSection, setSelectedSection] = createSignal<JobApplicationSectionId>(
+    normalizeSectionId(props.activeSection),
+  )
+
+  createEffect(
+    on(
+      () => props.activeSection,
+      (next) => {
+        if (next) {
+          setSelectedSection(normalizeSectionId(next))
+        }
+      },
+      { defer: true },
+    ),
+  )
+
+  const activeNavId = createMemo<NavSectionId>(() => toNavSectionId(selectedSection()))
+  const activeBrief = createMemo(() => SECTION_BRIEF_MAP[activeNavId()])
+
+  const handleClose = () => {
+    props.onClose?.()
+  }
+
   return (
-    <div class="grid h-full w-screen grid-cols-2 overflow-auto">
-      <div class="justify-self-center p-4">Content</div>
-      <div class="border-l border-border p-4" data-surface="paper">
-        <Template />
+    <div
+      data-surface="paper"
+      class="@container flex size-full min-h-0 flex-col overflow-hidden rounded-lg border-[3px] border-ph-pure-black bg-notebook-bg text-foreground shadow-lg"
+    >
+      {/* Mustard Ribbon Header */}
+      <header class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b-[3px] border-ph-pure-black bg-ph-mustard-yellow px-5 py-3 text-ph-pure-black">
+        <div class="flex min-w-0 flex-col gap-0.5">
+          <DialogTitle class="font-display text-2xl leading-tight font-extrabold tracking-tight text-ph-pure-black">
+            PostHog Product Engineer Application
+          </DialogTitle>
+          <p class="font-display text-sm font-semibold text-ph-pure-black/80">
+            Field Dossier — {activeBrief().crewRole}: {activeBrief().title}
+          </p>
+        </div>
+
+        <DialogClose
+          render={(closeProps) => (
+            <KeycapButton.Keycap size="default" hotkey="Escape" onPress={handleClose} {...closeProps} />
+          )}
+        />
+      </header>
+
+      {/* Responsive 2-Column Split */}
+      <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden @4xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+        {/* Left Column: My Receipts & Notes */}
+        <section
+          aria-label="My Receipts and Notes"
+          class="flex min-h-0 flex-col overflow-hidden border-b-2 border-dashed border-ph-pure-black/25 @4xl:border-r-2 @4xl:border-b-0"
+        >
+          <div class="flex shrink-0 flex-col gap-2.5 border-b-2 border-ph-pure-black/15 bg-ph-light-beige/50 px-5 py-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-base font-extrabold text-ph-pure-black">My Receipts &amp; Notes</h2>
+              <span class="font-display text-xs font-bold text-ph-warm-red">
+                {activeBrief().receipts.length} verified receipts
+              </span>
+            </div>
+
+            <div role="group" aria-label="Job application sections" class="flex flex-wrap gap-1.5">
+              <For each={SECTION_BRIEFS}>
+                {(section) => {
+                  const isActive = () => activeNavId() === section.id
+                  return (
+                    <button
+                      type="button"
+                      aria-pressed={isActive()}
+                      onClick={() => setSelectedSection(section.id)}
+                      class={cn(
+                        'cursor-pointer rounded-base border-2 px-3 py-1 font-display text-xs font-bold transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-[0.97]',
+                        isActive()
+                          ? 'border-ph-pure-black bg-ph-mustard-yellow text-ph-pure-black shadow-2xs'
+                          : 'border-ph-pure-black/25 bg-notebook-bg text-foreground/80 hover:border-ph-pure-black/60 hover:bg-ph-light-beige/70',
+                      )}
+                    >
+                      {section.shortLabel}
+                    </button>
+                  )
+                }}
+              </For>
+            </div>
+          </div>
+
+          <ScrollArea class="min-h-0 flex-1 [scrollbar-gutter:stable] overscroll-contain">
+            <div class="flex flex-col gap-4 p-5">
+              <div class="flex flex-col gap-1">
+                <h3 class="font-display text-2xl leading-tight font-extrabold text-ph-warm-red">
+                  {activeBrief().title}
+                </h3>
+                <p class="font-display text-sm font-medium text-muted-foreground">{activeBrief().summary}</p>
+              </div>
+
+              {/* Verified Prehog Receipts */}
+              <div class="flex flex-col gap-3">
+                <For each={activeBrief().receipts}>
+                  {(receipt) => (
+                    <article class="flex flex-col gap-2 rounded-base border-2 border-ph-pure-black bg-card/75 p-4 shadow-2xs">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                          <CheckCircle2Icon aria-hidden="true" class="size-4 shrink-0 text-ph-warm-red" />
+                          <h4 class="font-display text-base font-extrabold text-ph-pure-black">{receipt.label}</h4>
+                        </div>
+                        <Show when={receipt.tag}>
+                          {(tag) => (
+                            <span class="rounded-sm border border-ph-pure-black/25 bg-ph-light-beige/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-ph-pure-black/80">
+                              {tag()}
+                            </span>
+                          )}
+                        </Show>
+                      </div>
+                      <Prose scrollable={false} class="text-sm leading-relaxed">
+                        <p class="m-0">{receipt.detail}</p>
+                      </Prose>
+                    </article>
+                  )}
+                </For>
+              </div>
+
+              {/* Author Note Prompt Card */}
+              <aside class="flex flex-col gap-2 rounded-base border-2 border-dashed border-ph-cornflower-blue bg-ph-light-cornflower-blue/20 p-4">
+                <div class="flex items-center gap-2">
+                  <PenLineIcon aria-hidden="true" class="size-4 shrink-0 text-ph-dark-cornflower-blue" />
+                  <h4 class="font-display text-sm font-extrabold text-ph-dark-cornflower-blue">
+                    {activeBrief().authorPrompt.heading}
+                  </h4>
+                </div>
+                <Prose scrollable={false} class="text-sm leading-relaxed text-foreground/90">
+                  <p class="m-0">{activeBrief().authorPrompt.prompt}</p>
+                </Prose>
+              </aside>
+            </div>
+          </ScrollArea>
+        </section>
+
+        {/* Right Column: PostHog Product Engineer Spec */}
+        <section aria-label="PostHog Product Engineer Spec" class="flex min-h-0 flex-col overflow-hidden">
+          <div class="flex shrink-0 items-center justify-between gap-2 border-b-2 border-ph-pure-black/15 bg-ph-light-beige/50 px-5 py-3">
+            <h2 class="font-display text-base font-extrabold text-ph-pure-black">PostHog Product Engineer Spec</h2>
+            <span class="rounded-sm border border-ph-pure-black/30 bg-ph-mustard-yellow/60 px-2 py-0.5 font-display text-xs font-bold text-ph-pure-black">
+              {SECTION_LABELS[selectedSection()]}
+            </span>
+          </div>
+
+          <Template activeSection={selectedSection()} />
+        </section>
       </div>
+
+      {/* Subtle Field Journal Footer */}
+      <footer class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-ph-pure-black/15 bg-ph-light-beige/55 px-5 py-2 text-xs text-muted-foreground">
+        <span class="font-display font-medium text-foreground/80">
+          Verified receipts from <code class="font-mono text-ph-pure-black">handcrafted-checkpoint</code> (
+          <code class="font-mono">8b0c788</code>)
+        </span>
+        <span class="font-display">
+          <kbd class="rounded-sm border border-ph-pure-black/30 bg-card px-1.5 py-0.5 font-mono text-foreground">
+            Esc
+          </kbd>{' '}
+          close dossier
+        </span>
+      </footer>
     </div>
   )
 }
 
-function Section(props: { id: string; title: string; defaultOpen?: boolean; children: JSX.Element }) {
+function Section(props: {
+  id: JobApplicationSectionId
+  title: string
+  activeSection: JobApplicationSectionId
+  defaultOpen?: boolean
+  children: JSX.Element
+}) {
+  const isActive = createMemo(() => props.activeSection === props.id)
+  const [open, setOpen] = createSignal(props.defaultOpen ?? true)
+  let containerRef: HTMLDivElement | undefined
+
+  createEffect(() => {
+    if (!isActive()) return
+    setOpen(true)
+    queueMicrotask(() => {
+      const prefersReducedMotion =
+        typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      containerRef?.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    })
+  })
+
   return (
-    <Collapsible defaultOpen={props.defaultOpen ?? true} class="border-t border-border first:border-t-0">
-      <CollapsibleTrigger class="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-2.5 text-left font-heading text-lg font-bold text-foreground transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden">
-        <span id={props.id}>{props.title}</span>
-        <ChevronDownIcon
-          aria-hidden="true"
-          class="size-5 shrink-0 transition-transform duration-200 group-data-panel-open:rotate-180"
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent class="px-2 pt-1 pb-4">{props.children}</CollapsibleContent>
-    </Collapsible>
+    <div
+      ref={containerRef}
+      data-active-section={isActive() ? '' : undefined}
+      class={cn(
+        'scroll-mt-4 border-t border-border transition-colors duration-200 first:border-t-0',
+        isActive() && 'rounded-r-base border-l-4 border-l-ph-mustard-yellow bg-ph-mustard-yellow/15 pl-2',
+      )}
+    >
+      <Collapsible open={open()} onOpenChange={setOpen}>
+        <CollapsibleTrigger class="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-2.5 text-left font-heading text-lg font-bold text-foreground transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden">
+          <span id={props.id} class="flex items-center gap-2">
+            {props.title}
+          </span>
+          <ChevronDownIcon
+            aria-hidden="true"
+            class="size-5 shrink-0 transition-transform duration-200 group-data-panel-open:rotate-180"
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent class="px-2 pt-1 pb-4">{props.children}</CollapsibleContent>
+      </Collapsible>
+    </div>
   )
 }
 
-function Template() {
+function Template(props: { activeSection: JobApplicationSectionId }) {
   return (
-    <Prose class="h-full max-w-none p-4">
+    <Prose class="min-h-0 max-w-none flex-1 [scrollbar-gutter:stable] overscroll-contain p-5">
       <article class="space-y-6">
         <header class="space-y-4">
           <h1 class="m-0 text-3xl tracking-tight">Product Engineer</h1>
@@ -55,7 +460,7 @@ function Template() {
         </header>
 
         <div>
-          <Section id="content-section-0" title="About PostHog">
+          <Section id="content-section-0" title="About PostHog" activeSection={props.activeSection}>
             <p>
               Product development used to mean manually writing code, running analysis, diagnosing bugs, and rolling out
               changes using dozens of tools.
@@ -124,7 +529,7 @@ function Template() {
             </p>
           </Section>
 
-          <Section id="content-section-1" title="Things we care about">
+          <Section id="content-section-1" title="Things we care about" activeSection={props.activeSection}>
             <ul>
               <li>
                 <strong>Transparency:</strong> Everyone can read about our roadmap, how we pay (or even let go of)
@@ -175,8 +580,8 @@ function Template() {
               </li>
               <li>
                 <strong>Ambition:</strong> We want to solve big problems. We strongly believe that aiming for the best
-                possible upside, and sometimes missing, is better than never trying. We&apos;re optimistic about what&apos;s
-                possible and our ability to get there.
+                possible upside, and sometimes missing, is better than never trying. We&apos;re optimistic about
+                what&apos;s possible and our ability to get there.
               </li>
               <li>
                 <strong>Being weird:</strong> Weird means redesigning an already world-class website for the 5th time.
@@ -189,7 +594,7 @@ function Template() {
             </ul>
           </Section>
 
-          <Section id="content-section-2" title="Who we're looking for">
+          <Section id="content-section-2" title="Who we're looking for" activeSection={props.activeSection}>
             <p>
               We&apos;re hiring for a range of roles here. What you end up working on will depend on your exact skillset
               and preferences, so choose your own adventure.
@@ -226,7 +631,7 @@ function Template() {
             </ul>
           </Section>
 
-          <Section id="content-section-3" title="What you'll be doing">
+          <Section id="content-section-3" title="What you'll be doing" activeSection={props.activeSection}>
             <ul>
               <li>
                 <strong>Owning products and features from beginning to end.</strong> This means originating ideas based
@@ -291,7 +696,7 @@ function Template() {
             </ul>
           </Section>
 
-          <Section id="content-section-4" title="Requirements">
+          <Section id="content-section-4" title="Requirements" activeSection={props.activeSection}>
             <ul>
               <li>
                 You&apos;ve built things agents actually use. More and more of what we ship is used by agents, not
@@ -323,7 +728,7 @@ function Template() {
             </ul>
           </Section>
 
-          <Section id="content-section-5" title="Nice to have">
+          <Section id="content-section-5" title="Nice to have" activeSection={props.activeSection}>
             <ul>
               <li>Have worked at a high-growth SaaS company before.</li>
               <li>Extensive knowledge of Django and/or TypeScript-based React.</li>

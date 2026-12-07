@@ -1,115 +1,255 @@
 import { Prose } from '@/components/Prose'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { CardCaption, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { DialogClose, DialogHeader } from '@/components/ui/dialog'
+import { DialogClose, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { assets } from '@/routeAssets.gen'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { ExternalLinkIcon } from 'lucide-solid'
-import { For, Show, type JSX } from 'solid-js'
-import { Motion } from 'solid-motionone'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import type { TourStageAssetName, TourStageProject, TourStageTabItem } from './-tourStages'
+import {
+  closeStageWithTransition,
+  isStageDialogAssetTransitioning,
+  TOUR_STAGE_ASSET_TRANSITION_NAME,
+} from './-viewTransition'
 
 export function StageDialog(props: {
+  stageId: string
+  chapterLabel: string
+  periodLabel: string
+  title: string
+  asset: TourStageAssetName
+  assetAlt: string
   onClose?: () => void
-  items: Array<{
-    value: string
-    trigger: JSX.Element
-    role?: JSX.Element
-    title?: JSX.Element
-    description: JSX.Element
-    projects?: Array<{
-      title: JSX.Element
-      link: { href: string; children: JSX.Element }
-      content: JSX.Element
-    } | null>
-  }>
+  items: () => TourStageTabItem[]
 }) {
   const { interaction } = useGlobalState()
-  return (
-    <InteractiveNode.Dialog>
-      <Tabs>
-        <DialogHeader>
-          <TabsList>
-            <For each={props.items}>{(i) => <TabsTrigger value={i.value}>{i.trigger}</TabsTrigger>}</For>
-          </TabsList>
+  const resolvedItems = createMemo(() => props.items())
+  const [activeChapter, setActiveChapter] = createSignal(resolvedItems()[0]?.value)
+  const assetSrc = createMemo(() => assets['/_authed/tour/'][props.asset].src)
+  const hasMultipleChapters = createMemo(() => resolvedItems().length > 1)
 
-          <DialogClose
-            render={(p) => (
-              <KeycapButton.Keycap
-                size="default"
-                hotkey="Escape"
-                onPress={() => {
-                  props.onClose?.()
-                  interaction.finish()
-                }}
-                {...p}
+  const handleClose = () => {
+    closeStageWithTransition(props.stageId, () => {
+      props.onClose?.()
+      interaction.finish()
+    })
+  }
+
+  return (
+    <InteractiveNode.Dialog class="gap-5 p-6">
+      <Tabs
+        value={activeChapter()}
+        onValueChange={(next) => setActiveChapter(String(next))}
+        class="min-h-0 flex-1 gap-5"
+      >
+        <DialogHeader class="shrink-0 flex-wrap gap-4">
+          <DialogTitle class="sr-only">{props.title}</DialogTitle>
+
+          <div class="flex flex-wrap items-center gap-3.5">
+            <div
+              class="flex size-12 shrink-0 items-center justify-center rounded-base border-2 border-border bg-ph-light-beige/75 p-1 shadow-xs"
+              style={
+                isStageDialogAssetTransitioning(props.stageId)
+                  ? { 'view-transition-name': TOUR_STAGE_ASSET_TRANSITION_NAME }
+                  : undefined
+              }
+            >
+              <img
+                src={assetSrc()}
+                alt={props.assetAlt}
+                class="size-full object-contain [image-rendering:pixelated]"
               />
-            )}
-          />
+            </div>
+
+            <TabsList>
+              <For each={resolvedItems()}>{(i) => <TabsTrigger value={i.value}>{i.trigger}</TabsTrigger>}</For>
+            </TabsList>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="hidden flex-col items-end sm:flex">
+              <span class="font-display text-xs font-bold text-ph-warm-red">{props.chapterLabel}</span>
+              <span class="text-sm font-semibold text-muted-foreground tabular-nums">{props.periodLabel}</span>
+            </div>
+
+            <DialogClose
+              render={(p) => <KeycapButton.Keycap size="default" hotkey="Escape" onPress={handleClose} {...p} />}
+            />
+          </div>
         </DialogHeader>
 
-        <For each={props.items}>
-          {(i) => (
-            <TabsContent
-              value={i.value}
-              variant="scenery"
-              surface="notebook"
-              class="@container flex min-h-0 grid-rows-[minmax(0,1fr)] flex-col"
-            >
-              <Show when={i.projects} fallback={i.description}>
-                <CardHeader>
-                  <CardCaption>{i.role}</CardCaption>
-                  <CardTitle>{i.title}</CardTitle>
-                </CardHeader>
-                <CardContent class="grid min-h-0 auto-cols-fr grid-flow-col @max-6xl:grid-flow-row">
-                  <Prose class="px-3">{i.description}</Prose>
+        <For each={resolvedItems()}>
+          {(i) => {
+            const projects = () => i.projects ?? []
+            const hasMultipleProjects = () => projects().length > 1
+            return (
+              <TabsContent
+                value={i.value}
+                variant="scenery"
+                surface="notebook"
+                class="@container flex min-h-0 flex-1 flex-col gap-0 overflow-hidden rounded-lg border-2 border-border p-0 shadow-xs"
+              >
+                <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @max-3xl:grid-cols-1">
+                  {/* Left page: Chapter narrative */}
+                  <div class="flex min-h-0 flex-col gap-4 border-border p-6 @min-3xl:border-r-2 @min-3xl:border-dashed @min-3xl:border-border/25">
+                    <CardHeader class="shrink-0 gap-2 p-0">
+                      <div class="flex flex-wrap items-center gap-2.5">
+                        <Show when={i.role}>
+                          <CardCaption class="text-lg font-extrabold text-ph-warm-red">{i.role}</CardCaption>
+                        </Show>
+                        <span class="rounded-sm border border-border/35 bg-ph-light-beige/70 px-2 py-0.5 text-xs font-semibold text-foreground/80 tabular-nums">
+                          {props.periodLabel}
+                        </span>
+                      </div>
+                      <Show when={i.title}>
+                        <CardTitle class="font-display text-3xl leading-[1.15] font-extrabold tracking-tight text-foreground">
+                          {i.title}
+                        </CardTitle>
+                      </Show>
+                    </CardHeader>
 
-                  <Tabs orientation="vertical" size="sm" class="min-h-0">
-                    <TabsList>
-                      <For each={i.projects}>{(_, idx) => <TabsTrigger value={idx()} />}</For>
-                    </TabsList>
+                    <CardContent class="flex min-h-0 flex-1 flex-col p-0">
+                      <Prose class="max-w-[60ch] pr-3">{i.description}</Prose>
+                    </CardContent>
+                  </div>
 
-                    <For each={i.projects}>
-                      {(p, idx) => (
-                        <TabsContent
-                          value={idx()}
-                          variant="scenery"
-                          surface="paper"
-                          class={p ? 'gap-2 p-4' : undefined}
-                        >
-                          <Show when={p} keyed>
-                            {(project) => (
-                              <>
-                                <CardHeader class="p-0">
-                                  <div class="flex w-full items-center justify-between">
-                                    <CardTitle class="text-2xl text-ph-warm-red">{project.title}</CardTitle>
-                                    <Motion.a
-                                      href={project.link.href}
-                                      class="flex gap-2 text-xl text-ph-cornflower-blue underline-offset-4 hover:underline"
-                                    >
-                                      {project.link.children}
-                                      <ExternalLinkIcon class="size-5" />
-                                    </Motion.a>
-                                  </div>
-                                </CardHeader>
-                                <Separator variant="thick" class="my-2 px-2" />
-                                <CardContent class="grid min-h-0 grid-flow-col">
-                                  <Prose class="">{project.content}</Prose>
-                                </CardContent>
-                              </>
-                            )}
-                          </Show>
-                        </TabsContent>
-                      )}
-                    </For>
-                  </Tabs>
-                </CardContent>
-              </Show>
-            </TabsContent>
-          )}
+                  {/* Right page: Pinned project dossier */}
+                  <div class="flex min-h-0 flex-col bg-ph-light-beige/25 p-5 @max-3xl:border-t-2 @max-3xl:border-dashed @max-3xl:border-border/25">
+                    <Show
+                      when={projects().length > 0}
+                      fallback={
+                        <div class="flex flex-1 flex-col items-start justify-center gap-2 rounded-base border-2 border-dashed border-border/30 bg-card/70 p-6">
+                          <span class="font-display text-lg font-bold text-foreground">Field notes in progress</span>
+                          <p class="max-w-[38ch] text-sm leading-relaxed text-muted-foreground">
+                            Selected projects and artifacts from this chapter will be pinned here.
+                          </p>
+                        </div>
+                      }
+                    >
+                      <Show
+                        when={hasMultipleProjects()}
+                        fallback={
+                          <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-base border-2 border-border bg-card shadow-sm">
+                            <ProjectDossierCard project={projects()[0]!} index={0} total={1} />
+                          </div>
+                        }
+                      >
+                        <Show when={activeChapter() === i.value}>
+                          <Tabs orientation="vertical" size="sm" defaultValue={0} class="min-h-0 flex-1">
+                            <TabsList>
+                              <For each={projects()}>
+                                {(_, idx) => <TabsTrigger value={idx()} aria-label={`Project ${idx() + 1}`} />}
+                              </For>
+                            </TabsList>
+
+                            <For each={projects()}>
+                              {(project, idx) => (
+                                <TabsContent value={idx()} variant="scenery" surface="paper" class="min-h-0 flex-1 p-0">
+                                  <ProjectDossierCard project={project} index={idx()} total={projects().length} />
+                                </TabsContent>
+                              )}
+                            </For>
+                          </Tabs>
+                        </Show>
+                      </Show>
+                    </Show>
+                  </div>
+                </div>
+
+                {/* Subtle journal footer bar */}
+                <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t-2 border-border/15 bg-ph-light-beige/40 px-5 py-2.5 text-xs text-muted-foreground">
+                  <span class="font-medium text-foreground/80">
+                    {props.chapterLabel} — {props.title}
+                  </span>
+
+                  <div class="flex flex-wrap items-center gap-3">
+                    <Show when={hasMultipleChapters()}>
+                      <span>
+                        <kbd class="rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-foreground">
+                          A
+                        </kbd>{' '}
+                        <kbd class="rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-foreground">
+                          D
+                        </kbd>{' '}
+                        switch role
+                      </span>
+                    </Show>
+                    <Show when={hasMultipleProjects()}>
+                      <span>
+                        <kbd class="rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-foreground">
+                          W
+                        </kbd>{' '}
+                        <kbd class="rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-foreground">
+                          S
+                        </kbd>{' '}
+                        switch project
+                      </span>
+                    </Show>
+                    <span>
+                      <kbd class="rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-foreground">
+                        Esc
+                      </kbd>{' '}
+                      close
+                    </span>
+                  </div>
+                </div>
+              </TabsContent>
+            )
+          }}
         </For>
       </Tabs>
     </InteractiveNode.Dialog>
+  )
+}
+
+function ProjectDossierCard(props: { project: TourStageProject; index: number; total: number }) {
+  return (
+    <div class="flex min-h-0 flex-1 flex-col p-5">
+      <CardHeader class="shrink-0 gap-1.5 p-0">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-muted-foreground">
+            {props.total > 1 ? `Project ${props.index + 1} of ${props.total}` : 'Featured project'}
+          </span>
+          <Show
+            when={props.project.link}
+            fallback={
+              <Show when={props.project.badge}>
+                {(badge) => (
+                  <span class="inline-flex items-center rounded-sm border border-ph-pure-black/20 bg-ph-pure-black/5 px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                    {badge()}
+                  </span>
+                )}
+              </Show>
+            }
+          >
+            {(link) => (
+              <a
+                href={link().href}
+                target="_blank"
+                rel="noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-sm border border-ph-cornflower-blue/40 bg-ph-light-cornflower-blue/25 px-2.5 py-0.5 text-sm font-semibold text-ph-dark-cornflower-blue transition-colors duration-150 ease-out hover:border-ph-dark-cornflower-blue hover:bg-ph-light-cornflower-blue/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                {link().children}
+                <ExternalLinkIcon class="size-3.5" />
+              </a>
+            )}
+          </Show>
+        </div>
+
+        <CardTitle class="font-display text-2xl leading-tight font-extrabold text-ph-warm-red">
+          {props.project.title}
+        </CardTitle>
+      </CardHeader>
+
+      <Separator variant="thick" class="my-3 shrink-0" />
+
+      <CardContent class="flex min-h-0 flex-1 flex-col p-0">
+        <Prose class="pr-2">{props.project.content}</Prose>
+      </CardContent>
+    </div>
   )
 }

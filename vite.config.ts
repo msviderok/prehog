@@ -4,6 +4,7 @@ import { nitro } from 'nitro/vite'
 import { defineConfig, loadEnv } from 'vite-plus'
 import solidPlugin from 'vite-plugin-solid'
 import { routeAssetsPlugin } from './assets.plugin.ts'
+import { debugDefaultsPlugin } from './debug-defaults.plugin.ts'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -151,7 +152,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       tsconfigPaths: true,
     },
-    plugins: [nitro(), tanstackStart(), solidPlugin({ ssr: true }), tailwindcss(), routeAssetsPlugin()],
+    plugins: [nitro(), tanstackStart(), solidPlugin({ ssr: true }), tailwindcss(), routeAssetsPlugin(), debugDefaultsPlugin()],
     environments: {
       ssr: {
         define: {

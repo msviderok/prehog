@@ -1,4 +1,5 @@
 import { SOUNDS } from '@/audio'
+import { DebugPanel } from '@/components/game-ui/DebugPanel'
 import { api } from '@/convex/api'
 import {
   PLAYER_JUMP_ANIMATION_MS,
@@ -85,6 +86,9 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
           <GameInnerImplementaion>
             {props.children}
             {/*<GameUI />*/}
+            <Show when={import.meta.env.DEV}>
+              <DebugPanel />
+            </Show>
           </GameInnerImplementaion>
         </PopoverPrimitive.Root>
       </DialogPrimitive.Root>

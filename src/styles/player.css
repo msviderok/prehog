@@ -25,6 +25,15 @@
   }
 }
 
+@keyframes player-wave {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: calc(-1 * var(--original-player-width) * var(--anim-steps));
+  }
+}
+
 @keyframes player-jump-start {
   from {
     background-position-x: 0;
@@ -116,6 +125,74 @@
   }
 }
 
+@keyframes hat-jump-hog {
+  0% { top: 0cqw; }
+  12.5% { top: 2.5cqw; }
+  25% { top: 3.75cqw; }
+  37.5% { top: -1.25cqw; }
+  50% { top: -10cqw; }
+  62.5% { top: -1.25cqw; }
+  75%, 100% { top: 0cqw; }
+}
+
+@keyframes hat-jump-hog-start {
+  0% { top: 0cqw; }
+  20% { top: 2.5cqw; }
+  40% { top: 3.75cqw; }
+  60% { top: -1.25cqw; }
+  80%, 100% { top: -10cqw; }
+}
+
+@keyframes hat-jump-hog-end {
+  0% { top: -10cqw; }
+  25% { top: -1.25cqw; }
+  50%, 100% { top: 0cqw; }
+}
+
+@keyframes hat-jump-dyno {
+  0% { top: -3.75cqw; }
+  9.09% { top: 0cqw; }
+  18.18% { top: 1.25cqw; }
+  27.27% { top: 0cqw; }
+  54.55% { top: -3.75cqw; }
+  63.64% { top: -5cqw; }
+  72.73% { top: -2.5cqw; }
+  81.82%, 100% { top: 0cqw; }
+}
+
+@keyframes hat-jump-robohog {
+  0% { top: 0cqw; }
+  10% { top: 1.25cqw; }
+  20% { top: 0cqw; }
+  30% { top: 1.25cqw; }
+  40% { top: 0cqw; }
+  50% { top: -3.75cqw; }
+  60% { top: -5cqw; }
+  70% { top: -2.5cqw; }
+  80% { top: -1.25cqw; }
+  90%, 100% { top: 0cqw; }
+}
+
+@keyframes hat-jump-spidey {
+  0% { top: 0cqw; }
+  18.18% { top: 2.5cqw; }
+  27.27% { top: 0cqw; }
+  36.36% { top: 2.5cqw; }
+  45.45% { top: 0cqw; }
+  54.55% { top: -2.5cqw; }
+  63.64% { top: -5cqw; }
+  72.73% { top: -1.25cqw; }
+  81.82%, 100% { top: 0cqw; }
+}
+
+@keyframes hat-ghost {
+  0% { top: 0cqw; }
+  25% { top: -1.25cqw; }
+  50% { top: -2.5cqw; }
+  75% { top: -1.25cqw; }
+  91.6667%, 100% { top: 0cqw; }
+}
+
 @utility player-gif-animation {
   background-position-x: calc(-1 * var(--original-player-width) * var(--frames));
 }
@@ -200,7 +277,8 @@
     }
     &[data-skin='ghost'] {
       --anim-steps: 12;
-      --hat-animation: none;
+      --hat-animation: hat-ghost;
+      --hat-timing: steps(1, end);
       --animation-speed: 1000ms;
       --hat-offset-y: -10cqw;
       --hat-offset-x: 8cqw;
@@ -237,7 +315,8 @@
     }
     &[data-skin='ghost'] {
       --anim-steps: 12;
-      --hat-animation: none;
+      --hat-animation: hat-ghost;
+      --hat-timing: steps(1, end);
       --hat-offset-y: -10cqw;
       --hat-offset-x: 8cqw;
       --animation-speed: 500ms;
@@ -245,27 +324,102 @@
     }
   }
 
+  &[data-action='wave'] {
+    --hat-animation: none;
+    animation-name: player-wave;
+    &[data-skin='hog'] {
+      --anim-steps: 26;
+      --animation-speed: 2200ms;
+      --hat-offset-y: 0cqw;
+      --hat-offset-x: 1cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_default_wave.png');
+    }
+    &[data-skin='dyno'] {
+      --anim-steps: 25;
+      --animation-speed: 2100ms;
+      --hat-offset-x: 5cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_dyno_wave.png');
+    }
+    &[data-skin='robohog'] {
+      --anim-steps: 33;
+      --animation-speed: 2600ms;
+      --hat-offset-y: -5cqw;
+      --hat-offset-x: 1cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_robohog_wave.png');
+    }
+    &[data-skin='spidey'] {
+      --anim-steps: 27;
+      --animation-speed: 2200ms;
+      --hat-offset-x: 0cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_spidey_wave.png');
+    }
+    &[data-skin='ghost'] {
+      --anim-steps: 12;
+      --hat-animation: hat-ghost;
+      --hat-timing: steps(1, end);
+      --animation-speed: 800ms;
+      --hat-offset-y: -10cqw;
+      --hat-offset-x: 8cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_ghost_walk.png');
+    }
+  }
+
   &[data-action='jump'] {
     --hat-animation: none;
-    animation-duration: var(--player-jump-animation-ms);
+    --hat-timing: steps(1, end);
+    animation-duration: var(--player-jump-animation-ms, 700ms);
     animation-name: player-jump;
     /*animation-iteration-count: 1;*/
     &[data-skin='hog'] {
       --anim-steps: 8;
+      --hat-animation: hat-jump-hog;
       --hat-offset-y: -1cqw;
       --hat-offset-x: 0cqw;
       --bg-sprite: url('../routes/_authed/-assets/skin_default_jump.png');
+    }
+    &[data-skin='dyno'] {
+      --anim-steps: 11;
+      --hat-animation: hat-jump-dyno;
+      animation-duration: 950ms;
+      --hat-offset-x: 5cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_dyno_jump.png');
+    }
+    &[data-skin='robohog'] {
+      --anim-steps: 10;
+      --hat-animation: hat-jump-robohog;
+      animation-duration: 850ms;
+      --hat-offset-y: -5cqw;
+      --hat-offset-x: 1cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_robohog_jump.png');
+    }
+    &[data-skin='spidey'] {
+      --anim-steps: 11;
+      --hat-animation: hat-jump-spidey;
+      animation-duration: 950ms;
+      --hat-offset-x: 0cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_spidey_jump.png');
+    }
+    &[data-skin='ghost'] {
+      --anim-steps: 12;
+      --hat-animation: hat-ghost;
+      --hat-timing: steps(1, end);
+      animation-duration: 750ms;
+      --hat-offset-y: -10cqw;
+      --hat-offset-x: 8cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_ghost_walk.png');
     }
   }
 
   &[data-action='jump-start'] {
     --hat-animation: none;
+    --hat-timing: steps(1, end);
     animation-duration: var(--player-jump-start-animation-ms);
     animation-name: player-jump-start;
     animation-fill-mode: forwards;
     animation-iteration-count: 1;
     &[data-skin='hog'] {
       --anim-steps: 5;
+      --hat-animation: hat-jump-hog-start;
       --hat-offset-y: -1cqw;
       --hat-offset-x: 0cqw;
       --bg-sprite: url('../routes/_authed/-assets/skin_default_jump.png');
@@ -274,6 +428,7 @@
 
   &[data-action='jump-end'] {
     --hat-animation: none;
+    --hat-timing: steps(1, end);
     animation-duration: var(--player-jump-end-animation-ms);
     animation-name: player-jump-end;
     animation-iteration-count: 1;
@@ -281,6 +436,7 @@
       --anim-steps-start: 4;
       --anim-steps-end: 8;
       --anim-steps: 4;
+      --hat-animation: hat-jump-hog-end;
       --hat-offset-y: -1cqw;
       --hat-offset-x: 0cqw;
       --bg-sprite: url('../routes/_authed/-assets/skin_default_jump.png');
@@ -291,7 +447,7 @@
     --hat-animation: none;
     animation: none;
     &[data-skin='hog'] {
-      --hat-offset-y: -1cqw;
+      --hat-offset-y: -11cqw;
       --hat-offset-x: 0cqw;
       --bg-sprite: url('../routes/_authed/-assets/skin_default_jump.png');
       background-position-x: calc(-1 * var(--original-player-width) * 4);
@@ -320,9 +476,10 @@
   background-size: cover;
   transform-origin: center center;
   animation-name: var(--hat-animation);
-  animation-timing-function: inherit;
+  animation-timing-function: var(--hat-timing, inherit);
   animation-duration: inherit;
   animation-iteration-count: inherit;
+  animation-fill-mode: inherit;
 }
 
 @utility fire {

@@ -12,7 +12,7 @@ Prehog uses **three explicit surfaces**. Every container declares or inherits on
 | --- | --- | --- | --- |
 | **HUD** (default) | `hud` (or omitted on `:root`) | ActionBar, Chat, RTC panel, DropdownMenu, Inputs, standard Dialogs | Dark charcoal (`--background` / `--card`), near-white ink (`--foreground`), crisp `1px` dark/subtle borders, `Space Grotesk` (`13–14px`) |
 | **Paper / Notebook** | `paper` / `notebook` | `StageDialog`, reading cards, `Prose` (`.typeset`), application notes | Warm paper (`--notebook-bg` / `--ph-light-beige`), ink-black text, `2px` dark borders, hard-offset shadows (`--shadow-sm` / `--shadow-md`) |
-| **Scenery** | `scenery` | World Popovers, Markers, Keycap prompts, scene tooltips | Translucent dark cornflower glass (`--ph-very-dark-cornflower-blue`), light cornflower ink/border (`--ph-light-cornflower-blue`), mustard highlights (`--ph-mustard-yellow`), `Grandstander` display + 3D tactile keycaps |
+| **Scenery** | `scenery` | World Popovers, Markers, Keycap prompts, scene tooltips | Hand-inked storybook placards: warm notebook cream (`--notebook-bg`), mustard-yellow title ribbon (`--ph-mustard-yellow`), `3px` ink-black borders, hard-offset shadows (`--shadow-md`), `Grandstander` titles + `Space Grotesk` copy + 3D tactile keycaps |
 
 ---
 

@@ -1,7 +1,4 @@
 import { Prose } from '@/components/Prose'
-import { KeycapButton } from '@/components/ui/button'
-import { CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel'
 import { PopoverDescription, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -12,23 +9,19 @@ import {
   TooltipPositioner,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { api } from '@/convex/api'
-import { HAT_INDEX, HATS_BY_INDEX, SKIN_INDEX, SKINS_BY_INDEX } from '@/lib/constants'
-import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
 import { assets } from '@/routeAssets.gen'
 import { Asset } from '@/routes/_authed/-components/Asset'
 import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
 import { InfoIcon } from 'lucide-solid'
-import { animate, animateView } from 'motion'
-import { batch, createMemo, onCleanup, onMount, Show } from 'solid-js'
 import { useGlobalState } from '../-components/GlobalStateContext'
+import { DancePartyController, isDancePartyActive, toggleDanceParty } from './-DanceParty'
+import { DrawboardDialog, DrawboardWallOverlay } from './-DrawboardDialog'
+import { WardrobeDialog } from './-WardrobeDialog'
 
 const SCALE = 1.475
 const MARKER_Y = 94
-const HATS = Object.values(HAT_INDEX) as number[]
-const SKINS = Object.values(SKIN_INDEX) as number[]
 
 export function Scenery() {
   const { interaction } = useGlobalState()
@@ -162,8 +155,8 @@ export function Scenery() {
           <PopoverDescription>You can change your clothes here – free of charge!</PopoverDescription>
         </InteractiveNode.Popover>
 
-        <InteractiveNode.Dialog>
-          <WardrobeCarousel />
+        <InteractiveNode.Dialog class="gap-0 p-5">
+          <WardrobeDialog />
         </InteractiveNode.Dialog>
       </InteractiveNode.Root>
       <InteractiveNode.Root id="pet">
@@ -220,24 +213,35 @@ export function Scenery() {
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
       <InteractiveNode.Root id="drawboard">
-        <InteractiveNode.Asset routeId="/_authed/main/" asset="building_1.png" x={63.35} y={-0.1} scale={SCALE} />
-        <InteractiveNode.Marker.Root x={65} y={MARKER_Y} />
+        <InteractiveNode.Asset routeId="/_authed/main/" asset="building_1.png" x={63.35} y={-0.1} scale={SCALE}>
+          <DrawboardWallOverlay />
+        </InteractiveNode.Asset>
+        <InteractiveNode.Marker.Root x={65} y={MARKER_Y}>
+          <InteractiveNode.Marker.Pill
+            label="Draw"
+            onInteract={() => interaction.start({ type: 'marker-enter', nodeId: 'drawboard', isDrama: false })}
+          />
+        </InteractiveNode.Marker.Root>
 
         <InteractiveNode.Popover anchorX={65} anchorY={46} positionerProps={{}}>
           <PopoverHeader>
             <PopoverTitle>Drawboard</PopoverTitle>
           </PopoverHeader>
           <PopoverDescription>
-            I would expect you to be able to draw some random stuff over here, y'know
+            Local-only graffiti wall — sketch with PostHog inks (stays in your browser to keep things PG).
           </PopoverDescription>
         </InteractiveNode.Popover>
+
+        <InteractiveNode.Dialog class="gap-0 p-5">
+          <DrawboardDialog />
+        </InteractiveNode.Dialog>
       </InteractiveNode.Root>
       <InteractiveNode.Root id="personal">
         <InteractiveNode.Preload.Route route="personal" />
         <InteractiveNode.Asset x={74.46} y={-0.3} scale={SCALE} routeId="/_authed/main/" asset="personal.png" />
 
         <InteractiveNode.Marker.Root x={77.8} y={MARKER_Y}>
-          <InteractiveNode.Marker.Pill onInteract={() => {}} label="Interact" />
+          <InteractiveNode.Marker.Pill goTo="personal" label="Explore" />
         </InteractiveNode.Marker.Root>
 
         <InteractiveNode.Popover anchorX={83} anchorY={48} positionerProps={{ side: 'right', align: 'end' }}>
@@ -257,11 +261,23 @@ export function Scenery() {
       </InteractiveNode.Root>
       <InteractiveNode.Root id="temp2">
         <InteractiveNode.Asset x={86.44} y={43.2} scale={SCALE} routeId="/_authed/main/" asset="temp2.png" />
-        <InteractiveNode.Marker.Root x={86} y={MARKER_Y} />
+        <InteractiveNode.Marker.Root x={86} y={MARKER_Y}>
+          <InteractiveNode.Marker.Pill
+            label={isDancePartyActive() ? 'Stop Party' : 'Start Party'}
+            onInteract={toggleDanceParty}
+          />
+        </InteractiveNode.Marker.Root>
 
         <InteractiveNode.Popover anchorX={87.3} anchorY={60} positionerProps={{ side: 'left', align: 'end' }}>
-          <span>wassup, homie</span>
+          <PopoverHeader>
+            <PopoverTitle>DJ Hog — Dance Party</PopoverTitle>
+          </PopoverHeader>
+          <PopoverDescription>
+            Toggle blinking spotlights, a 120 BPM synth beat, and CSS Paint API (Houdini) confetti on or off.
+          </PopoverDescription>
         </InteractiveNode.Popover>
+
+        <DancePartyController />
       </InteractiveNode.Root>
       <InteractiveNode.Root id="last-door">
         <InteractiveNode.Marker.Root x={95} y={MARKER_Y} />
@@ -275,137 +291,5 @@ export function Scenery() {
       </InteractiveNode.Root>
       <Scene.Players />
     </Scene.Elements>
-  )
-}
-
-function WardrobeCarousel() {
-  let playerHostRef!: HTMLDivElement
-  const { interaction, player } = useGlobalState()
-  const updateVisuals = useSingleFlightMutation(api.gameState.updateVisuals)
-  const hats = createMemo(() => (player.isAdmin() ? HATS : HATS.filter((i) => i !== HAT_INDEX.admin)))
-  const initialData = { hat: player.hat(), skin: player.skin() }
-
-  onMount(() => {
-    const springAnim = { type: 'spring', duration: 0.2, damping: 25, stiffness: 300 } as const
-    player.__gameloop.lastPosition = { tx: player.__gameloop.tx }
-    animate(player.ref!, { '--tx': 0, '--ty': 0 }, springAnim)
-
-    animateView(() => {
-      interaction.setHostRef(playerHostRef)
-    })
-
-    onCleanup(() => {
-      animateView(() => {
-        interaction.setHostRef(player.renderedSlotRef())
-      })
-      animate(
-        player.ref!,
-        { '--tx': `${Math.round(player.__gameloop.tx)}`, '--ty': 'var(--player-y-on-scene)' },
-        springAnim,
-      )
-    })
-  })
-
-  return (
-    <>
-      <div data-carousels>
-        <Carousel
-          class="absolute inset-0 size-full"
-          orientation="vertical"
-          variant="bare"
-          list={SKINS}
-          opts={() => ({ align: 'start' })}
-          value={player.skin()!}
-          onValueChange={player.setSkin}
-        >
-          <CarouselContent>
-            {(skin) => (
-              <CarouselItem value={skin()} class="basis-full">
-                <CardContent class="size-full">
-                  <div class="relative size-full">
-                    <div
-                      class="player animate-none [--tx:0] [--ty:0] left-1/2 top-1/2 [--original-player-width:100%]"
-                      data-action="idle"
-                      data-skin={SKINS_BY_INDEX[skin()]}
-                    />
-                  </div>
-                </CardContent>
-                <CardFooter class="border-none absolute basis-[inherit] top-4 left-1/2 flex -translate-x-1/2">
-                  <CardTitle class="flex justify-center text-lg capitalize text-ph-mustard-yellow comic">
-                    {SKINS_BY_INDEX[skin()]}
-                  </CardTitle>
-                </CardFooter>
-              </CarouselItem>
-            )}
-          </CarouselContent>
-
-          <div class="flex items-center">
-            <CarouselPrevious variant="freemove" class="" />
-            <CarouselNext />
-          </div>
-        </Carousel>
-        <Carousel
-          class="absolute inset-0 size-full"
-          orientation="horizontal"
-          variant="bare"
-          list={hats()}
-          opts={() => ({ align: 'start' })}
-          value={player.hat()!}
-          onValueChange={player.setHat}
-        >
-          <CarouselContent>
-            {(hat) => (
-              <CarouselItem value={hat()} class="basis-full border-ph-dark-cornflower-blue">
-                <CardHeader class="border-none absolute w-full top-0">
-                  <CardTitle class="flex justify-center text-3xl capitalize text-ph-mustard-yellow comic">
-                    {HATS_BY_INDEX[hat()]}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent class="size-full">
-                  <div class="relative h-full aspect-square mx-auto @container">
-                    <div class="hat [--original-player-width:100%]" data-hat={hat()} />
-                  </div>
-                </CardContent>
-              </CarouselItem>
-            )}
-          </CarouselContent>
-
-          <CarouselPrevious />
-          <CarouselNext />
-        </Carousel>
-
-        <KeycapButton.Keycap
-          size="lg"
-          hotkey="Enter"
-          class="flex-1 px-8"
-          onPress={() => {
-            batch(() => {
-              void updateVisuals.mutate({ hat: player.hat()!, skin: player.skin()! })
-              interaction.finish('confirm')
-            })
-          }}
-        >
-          <span class="text-base absolute bottom-0">to confirm</span>
-        </KeycapButton.Keycap>
-
-        <KeycapButton.Keycap
-          size="lg"
-          hotkey="Escape"
-          label="Esc"
-          class="flex-1 px-8"
-          onPress={() => {
-            batch(() => {
-              if (initialData.hat != null) player.setHat(initialData.hat)
-              player.setSkin(initialData.skin)
-              interaction.finish('cancel')
-            })
-          }}
-        >
-          <span class="text-base absolute bottom-0">to discard</span>
-        </KeycapButton.Keycap>
-      </div>
-
-      <div data-player ref={playerHostRef} class="absolute bottom-0 right-0 -translate-x-1/2 -translate-y-1/2" />
-    </>
   )
 }

@@ -203,7 +203,16 @@ html:active-view-transition-type(warp-backwards) {
   }
 }
 
-html:active-view-transition-type(tour-stage1) {
+/* Tour stage asset -> StageDialog shared-element transition */
+::view-transition-group(tour-stage-asset) {
+  animation-duration: var(--duration-base, 250ms);
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+::view-transition-old(tour-stage-asset),
+::view-transition-new(tour-stage-asset) {
+  height: 100%;
+  object-fit: contain;
 }
 
 @media (prefers-reduced-motion: reduce) {
