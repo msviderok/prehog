@@ -1,5 +1,6 @@
 {
   "framework": "tanstack-start",
+  "buildCommand": "pnpm exec convex deploy --cmd 'pnpm build'",
   "headers": [
     {
       "source": "/assets/(.*)",

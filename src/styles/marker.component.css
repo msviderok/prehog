@@ -75,36 +75,60 @@
     }
 
     &:before {
-      @apply absolute top-1/2 left-1/2 bg-black z-0;
-      --sx: 0;
+      @apply absolute top-1/2 left-1/2 bg-black;
       content: '';
       opacity: 0;
       width: calc(var(--marker-width) * 1);
       height: calc(var(--marker-width) * 1);
       overflow: hidden;
       transform-origin: center;
-      transform: translate(-50%, -50%) translateY(calc(var(--marker-height) / 2)) rotateX(90deg) scaleX(var(--sx));
+      transform: translate(-50%, -50%) translateY(calc(var(--marker-height) / 2)) rotateX(90deg) translateZ(4px)
+        scale(0.01);
       clip-path: var(--bottom-clip-path);
-      filter: brightness(calc(120% + var(--collided, 0) * 20%));
+      transition:
+        opacity 120ms linear,
+        transform 200ms ease-in;
     }
 
-    html.marker-enter & {
+    html.marker-enter .marker[data-collided='1'] &,
+    html.marker-enter &.marker-enter-anchor {
       @apply animate-none;
       & > * {
         @apply animate-none;
         --sy: 0;
         filter: brightness(120%);
-        transition: transform var(--player-jump-start-animation-ms);
+        transition: transform calc(var(--player-jump-start-animation-ms) * 0.7) ease-in;
       }
 
-      /*&:before {
-        --sx: 2.5;
-        z-index: 1;
+      &:after {
+        opacity: 0;
+        transition: opacity calc(var(--player-jump-start-animation-ms) * 0.35) linear
+          calc(var(--player-jump-start-animation-ms) * 0.2);
+      }
+
+      &:before {
         opacity: 1;
+        transform: translate(-50%, -50%) translateY(calc(var(--marker-height) / 2)) rotateX(90deg) translateZ(4px)
+          scale(1.5);
         transition:
-          opacity linear,
-          transform var(--player-jump-animation-ms) ease var(--player-jump-animation-ms);
-      }*/
+          opacity calc(var(--player-jump-start-animation-ms) * 0.25) linear
+            calc(var(--player-jump-start-animation-ms) * 0.15),
+          transform calc(var(--player-jump-start-animation-ms) * 0.85) cubic-bezier(0.34, 1.56, 0.64, 1)
+            calc(var(--player-jump-start-animation-ms) * 0.2);
+      }
+    }
+
+    html.marker-enter[data-marker-enter-phase='close'] .marker[data-collided='1'] &,
+    html.marker-enter[data-marker-enter-phase='close'] &.marker-enter-anchor {
+      &:before {
+        opacity: 0;
+        transform: translate(-50%, -50%) translateY(calc(var(--marker-height) / 2)) rotateX(90deg) translateZ(4px)
+          scale(0.01);
+        transition:
+          transform var(--player-marker-void-close-ms) cubic-bezier(0.36, 0, 0.66, -0.56),
+          opacity calc(var(--player-marker-void-close-ms) * 0.25) linear
+            calc(var(--player-marker-void-close-ms) * 0.75);
+      }
     }
   }
 

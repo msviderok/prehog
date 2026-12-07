@@ -424,6 +424,31 @@
       --hat-offset-x: 0cqw;
       --bg-sprite: url('../routes/_authed/-assets/skin_default_jump.png');
     }
+    &[data-skin='dyno'] {
+      --anim-steps: 7;
+      --hat-offset-y: -3.75cqw;
+      --hat-offset-x: 5cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_dyno_jump.png');
+    }
+    &[data-skin='robohog'] {
+      --anim-steps: 6;
+      --hat-offset-y: -5cqw;
+      --hat-offset-x: 1cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_robohog_jump.png');
+    }
+    &[data-skin='spidey'] {
+      --anim-steps: 7;
+      --hat-offset-y: -2.5cqw;
+      --hat-offset-x: 0cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_spidey_jump.png');
+    }
+    &[data-skin='ghost'] {
+      --anim-steps: 6;
+      --hat-animation: hat-ghost;
+      --hat-offset-y: -10cqw;
+      --hat-offset-x: 8cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_ghost_walk.png');
+    }
   }
 
   &[data-action='jump-end'] {
@@ -441,6 +466,37 @@
       --hat-offset-x: 0cqw;
       --bg-sprite: url('../routes/_authed/-assets/skin_default_jump.png');
     }
+    &[data-skin='dyno'] {
+      --anim-steps-start: 6;
+      --anim-steps-end: 11;
+      --anim-steps: 5;
+      --hat-offset-x: 5cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_dyno_jump.png');
+    }
+    &[data-skin='robohog'] {
+      --anim-steps-start: 5;
+      --anim-steps-end: 10;
+      --anim-steps: 5;
+      --hat-offset-y: -5cqw;
+      --hat-offset-x: 1cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_robohog_jump.png');
+    }
+    &[data-skin='spidey'] {
+      --anim-steps-start: 6;
+      --anim-steps-end: 11;
+      --anim-steps: 5;
+      --hat-offset-x: 0cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_spidey_jump.png');
+    }
+    &[data-skin='ghost'] {
+      --anim-steps-start: 6;
+      --anim-steps-end: 12;
+      --anim-steps: 6;
+      --hat-animation: hat-ghost;
+      --hat-offset-y: -10cqw;
+      --hat-offset-x: 8cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_ghost_walk.png');
+    }
   }
 
   &[data-action='jump-midair'] {
@@ -451,6 +507,30 @@
       --hat-offset-x: 0cqw;
       --bg-sprite: url('../routes/_authed/-assets/skin_default_jump.png');
       background-position-x: calc(-1 * var(--original-player-width) * 4);
+    }
+    &[data-skin='dyno'] {
+      --hat-offset-y: -5cqw;
+      --hat-offset-x: 5cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_dyno_jump.png');
+      background-position-x: calc(-1 * var(--original-player-width) * 6);
+    }
+    &[data-skin='robohog'] {
+      --hat-offset-y: -10cqw;
+      --hat-offset-x: 1cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_robohog_jump.png');
+      background-position-x: calc(-1 * var(--original-player-width) * 5);
+    }
+    &[data-skin='spidey'] {
+      --hat-offset-y: -5cqw;
+      --hat-offset-x: 0cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_spidey_jump.png');
+      background-position-x: calc(-1 * var(--original-player-width) * 6);
+    }
+    &[data-skin='ghost'] {
+      --hat-offset-y: -12.5cqw;
+      --hat-offset-x: 8cqw;
+      --bg-sprite: url('../routes/_authed/-assets/skin_ghost_walk.png');
+      background-position-x: calc(-1 * var(--original-player-width) * 6);
     }
   }
 }
@@ -498,38 +578,62 @@
 
 html {
   &.marker-enter {
-    & .player[data-me='true'] {
-      @apply player-gif-animation;
-      --frames: 0;
-      --hat-animation: none;
-      --bg-sprite: url('../routes/_authed/-assets/skin_default_jump.png');
+    &[data-marker-enter-phase='jump'] .player[data-me='true'] {
       z-index: 1;
-      animation: player-marker-hop var(--player-jump-animation-ms) linear forwards;
-      /*animation:
-        player-marker-hop var(--marker-enter-ms) linear forwards,
-        player-marker-frames var(--marker-enter-ms) steps(1, jump-start) forwards;*/
+      animation-name: player-jump-start, player-marker-jump-up;
+      animation-duration: var(--player-jump-start-animation-ms), var(--player-jump-start-animation-ms);
+      animation-timing-function: steps(var(--anim-steps), end), cubic-bezier(0.22, 1, 0.36, 1);
+      animation-iteration-count: 1, 1;
+      animation-fill-mode: forwards, forwards;
+    }
+
+    &[data-marker-enter-phase='fall'] .player[data-me='true'] {
+      z-index: 1;
+      animation: player-marker-fall var(--player-marker-fall-ms) cubic-bezier(0.55, 0, 1, 0.45) forwards;
+    }
+
+    &.marker-enter-dramatic[data-marker-enter-phase='fall'] .player[data-me='true'] {
+      z-index: 1;
+      animation: player-marker-fall var(--player-marker-fall-dramatic-ms) cubic-bezier(0.25, 0.1, 0.35, 1) forwards;
+    }
+
+    &[data-marker-enter-phase='close'] .player[data-me='true'] {
+      z-index: 1;
+      opacity: 0;
+      clip-path: inset(0 0 100% 0);
     }
   }
 }
 
-/* oxfmt-ignore */
-@keyframes player-marker-hop {
-  0%, 20%   { translate: -50% calc(-50% - 0cqw); }
-  30%, 40%  { translate: -50% calc(-50% - 20cqw); }
-  100%      { translate: -50% calc(-50% + 200cqw); }
+@keyframes player-marker-jump-up {
+  0%,
+  25% {
+    translate: -50% -50%;
+  }
+  100% {
+    translate: -50% calc(-50% - 22cqw);
+  }
 }
 
-/* oxfmt-ignore */
-@keyframes player-marker-frames {
-  0%        {  --frames: 0; }
-  5%        {  --frames: 1  }
-  10%       {  --frames: 2; }
-  15%, 20%  {  --frames: 3; }
-  25%, 30%  {  --frames: 4; }
-  35%       {  --frames: 5; clip-path: inset(0 0 0% 0);  }
-  40%       {  --frames: 5; clip-path: inset(0 0 0% 0); opacity: 1 }
-  48%       {  --frames: 5; clip-path: inset(0 0 30% 0); opacity: 1; }
-  50%       {  --frames: 5; clip-path: inset(0 0 60% 0); opacity: 0; }
-  100%      {  --frames: 5; clip-path: inset(0 0 60% 0); opacity: 0 }
-
+@keyframes player-marker-fall {
+  0% {
+    translate: -50% calc(-50% - 22cqw);
+    clip-path: inset(0 0 0% 0);
+    opacity: 1;
+  }
+  25% {
+    translate: -50% calc(-50% + 0cqw);
+    clip-path: inset(0 0 0% 0);
+    opacity: 1;
+  }
+  85% {
+    translate: -50% calc(-50% + 75cqw);
+    clip-path: inset(0 0 85% 0);
+    opacity: 1;
+  }
+  100% {
+    translate: -50% calc(-50% + 90cqw);
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+  }
 }

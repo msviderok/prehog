@@ -101,6 +101,7 @@ export function Pill(
     | {
         onInteract?: never
         goTo?: CurrentScene
+        dramatic?: boolean
       }
   ),
 ) {
@@ -139,7 +140,7 @@ export function Pill(
                 const lastKnownX = props.goTo === 'main' ? SCENE[sceneName].playerInitialX : player.x
 
                 gameState.initiateSceneChange(newScene)
-                await animations.enterMarker(id)
+                await animations.enterMarker(id, props.dramatic)
                 void setScene.mutate({ scene: props.goTo!, x: lastKnownX })
 
                 const transition = document.startViewTransition({

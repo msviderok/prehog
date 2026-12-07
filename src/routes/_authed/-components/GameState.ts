@@ -7,7 +7,10 @@ import {
   PLAYER_JUMP_ANIMATION_MS,
   PLAYER_JUMP_ANIMATION_MS_PER_FRAME,
   PLAYER_JUMP_END_ANIMATION_MS,
+  PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS,
   PLAYER_JUMP_START_ANIMATION_MS,
+  PLAYER_MARKER_FALL_ANIMATION_MS,
+  PLAYER_MARKER_VOID_CLOSE_MS,
   PLAYER_SIZE,
   SCENE,
 } from '@/lib/constants'
@@ -249,6 +252,9 @@ export class GameState {
       root.style.setProperty('--player-jump-animation-ms', `${PLAYER_JUMP_ANIMATION_MS}ms`)
       root.style.setProperty('--player-jump-start-animation-ms', `${PLAYER_JUMP_START_ANIMATION_MS}ms`)
       root.style.setProperty('--player-jump-end-animation-ms', `${PLAYER_JUMP_END_ANIMATION_MS}ms`)
+      root.style.setProperty('--player-marker-fall-ms', `${PLAYER_MARKER_FALL_ANIMATION_MS}ms`)
+      root.style.setProperty('--player-marker-void-close-ms', `${PLAYER_MARKER_VOID_CLOSE_MS}ms`)
+      root.style.setProperty('--player-marker-fall-dramatic-ms', `${PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS}ms`)
       root.style.setProperty('--player-jump-animation-ms-per-frame', `${PLAYER_JUMP_ANIMATION_MS_PER_FRAME}ms`)
       root.style.setProperty('--original-player-width', `${PLAYER_SIZE.width}px`)
       root.style.setProperty('--original-player-height', `${PLAYER_SIZE.height}px`)
