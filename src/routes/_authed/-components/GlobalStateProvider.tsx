@@ -2,10 +2,11 @@ import { SOUNDS } from '@/audio'
 import { DebugPanel } from '@/components/game-ui/DebugPanel'
 import { api } from '@/convex/api'
 import {
-  PLAYER_JUMP_ANIMATION_MS,
   PLAYER_JUMP_END_ANIMATION_MS,
   PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS,
   PLAYER_JUMP_START_ANIMATION_MS,
+  PLAYER_MARKER_FALL_ANIMATION_MS,
+  PLAYER_MARKER_VOID_CLOSE_MS,
 } from '@/lib/constants'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { Dialog as DialogPrimitive } from '@msviderok/base-ui-solid/dialog'
@@ -50,10 +51,10 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
   const popover = createPopover()
   const dialog = createDialog()
   const scene = createScene()
-  const interaction = createInteraction({ player, dialog })
+  const animations: GlobalState['animations'] = { enterMarker: async () => {} }
+  const interaction = createInteraction({ player, dialog, animations })
   const { data: otherPlayersIds } = useStableQuery(api.users.listOnlineUsers, {}, { initialData: [] })
   const gameState = new GameState({ globalState: { player, scene }, initialState: props.initialState })
-  const animations: GlobalState['animations'] = { enterMarker: async () => {} }
 
   if (import.meta.hot) {
     import.meta.hot.on('vite:afterUpdate', () => {
@@ -237,7 +238,7 @@ function createPlayer(initialState: InitialState) {
   return player
 }
 
-function createInteraction(props: Pick<GlobalState, 'player' | 'dialog'>) {
+function createInteraction(props: Pick<GlobalState, 'player' | 'dialog' | 'animations'>) {
   const [hostRef, setHostRef] = createSignal<HTMLElement>()
   const [data, setData] = createSignal<InteractionData>({ type: 'idle' })
   const isInteractionActive = createMemo(() => data().type !== 'idle')
@@ -250,17 +251,17 @@ function createInteraction(props: Pick<GlobalState, 'player' | 'dialog'>) {
     setData,
     start(initialData) {
       props.player.setLocked(true)
+      setData(initialData)
 
       const root = document.documentElement
       switch (initialData.type) {
         case 'marker-enter': {
-          root.classList.add('marker-enter')
-          debounce(() => props.dialog.open(initialData.nodeId), PLAYER_JUMP_ANIMATION_MS)()
-          if (initialData.isDrama) {
-            const dramaticMusic = SOUNDS.music.dramatic
-            debounce(() => dramaticMusic?.play(), PLAYER_JUMP_END_ANIMATION_MS)()
-            debounce(() => dramaticMusic?.stop(), PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS)()
-          }
+          void props.animations.enterMarker(initialData.nodeId, initialData.isDrama).then(() => {
+            const current = data()
+            if (current.type === 'marker-enter' && current.nodeId === initialData.nodeId) {
+              props.dialog.open(initialData.nodeId)
+            }
+          })
           break
         }
 
@@ -276,18 +277,19 @@ function createInteraction(props: Pick<GlobalState, 'player' | 'dialog'>) {
           break
         }
       }
-
-      setData(initialData)
     },
     finish() {
       const root = document.documentElement
       const prevData = this.data()
       batch(() => {
         props.player.setLocked(false)
+        props.player.setAction('idle')
         setData({ type: 'idle' })
         if (props.dialog.isOpen()) props.dialog.close()
-        root.classList.remove('marker-enter')
+        root.classList.remove('marker-enter', 'marker-enter-dramatic')
+        delete root.dataset.markerEnterPhase
         delete root.dataset.activeNode
+        SOUNDS.music.dramatic.stop()
 
         if (prevData.type === 'dialog') prevData.onFinish()
       })
@@ -437,30 +439,41 @@ function useKeyboardManager(): void {
 }
 
 function useAnimationManager() {
-  const { player, gameState, animations } = useGlobalState()
+  const { player, interaction, animations } = useGlobalState()
 
-  animations.enterMarker = async (nodeId, isDrama) => {
+  animations.enterMarker = async (_nodeId, isDrama = false) => {
     return new Promise<void>((res) => {
+      const root = document.documentElement
+      const fallMs = isDrama ? PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS : PLAYER_MARKER_FALL_ANIMATION_MS
+
       player.setLocked(true)
-      // player.setAction('jump-start')
-      document.documentElement.classList.add('marker-enter')
+      player.setAction('jump-start')
+      root.classList.add('marker-enter')
+      root.classList.toggle('marker-enter-dramatic', isDrama)
+      root.dataset.markerEnterPhase = 'jump'
 
-      if (isDrama) player.ref?.style.setProperty('--is-dramatic', '1')
-
-      debounce(() => {
-        // player.setAction('jump-midair')
-        debounce(() => {
-          // player.setAction('jump-end')
-          document.documentElement.classList.remove('marker-enter')
-          player.setLocked(false)
-          res()
-        }, PLAYER_JUMP_END_ANIMATION_MS)()
+      setTimeout(() => {
+        player.setAction('jump-midair')
+        root.dataset.markerEnterPhase = 'fall'
 
         if (isDrama) {
+          SOUNDS.music.dramatic.stop()
           SOUNDS.music.dramatic.play()
-          debounce(() => SOUNDS.music.dramatic.stop(), 10000)()
         }
-      }, PLAYER_JUMP_START_ANIMATION_MS)()
+
+        setTimeout(() => {
+          root.dataset.markerEnterPhase = 'close'
+
+          setTimeout(() => {
+            if (isDrama) SOUNDS.music.dramatic.stop()
+            root.classList.remove('marker-enter', 'marker-enter-dramatic')
+            delete root.dataset.markerEnterPhase
+            player.setAction('idle')
+            if (!interaction.isActive()) player.setLocked(false)
+            res()
+          }, PLAYER_MARKER_VOID_CLOSE_MS)
+        }, fallMs)
+      }, PLAYER_JUMP_START_ANIMATION_MS)
     })
   }
 }
