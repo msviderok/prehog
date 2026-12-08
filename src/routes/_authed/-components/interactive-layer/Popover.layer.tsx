@@ -38,7 +38,7 @@ export function PopoverLayer() {
 
       <PopoverPrimitive.Portal keepMounted container={scene.ref}>
         <div class="pointer-events-none fixed inset-0 z-3">
-          <div class="absolute top-0 left-0 size-full translate-x-(--scene-tx)">
+          <div class="absolute top-0 left-0 size-full">
             <Show when={currentlyRenderedElement()?.data.popover.anchorRef()}>
               {(anchor) => (
                 <PopoverPrimitive.Positioner
@@ -51,8 +51,17 @@ export function PopoverLayer() {
                   alignOffset={currentlyRenderedElement()?.data.popover.positioner.alignOffset ?? 0}
                   sideOffset={currentlyRenderedElement()?.data.popover.positioner.sideOffset ?? 0}
                   trackAnchor={currentlyRenderedElement()?.data.popover.positioner.trackAnchor ?? true}
+                  sticky={currentlyRenderedElement()?.data.popover.positioner.sticky ?? true}
+                  collisionBoundary={
+                    currentlyRenderedElement()?.data.popover.positioner.collisionBoundary ??
+                    (typeof document !== 'undefined' ? document.documentElement : undefined)
+                  }
+                  collisionPadding={currentlyRenderedElement()?.data.popover.positioner.collisionPadding ?? 24}
                   collisionAvoidance={
-                    currentlyRenderedElement()?.data.popover.positioner.collisionAvoidance ?? { align: 'none' }
+                    currentlyRenderedElement()?.data.popover.positioner.collisionAvoidance ?? {
+                      align: 'shift',
+                      side: 'none',
+                    }
                   }
                 >
                   <PopoverPopup

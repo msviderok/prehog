@@ -21,9 +21,9 @@ export const popoverVariants = tv({
       },
       scenery: {
         popup:
-          'pointer-events-auto flex flex-col gap-3 rounded-lg border-[3px] border-ph-pure-black bg-notebook-bg p-4 text-foreground shadow-md notebook delay-75 animate-pulseY [--arrow-offset:-2px] [--bc:var(--ph-pure-black)]',
+          'pointer-events-auto relative flex max-w-[420px] flex-col gap-3 rounded-lg border-[3px] border-ph-pure-black bg-notebook-bg p-4 pt-5 text-foreground shadow-[6px_6px_0_var(--ph-pure-black)] notebook delay-75 animate-pulseY [--arrow-offset:-2px] [--bc:var(--ph-pure-black)]',
         arrow:
-          'data-[side=bottom]:top-[-11px] data-[side=left]:right-[-17px] data-[side=left]:rotate-90 data-[side=right]:left-[-17px] data-[side=right]:-rotate-90 data-[side=top]:bottom-[-11px] data-[side=top]:rotate-180',
+          'data-[side=bottom]:top-[-12px] data-[side=left]:right-[-18px] data-[side=left]:rotate-90 data-[side=right]:left-[-18px] data-[side=right]:-rotate-90 data-[side=top]:bottom-[-12px] data-[side=top]:rotate-180',
         arrowIcon: 'drop-shadow-none',
       },
     },
@@ -81,7 +81,9 @@ export function PopoverHeader(props: ComponentProps<'div'>) {
     <div
       data-slot="popover-header"
       class={cn(
-        'flex flex-col gap-1 group-data-[variant=scenery]:-mx-4 group-data-[variant=scenery]:-mt-4 group-data-[variant=scenery]:rounded-t-[7px] group-data-[variant=scenery]:border-b-2 group-data-[variant=scenery]:border-ph-pure-black group-data-[variant=scenery]:bg-ph-mustard-yellow group-data-[variant=scenery]:px-4 group-data-[variant=scenery]:py-2.5',
+        'flex flex-col gap-1',
+        'group-data-[variant=scenery]:[&_[data-slot=separator]]:hidden',
+        'group-data-[variant=scenery]:-mt-9 group-data-[variant=scenery]:mb-0.5 group-data-[variant=scenery]:w-fit group-data-[variant=scenery]:-rotate-1 group-data-[variant=scenery]:rounded-md group-data-[variant=scenery]:border-[3px] group-data-[variant=scenery]:border-ph-pure-black group-data-[variant=scenery]:bg-ph-mustard-yellow group-data-[variant=scenery]:px-3.5 group-data-[variant=scenery]:py-1 group-data-[variant=scenery]:shadow-[2px_2px_0_var(--ph-pure-black)]',
         local.class,
       )}
       {...rest}
