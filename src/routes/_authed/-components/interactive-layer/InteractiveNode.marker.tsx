@@ -39,7 +39,7 @@ export function Root(props: ParentProps<{ x: number; y: number }>) {
 }
 
 function EventMarker(props: ParentProps<{ x: number; y: number }>) {
-  const { interaction } = useGlobalState()
+  const { interaction, player } = useGlobalState()
   const { id, node } = useInteractiveNode<'popover'>()
   const delay = random(1, 10)
 
@@ -64,6 +64,7 @@ function EventMarker(props: ParentProps<{ x: number; y: number }>) {
       class="marker"
       data-delay={delay}
       data-collided={+node.collided()}
+      data-locked={+player.isLocked()}
       data-node-tx={node.data.marker.reactive.hitbox().x1}
       data-node-ty={node.data.marker.reactive.hitbox().y1}
       data-node-width={node.data.marker.reactive.size().width}
@@ -117,7 +118,7 @@ export function Pill(
   )
   const x = createMemo(() => (props.offsetX ?? 0) * gameState.scene(sceneName).static.worldUnitX)
 
-  const disabled = createMemo(() => interaction.isActive() || node.collided() !== true)
+  const disabled = createMemo(() => interaction.isActive() || player.isLocked() || node.collided() !== true)
 
   return (
     <div

@@ -4,7 +4,6 @@ import { v } from 'convex/values'
 import { internalMutation, mutation, query } from './_generated/server'
 import * as Users from './model/users'
 import * as Chats from './model/chats'
-import { Id } from './_generated/dataModel'
 
 export const createSession = internalMutation({
   args: {

@@ -1,9 +1,10 @@
+import { SOUNDS } from '@/audio'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { PopoverDescription, PopoverFooter, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
 import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
-import { For } from 'solid-js'
+import { createEffect, For, on, onCleanup } from 'solid-js'
 import { Asset } from '../-components/Asset'
 import { useGlobalState } from '../-components/GlobalStateContext'
 import { PostHogImaginationDialog } from './-PostHogImaginationDialog'
@@ -18,7 +19,37 @@ import {
 const MARKER_Y = 90
 const POPOVER_Y = MARKER_Y - 18
 
+const STAGE_NODE_IDS = new Set<string>([...TOUR_STAGES.map((s) => s.id), 'stage5'])
+
 export function Scenery() {
+  const { popover, interaction } = useGlobalState()
+
+  createEffect(
+    on(
+      () => ({ activeId: popover.activeNodeId(), interacting: interaction.isActive() }),
+      ({ activeId, interacting }, prev) => {
+        const isFloating = Boolean(activeId && STAGE_NODE_IDS.has(activeId) && !interacting)
+        const wasFloating = Boolean(prev?.activeId && STAGE_NODE_IDS.has(prev.activeId) && !prev.interacting)
+
+        if (isFloating) {
+          if (!wasFloating || activeId !== prev?.activeId) {
+            SOUNDS.effects.tourAssetLift.play()
+          }
+          SOUNDS.effects.tourAssetHover.start()
+        } else {
+          SOUNDS.effects.tourAssetHover.stop()
+          if (wasFloating && !interacting) {
+            SOUNDS.effects.tourAssetDrop.play()
+          }
+        }
+      },
+    ),
+  )
+
+  onCleanup(() => {
+    SOUNDS.effects.tourAssetHover.stop(0.1)
+  })
+
   return (
     <>
       <Scene.Background.Bare class="-z-1">

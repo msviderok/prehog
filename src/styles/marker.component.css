@@ -19,8 +19,12 @@
   }
 
   .marker-polygons {
-    @apply transform-3d absolute top-0 left-0 size-full origin-center game-transform transition-[scale] ease-in-out duration-300;
+    @apply transform-3d absolute top-0 left-0 size-full origin-center game-transform;
     @apply animate-spinY;
+
+    transition:
+      scale 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      opacity 180ms ease-out;
 
     --len: attr(data-len type(<number>), 0);
     --bottom-clip-path: attr(data-bottom-clip-path type(*), none);
@@ -88,6 +92,15 @@
       transition:
         opacity 120ms linear,
         transform 200ms ease-in;
+    }
+
+    html:not(.marker-enter) .marker[data-locked='1'] & {
+      scale: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        scale 180ms cubic-bezier(0.4, 0, 1, 1),
+        opacity 120ms linear;
     }
 
     html.marker-enter .marker[data-collided='1'] &,

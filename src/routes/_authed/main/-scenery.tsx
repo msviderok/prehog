@@ -93,22 +93,12 @@ export function Scenery() {
           </PopoverHeader>
           <PopoverDescription>
             <span>Here you can take a </span>
-            <Tooltip>
-              <TooltipTrigger render="span" class="text-ph-dark-cornflower-blue flex gap-1">
-                walkthrour <InfoIcon class="size-3.5" />
-              </TooltipTrigger>
-              <TooltipPortal>
-                <TooltipPositioner side="top">
-                  <TooltipPopup>
-                    <TooltipArrow />
-                    <p>
-                      It's <span class="italic underline">walkthrough</span> +{' '}
-                      <span class="italic underline">tour</span>, get it? You get it, right?..
-                    </p>
-                  </TooltipPopup>
-                </TooltipPositioner>
-              </TooltipPortal>
-            </Tooltip>{' '}
+            <InteractiveNode.InfoTooltip trigger="walkthrour">
+              <p>
+                It's <span class="italic underline">walkthrough</span> + <span class="italic underline">tour</span>,
+                get it? You get it, right?..
+              </p>
+            </InteractiveNode.InfoTooltip>{' '}
             <span>of my professional experience.</span>
           </PopoverDescription>
         </InteractiveNode.Popover>
