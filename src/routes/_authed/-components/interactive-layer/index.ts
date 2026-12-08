@@ -1,7 +1,7 @@
 export { Asset } from './InteractiveNode.asset'
 export { Dialog } from './InteractiveNode.dialog'
 export * as Marker from './InteractiveNode.marker'
-export { Popover } from './InteractiveNode.popover'
+export { InfoTooltip, Popover } from './InteractiveNode.popover'
 export { Root as Portal } from './InteractiveNode.portal'
 export * as Preload from './InteractiveNode.preload'
 export { Root } from './InteractiveNode.root'

@@ -1,3 +1,4 @@
+import { SOUNDS } from '@/audio'
 import { batch, createSignal } from 'solid-js'
 
 export const TOUR_STAGE_ASSET_TRANSITION_NAME = 'tour-stage-asset'
@@ -53,6 +54,7 @@ function settleTransition(token: number, transition: ViewTransition): void {
 
 export function openStageWithTransition(stageId: string, openDialog: () => void): void {
   const token = ++activeToken
+  SOUNDS.effects.tourAssetFlyIn.play()
 
   if (!canRunViewTransition()) {
     batch(() => {
@@ -85,6 +87,7 @@ export function openStageWithTransition(stageId: string, openDialog: () => void)
 
 export function closeStageWithTransition(stageId: string, closeDialog: () => void): void {
   const token = ++activeToken
+  SOUNDS.effects.tourAssetFlyOut.play()
 
   if (!canRunViewTransition()) {
     batch(() => {

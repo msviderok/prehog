@@ -1,3 +1,4 @@
+import { DEBUG_SOUND_ENTRIES, setSoundRate, setSoundVolume, type DebugSoundEntry } from '@/audio'
 import { api } from '@/convex/api'
 import {
   PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS,
@@ -18,7 +19,9 @@ import {
   ChevronUpIcon,
   CopyIcon,
   GripHorizontalIcon,
+  PlayIcon,
   RotateCcwIcon,
+  SquareIcon,
   UnlockIcon,
   XIcon,
 } from 'lucide-solid'
@@ -171,7 +174,86 @@ export function DebugPanel() {
 
   const [open, setOpen] = createSignal(false)
   const [collapsed, setCollapsed] = createSignal(false)
-  const [tab, setTab] = createSignal<'float' | 'scene' | 'void'>('void')
+  const [tab, setTab] = createSignal<'float' | 'scene' | 'void' | 'audio'>('void')
+  const [audioGroup, setAudioGroup] = createSignal<'All' | DebugSoundEntry['group']>('Effects')
+  const [audioCopied, setAudioCopied] = createSignal(false)
+  const [audioState, setAudioState] = createSignal<Record<string, { volume: number; rate: number }>>(
+    Object.fromEntries(
+      DEBUG_SOUND_ENTRIES.map((e) => [e.id, { volume: Number(e.defaultVolume.toFixed(2)), rate: Number(e.defaultRate.toFixed(2)) }]),
+    ),
+  )
+  const [playingLoops, setPlayingLoops] = createSignal<Record<string, boolean>>({})
+
+  function updateSound(entry: DebugSoundEntry, patch: { volume?: number; rate?: number }) {
+    if (patch.volume !== undefined) setSoundVolume(entry.sound, patch.volume)
+    if (patch.rate !== undefined) setSoundRate(entry.sound, patch.rate)
+    setAudioState((prev) => ({
+      ...prev,
+      [entry.id]: {
+        volume: patch.volume ?? prev[entry.id]?.volume ?? entry.defaultVolume,
+        rate: patch.rate ?? prev[entry.id]?.rate ?? entry.defaultRate,
+      },
+    }))
+  }
+
+  function resetSound(entry: DebugSoundEntry) {
+    updateSound(entry, {
+      volume: Number(entry.defaultVolume.toFixed(2)),
+      rate: Number(entry.defaultRate.toFixed(2)),
+    })
+  }
+
+  function resetAllSounds() {
+    for (const entry of DEBUG_SOUND_ENTRIES) {
+      resetSound(entry)
+    }
+  }
+
+  function stopAllSounds() {
+    for (const entry of DEBUG_SOUND_ENTRIES) {
+      entry.sound.stop()
+    }
+    setPlayingLoops({})
+  }
+
+  function togglePlaySound(entry: DebugSoundEntry) {
+    const cur = audioState()[entry.id]
+    if (cur) {
+      setSoundVolume(entry.sound, cur.volume)
+      setSoundRate(entry.sound, cur.rate)
+    }
+    if (entry.isLoop) {
+      if (entry.sound.playing()) {
+        entry.sound.stop()
+        setPlayingLoops((prev) => ({ ...prev, [entry.id]: false }))
+      } else {
+        entry.sound.play(entry.sprite)
+        setPlayingLoops((prev) => ({ ...prev, [entry.id]: true }))
+      }
+    } else {
+      entry.sound.stop()
+      entry.sound.play(entry.sprite)
+    }
+  }
+
+  function copyAudioJson() {
+    const state = audioState()
+    const changed: Record<string, { volume: number; rate: number }> = {}
+    for (const entry of DEBUG_SOUND_ENTRIES) {
+      const cur = state[entry.id]
+      if (!cur) continue
+      if (
+        Math.abs(cur.volume - entry.defaultVolume) > 0.005 ||
+        Math.abs(cur.rate - entry.defaultRate) > 0.005
+      ) {
+        changed[entry.id] = cur
+      }
+    }
+    const payload = Object.keys(changed).length > 0 ? changed : state
+    void navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+    setAudioCopied(true)
+    setTimeout(() => setAudioCopied(false), 1500)
+  }
   const [voidConfig, setVoidConfig] = createSignal<VoidTransitionConfig>({ ...DEFAULT_VOID_CONFIG })
   const [voidPhaseHold, setVoidPhaseHold] = createSignal<'off' | 'jump' | 'fall' | 'close'>('off')
   const [voidCopied, setVoidCopied] = createSignal(false)
@@ -486,7 +568,7 @@ export function DebugPanel() {
 
           <Show when={!collapsed()}>
             {/* Tabs */}
-            <div class="grid grid-cols-3 border-b border-border bg-background/40 p-1">
+            <div class="grid grid-cols-4 border-b border-border bg-background/40 p-1">
               <button
                 type="button"
                 onClick={() => setTab('void')}
@@ -516,6 +598,16 @@ export function DebugPanel() {
                 )}
               >
                 Scene
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('audio')}
+                class={cn(
+                  'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
+                  tab() === 'audio' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Audio
               </button>
             </div>
 
@@ -906,6 +998,124 @@ export function DebugPanel() {
                       Close dialog
                     </Button>
                   </div>
+                </div>
+              </Show>
+
+              <Show when={tab() === 'audio'}>
+                <div class="flex items-center gap-1.5">
+                  <Button variant="outline" size="xs" class="flex-1" onClick={copyAudioJson}>
+                    <Show when={audioCopied()} fallback={<CopyIcon />}>
+                      <CheckIcon />
+                    </Show>
+                    {audioCopied() ? 'Copied' : 'Copy JSON'}
+                  </Button>
+                  <Button variant="outline" size="xs" onClick={stopAllSounds} title="Stop all playing sounds">
+                    <SquareIcon class="size-3" />
+                    Stop
+                  </Button>
+                  <Button variant="outline" size="xs" onClick={resetAllSounds} title="Reset all sounds to defaults">
+                    <RotateCcwIcon class="size-3" />
+                  </Button>
+                </div>
+
+                {/* Group filter */}
+                <div class="flex flex-wrap gap-1">
+                  <For each={['All', 'Effects', 'UI', 'Footsteps', 'Music', 'Calls'] as const}>
+                    {(grp) => (
+                      <button
+                        type="button"
+                        onClick={() => setAudioGroup(grp)}
+                        class={cn(
+                          'cursor-pointer rounded-sm border px-2 py-0.5 font-mono text-[10px] transition-colors',
+                          audioGroup() === grp
+                            ? 'border-accent bg-accent/15 font-semibold text-foreground'
+                            : 'border-border bg-background/40 text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {grp}
+                      </button>
+                    )}
+                  </For>
+                </div>
+
+                {/* Sound sliders */}
+                <div class="flex flex-col gap-2">
+                  <For
+                    each={DEBUG_SOUND_ENTRIES.filter(
+                      (entry) => audioGroup() === 'All' || entry.group === audioGroup(),
+                    )}
+                  >
+                    {(entry) => {
+                      const val = () =>
+                        audioState()[entry.id] ?? { volume: entry.defaultVolume, rate: entry.defaultRate }
+                      const isDirty = () =>
+                        Math.abs(val().volume - entry.defaultVolume) > 0.005 ||
+                        Math.abs(val().rate - entry.defaultRate) > 0.005
+                      const isLoopPlaying = () => Boolean(entry.isLoop && playingLoops()[entry.id])
+
+                      return (
+                        <div
+                          class={cn(
+                            'flex flex-col gap-1.5 rounded-sm border bg-background/50 p-2',
+                            isDirty() ? 'border-accent/60' : 'border-border',
+                          )}
+                        >
+                          <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex min-w-0 items-center gap-1.5">
+                              <span class="truncate font-mono text-[11px] font-semibold text-foreground">
+                                {entry.label}
+                              </span>
+                              <Show when={audioGroup() === 'All'}>
+                                <span class="rounded bg-muted px-1 py-0.5 font-mono text-[9px] text-muted-foreground">
+                                  {entry.group}
+                                </span>
+                              </Show>
+                            </div>
+                            <div class="flex items-center gap-1">
+                              <Show when={isDirty()}>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={`Reset ${entry.label}`}
+                                  onClick={() => resetSound(entry)}
+                                >
+                                  <RotateCcwIcon class="size-3" />
+                                </Button>
+                              </Show>
+                              <Button
+                                variant={isLoopPlaying() ? 'default' : 'outline'}
+                                size="icon-xs"
+                                aria-label={isLoopPlaying() ? `Stop ${entry.label}` : `Play ${entry.label}`}
+                                onClick={() => togglePlaySound(entry)}
+                              >
+                                <Show when={isLoopPlaying()} fallback={<PlayIcon class="size-3" />}>
+                                  <SquareIcon class="size-3" />
+                                </Show>
+                              </Button>
+                            </div>
+                          </div>
+
+                          <DebugSlider
+                            label="Volume"
+                            value={val().volume}
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            onInput={(v) => updateSound(entry, { volume: v })}
+                          />
+                          <DebugSlider
+                            label="Rate"
+                            value={val().rate}
+                            min={0.2}
+                            max={4}
+                            step={0.05}
+                            unit="x"
+                            onInput={(r) => updateSound(entry, { rate: r })}
+                          />
+                        </div>
+                      )
+                    }}
+                  </For>
                 </div>
               </Show>
             </div>

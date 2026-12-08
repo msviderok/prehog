@@ -573,6 +573,7 @@ function useAnimationManager() {
       root.classList.add('marker-enter')
       root.classList.toggle('marker-enter-dramatic', isDrama)
       root.dataset.markerEnterPhase = 'jump'
+      SOUNDS.effects.teleportEnter.play()
 
       const startTime = performance.now()
       let enteredFall = false
@@ -663,6 +664,7 @@ function useAnimationManager() {
       root.style.setProperty('--marker-exit-tx', `${Math.round(player.__gameloop.tx)}px`)
       root.classList.add('marker-exit')
       root.dataset.markerExitPhase = 'open'
+      SOUNDS.effects.teleportExit.play()
 
       setTimeout(() => {
         player.setAction('jump-midair')
