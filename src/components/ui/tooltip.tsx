@@ -58,6 +58,7 @@ function TooltipPopup(props: TooltipPrimitive.Popup.Props) {
   return (
     <TooltipPrimitive.Popup
       data-slot="tooltip-content"
+      data-surface={ctx.variant() === 'action' ? 'hud' : 'scenery'}
       class={cn(tooltipVariants({ variant: ctx.variant() }).popup(), local.class)}
       {...rest}
     />

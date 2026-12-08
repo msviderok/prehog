@@ -1,4 +1,4 @@
-import { KeycapButton } from '@/components/ui/button'
+import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { Tooltip, TooltipPopup, TooltipPortal, TooltipPositioner } from '@/components/ui/tooltip'
 import { api } from '@/convex/api'
 import type { Id } from '@/convex/dataModel'

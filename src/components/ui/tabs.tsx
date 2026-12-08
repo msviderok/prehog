@@ -1,13 +1,13 @@
 import { defaultProps } from '@/lib/utils'
 import { Tabs as TabsPrimitive } from '@msviderok/base-ui-solid/tabs'
 import { cn } from 'cn'
-import { onCleanup, onMount, Show, splitProps } from 'solid-js'
+import { MoveDownIcon, MoveLeftIcon, MoveRightIcon, MoveUpIcon } from 'lucide-solid'
+import { onCleanup, onMount, Show, splitProps, type JSX } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
-import { Dynamic } from 'solid-js/web'
 import { tv, type VariantProps } from 'tailwind-variants/lite'
-import { KeycapDown, KeycapLeft, KeycapRight, KeycapUp, type KeycapProps } from '../game-ui/KeycapButton'
+import { Button, type ButtonProps } from './button'
 import { Card, type CardProps } from './card'
-import { TabsContext, useTabsContext } from './tabs.context'
+import { TabsContext, useTabsContext, type TabNavRenderProps } from './tabs.context'
 
 const tabsVariants = tv({
   slots: {
@@ -15,7 +15,7 @@ const tabsVariants = tv({
     list: 'inline-flex items-center justify-center',
     innerList: 'flex',
     trigger:
-      "relative inline-flex cursor-pointer items-center justify-center whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden disabled:pointer-events-none aria-disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+      "relative inline-flex cursor-pointer items-center justify-center whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden disabled:pointer-events-none aria-disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
     content: 'tabs-content flex-1 outline-none',
     buttonPrev: 'border-border [--s:0]',
     buttonNext: 'border-border [--s:0]',
@@ -103,9 +103,24 @@ const tabsVariants = tv({
 
 export type TabsVariants = VariantProps<typeof tabsVariants>
 
-function Tabs(componentProps: TabsPrimitive.Root.Props & TabsVariants) {
+export type TabsProps = TabsPrimitive.Root.Props &
+  TabsVariants & {
+    renderPrev?: (props: TabNavRenderProps) => JSX.Element
+    renderNext?: (props: TabNavRenderProps) => JSX.Element
+  }
+
+function Tabs(componentProps: TabsProps) {
   const props = defaultProps(componentProps, tabsVariants.defaultVariants)
-  const [local, rest] = splitProps(props, ['class', 'orientation', 'value', 'onValueChange', 'size', 'variant'])
+  const [local, rest] = splitProps(props, [
+    'class',
+    'orientation',
+    'value',
+    'onValueChange',
+    'size',
+    'variant',
+    'renderPrev',
+    'renderNext',
+  ])
   const [items, setItems] = createStore<TabsContext['items']>({
     hashmap: {},
     activeTab: 0,
@@ -133,6 +148,12 @@ function Tabs(componentProps: TabsPrimitive.Root.Props & TabsVariants) {
         },
         get orientation() {
           return local.orientation
+        },
+        get renderPrev() {
+          return local.renderPrev
+        },
+        get renderNext() {
+          return local.renderNext
         },
         items,
         setItems,
@@ -239,39 +260,93 @@ function TabsContent(props: Pick<TabsPrimitive.Panel.Props, 'value' | 'keepMount
   )
 }
 
-export function TabPrev(props: Omit<KeycapProps, 'onPress'> & { onPress?: KeycapProps['onPress'] }) {
+export type TabNavButtonProps = Omit<ButtonProps, 'size' | 'variant'>
+
+export function TabPrev(props: TabNavButtonProps) {
   const ctx = useTabsContext()
-  const [local, rest] = splitProps(props, ['class', 'disabled', 'onPress'])
+  const [local, rest] = splitProps(props, ['class', 'disabled', 'onClick'])
+  const isDisabled = () => Boolean(local.disabled) || ctx.items.isPrevDisabled
+  const navClass = () => cn(tabsVariants(ctx).buttonPrev(), local.class)
+  const stepPrev = () => ctx.setItems('activeTab', (idx) => Math.max(0, idx - 1))
+
   return (
-    <Dynamic
-      component={ctx.orientation === 'horizontal' ? KeycapLeft : KeycapUp}
-      class={cn(tabsVariants(ctx).buttonPrev(), local.class)}
-      size={ctx.size}
-      disabled={local.disabled || ctx.items.isPrevDisabled}
-      onPress={(...args) => {
-        ctx.setItems('activeTab', (idx) => Math.max(0, idx - 1))
-        local.onPress?.(...args)
-      }}
-      {...rest}
-    />
+    <Show
+      when={ctx.renderPrev}
+      fallback={
+        <Button
+          variant="keycap"
+          size={ctx.size === 'sm' ? 'keycap-sm' : 'keycap'}
+          aria-label="Previous tab"
+          class={navClass()}
+          disabled={isDisabled()}
+          onClick={(e) => {
+            stepPrev()
+            if (typeof local.onClick === 'function') local.onClick(e)
+          }}
+          {...rest}
+        >
+          <Show when={ctx.orientation === 'horizontal'} fallback={<MoveUpIcon />}>
+            <MoveLeftIcon />
+          </Show>
+        </Button>
+      }
+    >
+      {(render) =>
+        render()({
+          orientation: ctx.orientation,
+          size: ctx.size,
+          class: navClass(),
+          get disabled() {
+            return isDisabled()
+          },
+          onStep: stepPrev,
+        })
+      }
+    </Show>
   )
 }
 
-export function TabNext(props: Omit<KeycapProps, 'onPress'> & { onPress?: KeycapProps['onPress'] }) {
+export function TabNext(props: TabNavButtonProps) {
   const ctx = useTabsContext()
-  const [local, rest] = splitProps(props, ['class', 'disabled', 'onPress'])
+  const [local, rest] = splitProps(props, ['class', 'disabled', 'onClick'])
+  const isDisabled = () => Boolean(local.disabled) || ctx.items.isNextDisabled
+  const navClass = () => cn(tabsVariants(ctx).buttonNext(), local.class)
+  const stepNext = () => ctx.setItems('activeTab', (idx) => Math.min(ctx.items.list.length - 1, idx + 1))
+
   return (
-    <Dynamic
-      component={ctx.orientation === 'horizontal' ? KeycapRight : KeycapDown}
-      class={cn(tabsVariants(ctx).buttonNext(), local.class)}
-      size={ctx.size}
-      disabled={local.disabled || ctx.items.isNextDisabled}
-      onPress={(...args) => {
-        ctx.setItems('activeTab', (idx) => Math.min(ctx.items.list.length - 1, idx + 1))
-        local.onPress?.(...args)
-      }}
-      {...rest}
-    />
+    <Show
+      when={ctx.renderNext}
+      fallback={
+        <Button
+          variant="keycap"
+          size={ctx.size === 'sm' ? 'keycap-sm' : 'keycap'}
+          aria-label="Next tab"
+          class={navClass()}
+          disabled={isDisabled()}
+          onClick={(e) => {
+            stepNext()
+            if (typeof local.onClick === 'function') local.onClick(e)
+          }}
+          {...rest}
+        >
+          <Show when={ctx.orientation === 'horizontal'} fallback={<MoveDownIcon />}>
+            <MoveRightIcon />
+          </Show>
+        </Button>
+      }
+    >
+      {(render) =>
+        render()({
+          orientation: ctx.orientation,
+          size: ctx.size,
+          class: navClass(),
+          get disabled() {
+            return isDisabled()
+          },
+          onStep: stepNext,
+        })
+      }
+    </Show>
   )
 }
 

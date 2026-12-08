@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { Show, splitProps, type ComponentProps } from 'solid-js'
 import { tv, type VariantProps } from 'tailwind-variants/lite'
 import { PopoverArrowIcon, SceneryPopoverArrowIcon } from '../PopoverArrow'
+import type { SurfaceType } from './card'
 
 export const popoverVariants = tv({
   slots: {
@@ -43,22 +44,23 @@ export function PopoverTrigger(props: PopoverPrimitive.Trigger.Props) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
 }
 
-export function PopoverPopup(props: PopoverPrimitive.Popup.Props & PopoverVariants) {
-  const [local, rest] = splitProps(props, ['class', 'variant'])
+export function PopoverPopup(props: PopoverPrimitive.Popup.Props & PopoverVariants & { surface?: SurfaceType }) {
+  const [local, rest] = splitProps(props, ['class', 'variant', 'surface'])
   const variant = () => local.variant ?? 'default'
+  const surface = () => local.surface ?? (variant() === 'scenery' ? 'scenery' : 'hud')
   return (
     <PopoverPrimitive.Popup
       data-slot="popover-content"
       data-variant={variant()}
-      data-surface={variant() === 'scenery' ? 'scenery' : 'hud'}
+      data-surface={surface()}
       class={cn(popoverVariants({ variant: variant() }).popup(), local.class)}
       {...rest}
     />
   )
 }
 
-export function PopoverContent(props: PopoverPrimitive.Popup.Props & PopoverVariants) {
-  const [local, rest] = splitProps(props, ['class', 'variant'])
+export function PopoverContent(props: PopoverPrimitive.Popup.Props & PopoverVariants & { surface?: SurfaceType }) {
+  const [local, rest] = splitProps(props, ['class', 'variant', 'surface'])
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
@@ -69,7 +71,7 @@ export function PopoverContent(props: PopoverPrimitive.Popup.Props & PopoverVari
         alignOffset={10}
         sideOffset={10}
       >
-        <PopoverPopup variant={local.variant} class={local.class} {...rest} />
+        <PopoverPopup variant={local.variant} surface={local.surface} class={local.class} {...rest} />
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   )

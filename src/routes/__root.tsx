@@ -13,6 +13,7 @@ import { HydrationScript } from 'solid-js/web'
 import styleCss from '../styles/index.css?url'
 import { AudioManagerProvider } from '@/audio/AudioManagerProvider'
 import type { ConvexHttpClient } from 'convex/browser'
+import ImpeccableLiveRoot from '../impeccable/ImpeccableLiveRoot';
 
 export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpClient }>()({
   staticData: { scene: null },
@@ -23,6 +24,9 @@ export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpCl
    *  - User's data present in Convex
    */
   async beforeLoad({ matches }) {
+    const isDevGallery = import.meta.env.DEV && matches.some((m) => m.routeId === '/design-system')
+    if (isDevGallery) return
+
     const clerkAuth = await authClerkServerFn()
     const isCurrentPathLogin = matches.some((m) => m.routeId === '/login')
 
@@ -46,7 +50,7 @@ export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpCl
           <HeadContent />
         </head>
         <body
-          class="font-base text-foreground bg-background size-full bg-size-[100px] bg-repeat"
+          class="font-sans font-base text-foreground bg-background size-full bg-size-[100px] bg-repeat"
           style={{ 'background-image': `url(${assets['//']['bg_pattern.png'].src})` }}
         >
           <Suspense>
@@ -65,7 +69,10 @@ export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpCl
             </ClientOnly>
           </Suspense>
 
-          <Scripts />
+          {/* impeccable-live-tanstack-start */}
+        <ImpeccableLiveRoot />
+        {/* impeccable-live-tanstack-end */}
+        <Scripts />
         </body>
       </html>
     )

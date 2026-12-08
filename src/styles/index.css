@@ -41,7 +41,34 @@
   --bg-image: url('../routes/-assets/bg_pattern.png');
   --notebook-bg: oklch(0.979 0.0123 81.52);
 
-  /* Default surface: HUD (dark charcoal chrome) */
+  --shadow-color: oklch(0 0 0);
+
+  /* Semantic HUD & status tokens */
+  --status-online: oklch(0.72 0.14 230);
+  --status-warning: var(--ph-mustard-yellow);
+  --status-info: var(--ph-cornflower-blue);
+  --chat-mine: oklch(0.44 0.11 236);
+  --chat-their: oklch(0.35 0.024 258);
+
+  /* Scales */
+  --radius: 6px;
+  --z-scene: 10;
+  --z-marker: 20;
+  --z-hud: 40;
+  --z-popover: 50;
+  --z-modal: 60;
+  --z-tooltip: 70;
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 350ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Default surface: HUD (dark charcoal chrome).
+   Explicit [data-surface='hud'] resets all surface tokens when nested inside Paper/Notebook/Scenery. */
+:root,
+[data-surface='hud'] {
   --background: oklch(0.207 0.01 285.49);
   --foreground: oklch(0.986 0.001 106.42);
   --primary: oklch(0.713 0.153 21.68);
@@ -58,34 +85,22 @@
   --card-foreground: oklch(0.986 0.001 106.42);
   --popover: oklch(0.247 0.013 285.37);
   --popover-foreground: oklch(0.986 0.001 106.42);
-  --destructive: oklch(0.636 0.208 25.38);
+  --destructive: oklch(0.57 0.215 25.38);
   --destructive-foreground: oklch(1 0 0);
+  --destructive-hover: oklch(0.54 0.215 25.38);
+  --destructive-pressed: oklch(0.51 0.215 25.38);
+  --destructive-text: oklch(0.74 0.15 25.38);
   --border: oklch(0.36 0.014 285.37);
   --input: oklch(0.4 0.015 285.37);
   --ring: oklch(0.918 0.243 96.79);
-  --shadow-color: oklch(0 0 0);
-
-  /* Semantic HUD & status tokens */
-  --status-online: oklch(0.72 0.14 230);
-  --status-warning: var(--ph-mustard-yellow);
-  --status-info: var(--ph-cornflower-blue);
-  --chat-mine: oklch(0.44 0.11 236);
-  --chat-their: oklch(0.35 0.024 258);
+  --focus-ring: var(--ring);
   --surface-hover: oklch(0.3 0.014 285.37);
   --surface-pressed: oklch(0.18 0.01 285.49);
-  --focus-ring: var(--ring);
+  color-scheme: dark;
+}
 
-  /* Scales */
-  --radius: 6px;
-  --z-scene: 10;
-  --z-marker: 20;
-  --z-hud: 40;
-  --z-popover: 50;
-  --z-modal: 60;
-  --z-tooltip: 70;
-  --duration-fast: 120ms;
-  --duration-normal: 200ms;
-  --duration-slow: 350ms;
+[data-surface='hud'] {
+  color: var(--foreground);
 }
 
 /* Surface: Paper / Notebook (StageDialog, reading cards, prose) */
@@ -99,17 +114,17 @@
   --popover-foreground: oklch(0.16 0.01 285.49);
   --muted: var(--ph-light-beige);
   --muted-foreground: oklch(0.42 0.02 65);
+  --accent: var(--ph-mustard-yellow);
+  --accent-foreground: oklch(0.16 0.01 285.49);
+  --destructive-text: var(--destructive);
   --border: var(--ph-pure-black);
   --input: oklch(0.42 0.02 65);
   --ring: var(--ph-dark-cornflower-blue);
+  --focus-ring: var(--ring);
   --surface-hover: var(--ph-light-beige);
   --surface-pressed: var(--ph-beige);
   color: var(--foreground);
-}
-
-[data-surface='notebook'] {
-  --background: var(--notebook-bg);
-  --card: var(--notebook-bg);
+  color-scheme: light;
 }
 
 /* Surface: Scenery (Hand-inked World Popovers, RPG Placards, Keycap prompts) */
@@ -124,11 +139,15 @@
   --muted-foreground: oklch(0.42 0.02 65);
   --accent: var(--ph-mustard-yellow);
   --accent-foreground: oklch(0.16 0.01 285.49);
+  --destructive-text: var(--destructive);
   --border: var(--ph-pure-black);
+  --input: oklch(0.42 0.02 65);
   --ring: var(--ph-dark-cornflower-blue);
+  --focus-ring: var(--ring);
   --surface-hover: var(--ph-light-beige);
   --surface-pressed: var(--ph-beige);
   color: var(--foreground);
+  color-scheme: light;
 }
 
 @theme inline {
@@ -150,6 +169,9 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-pressed: var(--destructive-pressed);
+  --color-destructive-text: var(--destructive-text);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -185,7 +207,7 @@
   --color-ph-flooring: var(--ph-flooring);
   --color-notebook-bg: var(--notebook-bg);
 
-  --font-sans: 'Grandstander', sans-serif;
+  --font-sans: 'Space Grotesk', sans-serif;
   --font-hud: 'Space Grotesk', sans-serif;
   --font-display: 'Grandstander', sans-serif;
   --font-heading: 'Grandstander', sans-serif;
@@ -232,10 +254,21 @@
 @custom-variant data-pressed (&[data-pressed]);
 
 .typeset-notes {
-  --typeset-font-body: var(--font-hud);
+  --typeset-font-body: var(--font-sans);
   --typeset-font-heading: var(--font-heading);
   --typeset-font-mono: var(--font-mono);
   --typeset-size: 16.5px;
   --typeset-leading: 1.65;
   --typeset-flow: 0.95em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='button'],
+  [data-slot='dialog-content'],
+  [data-slot='popover-content'],
+  [data-slot='dropdown-menu-content'],
+  [data-slot='tooltip-content'] {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

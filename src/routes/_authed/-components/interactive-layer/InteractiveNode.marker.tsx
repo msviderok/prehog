@@ -1,5 +1,5 @@
 import { SOUNDS } from '@/audio'
-import { KeycapButton } from '@/components/ui/button'
+import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { api } from '@/convex/api'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
 import { createPolygonClipPath, isMarkerAction, random, waitForPlayerHop } from '@/lib/utils'
