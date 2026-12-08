@@ -27,6 +27,73 @@ function defaultCommitMessage(branch) {
   return cleaned || 'update'
 }
 
+function getDefaultBranch() {
+  const res = run('git', ['symbolic-ref', 'refs/remotes/origin/HEAD'], {
+    capture: true,
+    allowFail: true,
+  })
+  if (res.status === 0 && res.stdout.trim()) {
+    return res.stdout.trim().replace(/^refs\/remotes\/origin\//, '')
+  }
+  return 'main'
+}
+
+function findWorktreeForBranch(branchName) {
+  const res = run('git', ['worktree', 'list', '--porcelain'], {
+    capture: true,
+    allowFail: true,
+  })
+  if (res.status !== 0) return null
+
+  const targetRef = `refs/heads/${branchName}`
+  for (const block of res.stdout.trim().split(/\r?\n\r?\n/)) {
+    let wtPath = null
+    let wtBranch = null
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('worktree ')) wtPath = line.slice('worktree '.length).trim()
+      if (line.startsWith('branch ')) wtBranch = line.slice('branch '.length).trim()
+    }
+    if (wtPath && wtBranch === targetRef) return wtPath
+  }
+  return null
+}
+
+function syncLocalDefaultBranch() {
+  const defaultBranch = getDefaultBranch()
+  const mainWorktree = findWorktreeForBranch(defaultBranch)
+
+  if (mainWorktree) {
+    const dirty = run('git', ['-C', mainWorktree, 'status', '--porcelain'], {
+      capture: true,
+      allowFail: true,
+    }).stdout.trim()
+
+    if (dirty) {
+      console.warn(
+        `[ship] Skipped updating local "${defaultBranch}" at ${mainWorktree} (uncommitted changes present).`,
+      )
+      return
+    }
+
+    console.log(`\n[ship] Fast-forwarding local "${defaultBranch}" in ${mainWorktree}...`)
+    const pull = run('git', ['-C', mainWorktree, 'pull', '--ff-only', 'origin', defaultBranch], {
+      allowFail: true,
+    })
+    if (pull.status !== 0) {
+      console.warn(`[ship] Could not fast-forward "${defaultBranch}" at ${mainWorktree}.`)
+    }
+    return
+  }
+
+  console.log(`\n[ship] Updating local "${defaultBranch}" ref from origin...`)
+  const fetch = run('git', ['fetch', 'origin', `${defaultBranch}:${defaultBranch}`], {
+    allowFail: true,
+  })
+  if (fetch.status !== 0) {
+    console.warn(`[ship] Could not fast-forward local "${defaultBranch}" ref.`)
+  }
+}
+
 function getExistingPr() {
   const res = run('gh', ['pr', 'view', '--json', 'number,url,title,state'], {
     capture: true,
@@ -106,6 +173,9 @@ try {
   console.log(`\n[ship] Merging PR #${pr.number}...`)
   run('gh', ['pr', 'merge', String(pr.number), '--squash', '--delete-branch'])
   console.log(`[ship] Merged PR #${pr.number}.`)
+
+  // 6. Fast-forward local default branch (e.g. main) in its worktree
+  syncLocalDefaultBranch()
 } finally {
   rl?.close()
 }
