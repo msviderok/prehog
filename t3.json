@@ -15,14 +15,6 @@
       "icon": "build",
       "runOnWorktreeCreate": false,
       "runOnSettle": true
-    },
-    {
-      "name": "Design System Tracker",
-      "command": "node \"${T3CODE_PROJECT_ROOT:-.}/scripts/design-system-tracker.mjs\"",
-      "icon": "play",
-      "previewUrl": "http://127.0.0.1:47392/",
-      "autoOpenPreview": true,
-      "stopOnSettle": true
     }
   ]
 }
