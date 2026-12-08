@@ -9,7 +9,7 @@ import { createRenderEffect, on, onMount } from 'solid-js'
 import { useGlobalState } from './GlobalStateContext'
 
 export function useGameLoop() {
-  const { player, scene, gameState } = useGlobalState()
+  const { player, scene, gameState, popover } = useGlobalState()
   const sendBatch = useMutation(api.gameState.sendMyBatch)
   const updateMyPosition = useSingleFlightMutation(api.gameState.updateMyPosition)
   let eventBatch: Doc<'game_event_batches'>['batch'] = []
@@ -37,6 +37,7 @@ export function useGameLoop() {
 
       processMyOfflineMovement(offlinePositionUpdateTick)
       checkCollisions()
+      popover.updatePosition?.(_timestamp)
 
       player.ref?.setAttribute('content', `${fastRound(player.x)}`)
     },

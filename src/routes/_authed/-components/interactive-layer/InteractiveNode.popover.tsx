@@ -17,6 +17,8 @@ export function Popover(
   const sceneName = useSceneContext()
 
   node.data.popover.positioner = props.positionerProps
+  node.data.popover.anchorX = props.anchorX
+  node.data.popover.anchorY = props.anchorY
 
   gameState.scene(sceneName).nodes.registerSlot(id, 'popoverContent', () => <>{props.children}</>)
   gameState.scene(sceneName).nodes.registerSlot(id, 'popoverAnchor', () => (
