@@ -268,7 +268,7 @@ export function Scenery() {
           />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={87.3} anchorY={60} positionerProps={{ side: 'left', align: 'end' }}>
+        <InteractiveNode.Popover anchorX={87.3} anchorY={46} positionerProps={{ side: 'left', align: 'end' }}>
           <PopoverHeader>
             <PopoverTitle>DJ Hog — Dance Party</PopoverTitle>
           </PopoverHeader>
