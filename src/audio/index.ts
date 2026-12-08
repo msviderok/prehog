@@ -81,12 +81,16 @@ type SoundsMap = ReturnType<typeof createSounds>
 const globalSoundsHolder = globalThis as typeof globalThis & { __PREHOG_SOUNDS__?: SoundsMap }
 export const SOUNDS: SoundsMap = (globalSoundsHolder.__PREHOG_SOUNDS__ ??= createSounds())
 
-const baseRateOverrides = new WeakMap<object, number>()
+const soundBaseRates = new WeakMap<object, number>()
 
 export function getSoundBaseRate(sound: DebugSoundControllable): number {
-  const override = baseRateOverrides.get(sound)
-  if (override !== undefined) return override
-  return readInitialRate(sound)
+  const cachedRate = soundBaseRates.get(sound)
+  if (cachedRate !== undefined) return cachedRate
+
+  // Howler updates its default rate when sprint playback changes it.
+  const initialRate = readInitialRate(sound)
+  soundBaseRates.set(sound, initialRate)
+  return initialRate
 }
 
 export function setSoundVolume(sound: DebugSoundControllable, vol: number): void {
@@ -97,7 +101,7 @@ export function setSoundVolume(sound: DebugSoundControllable, vol: number): void
 }
 
 export function setSoundRate(sound: DebugSoundControllable, rate: number): void {
-  baseRateOverrides.set(sound, rate)
+  soundBaseRates.set(sound, rate)
   if ('_rate' in sound) {
     ;(sound as { _rate: number })._rate = rate
   }

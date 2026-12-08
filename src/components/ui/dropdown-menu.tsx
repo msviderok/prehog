@@ -4,6 +4,7 @@ import { Menu as MenuPrimitive } from '@msviderok/base-ui-solid/menu'
 import { CheckIcon, ChevronRightIcon } from 'lucide-solid'
 import { mergeProps, splitProps, type ComponentProps } from 'solid-js'
 import { type ExtraButtonProps } from './button'
+import type { SurfaceType } from './card'
 import { Toggle, type ToggleProps } from './toggle'
 
 function DropdownMenu(props: MenuPrimitive.Root.Props) {
@@ -29,7 +30,9 @@ function DropdownMenuTrigger(
 
 function DropdownMenuContent(
   props: MenuPrimitive.Popup.Props &
-    Pick<MenuPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>,
+    Pick<MenuPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
+      surface?: SurfaceType
+    },
 ) {
   const mergedProps = mergeProps(
     {
@@ -40,7 +43,7 @@ function DropdownMenuContent(
     },
     props,
   )
-  const [local, rest] = splitProps(mergedProps, ['align', 'alignOffset', 'side', 'sideOffset', 'class'])
+  const [local, rest] = splitProps(mergedProps, ['align', 'alignOffset', 'side', 'sideOffset', 'class', 'surface'])
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -52,6 +55,7 @@ function DropdownMenuContent(
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
+          data-surface={local.surface ?? 'hud'}
           class={cn(
             'z-(--z-popover) max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-base border border-border bg-popover p-1 text-popover-foreground shadow-md duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95',
             local.class,
@@ -97,7 +101,7 @@ function DropdownMenuItem(
       data-inset={local.inset}
       data-variant={local.variant}
       class={cn(
-        "group/dropdown-menu-item relative flex min-h-8 cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-7.5 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/20 data-[variant=destructive]:focus:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive",
+        "group/dropdown-menu-item relative flex min-h-8 cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-7.5 data-[variant=destructive]:text-destructive-text data-[variant=destructive]:focus:bg-destructive data-[variant=destructive]:focus:text-destructive-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         local.class,
       )}
       {...rest}

@@ -1,8 +1,8 @@
-import { KeycapButton, KeycapDown, KeycapLeft, KeycapRight, KeycapUp } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { defaultProps } from '@/lib/utils'
 import { cn } from 'cn'
 import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-solid'
-import { CornerDownLeftIcon, MoveDownIcon, MoveLeftIcon, MoveRightIcon, MoveUpIcon } from 'lucide-solid'
+import { MoveDownIcon, MoveLeftIcon, MoveRightIcon, MoveUpIcon } from 'lucide-solid'
 import {
   batch,
   createContext,
@@ -255,7 +255,7 @@ export function CarouselPrevious(
   componentProps: JSX.HTMLAttributes<HTMLButtonElement> & { variant?: 'default' | 'freemove' },
 ) {
   const props = defaultProps(componentProps, { variant: 'default' })
-  const [local, rest] = splitProps(props, ['class', 'variant'])
+  const [, buttonProps] = splitProps(props, ['class', 'variant', 'aria-label', 'onClick'])
   const { orientation, scrollPrev, canScrollPrev, variant } = useCarousel()
   return (
     <div
@@ -270,33 +270,37 @@ export function CarouselPrevious(
       )}
     >
       <Show when={orientation() === 'horizontal'}>
-        <KeycapLeft
-          size="lg"
-          sound={{ keydown: 'carouselChangeSlideHorizontal', keyup: null }}
+        <Button
+          variant="keycap"
+          size="keycap"
+          aria-label={props['aria-label'] ?? 'Previous slide'}
           disabled={!canScrollPrev()}
-          onPress={scrollPrev}
-          onHold={scrollPrev}
-          {...rest}
-        />
+          onClick={props.onClick ?? scrollPrev}
+          {...buttonProps}
+        >
+          <MoveLeftIcon />
+        </Button>
       </Show>
       <Show when={orientation() === 'vertical'}>
-        <KeycapUp
-          size="lg"
-          sound={{ keydown: 'carouselChangeSlideVertical', keyup: null }}
+        <Button
+          variant="keycap"
+          size="keycap"
+          aria-label={props['aria-label'] ?? 'Previous slide'}
           disabled={!canScrollPrev()}
-          onPress={scrollPrev}
-          onHold={scrollPrev}
-          {...rest}
-        />
+          onClick={props.onClick ?? scrollPrev}
+          {...buttonProps}
+        >
+          <MoveUpIcon />
+        </Button>
       </Show>
     </div>
   )
 }
 
 export function CarouselNext(props: JSX.HTMLAttributes<HTMLButtonElement>) {
-  const [local, rest] = splitProps(props, ['class'])
+  const [, rest] = splitProps(props, ['class'])
 
-  const { orientation, scrollNext, canScrollNext, variant } = useCarousel()
+  const { orientation, scrollNext, canScrollNext } = useCarousel()
   return (
     <div
       class={cn(
@@ -306,24 +310,28 @@ export function CarouselNext(props: JSX.HTMLAttributes<HTMLButtonElement>) {
       )}
     >
       <Show when={orientation() === 'horizontal'}>
-        <KeycapRight
-          size="lg"
-          sound={{ keydown: 'carouselChangeSlideHorizontal', keyup: null }}
+        <Button
+          variant="keycap"
+          size="keycap"
+          aria-label="Next slide"
           disabled={!canScrollNext()}
-          onPress={scrollNext}
-          onHold={scrollNext}
+          onClick={scrollNext}
           {...rest}
-        />
+        >
+          <MoveRightIcon />
+        </Button>
       </Show>
       <Show when={orientation() === 'vertical'}>
-        <KeycapDown
-          size="lg"
-          sound={{ keydown: 'carouselChangeSlideVertical', keyup: null }}
+        <Button
+          variant="keycap"
+          size="keycap"
+          aria-label="Next slide"
           disabled={!canScrollNext()}
-          onPress={scrollNext}
-          onHold={scrollNext}
+          onClick={scrollNext}
           {...rest}
-        />
+        >
+          <MoveDownIcon />
+        </Button>
       </Show>
     </div>
   )

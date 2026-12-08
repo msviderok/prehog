@@ -1,9 +1,10 @@
+import { Button } from '@/components/ui/button'
 import { Prose } from '@/components/Prose'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { CardCaption, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DialogClose, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { KeycapTabs as Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/game-ui/KeycapTabs'
 import { assets } from '@/routeAssets.gen'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
@@ -27,8 +28,8 @@ export function StageDialog(props: {
   items: () => TourStageTabItem[]
 }) {
   const { interaction } = useGlobalState()
+  const [stacked, setStacked] = createSignal(false)
   const resolvedItems = createMemo(() => props.items())
-  const [activeChapter, setActiveChapter] = createSignal(resolvedItems()[0]?.value)
   const assetSrc = createMemo(() => assets['/_authed/tour/'][props.asset].src)
   const hasMultipleChapters = createMemo(() => resolvedItems().length > 1)
 
@@ -41,11 +42,7 @@ export function StageDialog(props: {
 
   return (
     <InteractiveNode.Dialog class="gap-5 p-6">
-      <Tabs
-        value={activeChapter()}
-        onValueChange={(next) => setActiveChapter(String(next))}
-        class="min-h-0 flex-1 gap-5"
-      >
+      <Tabs class="min-h-0 flex-1 gap-5">
         <DialogHeader class="shrink-0 flex-wrap gap-4">
           <DialogTitle class="sr-only">{props.title}</DialogTitle>
 
@@ -71,8 +68,13 @@ export function StageDialog(props: {
           </div>
 
           <div class="flex items-center gap-3">
+            <Show when={import.meta.env.DEV}>
+              <Button variant="outline" size="sm" aria-pressed={stacked()} onClick={() => setStacked(!stacked())}>
+                Stacked layout
+              </Button>
+            </Show>
             <div class="hidden flex-col items-end sm:flex">
-              <span class="font-display text-xs font-bold text-ph-warm-red">{props.chapterLabel}</span>
+              <span class="font-display text-xs font-bold text-muted-foreground">{props.chapterLabel}</span>
               <span class="text-sm font-semibold text-muted-foreground tabular-nums">{props.periodLabel}</span>
             </div>
 
@@ -89,17 +91,21 @@ export function StageDialog(props: {
             return (
               <TabsContent
                 value={i.value}
+                keepMounted={false}
                 variant="scenery"
                 surface="notebook"
                 class="@container flex min-h-0 flex-1 flex-col gap-0 overflow-hidden rounded-lg border-2 border-border p-0 shadow-xs"
               >
-                <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @max-3xl:grid-cols-1">
+                <div
+                  class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain"
+                  classList={{ '@min-3xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]': !stacked() }}
+                >
                   {/* Left page: Chapter narrative */}
-                  <div class="flex min-h-0 flex-col gap-4 border-border p-6 @min-3xl:border-r-2 @min-3xl:border-dashed @min-3xl:border-border/25">
+                  <div class="mx-auto flex w-full max-w-[70ch] min-w-0 flex-col gap-4 p-5 @min-3xl:p-8">
                     <CardHeader class="shrink-0 gap-2 p-0">
                       <div class="flex flex-wrap items-center gap-2.5">
                         <Show when={i.role}>
-                          <CardCaption class="text-lg font-extrabold text-ph-warm-red">{i.role}</CardCaption>
+                          <CardCaption class="text-lg font-extrabold text-muted-foreground">{i.role}</CardCaption>
                         </Show>
                         <span class="rounded-sm border border-border/35 bg-ph-light-beige/70 px-2 py-0.5 text-xs font-semibold text-foreground/80 tabular-nums">
                           {props.periodLabel}
@@ -118,7 +124,14 @@ export function StageDialog(props: {
                   </div>
 
                   {/* Right page: Pinned project dossier */}
-                  <div class="flex min-h-0 flex-col bg-ph-light-beige/25 p-5 @max-3xl:border-t-2 @max-3xl:border-dashed @max-3xl:border-border/25">
+                  <div
+                    class="flex min-w-0 flex-col border-border/25 bg-ph-light-beige/25 p-5"
+                    classList={{
+                      'border-t': stacked(),
+                      '@max-3xl:border-t @min-3xl:border-l': !stacked(),
+                      '@min-3xl:px-8': stacked(),
+                    }}
+                  >
                     <Show
                       when={projects().length > 0}
                       fallback={
@@ -138,23 +151,21 @@ export function StageDialog(props: {
                           </div>
                         }
                       >
-                        <Show when={activeChapter() === i.value}>
-                          <Tabs orientation="vertical" size="sm" defaultValue={0} class="min-h-0 flex-1">
-                            <TabsList>
-                              <For each={projects()}>
-                                {(_, idx) => <TabsTrigger value={idx()} aria-label={`Project ${idx() + 1}`} />}
-                              </For>
-                            </TabsList>
-
+                        <Tabs orientation="vertical" size="sm" defaultValue={0} class="min-h-0 flex-1">
+                          <TabsList>
                             <For each={projects()}>
-                              {(project, idx) => (
-                                <TabsContent value={idx()} variant="scenery" surface="paper" class="min-h-0 flex-1 p-0">
-                                  <ProjectDossierCard project={project} index={idx()} total={projects().length} />
-                                </TabsContent>
-                              )}
+                              {(_, idx) => <TabsTrigger value={idx()} aria-label={`Project ${idx() + 1}`} />}
                             </For>
-                          </Tabs>
-                        </Show>
+                          </TabsList>
+
+                          <For each={projects()}>
+                            {(project, idx) => (
+                              <TabsContent value={idx()} variant="scenery" surface="paper" class="min-h-0 flex-1 p-0">
+                                <ProjectDossierCard project={project} index={idx()} total={projects().length} />
+                              </TabsContent>
+                            )}
+                          </For>
+                        </Tabs>
                       </Show>
                     </Show>
                   </div>
@@ -240,7 +251,7 @@ function ProjectDossierCard(props: { project: TourStageProject; index: number; t
           </Show>
         </div>
 
-        <CardTitle class="font-display text-2xl leading-tight font-extrabold text-ph-warm-red">
+        <CardTitle class="font-display text-2xl leading-tight font-extrabold text-muted-foreground">
           {props.project.title}
         </CardTitle>
       </CardHeader>

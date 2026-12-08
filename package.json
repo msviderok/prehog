@@ -11,6 +11,7 @@
     "lint": "vp lint",
     "format": "vp fmt && vp lint --fix",
     "check": "vp fmt --check",
+    "verify:ds": "node scripts/verify-design-system.mjs",
     "shad": "pnx @msviderok/shadcn-to-solid@latest",
     "catalog": "pnx codemod pnpm/catalog",
     "knip": "knip",

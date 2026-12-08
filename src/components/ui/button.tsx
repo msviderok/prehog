@@ -11,12 +11,16 @@ export const buttonVariants = tv({
 
   variants: {
     variant: {
-      default: 'border border-border bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80',
-      outline: 'border border-border bg-card text-card-foreground hover:bg-surface-hover active:bg-surface-pressed',
-      ghost: 'border border-transparent bg-transparent text-foreground hover:bg-surface-hover active:bg-surface-pressed',
-      plain: 'border-0 bg-transparent text-foreground shadow-none hover:bg-surface-hover active:bg-surface-pressed',
+      default:
+        'border border-border bg-primary text-primary-foreground hover:bg-primary/90 motion-safe:active:scale-[0.98] active:bg-primary/80',
+      outline:
+        'border border-border bg-card text-card-foreground hover:bg-surface-hover motion-safe:active:scale-[0.98] active:bg-surface-pressed',
+      ghost:
+        'border border-transparent bg-transparent text-foreground hover:bg-surface-hover motion-safe:active:scale-[0.98] active:bg-surface-pressed',
+      plain:
+        'border-0 bg-transparent text-foreground shadow-none hover:bg-surface-hover motion-safe:active:scale-[0.98] active:bg-surface-pressed',
       destructive:
-        'border border-border bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80',
+        'border border-border bg-destructive text-destructive-foreground hover:bg-destructive-hover motion-safe:active:scale-[0.98] active:bg-destructive-pressed',
       keycap: cn(
         'font-display border-2 border-ph-pure-black bg-notebook-bg text-ph-pure-black shadow-ph-pure-black will-change-[transform,colors] hover:bg-ph-light-beige aria-disabled:bg-ph-light-beige/70 aria-disabled:text-ph-pure-black/45 aria-disabled:opacity-100 aria-disabled:shadow-ph-pure-black/35 not-disabled:not-aria-expanded:hover:[&_svg]:scale-90 not-disabled:hover:active:[&_svg]:scale-80 aria-expanded:[&_svg]:scale-85',
         // oxfmt-ignore
@@ -63,12 +67,3 @@ export function Button(componentProps: ButtonProps) {
   const [local, rest] = splitProps(props, ['class', 'size', 'variant'])
   return <ButtonPrimitive data-slot="button" class={cn(buttonVariants(local))} {...rest} />
 }
-
-export {
-  KeycapButton,
-  KeycapDown,
-  KeycapLeft,
-  KeycapRight,
-  KeycapUp,
-  type KeycapProps,
-} from '../game-ui/KeycapButton'

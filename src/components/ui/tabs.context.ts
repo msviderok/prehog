@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'solid-js'
+import { createContext, useContext, type JSX } from 'solid-js'
 import type { SetStoreFunction, Store } from 'solid-js/store'
 import type { TabsVariants } from './tabs'
 
@@ -10,9 +10,19 @@ interface Items {
   readonly isNextDisabled: boolean
 }
 
+export interface TabNavRenderProps {
+  orientation: TabsVariants['orientation']
+  size: TabsVariants['size']
+  class: string
+  disabled: boolean
+  onStep: () => void
+}
+
 export type TabsContext = TabsVariants & {
   items: Store<Items>
   setItems: SetStoreFunction<Items>
+  renderPrev?: (props: TabNavRenderProps) => JSX.Element
+  renderNext?: (props: TabNavRenderProps) => JSX.Element
 }
 
 export const TabsContext = createContext<TabsContext>()

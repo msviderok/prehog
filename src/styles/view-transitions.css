@@ -205,8 +205,8 @@ html:active-view-transition-type(warp-backwards) {
 
 /* Tour stage asset -> StageDialog shared-element transition */
 ::view-transition-group(tour-stage-asset) {
-  animation-duration: var(--duration-base, 250ms);
-  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  animation-duration: var(--duration-normal, 200ms);
+  animation-timing-function: var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 ::view-transition-old(tour-stage-asset),
