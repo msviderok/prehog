@@ -76,6 +76,8 @@ declare global {
           type: 'popover'
           data: {
             popover: {
+              anchorX?: number
+              anchorY?: number
               anchorRef: Accessor<HTMLButtonElement | undefined>
               setAnchorRef: Setter<HTMLButtonElement | undefined>
               positioner: PopoverPrimitive.Positioner.Props
@@ -184,6 +186,7 @@ declare global {
     activeNodeId: Accessor<string | undefined>
     prevActiveNodeId: Accessor<string | undefined>
     setActiveNode: (id: string | undefined) => void
+    updatePosition?: (now?: number) => void
   }
 
   type SceneryDialogVariant = 'blue' | 'black'
