@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "play": "node scripts/play.mjs",
+    "ship": "node scripts/ship-pr.mjs",
     "dev": "vp dev --port 3000",
     "build": "vp build",
     "start": "node --env-file=.env.local .output/server/index.mjs",

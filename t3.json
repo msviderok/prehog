@@ -2,6 +2,21 @@
   "$schema": "https://t3.codes/schema/t3.json",
   "scripts": [
     {
+      "name": "Play Game",
+      "command": "node scripts/play.mjs",
+      "icon": "play",
+      "previewUrl": "http://localhost:3000",
+      "autoOpenPreview": true,
+      "stopOnSettle": true
+    },
+    {
+      "name": "Ship & Merge PR",
+      "command": "node scripts/ship-pr.mjs --yes",
+      "icon": "build",
+      "runOnWorktreeCreate": false,
+      "runOnSettle": true
+    },
+    {
       "name": "Design System Tracker",
       "command": "node \"${T3CODE_PROJECT_ROOT:-.}/scripts/design-system-tracker.mjs\"",
       "icon": "play",
