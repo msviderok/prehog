@@ -1,3 +1,4 @@
+import { createPolygonClipPath } from '@/lib/utils'
 import type { Assets } from '@/routeAssets.gen'
 import { useMatches } from '@tanstack/solid-router'
 import { cn } from 'cn'
@@ -106,11 +107,14 @@ function BackdropLayers() {
   )
 }
 
+const EXIT_VOID_CLIP_PATH = createPolygonClipPath(14)
+
 export function Players() {
   const { player, otherPlayersIds } = useGlobalState()
   return (
     <>
       <For each={otherPlayersIds()}>{(userId) => <Player.Other id={userId} />}</For>
+      <div class="marker-exit-void" style={{ '--bottom-clip-path': EXIT_VOID_CLIP_PATH }} aria-hidden="true" />
       <div ref={player.setRenderedSlotRef}>
         <Player.Me />
       </div>

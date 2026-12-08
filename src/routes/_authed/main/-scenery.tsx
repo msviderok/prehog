@@ -39,7 +39,7 @@ export function Scenery() {
           <PopoverDescription>
             <Prose>
               <p>Hey there, welcome! I'm Hawg.</p>
-              <p>Would you like me to give you a tour of this place or do you wanna wonder on your own?</p>
+              <p>Would you like me to give you a tour of this place or do you wanna wander on your own?</p>
             </Prose>
           </PopoverDescription>
         </InteractiveNode.Popover>

@@ -6,7 +6,9 @@ import {
   PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS,
   PLAYER_JUMP_START_ANIMATION_MS,
   PLAYER_MARKER_FALL_ANIMATION_MS,
+  PLAYER_MARKER_RISE_ANIMATION_MS,
   PLAYER_MARKER_VOID_CLOSE_MS,
+  PLAYER_MARKER_VOID_OPEN_MS,
 } from '@/lib/constants'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { Dialog as DialogPrimitive } from '@msviderok/base-ui-solid/dialog'
@@ -51,7 +53,13 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
   const popover = createPopover()
   const dialog = createDialog()
   const scene = createScene()
-  const animations: GlobalState['animations'] = { enterMarker: async () => {} }
+  const animations: GlobalState['animations'] = {
+    enterMarker: async () => {},
+    cancelEnterMarker: () => {},
+    syncVoidGeometry: () => {},
+    prepareExitMarker: () => {},
+    exitMarker: async () => {},
+  }
   const interaction = createInteraction({ player, dialog, animations })
   const { data: otherPlayersIds } = useStableQuery(api.users.listOnlineUsers, {}, { initialData: [] })
   const gameState = new GameState({ globalState: { player, scene }, initialState: props.initialState })
@@ -438,13 +446,127 @@ function useKeyboardManager(): void {
   )
 }
 
-function useAnimationManager() {
-  const { player, interaction, animations } = useGlobalState()
+function readCssMs(prop: string, fallback: number): number {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(prop).trim()
+  const parsed = Number.parseFloat(raw)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
+}
 
-  animations.enterMarker = async (_nodeId, isDrama = false) => {
+function readCssPx(prop: string, fallback: number): number {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(prop).trim()
+  const parsed = Number.parseFloat(raw)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
+}
+
+function useAnimationManager() {
+  const { player, gameState, interaction, animations } = useGlobalState()
+  let activeTimers: ReturnType<typeof setTimeout>[] = []
+  let activeRafId: number | null = null
+  let activeResolve: (() => void) | null = null
+
+  function stopMotion() {
+    for (const t of activeTimers) clearTimeout(t)
+    activeTimers = []
+    if (activeRafId != null) {
+      cancelAnimationFrame(activeRafId)
+      activeRafId = null
+    }
+  }
+
+  function cleanupEnterMarker() {
+    stopMotion()
+    SOUNDS.music.dramatic.stop()
+    const root = document.documentElement
+    root.classList.remove('marker-enter', 'marker-enter-dramatic')
+    delete root.dataset.markerEnterPhase
+    if (player.ref) {
+      player.ref.style.removeProperty('translate')
+      player.ref.style.removeProperty('clip-path')
+      player.ref.style.removeProperty('--tz')
+    }
+    player.setAction('idle')
+    if (!interaction.isActive()) player.setLocked(false)
+    const resolve = activeResolve
+    activeResolve = null
+    resolve?.()
+  }
+
+  function computeVoidGeometry(nodeId?: string) {
+    const root = document.documentElement
+    const sceneCache = gameState.scene(gameState.currentScene())
+    const popoverNodes = sceneCache.nodes.byType('popover')
+    const targetNode =
+      (nodeId ? popoverNodes.get(nodeId) : undefined) ?? Array.from(popoverNodes.values()).find((n) => n.collided())
+    const markerData = targetNode?.data.marker
+    const dxPx = markerData != null ? Math.round((markerData.x - player.x) * sceneCache.static.worldUnitX) : 0
+
+    const rootStyle = getComputedStyle(root)
+    const voidScale = Number.parseFloat(rootStyle.getPropertyValue('--marker-void-scale')) || 1.5
+    const markerWidthPx = sceneCache.static.eventMarkerRadius * 2 * sceneCache.static.worldUnitX
+    const markerHeightPx = sceneCache.static.eventMarkerHeight * 2 * sceneCache.static.worldUnitY
+    const voidWidthPx = markerWidthPx * voidScale
+    const voidRyPx = Math.round((voidWidthPx / 2) * Math.sin((15 * Math.PI) / 180))
+    const sideInsetPx = Math.max(0, Math.round((300 - voidWidthPx) / 2))
+
+    const playerStandingBottomY = sceneCache.static.initialPositionOnSceneY * sceneCache.static.worldUnitY + 150
+    const voidCenterY =
+      markerData != null ? markerData.y * sceneCache.static.worldUnitY + markerHeightPx / 2 - 4 : playerStandingBottomY
+    const voidClipY = voidCenterY + Math.round(voidRyPx * 0.2)
+    const clipRyPx = Math.round(voidRyPx * 0.55)
+    const clipBasePx = Math.round(playerStandingBottomY - voidClipY)
+
+    return { dxPx, clipBasePx, clipRyPx, sideInsetPx }
+  }
+
+  function applyPlayerPose(
+    el: HTMLElement | undefined,
+    dx: number,
+    dy: number,
+    clipBasePx: number,
+    sideInsetPx: number,
+    clipRyPx: number,
+  ) {
+    if (!el) return
+    el.style.setProperty('--tz', '200px')
+    el.style.translate = `calc(-50% + ${dx.toFixed(1)}px) calc(-50% + ${dy.toFixed(1)}px)`
+    const clipBottom = dy + clipBasePx
+    if (clipBottom <= 0) {
+      el.style.clipPath = 'none'
+    } else if (clipBottom >= 300) {
+      el.style.clipPath = 'inset(0px 0px 100% 0px)'
+    } else {
+      el.style.clipPath = `inset(0px ${sideInsetPx}px ${clipBottom.toFixed(1)}px ${sideInsetPx}px round 0px 0px 50% 50% / 0px 0px ${clipRyPx}px ${clipRyPx}px)`
+    }
+  }
+
+  animations.cancelEnterMarker = cleanupEnterMarker
+  animations.syncVoidGeometry = (nodeId?: string) => {
+    const geom = computeVoidGeometry(nodeId)
+    const jumpHeight = readCssPx('--player-marker-jump-height', 75)
+    const phase = document.documentElement.dataset.markerEnterPhase
+    if (phase === 'jump') {
+      applyPlayerPose(player.ref, geom.dxPx, -jumpHeight, geom.clipBasePx, geom.sideInsetPx, geom.clipRyPx)
+    } else if (phase === 'fall') {
+      applyPlayerPose(player.ref, geom.dxPx, 120 - geom.clipBasePx, geom.clipBasePx, geom.sideInsetPx, geom.clipRyPx)
+    } else if (phase === 'close') {
+      applyPlayerPose(player.ref, geom.dxPx, 300 - geom.clipBasePx, geom.clipBasePx, geom.sideInsetPx, geom.clipRyPx)
+    }
+  }
+
+  animations.enterMarker = async (nodeId, isDrama = false, opts) => {
+    cleanupEnterMarker()
     return new Promise<void>((res) => {
+      activeResolve = res
       const root = document.documentElement
-      const fallMs = isDrama ? PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS : PLAYER_MARKER_FALL_ANIMATION_MS
+      const jumpMs = readCssMs('--player-jump-start-animation-ms', PLAYER_JUMP_START_ANIMATION_MS)
+      const fallMs = isDrama
+        ? readCssMs('--player-marker-fall-dramatic-ms', PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS)
+        : readCssMs('--player-marker-fall-ms', PLAYER_MARKER_FALL_ANIMATION_MS)
+      const closeMs = readCssMs('--player-marker-void-close-ms', PLAYER_MARKER_VOID_CLOSE_MS)
+      const jumpHeight = readCssPx('--player-marker-jump-height', 75)
+      const geom = computeVoidGeometry(nodeId)
+      const fallEndDy = 300 - geom.clipBasePx
+      const totalFallDist = fallEndDy + jumpHeight
 
       player.setLocked(true)
       player.setAction('jump-start')
@@ -452,28 +574,114 @@ function useAnimationManager() {
       root.classList.toggle('marker-enter-dramatic', isDrama)
       root.dataset.markerEnterPhase = 'jump'
 
-      setTimeout(() => {
-        player.setAction('jump-midair')
-        root.dataset.markerEnterPhase = 'fall'
+      const startTime = performance.now()
+      let enteredFall = false
 
-        if (isDrama) {
-          SOUNDS.music.dramatic.stop()
-          SOUNDS.music.dramatic.play()
+      const tick = (now: number) => {
+        const elapsed = now - startTime
+
+        if (elapsed < jumpMs) {
+          const p = elapsed / jumpMs
+          if (p <= 0.2) {
+            applyPlayerPose(player.ref, 0, 0, geom.clipBasePx, geom.sideInsetPx, geom.clipRyPx)
+          } else {
+            const u = (p - 0.2) / 0.8
+            const easeOutQuad = 1 - (1 - u) * (1 - u)
+            const dx = geom.dxPx * easeOutQuad
+            const dy = -jumpHeight * easeOutQuad
+            applyPlayerPose(player.ref, dx, dy, geom.clipBasePx, geom.sideInsetPx, geom.clipRyPx)
+          }
+          activeRafId = requestAnimationFrame(tick)
+          return
         }
 
+        if (!enteredFall) {
+          enteredFall = true
+          player.setAction('jump-midair')
+          root.dataset.markerEnterPhase = 'fall'
+          if (isDrama) {
+            SOUNDS.music.dramatic.stop()
+            SOUNDS.music.dramatic.play()
+          }
+        }
+
+        const fallElapsed = elapsed - jumpMs
+        if (fallElapsed < fallMs) {
+          const t = fallElapsed / fallMs
+          let dy: number
+          if (isDrama) {
+            const rimDy = -geom.clipBasePx
+            if (t < 0.15) {
+              const u = t / 0.15
+              dy = -jumpHeight + (rimDy + jumpHeight) * (u * u)
+            } else {
+              const u = (t - 0.15) / 0.85
+              dy = rimDy + 300 * u
+            }
+          } else {
+            dy = -jumpHeight + totalFallDist * (t * t)
+          }
+          applyPlayerPose(player.ref, geom.dxPx, dy, geom.clipBasePx, geom.sideInsetPx, geom.clipRyPx)
+          activeRafId = requestAnimationFrame(tick)
+          return
+        }
+
+        activeRafId = null
+        applyPlayerPose(player.ref, geom.dxPx, fallEndDy, geom.clipBasePx, geom.sideInsetPx, geom.clipRyPx)
+        root.dataset.markerEnterPhase = 'close'
+
+        activeTimers.push(
+          setTimeout(() => {
+            if (opts?.keepClosedOnFinish) {
+              if (isDrama) SOUNDS.music.dramatic.stop()
+              const resolve = activeResolve
+              activeResolve = null
+              resolve?.()
+            } else {
+              cleanupEnterMarker()
+            }
+          }, closeMs + 60),
+        )
+      }
+
+      activeRafId = requestAnimationFrame(tick)
+    })
+  }
+
+  animations.prepareExitMarker = () => {
+    const root = document.documentElement
+    player.setLocked(true)
+    root.classList.add('marker-exit')
+    root.dataset.markerExitPhase = 'hidden'
+  }
+
+  animations.exitMarker = async () => {
+    return new Promise<void>((res) => {
+      const root = document.documentElement
+
+      player.setLocked(true)
+      root.style.setProperty('--marker-exit-tx', `${Math.round(player.__gameloop.tx)}px`)
+      root.classList.add('marker-exit')
+      root.dataset.markerExitPhase = 'open'
+
+      setTimeout(() => {
+        player.setAction('jump-midair')
+        root.dataset.markerExitPhase = 'rise'
+
         setTimeout(() => {
-          root.dataset.markerEnterPhase = 'close'
+          player.setAction('jump-end')
+          root.dataset.markerExitPhase = 'land'
 
           setTimeout(() => {
-            if (isDrama) SOUNDS.music.dramatic.stop()
-            root.classList.remove('marker-enter', 'marker-enter-dramatic')
-            delete root.dataset.markerEnterPhase
+            root.classList.remove('marker-exit')
+            delete root.dataset.markerExitPhase
+            root.style.removeProperty('--marker-exit-tx')
             player.setAction('idle')
             if (!interaction.isActive()) player.setLocked(false)
             res()
-          }, PLAYER_MARKER_VOID_CLOSE_MS)
-        }, fallMs)
-      }, PLAYER_JUMP_START_ANIMATION_MS)
+          }, PLAYER_JUMP_END_ANIMATION_MS)
+        }, PLAYER_MARKER_RISE_ANIMATION_MS)
+      }, PLAYER_MARKER_VOID_OPEN_MS)
     })
   }
 }

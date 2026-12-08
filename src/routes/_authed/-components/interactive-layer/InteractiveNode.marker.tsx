@@ -140,7 +140,7 @@ export function Pill(
                 const lastKnownX = props.goTo === 'main' ? SCENE[sceneName].playerInitialX : player.x
 
                 gameState.initiateSceneChange(newScene)
-                await animations.enterMarker(id, props.dramatic)
+                await animations.enterMarker(id, props.dramatic, { keepClosedOnFinish: true })
                 void setScene.mutate({ scene: props.goTo!, x: lastKnownX })
 
                 const transition = document.startViewTransition({
@@ -148,6 +148,8 @@ export function Pill(
                   update: async () => {
                     await navigate({ to: `/${newScene}` })
                     gameState.update(newScene)
+                    animations.cancelEnterMarker()
+                    animations.prepareExitMarker()
                   },
                 })
 
@@ -156,8 +158,11 @@ export function Pill(
                 } catch (e) {
                   console.error('VT Error', e)
                 } finally {
+                  animations.cancelEnterMarker()
                   gameState.sceneChangeSettled()
                 }
+
+                await animations.exitMarker()
                 return
               }
 

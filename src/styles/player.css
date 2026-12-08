@@ -578,30 +578,64 @@
 
 html {
   &.marker-enter {
-    &[data-marker-enter-phase='jump'] .player[data-me='true'] {
-      z-index: 1;
-      animation-name: player-jump-start, player-marker-jump-up;
-      animation-duration: var(--player-jump-start-animation-ms), var(--player-jump-start-animation-ms);
-      animation-timing-function: steps(var(--anim-steps), end), cubic-bezier(0.22, 1, 0.36, 1);
-      animation-iteration-count: 1, 1;
-      animation-fill-mode: forwards, forwards;
+    & .player[data-me='true'] {
+      z-index: 10;
     }
+  }
 
-    &[data-marker-enter-phase='fall'] .player[data-me='true'] {
-      z-index: 1;
-      animation: player-marker-fall var(--player-marker-fall-ms) cubic-bezier(0.55, 0, 1, 0.45) forwards;
-    }
-
-    &.marker-enter-dramatic[data-marker-enter-phase='fall'] .player[data-me='true'] {
-      z-index: 1;
-      animation: player-marker-fall var(--player-marker-fall-dramatic-ms) cubic-bezier(0.25, 0.1, 0.35, 1) forwards;
-    }
-
-    &[data-marker-enter-phase='close'] .player[data-me='true'] {
+  &.marker-exit {
+    &[data-marker-exit-phase='hidden'] .player[data-me='true'],
+    &[data-marker-exit-phase='open'] .player[data-me='true'] {
       z-index: 1;
       opacity: 0;
       clip-path: inset(0 0 100% 0);
     }
+
+    &[data-marker-exit-phase='rise'] .player[data-me='true'] {
+      z-index: 1;
+      animation: player-marker-rise var(--player-marker-rise-ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    &[data-marker-exit-phase='land'] .player[data-me='true'] {
+      z-index: 1;
+      animation-name: player-jump-end, player-marker-land;
+      animation-duration: var(--player-jump-end-animation-ms), var(--player-jump-end-animation-ms);
+      animation-timing-function: steps(var(--anim-steps), end), cubic-bezier(0.55, 0, 1, 0.45);
+      animation-iteration-count: 1, 1;
+      animation-fill-mode: forwards, forwards;
+    }
+  }
+}
+
+@keyframes player-marker-rise {
+  0% {
+    translate: -50% calc(-50% + 90cqw);
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+  }
+  15% {
+    translate: -50% calc(-50% + 75cqw);
+    clip-path: inset(0 0 85% 0);
+    opacity: 1;
+  }
+  75% {
+    translate: -50% calc(-50% + 0cqw);
+    clip-path: inset(0 0 0% 0);
+    opacity: 1;
+  }
+  100% {
+    translate: -50% calc(-50% - 22cqw);
+    clip-path: inset(0 0 0% 0);
+    opacity: 1;
+  }
+}
+
+@keyframes player-marker-land {
+  0% {
+    translate: -50% calc(-50% - 22cqw);
+  }
+  100% {
+    translate: -50% -50%;
   }
 }
 

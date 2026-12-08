@@ -1,5 +1,12 @@
 import { api } from '@/convex/api'
-import { SCENE, SKIN_INDEX } from '@/lib/constants'
+import {
+  PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS,
+  PLAYER_JUMP_START_ANIMATION_MS,
+  PLAYER_MARKER_FALL_ANIMATION_MS,
+  PLAYER_MARKER_VOID_CLOSE_MS,
+  SCENE,
+  SKIN_INDEX,
+} from '@/lib/constants'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { useLocation, useNavigate } from '@tanstack/solid-router'
@@ -47,6 +54,44 @@ const DEFAULT_CONFIG: FloatShadowConfig = {
   peakOpacity: 0.3,
   peakBlur: 3,
   peakScale: 0.8,
+}
+
+interface VoidTransitionConfig {
+  speed: number
+  jumpMs: number
+  fallMs: number
+  closeMs: number
+  dramaticMs: number
+  voidScale: number
+  voidDelay: number
+  jumpHeight: number
+  fallDepth: number
+}
+
+const DEFAULT_VOID_CONFIG: VoidTransitionConfig = {
+  speed: 1,
+  jumpMs: Math.round(PLAYER_JUMP_START_ANIMATION_MS),
+  fallMs: PLAYER_MARKER_FALL_ANIMATION_MS,
+  closeMs: PLAYER_MARKER_VOID_CLOSE_MS,
+  dramaticMs: PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS,
+  voidScale: 1.5,
+  voidDelay: 0.2,
+  jumpHeight: 75,
+  fallDepth: 90,
+}
+
+function applyVoidCssVars(cfg: VoidTransitionConfig) {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement.style
+  const mult = 1 / Math.max(0.05, cfg.speed)
+  root.setProperty('--player-jump-start-animation-ms', `${Math.round(cfg.jumpMs * mult)}ms`)
+  root.setProperty('--player-marker-fall-ms', `${Math.round(cfg.fallMs * mult)}ms`)
+  root.setProperty('--player-marker-void-close-ms', `${Math.round(cfg.closeMs * mult)}ms`)
+  root.setProperty('--player-marker-fall-dramatic-ms', `${Math.round(cfg.dramaticMs * mult)}ms`)
+  root.setProperty('--marker-void-scale', `${cfg.voidScale}`)
+  root.setProperty('--marker-void-open-delay', `${cfg.voidDelay}`)
+  root.setProperty('--player-marker-jump-height', `${cfg.jumpHeight}px`)
+  root.setProperty('--player-marker-fall-depth', `${cfg.fallDepth}cqw`)
 }
 
 const DEFAULTS_ENDPOINT = '/__dev/asset-float-defaults'
@@ -118,14 +163,63 @@ function clearCssVars() {
 }
 
 export function DebugPanel() {
-  const { gameState, player, scene, popover, dialog, interaction } = useGlobalState()
+  const { gameState, player, scene, popover, dialog, interaction, animations } = useGlobalState()
   const navigate = useNavigate()
   const location = useLocation()
   const setScene = useSingleFlightMutation(api.gameState.setScene)
+  const updateVisuals = useSingleFlightMutation(api.gameState.updateVisuals)
 
   const [open, setOpen] = createSignal(false)
   const [collapsed, setCollapsed] = createSignal(false)
-  const [tab, setTab] = createSignal<'float' | 'scene'>('float')
+  const [tab, setTab] = createSignal<'float' | 'scene' | 'void'>('void')
+  const [voidConfig, setVoidConfig] = createSignal<VoidTransitionConfig>({ ...DEFAULT_VOID_CONFIG })
+  const [voidPhaseHold, setVoidPhaseHold] = createSignal<'off' | 'jump' | 'fall' | 'close'>('off')
+  const [voidCopied, setVoidCopied] = createSignal(false)
+  const [voidPlaying, setVoidPlaying] = createSignal(false)
+
+  createEffect(() => {
+    applyVoidCssVars(voidConfig())
+  })
+
+  createEffect(() => {
+    const phase = voidPhaseHold()
+    const root = document.documentElement
+    if (phase === 'off') {
+      if (!voidPlaying()) {
+        animations.cancelEnterMarker()
+      }
+      return
+    }
+    root.classList.add('marker-enter')
+    root.dataset.markerEnterPhase = phase
+    player.setAction(phase === 'jump' ? 'jump-start' : 'jump-midair')
+    animations.syncVoidGeometry()
+  })
+
+  function updateVoid<K extends keyof VoidTransitionConfig>(key: K, value: VoidTransitionConfig[K]) {
+    setVoidConfig((prev) => ({ ...prev, [key]: value }))
+  }
+
+  async function playVoidPreview(isDrama: boolean) {
+    setVoidPhaseHold('off')
+    animations.cancelEnterMarker()
+    setVoidPlaying(true)
+    try {
+      await animations.enterMarker('debug', isDrama)
+    } finally {
+      setVoidPlaying(false)
+    }
+  }
+
+  async function copyVoidConfig() {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(voidConfig(), null, 2))
+      setVoidCopied(true)
+      setTimeout(() => setVoidCopied(false), 1500)
+    } catch {
+      // ignore clipboard errors
+    }
+  }
   const [pos, setPos] = createSignal(loadSavedPos())
   const [dragging, setDragging] = createSignal(false)
   const [config, setConfig] = createSignal<FloatShadowConfig>({ ...DEFAULT_CONFIG })
@@ -392,7 +486,17 @@ export function DebugPanel() {
 
           <Show when={!collapsed()}>
             {/* Tabs */}
-            <div class="grid grid-cols-2 border-b border-border bg-background/40 p-1">
+            <div class="grid grid-cols-3 border-b border-border bg-background/40 p-1">
+              <button
+                type="button"
+                onClick={() => setTab('void')}
+                class={cn(
+                  'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
+                  tab() === 'void' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Void
+              </button>
               <button
                 type="button"
                 onClick={() => setTab('float')}
@@ -401,7 +505,7 @@ export function DebugPanel() {
                   tab() === 'float' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                Float &amp; Shadow
+                Float
               </button>
               <button
                 type="button"
@@ -411,11 +515,164 @@ export function DebugPanel() {
                   tab() === 'scene' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                Scene &amp; Player
+                Scene
               </button>
             </div>
 
             <div class="flex max-h-[70dvh] flex-col gap-3 overflow-y-auto p-3">
+              <Show when={tab() === 'void'}>
+                <div class="flex items-center gap-1.5">
+                  <Button
+                    variant="default"
+                    size="xs"
+                    class="flex-1"
+                    onClick={() => void playVoidPreview(false)}
+                  >
+                    Play Normal
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    class="flex-1"
+                    onClick={() => void playVoidPreview(true)}
+                  >
+                    Play Drama
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="xs"
+                    disabled={!voidPlaying() && voidPhaseHold() === 'off'}
+                    onClick={() => {
+                      setVoidPhaseHold('off')
+                      animations.cancelEnterMarker()
+                      setVoidPlaying(false)
+                    }}
+                  >
+                    Stop
+                  </Button>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-mono text-[11px] font-semibold text-muted-foreground">Hold Phase</span>
+                  <div class="grid grid-cols-4 gap-1">
+                    <For each={['off', 'jump', 'fall', 'close'] as const}>
+                      {(phase) => (
+                        <Button
+                          variant={voidPhaseHold() === phase ? 'default' : 'outline'}
+                          size="xs"
+                          onClick={() => setVoidPhaseHold(phase)}
+                        >
+                          {phase}
+                        </Button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-2 border-t border-border/70 pt-2">
+                  <DebugSlider
+                    label="Speed"
+                    value={voidConfig().speed}
+                    min={0.1}
+                    max={1}
+                    step={0.05}
+                    unit="x"
+                    onInput={(v) => updateVoid('speed', v)}
+                  />
+                  <DebugSlider
+                    label="Jump ms"
+                    value={voidConfig().jumpMs}
+                    min={150}
+                    max={1500}
+                    step={10}
+                    unit="ms"
+                    onInput={(v) => updateVoid('jumpMs', v)}
+                  />
+                  <DebugSlider
+                    label="Fall ms"
+                    value={voidConfig().fallMs}
+                    min={150}
+                    max={2000}
+                    step={10}
+                    unit="ms"
+                    onInput={(v) => updateVoid('fallMs', v)}
+                  />
+                  <DebugSlider
+                    label="Close ms"
+                    value={voidConfig().closeMs}
+                    min={100}
+                    max={1200}
+                    step={10}
+                    unit="ms"
+                    onInput={(v) => updateVoid('closeMs', v)}
+                  />
+                  <DebugSlider
+                    label="Drama ms"
+                    value={voidConfig().dramaticMs}
+                    min={1000}
+                    max={15000}
+                    step={250}
+                    unit="ms"
+                    onInput={(v) => updateVoid('dramaticMs', v)}
+                  />
+                  <DebugSlider
+                    label="Void scale"
+                    value={voidConfig().voidScale}
+                    min={0.5}
+                    max={3}
+                    step={0.05}
+                    unit="x"
+                    onInput={(v) => updateVoid('voidScale', v)}
+                  />
+                  <DebugSlider
+                    label="Void delay"
+                    value={voidConfig().voidDelay}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    onInput={(v) => updateVoid('voidDelay', v)}
+                  />
+                  <DebugSlider
+                    label="Jump height"
+                    value={voidConfig().jumpHeight}
+                    min={20}
+                    max={220}
+                    step={5}
+                    unit="px"
+                    onInput={(v) => updateVoid('jumpHeight', v)}
+                  />
+                  <DebugSlider
+                    label="Fall depth"
+                    value={voidConfig().fallDepth}
+                    min={30}
+                    max={160}
+                    step={5}
+                    unit="cqw"
+                    onInput={(v) => updateVoid('fallDepth', v)}
+                  />
+                </div>
+
+                <div class="flex items-center gap-1.5 border-t border-border/70 pt-2">
+                  <Button variant="outline" size="xs" class="flex-1" onClick={() => void copyVoidConfig()}>
+                    <Show when={voidCopied()} fallback={<CopyIcon />}>
+                      <CheckIcon />
+                    </Show>
+                    {voidCopied() ? 'Copied' : 'Copy JSON'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => {
+                      setVoidPhaseHold('off')
+                      setVoidConfig({ ...DEFAULT_VOID_CONFIG })
+                    }}
+                  >
+                    <RotateCcwIcon />
+                    Reset
+                  </Button>
+                </div>
+              </Show>
+
               <Show when={tab() === 'float'}>
                 {/* Preview toggle */}
                 <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-background/50 px-2.5 py-1.5">
@@ -610,7 +867,10 @@ export function DebugPanel() {
                         <Button
                           variant={player.skin() === skinIdx ? 'default' : 'outline'}
                           size="xs"
-                          onClick={() => player.setSkin(skinIdx)}
+                          onClick={() => {
+                            player.setSkin(skinIdx)
+                            void updateVisuals.mutate({ skin: skinIdx, hat: player.hat() ?? 0 })
+                          }}
                         >
                           {skinName}
                         </Button>

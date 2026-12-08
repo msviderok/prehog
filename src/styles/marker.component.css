@@ -109,25 +109,21 @@
       &:before {
         opacity: 1;
         transform: translate(-50%, -50%) translateY(calc(var(--marker-height) / 2)) rotateX(90deg) translateZ(4px)
-          scale(1.5);
+          scale(var(--marker-void-scale, 1.5));
         transition:
-          opacity calc(var(--player-jump-start-animation-ms) * 0.25) linear
-            calc(var(--player-jump-start-animation-ms) * 0.15),
-          transform calc(var(--player-jump-start-animation-ms) * 0.85) cubic-bezier(0.34, 1.56, 0.64, 1)
-            calc(var(--player-jump-start-animation-ms) * 0.2);
+          opacity 1ms linear calc(var(--player-jump-start-animation-ms) * var(--marker-void-open-delay, 0.2)),
+          transform calc(var(--player-jump-start-animation-ms) * 0.75) cubic-bezier(0.22, 1.12, 0.36, 1)
+            calc(var(--player-jump-start-animation-ms) * var(--marker-void-open-delay, 0.2));
       }
     }
 
     html.marker-enter[data-marker-enter-phase='close'] .marker[data-collided='1'] &,
     html.marker-enter[data-marker-enter-phase='close'] &.marker-enter-anchor {
       &:before {
-        opacity: 0;
+        opacity: 1;
         transform: translate(-50%, -50%) translateY(calc(var(--marker-height) / 2)) rotateX(90deg) translateZ(4px)
-          scale(0.01);
-        transition:
-          transform var(--player-marker-void-close-ms) cubic-bezier(0.36, 0, 0.66, -0.56),
-          opacity calc(var(--player-marker-void-close-ms) * 0.25) linear
-            calc(var(--player-marker-void-close-ms) * 0.75);
+          scale(0);
+        transition: transform var(--player-marker-void-close-ms) cubic-bezier(0.4, 0, 0.9, 1);
       }
     }
   }
@@ -135,6 +131,48 @@
   .marker-floating-action {
     @apply game-transform transition-opacity absolute top-0 left-1/2 flex flex-col items-center gap-4 -translate-x-1/2 -z-1 isolate;
     opacity: var(--collided, 0);
+  }
+
+  .marker-exit-void {
+    @apply absolute top-0 left-0 pointer-events-none perspective-midrange transform-3d;
+    width: 80px;
+    height: 16px;
+    z-index: 0;
+    transform: translate3d(
+      calc(var(--marker-exit-tx, 0px) - 40px),
+      calc(var(--player-offset-y) * var(--wuy) + var(--original-player-height) * 0.44),
+      0
+    );
+
+    &:before {
+      @apply absolute top-1/2 left-1/2 bg-black;
+      content: '';
+      opacity: 0;
+      width: 80px;
+      height: 80px;
+      overflow: hidden;
+      transform-origin: center;
+      transform: translate(-50%, -50%) translateY(8px) rotateX(75deg) translateZ(4px) scale(0.01);
+      clip-path: var(--bottom-clip-path);
+    }
+
+    html.marker-exit[data-marker-exit-phase='open'] &:before,
+    html.marker-exit[data-marker-exit-phase='rise'] &:before {
+      opacity: 1;
+      transform: translate(-50%, -50%) translateY(8px) rotateX(75deg) translateZ(4px) scale(1.5);
+      transition:
+        opacity calc(var(--player-marker-void-open-ms) * 0.25) linear,
+        transform var(--player-marker-void-open-ms) cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    html.marker-exit[data-marker-exit-phase='land'] &:before {
+      opacity: 0;
+      transform: translate(-50%, -50%) translateY(8px) rotateX(75deg) translateZ(4px) scale(0.01);
+      transition:
+        transform var(--player-marker-void-close-ms) cubic-bezier(0.36, 0, 0.66, -0.56),
+        opacity calc(var(--player-marker-void-close-ms) * 0.25) linear
+          calc(var(--player-marker-void-close-ms) * 0.75);
+    }
   }
 }
 

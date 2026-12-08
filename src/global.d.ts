@@ -238,7 +238,11 @@ declare global {
     rtc: RtcState
     otherPlayersIds: Accessor<Id<'users'>[]>
     animations: {
-      enterMarker: (nodeId: string, isDrama?: boolean) => Promise<void>
+      enterMarker: (nodeId: string, isDrama?: boolean, opts?: { keepClosedOnFinish?: boolean }) => Promise<void>
+      cancelEnterMarker: () => void
+      syncVoidGeometry: (nodeId?: string) => void
+      prepareExitMarker: () => void
+      exitMarker: () => Promise<void>
     }
   }
 
