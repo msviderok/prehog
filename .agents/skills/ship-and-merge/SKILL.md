@@ -15,4 +15,4 @@ Follow these steps in order on the current feature branch (never directly on `ma
    - If not, create one with `gh pr create --title "<concise title>" --body "<short summary + verification>"`.
    - Link the PR if the harness provides `link_pull_request`.
 5. **Confirm merge**: Stop and show the user the PR URL, title, and check status. Ask for explicit confirmation before merging (e.g. "Confirm merge PR #N (squash + delete branch)?").
-6. **Merge**: Only after the user confirms, run `gh pr merge <number> --squash --delete-branch` and report the merged result.
+6. **Merge**: Only after the user confirms, run `gh pr merge <number> --squash --delete-branch`, then fast-forward local `main` (in its checked-out worktree via `git -C <main-worktree> pull --ff-only origin main` if clean, or `git fetch origin main:main` if not checked out) and report the merged result.
