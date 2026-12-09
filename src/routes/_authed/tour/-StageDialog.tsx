@@ -108,7 +108,7 @@ export function StageDialog(props: {
                           <CardCaption class="text-lg font-extrabold text-muted-foreground">{i.role}</CardCaption>
                         </Show>
                         <span class="rounded-sm border border-border/35 bg-ph-light-beige/70 px-2 py-0.5 text-xs font-semibold text-foreground/80 tabular-nums">
-                          {props.periodLabel}
+                          {i.period ?? props.periodLabel}
                         </span>
                       </div>
                       <Show when={i.title}>
@@ -178,6 +178,9 @@ export function StageDialog(props: {
                   </span>
 
                   <div class="flex flex-wrap items-center gap-3">
+                    <Show when={props.stageId === 'stage1'}>
+                      <span>Stage 2 → 2019</span>
+                    </Show>
                     <Show when={hasMultipleChapters()}>
                       <span>
                         <kbd class="rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-foreground">
@@ -240,12 +243,21 @@ function ProjectDossierCard(props: { project: TourStageProject; index: number; t
             {(link) => (
               <a
                 href={link().href}
-                target="_blank"
+                target={link().href === '#' ? undefined : '_blank'}
                 rel="noreferrer"
+                aria-disabled={link().href === '#' ? true : undefined}
+                onClick={(event) => {
+                  if (link().href === '#') event.preventDefault()
+                }}
                 class="inline-flex items-center gap-1.5 rounded-sm border border-ph-cornflower-blue/40 bg-ph-light-cornflower-blue/25 px-2.5 py-0.5 text-sm font-semibold text-ph-dark-cornflower-blue transition-colors duration-150 ease-out hover:border-ph-dark-cornflower-blue hover:bg-ph-light-cornflower-blue/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {link().children}
-                <ExternalLinkIcon class="size-3.5" />
+                <Show
+                  when={link().href !== '#'}
+                  fallback={import.meta.env.DEV && <span class="text-xs">URL TODO</span>}
+                >
+                  <ExternalLinkIcon class="size-3.5" />
+                </Show>
               </a>
             )}
           </Show>
@@ -254,6 +266,33 @@ function ProjectDossierCard(props: { project: TourStageProject; index: number; t
         <CardTitle class="font-display text-2xl leading-tight font-extrabold text-muted-foreground">
           {props.project.title}
         </CardTitle>
+        <Show when={props.project.period}>
+          <span class="text-xs font-semibold text-muted-foreground">{props.project.period}</span>
+        </Show>
+        <Show when={props.project.linkDisplay}>
+          <span class="text-sm font-semibold break-all text-ph-dark-cornflower-blue underline">
+            {props.project.linkDisplay}
+          </span>
+        </Show>
+        <Show when={props.project.stack?.length}>
+          <ul class="mt-1 flex flex-wrap gap-1.5">
+            <For each={props.project.stack}>
+              {(tech) => <li class="rounded-sm border border-border/35 px-2 py-0.5 text-xs font-semibold">{tech}</li>}
+            </For>
+          </ul>
+        </Show>
+        <Show when={props.project.metrics?.length}>
+          <dl class="mt-2 flex flex-wrap gap-x-5 gap-y-3">
+            <For each={props.project.metrics}>
+              {(metric) => (
+                <div class="flex min-w-0 flex-col gap-1">
+                  <dt class="order-last text-xs text-muted-foreground">{metric.label}</dt>
+                  <dd class="font-display text-xl leading-tight font-bold tabular-nums">{metric.value}</dd>
+                </div>
+              )}
+            </For>
+          </dl>
+        </Show>
       </CardHeader>
 
       <Separator variant="thick" class="my-3 shrink-0" />

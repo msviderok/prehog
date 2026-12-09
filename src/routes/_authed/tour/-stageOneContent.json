@@ -1,0 +1,352 @@
+[
+  {
+    "tab": "Yedynka",
+    "role": "PHP Backend Developer",
+    "period": "June 2016 – May 2017",
+    "subtitle": "Wordpress, Yii2 and legacy PHP codebase from '98.",
+    "intro": "I got my first job at the end of my second year of university. I joined Yedynka, an agency, as a PHP backend developer in June 2016, just as the summer holidays started. Over those holidays, programming clicked for me for the first time. That is where the spark came from: the joy of solving a problem and seeing it work.",
+    "media": [
+      {
+        "id": "yedynka-intro",
+        "kind": "image",
+        "aspect": "16:9",
+        "src": null,
+        "caption": "Where it started.",
+        "todo": "Any photo or screenshot from 2016: the office, my desk, an early commit, the old agency site (try the Wayback Machine)."
+      }
+    ],
+    "projects": [
+      {
+        "title": "Ukraïner",
+        "link": "https://ukrainer.net",
+        "period": "Summer 2016",
+        "stack": ["WordPress", "PHP", "Custom theme", "Custom plugins", "Translations"],
+        "metrics": [
+          {
+            "value": "3–4 → 14",
+            "label": "languages, at launch vs. today"
+          }
+        ],
+        "media": [
+          {
+            "id": "ukrainer-launch",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "The site around its first launch, summer 2016.",
+            "todo": "Wayback Machine capture of ukrainer.net from 2016, or my own screenshots."
+          },
+          {
+            "id": "ukrainer-switcher",
+            "kind": "image",
+            "aspect": "4:3",
+            "src": null,
+            "caption": "The same story, linked across languages.",
+            "todo": "Screenshot of a post with the language switcher; optionally the WP admin screen where translations are linked."
+          }
+        ],
+        "content": "My first project was the website for Ukraïner, a new company that had just started recording the historical legacy of Ukraine.\n\nI built the initial version of the site, the whole backend and the CMS, on WordPress for the launch in the summer of 2016. That meant a custom theme, custom plugins, a custom content structure, translations, and [[Open Graph meta tags|The tags that control the title, description and image when a page is shared on social media.]] that were translated too. A front-end developer turned the designs into HTML and CSS. Everything behind them was mine.\n\n{{MEDIA:ukrainer-launch}}\n\nThe hard part was keeping the site multilingual. A basic plugin handled the language switching, but nothing connected a post to its translations, so I wrote that part in PHP by hand. That way every story knew about its twins in the other languages.\n\n{{MEDIA:ukrainer-switcher}}\n\nThe site launched with three or four languages. Today it runs in 14. My version got it off the ground and onto social media, and ten years later Ukraïner is one of the biggest historical libraries in the country."
+      },
+      {
+        "title": "Auto-Dealer CMS & Airport Stand Builder",
+        "badge": {
+          "label": "Dealer sites, long gone",
+          "tooltip": "These sites were rebuilt years ago and I have no public link. Screenshots below if I find them."
+        },
+        "period": "2016–2017",
+        "stack": ["PHP", "Yii2", "jQuery", "Legacy CMS"],
+        "media": [
+          {
+            "id": "dealer-sites",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "A dealer site as it looked back then.",
+            "todo": "Old screenshots or Wayback captures of Ukrainian Porsche/Volvo/Jaguar/Land Rover dealer sites."
+          },
+          {
+            "id": "airport-stand",
+            "kind": "image",
+            "aspect": "4:3",
+            "src": null,
+            "caption": "The laptop stands at the airport showcase.",
+            "todo": "Any photo of the airport stands, or a screenshot of the locked page and its admin side."
+          },
+          {
+            "id": "gallery-admin",
+            "kind": "gif",
+            "aspect": "4:3",
+            "src": null,
+            "caption": "The image-ordering gallery.",
+            "todo": "Screen recording or screenshot of the drag-to-order gallery from the page builder, if it survives."
+          }
+        ],
+        "content": "Most of my time at Yedynka went into a legacy CMS that ran the websites of Ukrainian dealers for brands like Porsche, Volvo, Jaguar and Land Rover. Whenever the global brand site changed, we downloaded its CSS and JavaScript, compared it with ours, and rebuilt whatever was new, parallax effects included, with 100% precision.\n\n{{MEDIA:dealer-sites}}\n\nThen came a car launch. The dealers wanted a showcase at the capital's airport, with laptop stands locked to a single page, and they needed a way to control what that page said. I built that page builder from scratch in [[Yii2|A PHP web framework. Version 2 was current in 2016.]], with full autonomy. It was my second fully independent project and my first taste of page building.\n\n{{MEDIA:airport-stand}}\n\nI also wrote the image-ordering gallery myself, in plain jQuery. Nobody had told me a plugin for that existed, and I assumed everything had to be built by hand. I got praised for it anyway, and learned about plugins a bit later.\n\n{{MEDIA:gallery-admin}}"
+      },
+      {
+        "title": "HAR Archive 360° Panorama Tool",
+        "badge": {
+          "label": "Internal Java tool",
+          "tooltip": "Never open sourced. It lived on our team's machines."
+        },
+        "period": "2016, during my probation",
+        "stack": ["Java", "HAR / JSON"],
+        "metrics": [
+          {
+            "value": "1 day → 20 min",
+            "label": "to save one panorama"
+          },
+          {
+            "value": "3",
+            "label": "backend engineers adopted it"
+          }
+        ],
+        "pullQuote": "There was no raise, but everyone started using it.",
+        "media": [
+          {
+            "id": "har-before",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "Hundreds of image requests in the network tab.",
+            "todo": "Screenshot of a Chrome network tab full of tile requests. I can recreate this today on any panorama viewer if no original exists."
+          },
+          {
+            "id": "har-menu",
+            "kind": "image",
+            "aspect": "4:3",
+            "src": null,
+            "caption": "The context-menu item that started it all.",
+            "todo": "Screenshot of Chrome DevTools network tab, right-click, 'Save all as HAR'. Recreate if needed."
+          },
+          {
+            "id": "har-panorama",
+            "kind": "gif",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "A 360° panorama, scrolled with the mouse.",
+            "todo": "Short recording of any 360° car panorama being dragged, plus a folder full of saved tiles."
+          }
+        ],
+        "content": "The dealer sites had 360° panoramas of car interiors and exteriors, and we did not have the source images. The only way to get them was to open the browser's network tab, spin the panorama in every direction for five to ten minutes, then click and save hundreds of image tiles one by one. A full day of it, sometimes.\n\n{{MEDIA:har-before}}\n\nOne day I got frustrated enough to look for a way out. I noticed that the network tab could save everything as a [[HAR|HTTP Archive: a JSON file that records every network request a page made.]] file, and I had no idea what that was. It turned out to be plain JSON, a format I had never worked with. I knew a little Java from university and wanted to get better at it, so I wrote a parser that picked out only the images and saved them into a folder with usable names.\n\n{{MEDIA:har-menu}}\n\nA job that took up to a full day became about twenty minutes. I still had to spin the panorama by hand to load the tiles, but saving them became instant.\n\n{{MEDIA:har-panorama}}\n\nI built it during my three-month probation, when I was still an intern, hoping for a raise of about 20 dollars a month. {{PULLQUOTE}}"
+      },
+      {
+        "title": "News Push Notifications",
+        "badge": {
+          "label": "Client work",
+          "tooltip": "A major Ukrainian news site. The code stayed with the client."
+        },
+        "period": "2016–2017",
+        "stack": ["Yii2", "Node.js", "WebSockets"],
+        "media": [
+          {
+            "id": "push-diagram",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "PHP backend, Node.js WebSocket server, readers' browsers.",
+            "todo": "Agent: draw a simple clean diagram from the sentence in the caption (three boxes and arrows). No need for my input. Do not present it as a real screenshot."
+          }
+        ],
+        "content": "This one was for one of the biggest news websites in the country, and my job was push notifications. It was my first year as a professional, and I assumed that since we were PHP developers, everything had to be PHP. So I spent a few days digging into how to write a [[WebSocket|A persistent two-way connection between a browser and a server, used to push messages instantly.]] server in PHP.\n\nThen a senior engineer told me not to get locked into one language, because Node.js could do it with a fraction of the effort. He was right. With all the tutorials out there, it came together fast. That became my first Node.js project and my first real work with WebSockets, next to a little more Yii2.\n\n{{MEDIA:push-diagram}}"
+      }
+    ]
+  },
+  {
+    "tab": "PettersonApps",
+    "role": "Full-Stack Developer",
+    "period": "May 2017 – Summer 2019",
+    "subtitle": "Ruby on Rails, React, Node.js, TypeScript, Angular, and Elm across 3+ long-term and ~10 shorter builds.",
+    "intro": "A friend referred me to PettersonApps in May 2017. I told them I had never worked with Ruby on Rails or React, but that I was happy to learn, and that is how I started.",
+    "projects": [
+      {
+        "title": "Miss World",
+        "link": "PLACEHOLDER_URL",
+        "period": "2017, a few months",
+        "stack": ["Ruby on Rails", "React", "Google Maps API"],
+        "media": [
+          {
+            "id": "missworld-map",
+            "kind": "gif",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "The contestant geo-map.",
+            "todo": "Wayback capture or recording of a contestant page with the map: country highlighted, click for info."
+          },
+          {
+            "id": "missworld-hero",
+            "kind": "gif",
+            "aspect": "9:16",
+            "src": null,
+            "caption": "Swipeable hero carousel on a contestant page, on mobile.",
+            "todo": "Phone screenshot or recording of the carousel, if it survives anywhere."
+          }
+        ],
+        "content": "My first project was the website for the Miss World competition, with Rails on the backend and React on the front end.\n\nAlongside the regular small fixes, one of my first big tasks was a geo-map for the contestants. On each contestant's page, an interactive world map highlighted the country she came from, and clicking it showed info about her. That was my first real exposure to React and to the Google Maps API.\n\n{{MEDIA:missworld-map}}\n\nI also built the responsive hero carousels on the contestant pages, with swipe support, showing each contestant's main images. It was my first project in React, and I worked on it for a few months.\n\n{{MEDIA:missworld-hero}}"
+      },
+      {
+        "title": "Kerdowney Africa",
+        "link": "PLACEHOLDER_URL",
+        "period": "2017, about 5 months",
+        "stack": ["Craft CMS", "PHP", "Twig", "jQuery", "CSS"],
+        "metrics": [
+          {
+            "value": "5 months",
+            "label": "built solo, front to back"
+          }
+        ],
+        "pullQuote": "That was the moment the difference between a static page and a reactive client finally clicked for me.",
+        "media": [
+          {
+            "id": "kerdowney-now",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "The site today, with its newer design.",
+            "todo": "Current screenshot of the live site."
+          },
+          {
+            "id": "kerdowney-original",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "The 2017 design.",
+            "todo": "Wayback Machine capture or the original designer's files."
+          },
+          {
+            "id": "kerdowney-timeline",
+            "kind": "video",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "As you scroll, the progress line on the left fills in, day by day.",
+            "todo": "Screen recording of the day-by-day trip timeline, from the live site or the Wayback capture."
+          }
+        ],
+        "content": "Kerdowney Africa was a travel site for a South African tour company, built in 2017 over about five months. A designer made the designs, and I built everything else on my own. It was my first project talking directly to the client, and my first real front-end work with my own CSS.\n\n{{MEDIA:kerdowney-original}}\n\nI was the only PHP engineer at the company, and my English was good enough that no project manager had to sit between us. The client liked that. The recruiting platform I worked on later was his project too, and years later his company, Superseed, became my next employer.\n\nAt the start, the senior engineers suggested I try React for the front end. On Miss World I had only worked inside an existing codebase, so I had never started a React project. I did not know what Gulp or Grunt did, and I fought with React Bootstrap and Create React App without getting anywhere. Then the client said he wanted [[Craft CMS|A PHP content management system built on Yii2, using Twig templates.]]. Its [[Twig|A PHP template language, similar in spirit to Ruby's ERB.]] templates looked a lot like the ones in Rails, and the front end was plain jQuery, so that is what we shipped. I was relieved.\n\nThe fun part was the day-by-day trip timeline. As you scroll, a progress line on the left fills in, one day at a time.\n\n{{MEDIA:kerdowney-timeline}}\n\nI made two mistakes there. I sized everything in viewport units so the whole site would scale with the screen. Nobody else was doing that, which I took as a sign of a clever idea. Then I found out why: it shrank everything too much on phones, and I had to rework it.\n\nThe bigger problem showed up at launch. The managers kept uploading huge SVG sheets, with hundreds of icons in files of half a megabyte, and pages crawled on African 3G. I added aggressive PHP page caching, so a page that used to take seconds came back almost instantly, and I re-cached it in the background whenever a manager saved it. But the caching also froze the jQuery that the pages generated, and the galleries stopped working. {{PULLQUOTE}}\n\nSo I built my own simple version of what we now call an [[islands architecture|A page that is mostly static HTML, with small interactive parts that start up on their own after load.]]: the static page loads from the cache, and a listener starts the dynamic parts once the DOM is ready. The hero sections were always static and everything heavy sat further down, so the site felt instant.\n\n{{MEDIA:kerdowney-now}}\n\nThe site is still live, with a different design."
+      },
+      {
+        "title": "TuneView",
+        "link": "PLACEHOLDER_URL",
+        "period": "2017–2019, more than a year in total",
+        "stack": ["React", "Recharts", "Elm", "WebSockets", "Micro frontends"],
+        "metrics": [
+          {
+            "value": "1+ year",
+            "label": "across the analytics, the preview and the Elm CMS"
+          }
+        ],
+        "pullQuote": "In Elm, if it compiles, it works.",
+        "media": [
+          {
+            "id": "tuneview-dashboard",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "The analytics dashboard, and the custom bar chart with overlay text.",
+            "todo": "Any screenshot or recording of the analytics page, especially the bar chart with text that moves around inside each bar."
+          },
+          {
+            "id": "tuneview-phone",
+            "kind": "video",
+            "aspect": "9:16",
+            "src": null,
+            "caption": "The phone preview inside the CMS.",
+            "todo": "Recording of the in-browser phone mock-up showing blocks appearing at timestamps."
+          },
+          {
+            "id": "tuneview-rating",
+            "kind": "gif",
+            "aspect": "9:16",
+            "src": null,
+            "caption": "Video block with per-second star rating and a live line chart underneath.",
+            "todo": "Recording or screenshots of the video rating block. This was my favourite block, so it is worth hunting for."
+          },
+          {
+            "id": "tuneview-blocks",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "Interactive block types: tweet card, gallery, quiz, video.",
+            "todo": "Screenshots of the other block types."
+          }
+        ],
+        "content": "TuneView was a podcasting platform. The client first hired us for two front-end jobs in React, both embedded as [[micro frontends|Small, separate front-end apps embedded inside a bigger page.]] inside a CMS written in [[Elm|A functional language for building web front ends. Its compiler refuses to build code with unhandled errors.]].\n\nThe first was an analytics dashboard, with charts of things like click-through rates. I did not build the tracking, only the visualization of data that already existed. The hardest part was one bar chart that [[Recharts|A charting library for React.]] could not do out of the box: text overlays that moved to different parts of each bar depending on how much free space was left. I wired native JavaScript into React to get the layout and the responsiveness the designers wanted.\n\n{{MEDIA:tuneview-dashboard}}\n\nThe second job was a phone preview on the episode editing page. An editor uploads the audio, plays it, and drops interactive blocks onto timestamps. While a podcaster mentions a person, a block with a photo and a link to Wikipedia appears in the listener's app. Block types included tweet cards, galleries, quizzes, and my favourite: a video that you could rate second by second, from one to five stars, while a live line chart drew itself underneath. I built a mock phone showing how the blocks would look inside the app, which the iOS and Android teams were building natively around a web view.\n\n{{MEDIA:tuneview-blocks}}\n\n{{MEDIA:tuneview-rating}}\n\n{{MEDIA:tuneview-phone}}\n\nLater the client asked my boss whether I could learn Elm and help with the CMS itself. I said yes, while still supporting the recruiting platform and working on an Angular app. In the Elm CMS, a form creates the blocks at timestamps, and it fed the live phone preview over [[WebSockets|A persistent two-way connection between a browser and a server.]].\n\nElm was my first real functional programming. Everything is a function and an argument, even operators, which took a while to get used to. {{PULLQUOTE}} The compiler forces you to handle every error case before you see anything on screen, so a successful build actually means something. I started doing the same in other languages, covering the error cases up front. In my third year, Elm brought my love for programming back."
+      },
+      {
+        "title": "Recruiting & Hiring Platform",
+        "link": "PLACEHOLDER_URL",
+        "period": "2017–2019, more than a year of steady work, then ad hoc support",
+        "stack": ["Yii1", "PHP", "jQuery", "AWS", "HackerRank API", "Video recording"],
+        "metrics": [
+          {
+            "value": "1",
+            "label": "engineer: me"
+          },
+          {
+            "value": "1+ year",
+            "label": "of steady work, then ad hoc support"
+          },
+          {
+            "value": "3 pages",
+            "label": "of infrastructure docs I wrote"
+          }
+        ],
+        "media": [
+          {
+            "id": "recruiting-candidate",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "The candidate flow: intro, details, tests, video answers.",
+            "todo": "Screenshots of the candidate screens, if any survive."
+          },
+          {
+            "id": "recruiting-tests",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "Test creator for recruiters and test-taking screen for candidates.",
+            "todo": "Screenshots of the custom testing platform: multiple choice, free text, true/false."
+          },
+          {
+            "id": "recruiting-docs",
+            "kind": "image",
+            "aspect": "4:3",
+            "src": null,
+            "caption": "The three pages of server setup notes.",
+            "todo": "Photo or screenshot of the infra doc, with anything sensitive blurred. Optional."
+          }
+        ],
+        "content": "I was the only engineer on this platform, which was for the same client as Kerdowney Africa. I worked on it steadily for more than a year, then supported it ad hoc.\n\nIt had two sides: a recruiter side that worked like a CRM, and a candidate flow. A candidate started with an intro screen and filled in their contact details and CV. Then they took a technical test through a third-party connector like HackerRank, where I tracked their progress and managed the connection. If they passed, they moved on to video interview questions and recorded their answers on camera.\n\n{{MEDIA:recruiting-candidate}}\n\nLater I built our own testing platform from scratch: multiple choice, free-text and true-or-false questions, with a creator for recruiters and a test-taking screen for candidates.\n\n{{MEDIA:recruiting-tests}}\n\nThe infrastructure was the hardest part. The servers ran on an undocumented AWS setup from before Docker, and I had never heard of [[Vagrant|A tool for building and sharing reproducible virtual machines for development.]] or virtual machines. When a library forced us to upgrade PHP, because the old version was no longer supported, there were no instructions for rebuilding anything.\n\nSo I dug through the settings of the services and the shell history of the users who had set the machines up, to find the commands they had built them with. I replayed those commands, and debugged whatever still refused to work with plain Googling. I wrote everything down in three pages: how to spin up a dev server, a staging instance or a new production instance. The rest of the team used those pages later.\n\n{{MEDIA:recruiting-docs}}"
+      },
+      {
+        "title": "Turkish AliExpress",
+        "link_display_only": "i-forgot-the-name-of-this-marketplace.com",
+        "badge": {
+          "label": "Name lost to time",
+          "tooltip": "Eight years ago, an e-commerce marketplace in Turkey. I have no idea what it was called."
+        },
+        "period": "2018–2019",
+        "stack": ["Angular 2", "TypeScript", "Server-side rendering"],
+        "metrics": [
+          {
+            "value": "2 weeks",
+            "label": "lost rebuilding SSR by hand"
+          }
+        ],
+        "pullQuote": "Every time you make an improvement, check whether you are still on the right track.",
+        "media": [
+          {
+            "id": "angular-ssr",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "Roughly what I was trying to build by hand, and what I should have just wired up.",
+            "todo": "Optional. Agent: a simple two-column diagram, 'my hand-rolled static output' vs. 'the SSR module I did not wire correctly'. Do not present it as a real screenshot."
+          }
+        ],
+        "content": "This was a purely e-commerce app, a sort of Turkish AliExpress. I can't remember what it was called. I built the Angular front end, right around when Angular 2 came out, and ended up as a small front-end lead while I was juggling three projects at once.\n\nThe hardest part was [[server-side rendering|Rendering the page's HTML on the server first, so users and search engines get content immediately.]], a concept I did not understand yet. Angular had SSR modules, but I could not get them to work. I spent two weeks on it, went so deep that I was rebuilding the static output by hand, and then realized I had simply wired it up wrong. In the end we got SSR working properly, and I came out of it knowing a lot about how SSR works under the hood.\n\n{{MEDIA:angular-ssr}}\n\nI have not touched Angular since, and I have forgotten most of it. The lesson stayed. {{PULLQUOTE}}"
+      }
+    ]
+  }
+]

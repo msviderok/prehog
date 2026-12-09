@@ -13,7 +13,6 @@ import { HydrationScript } from 'solid-js/web'
 import styleCss from '../styles/index.css?url'
 import { AudioManagerProvider } from '@/audio/AudioManagerProvider'
 import type { ConvexHttpClient } from 'convex/browser'
-import ImpeccableLiveRoot from '../impeccable/ImpeccableLiveRoot';
 
 export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpClient }>()({
   staticData: { scene: null },
@@ -69,10 +68,7 @@ export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpCl
             </ClientOnly>
           </Suspense>
 
-          {/* impeccable-live-tanstack-start */}
-        <ImpeccableLiveRoot />
-        {/* impeccable-live-tanstack-end */}
-        <Scripts />
+          <Scripts />
         </body>
       </html>
     )
