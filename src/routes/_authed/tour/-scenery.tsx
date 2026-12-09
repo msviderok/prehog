@@ -10,11 +10,7 @@ import { useGlobalState } from '../-components/GlobalStateContext'
 import { PostHogImaginationDialog } from './-PostHogImaginationDialog'
 import { StageDialog } from './-StageDialog'
 import { TOUR_STAGES, type TourStageConfig } from './-tourStages'
-import {
-  isStageSceneAssetTransitioning,
-  isStageTransitionPending,
-  openStageWithTransition,
-} from './-viewTransition'
+import { isStageSceneAssetTransitioning, isStageTransitionPending, openStageWithTransition } from './-viewTransition'
 
 const MARKER_Y = 90
 const POPOVER_Y = MARKER_Y - 18
@@ -159,9 +155,7 @@ function TourStage(props: { stage: TourStageConfig; index: number }) {
             {props.stage.popover.title}
           </PopoverTitle>
         </PopoverHeader>
-        <PopoverDescription class="text-base">
-          {props.stage.popover.description()}
-        </PopoverDescription>
+        <PopoverDescription class="text-base">{props.stage.popover.description()}</PopoverDescription>
         <PopoverFooter>
           <KeycapButton.Container>
             <KeycapButton.Keycap
@@ -186,7 +180,7 @@ function TourStage(props: { stage: TourStageConfig; index: number }) {
         title={props.stage.popover.title}
         asset={props.stage.asset.name}
         assetAlt={props.stage.asset.alt}
-        items={props.stage.items}
+        sites={props.stage.sites}
       />
     </InteractiveNode.Root>
   )

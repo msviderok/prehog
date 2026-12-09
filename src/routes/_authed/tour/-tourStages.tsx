@@ -1,7 +1,9 @@
 import type { Assets } from '@/routeAssets.gen'
 import type { Popover as PopoverPrimitive } from '@msviderok/base-ui-solid/popover'
 import type { JSX } from 'solid-js'
-import { createStageOneItems, type StageOneMediaSlot } from './-stageOne'
+import { SITE_DOMAINS, slugify } from './-browser/sites'
+import { createStageOneSites } from './-browser/stageOneSites'
+import type { BrowserSite, LiveLink } from './-browser/types'
 
 export type TourStageId = 'stage1' | 'stage2' | 'stage3' | 'stage4'
 
@@ -9,32 +11,6 @@ export type TourStageAssetName = Extract<
   keyof Assets['/_authed/tour/'],
   'stage1.png' | 'stage2.png' | 'stage3.png' | 'stage4.png'
 >
-
-export interface TourStageProject {
-  title: JSX.Element
-  link?: {
-    href: string
-    children: JSX.Element
-  }
-  badge?: JSX.Element
-  linkDisplay?: string
-  period?: string
-  stack?: string[]
-  metrics?: { value: string; label: string }[]
-  pullQuote?: string
-  media?: StageOneMediaSlot[]
-  content: JSX.Element
-}
-
-export interface TourStageTabItem {
-  value: string
-  trigger: JSX.Element
-  role?: JSX.Element
-  period?: string
-  title?: JSX.Element
-  description: JSX.Element
-  projects?: TourStageProject[]
-}
 
 export interface TourStageConfig {
   id: TourStageId
@@ -60,8 +36,47 @@ export interface TourStageConfig {
     label?: string
     class: string
   }
-  items: () => TourStageTabItem[]
+  sites: () => BrowserSite[]
 }
+
+function draftingSites(
+  stagePeriod: TourStageConfig['period'],
+  sites: (Pick<BrowserSite, 'id' | 'name' | 'role' | 'subtitle' | 'intro'> & {
+    projects: { title: string; href?: string; badge?: string; body: () => JSX.Element }[]
+  })[],
+): BrowserSite[] {
+  const period = stagePeriod.label ?? String(stagePeriod.from)
+  return sites.map(({ projects, ...site }) => ({
+    ...site,
+    period,
+    domain: SITE_DOMAINS[site.id]!,
+    introMedia: [],
+    posts: projects.map(({ title, href, badge, body }) => {
+      const live: LiveLink = href
+        ? { kind: 'external', href, hostname: new URL(href).hostname }
+        : badge
+          ? { kind: 'badge', label: badge, definition: '' }
+          : { kind: 'none' }
+      return {
+        siteId: site.id,
+        title,
+        slug: slugify(title),
+        period,
+        minutes: null,
+        excerpt: '',
+        stack: [],
+        metrics: [],
+        heroMedia: null,
+        live,
+        body,
+      }
+    }),
+  }))
+}
+
+const stageTwoPeriod = { from: 2019, class: 'top-[70%] left-[34.1%]' }
+const stageThreePeriod = { from: 2021, class: 'top-[70%] left-[49.55%]' }
+const stageFourPeriod = { from: 2024, class: 'top-[70%] left-[64.9%]' }
 
 export const TOUR_STAGES: TourStageConfig[] = [
   {
@@ -97,7 +112,7 @@ export const TOUR_STAGES: TourStageConfig[] = [
       label: '2016–2019',
       class: 'top-[70%] left-[19.6%]',
     },
-    items: createStageOneItems,
+    sites: createStageOneSites,
   },
   {
     id: 'stage2',
@@ -120,45 +135,43 @@ export const TOUR_STAGES: TourStageConfig[] = [
         class: 'max-w-100',
       },
     },
-    period: {
-      from: 2019,
-      class: 'top-[70%] left-[34.1%]',
-    },
-    items: () => [
-      {
-        value: 'post-pettersonapps',
-        trigger: 'Post-PettersonApps',
-        role: 'Drafting slot: Role',
-        title: 'Drafting slot: 2019 chapter headline.',
-        description: (
-          <>
-            <p>
-              <b>Drafting slot — Role:</b> Company, title, and primary stack for the 2019 chapter.
-            </p>
-            <p>
-              <b>Drafting slot — Core work:</b> Key systems, teams, or stack shifts from this period.
-            </p>
-            <p>
-              <b>Drafting slot — Takeaway:</b> One turning point or lesson to carry forward.
-            </p>
-          </>
-        ),
-        projects: [
-          {
-            title: 'Drafting slot: Flagship project',
-            badge: 'Drafting slot: link',
-            content: (
-              <>
-                <h3>Context</h3>
-                <p>Drafting slot: What the project was and why it mattered.</p>
-                <h3>What I Built</h3>
-                <p>Drafting slot: Your ownership, technical hurdle, and outcome.</p>
-              </>
-            ),
-          },
-        ],
-      },
-    ],
+    period: stageTwoPeriod,
+    sites: () =>
+      draftingSites(stageTwoPeriod, [
+        {
+          id: 'post-pettersonapps',
+          name: 'Post-PettersonApps',
+          role: 'Drafting slot: Role',
+          subtitle: 'Drafting slot: 2019 chapter headline.',
+          intro: () => (
+            <>
+              <p>
+                <b>Drafting slot — Role:</b> Company, title, and primary stack for the 2019 chapter.
+              </p>
+              <p>
+                <b>Drafting slot — Core work:</b> Key systems, teams, or stack shifts from this period.
+              </p>
+              <p>
+                <b>Drafting slot — Takeaway:</b> One turning point or lesson to carry forward.
+              </p>
+            </>
+          ),
+          projects: [
+            {
+              title: 'Drafting slot: Flagship project',
+              badge: 'Drafting slot: link',
+              body: () => (
+                <>
+                  <h3>Context</h3>
+                  <p>Drafting slot: What the project was and why it mattered.</p>
+                  <h3>What I Built</h3>
+                  <p>Drafting slot: Your ownership, technical hurdle, and outcome.</p>
+                </>
+              ),
+            },
+          ],
+        },
+      ]),
   },
   {
     id: 'stage3',
@@ -181,45 +194,43 @@ export const TOUR_STAGES: TourStageConfig[] = [
         class: 'max-w-100',
       },
     },
-    period: {
-      from: 2021,
-      class: 'top-[70%] left-[49.55%]',
-    },
-    items: () => [
-      {
-        value: 'overlay-analytics',
-        trigger: 'OverlayAnalytics',
-        role: 'Drafting slot: Role',
-        title: 'Drafting slot: OverlayAnalytics headline.',
-        description: (
-          <>
-            <p>
-              <b>Drafting slot — Role:</b> Your title, scope, and team setup at OverlayAnalytics.
-            </p>
-            <p>
-              <b>Drafting slot — Core work:</b> Main product areas and engineering challenges owned.
-            </p>
-            <p>
-              <b>Drafting slot — Takeaway:</b> What this chapter changed about how you build software.
-            </p>
-          </>
-        ),
-        projects: [
-          {
-            title: 'OverlayAnalytics',
-            badge: 'Drafting slot: link',
-            content: (
-              <>
-                <h3>Context</h3>
-                <p>Drafting slot: Product context and customer problem.</p>
-                <h3>What I Built</h3>
-                <p>Drafting slot: Standout features, architecture calls, or hard problems solved.</p>
-              </>
-            ),
-          },
-        ],
-      },
-    ],
+    period: stageThreePeriod,
+    sites: () =>
+      draftingSites(stageThreePeriod, [
+        {
+          id: 'overlay-analytics',
+          name: 'OverlayAnalytics',
+          role: 'Drafting slot: Role',
+          subtitle: 'Drafting slot: OverlayAnalytics headline.',
+          intro: () => (
+            <>
+              <p>
+                <b>Drafting slot — Role:</b> Your title, scope, and team setup at OverlayAnalytics.
+              </p>
+              <p>
+                <b>Drafting slot — Core work:</b> Main product areas and engineering challenges owned.
+              </p>
+              <p>
+                <b>Drafting slot — Takeaway:</b> What this chapter changed about how you build software.
+              </p>
+            </>
+          ),
+          projects: [
+            {
+              title: 'OverlayAnalytics',
+              badge: 'Drafting slot: link',
+              body: () => (
+                <>
+                  <h3>Context</h3>
+                  <p>Drafting slot: Product context and customer problem.</p>
+                  <h3>What I Built</h3>
+                  <p>Drafting slot: Standout features, architecture calls, or hard problems solved.</p>
+                </>
+              ),
+            },
+          ],
+        },
+      ]),
   },
   {
     id: 'stage4',
@@ -242,76 +253,74 @@ export const TOUR_STAGES: TourStageConfig[] = [
         class: 'max-w-100',
       },
     },
-    period: {
-      from: 2024,
-      class: 'top-[70%] left-[64.9%]',
-    },
-    items: () => [
-      {
-        value: 'valora',
-        trigger: 'Valora',
-        role: 'Drafting slot: Role',
-        title: 'Drafting slot: Valora headline.',
-        description: (
-          <>
-            <p>
-              <b>Drafting slot — Role:</b> Your role and scope at Valora.
-            </p>
-            <p>
-              <b>Drafting slot — Core work:</b> Systems owned, launches, or UX improvements shipped.
-            </p>
-            <p>
-              <b>Drafting slot — Takeaway:</b> One standout lesson from this chapter.
-            </p>
-          </>
-        ),
-        projects: [
-          {
-            title: 'Valora',
-            link: { href: 'https://valora.xyz', children: 'valora.xyz' },
-            content: (
-              <>
-                <h3>Context</h3>
-                <p>Drafting slot: Key project or launch from Valora.</p>
-                <h3>What I Built</h3>
-                <p>Drafting slot: Technical details and impact in your own words.</p>
-              </>
-            ),
-          },
-        ],
-      },
-      {
-        value: 'base-ui-solid',
-        trigger: 'Base UI & OSS',
-        role: 'Creator & Maintainer',
-        title: 'Drafting slot: Open-source & Prehog headline.',
-        description: (
-          <>
-            <p>
-              <b>Drafting slot — Role:</b> Open-source work across Base UI for SolidJS, <code>shadcn-to-solid</code>,
-              and Prehog.
-            </p>
-            <p>
-              <b>Drafting slot — Core work:</b> What you built and why you built it.
-            </p>
-            <p>
-              <b>Drafting slot — Takeaway:</b> What draws you to accessible primitives and tactile UI.
-            </p>
-          </>
-        ),
-        projects: [
-          {
-            title: 'base-ui-solid',
-            link: { href: 'https://github.com/msviderok', children: 'github.com/msviderok' },
-            content: (
-              <>
-                <h3>Why I Built It</h3>
-                <p>Drafting slot: Story behind porting Base UI primitives to SolidJS and building Prehog.</p>
-              </>
-            ),
-          },
-        ],
-      },
-    ],
+    period: stageFourPeriod,
+    sites: () =>
+      draftingSites(stageFourPeriod, [
+        {
+          id: 'valora',
+          name: 'Valora',
+          role: 'Drafting slot: Role',
+          subtitle: 'Drafting slot: Valora headline.',
+          intro: () => (
+            <>
+              <p>
+                <b>Drafting slot — Role:</b> Your role and scope at Valora.
+              </p>
+              <p>
+                <b>Drafting slot — Core work:</b> Systems owned, launches, or UX improvements shipped.
+              </p>
+              <p>
+                <b>Drafting slot — Takeaway:</b> One standout lesson from this chapter.
+              </p>
+            </>
+          ),
+          projects: [
+            {
+              title: 'Valora',
+              href: 'https://valora.xyz',
+              body: () => (
+                <>
+                  <h3>Context</h3>
+                  <p>Drafting slot: Key project or launch from Valora.</p>
+                  <h3>What I Built</h3>
+                  <p>Drafting slot: Technical details and impact in your own words.</p>
+                </>
+              ),
+            },
+          ],
+        },
+        {
+          id: 'base-ui-solid',
+          name: 'Base UI & OSS',
+          role: 'Creator & Maintainer',
+          subtitle: 'Drafting slot: Open-source & Prehog headline.',
+          intro: () => (
+            <>
+              <p>
+                <b>Drafting slot — Role:</b> Open-source work across Base UI for SolidJS, <code>shadcn-to-solid</code>,
+                and Prehog.
+              </p>
+              <p>
+                <b>Drafting slot — Core work:</b> What you built and why you built it.
+              </p>
+              <p>
+                <b>Drafting slot — Takeaway:</b> What draws you to accessible primitives and tactile UI.
+              </p>
+            </>
+          ),
+          projects: [
+            {
+              title: 'base-ui-solid',
+              href: 'https://github.com/msviderok',
+              body: () => (
+                <>
+                  <h3>Why I Built It</h3>
+                  <p>Drafting slot: Story behind porting Base UI primitives to SolidJS and building Prehog.</p>
+                </>
+              ),
+            },
+          ],
+        },
+      ]),
   },
 ]
