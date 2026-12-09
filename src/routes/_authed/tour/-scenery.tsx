@@ -112,7 +112,8 @@ function TourStage(props: { stage: TourStageConfig; index: number }) {
   const { interaction, popover } = useGlobalState()
 
   const periodLabel = () =>
-    props.stage.period.to ? `${props.stage.period.from} ${props.stage.period.to}` : String(props.stage.period.from)
+    props.stage.period.label ??
+    (props.stage.period.to ? `${props.stage.period.from} ${props.stage.period.to}` : String(props.stage.period.from))
 
   const handleOpen = () => {
     openStageWithTransition(props.stage.id, () => {
