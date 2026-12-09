@@ -27,6 +27,11 @@ const dialogVariants = tv({
         content:
           'h-[min(800px,calc(100dvh/var(--scale)-2rem))] w-[min(1800px,calc(100dvw/var(--scale)-2rem))] gap-8 border-2 p-8',
       },
+      'scenery-fullscreen': {
+        overlay: 'fixed -inset-100 z-2',
+        content:
+          'h-[calc(100dvh/var(--scale))] w-[calc(100dvw/var(--scale))] gap-0 rounded-none border-0 bg-transparent p-0 shadow-none',
+      },
     },
   },
   defaultVariants: {
@@ -121,7 +126,13 @@ function DialogContent(
 function DialogHeader(props: ComponentProps<'div'>) {
   const ctx = useContext(DialogContext)
   const [local, rest] = splitProps(props, ['class'])
-  return <div data-slot="dialog-header" class={cn(dialogVariants({ variant: ctx.variant }).header(), local.class)} {...rest} />
+  return (
+    <div
+      data-slot="dialog-header"
+      class={cn(dialogVariants({ variant: ctx.variant }).header(), local.class)}
+      {...rest}
+    />
+  )
 }
 
 function DialogFooter(

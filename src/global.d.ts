@@ -99,7 +99,10 @@ declare global {
 
   type InteractiveNodeOf<K extends InteractiveNode['type']> = Extract<InteractiveNode, { type: K }>
 
+  type SceneryDialogSlotVariant = 'scenery' | 'scenery-fullscreen'
+
   interface Slot {
+    dialogVariant?: SceneryDialogSlotVariant
     ref: HTMLElement | undefined
     setRef: <T extends HTMLElement>(el: T) => void
     component: () => JSX.Element
