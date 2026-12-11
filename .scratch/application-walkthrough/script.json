@@ -1,0 +1,140 @@
+{
+  "_note": "DRAFT narration script. Hog 'quote' lines are verbatim excerpts of the PostHog spec (-PosthogJobApplication.tsx Template). 'me' lines only use facts already in the repo/receipts. Every TODO(you) is for the author to fill. Fit labels are suggestions for the author to confirm.",
+  "intro": {
+    "id": "intro",
+    "speaker": "me",
+    "sectionId": "content-section-0",
+    "sectionTitle": "About PostHog",
+    "lines": [
+      { "id": "intro-1", "kind": "say", "text": "Hey, welcome to the build site. This is PostHog's Product Engineer posting, and I'll walk you through it." },
+      { "id": "intro-2", "kind": "quote", "text": "PostHog is the only platform that acts like a co-pilot for you (and your AI agents) to do it all – autonomously." },
+      { "id": "intro-3", "kind": "say", "text": "Each hog on this site guards one part of the posting. They read it to you word for word. I answer with receipts from this codebase, and I'll say so when I'm not there yet." },
+      { "id": "intro-4", "kind": "say", "text": "Go wherever you like. Where should we start?" }
+    ]
+  },
+  "stops": [
+    {
+      "id": "values",
+      "hog": "Do-Not-Cross Hog",
+      "asset": "hog_donotcross",
+      "marker": "Read values",
+      "teaser": "Transparency, autonomy, shipping fast, time for building, ambition, and being weird.",
+      "sectionId": "content-section-1",
+      "sectionTitle": "Things we care about",
+      "fit": { "label": "Strong fit", "evidence": "Verifiable handcrafted-checkpoint, self-chosen stack with self-ported libraries, and a CSS RPG built for a job application." },
+      "lines": [
+        { "id": "values-0", "speaker": "hog", "kind": "say", "text": "Halt. Nobody climbs a scaffold before reading the values." },
+        { "id": "values-1q", "speaker": "hog", "kind": "quote", "lead": "Transparency", "text": "Everyone can read about our roadmap, how we pay (or even let go of) people, our strategy, and how we work, in our public company handbook." },
+        { "id": "values-1a", "speaker": "me", "kind": "answer", "text": "I made my own process inspectable. The handcrafted-checkpoint tag is a permanent Git boundary: 7 months, 94 commits, 13,763 lines written by hand. Everything after it is the AI-assisted sprint. You can diff the two.", "tag": "handcrafted-checkpoint · 8b0c788" },
+        { "id": "values-2q", "speaker": "hog", "kind": "quote", "lead": "Autonomy", "text": "We don't tell anyone what to do. Everyone chooses what to work on next based on what's going to have the biggest impact on our customers, and what they find interesting and motivating to work on." },
+        { "id": "values-2a", "speaker": "me", "kind": "answer", "text": "Nobody assigned Prehog. I picked SolidJS, TanStack Start and Convex, and when the adapters didn't exist I ported them instead of waiting on upstream.", "tag": "base-ui-solid · shadcn-to-solid · convex-solidjs" },
+        { "id": "values-3q", "speaker": "hog", "kind": "quote", "lead": "Shipping fast", "text": "Why not now? We want to build a lot of products; we can't do that shipping at a normal pace." },
+        { "id": "values-3a", "speaker": "me", "kind": "answer", "text": "Porting the missing libraries was the fast path, not the detour. The last stretch is a two-week ship sprint with a hard start line you can see in Git.", "tag": "2-week ship sprint" },
+        { "id": "values-4q", "speaker": "hog", "kind": "quote", "lead": "Time for building", "text": "Nothing gets shipped in a meeting. We're a natively remote company. We default to async communication – PRs > Issues > Slack." },
+        { "id": "values-4a", "speaker": "me", "kind": "answer", "text": "TODO(you): how you work async. PR-first habits, written decisions, remote setup." },
+        { "id": "values-5q", "speaker": "hog", "kind": "quote", "lead": "Ambition", "text": "We strongly believe that aiming for the best possible upside, and sometimes missing, is better than never trying." },
+        { "id": "values-5a", "speaker": "me", "kind": "answer", "text": "A from-scratch, 460-line peer-to-peer WebRTC audio and video engine is not the safe choice for a job application. I aimed for it and shipped it.", "tag": "createRtcState.ts" },
+        { "id": "values-6q", "speaker": "hog", "kind": "quote", "lead": "Being weird", "text": "It means building an objectively unnecessary developer toy with dubious shareholder value. Doing weird stuff is a competitive advantage. And it's fun." },
+        { "id": "values-6a", "speaker": "me", "kind": "answer", "text": "You're standing in it. A multiplayer 2D world in pure CSS and SolidJS: 4 skins, synchronized hat keyframes, 28 audio cues, and a construction crew of hogs.", "tag": "Zero-canvas CSS RPG" }
+      ]
+    },
+    {
+      "id": "who",
+      "hog": "Drill Hog",
+      "asset": "hog_drill",
+      "marker": "Who they want",
+      "teaser": "Enthusiastic drivers, optimistic problem solvers, grown ups, and genuine builders.",
+      "sectionId": "content-section-2",
+      "sectionTitle": "Who we're looking for",
+      "fit": { "label": "Strong fit", "evidence": "Sole owner of Prehog end to end; a trail of hard cross-browser fixes; 7 months of unpaid building." },
+      "lines": [
+        { "id": "who-0", "speaker": "hog", "kind": "say", "text": "Drill's running, so I'll keep it short. This is who they hire." },
+        { "id": "who-1q", "speaker": "hog", "kind": "quote", "lead": "Enthusiastic drivers", "text": "We need proactive people that can fully own projects and get them done, and know to get help when needed." },
+        { "id": "who-1a", "speaker": "me", "kind": "answer", "text": "Prehog is mine end to end: Clerk to Convex auth webhooks, live multiplayer presence and collisions, the InteractiveNode world layer, the asset pipeline. TODO(you): a time you asked for help at the right moment.", "tag": "convex/clerk.ts · convex/gameState.ts" },
+        { "id": "who-2q", "speaker": "hog", "kind": "quote", "lead": "Optimistic problem solvers", "text": "We need people who won't get disheartened, and will collaborate, iterate, and ship their way out of anything." },
+        { "id": "who-2a", "speaker": "me", "kind": "answer", "text": "Firefox returning empty media devices, @dnd-kit/solid double-mounting under SSR, back and forward navigation getting blocked, a CSS drop-shadow eating frames. Each one tracked down and fixed.", "tag": "75a8f91 · cross-browser fixes" },
+        { "id": "who-3q", "speaker": "hog", "kind": "quote", "lead": "Grown ups", "text": "This isn't about age or experience, it's about being low-ego, flexible, and respectful." },
+        { "id": "who-3a", "speaker": "me", "kind": "answer", "text": "TODO(you): a low-ego teamwork story. A call you disagreed with, and committed to anyway." },
+        { "id": "who-4q", "speaker": "hog", "kind": "quote", "lead": "Genuine builders", "text": "PostHog is full of people who just love building stuff, people who would still be building software even if there wasn't a paycheck at the end." },
+        { "id": "who-4a", "speaker": "me", "kind": "answer", "text": "Seven months of nights and weekends, no paycheck: a delta-time requestAnimationFrame loop, a custom Vite asset codegen plugin, and 114 hand-placed PNG assets.", "tag": "94 handcrafted commits" }
+      ]
+    },
+    {
+      "id": "do",
+      "hog": "Blueprint Hog",
+      "asset": "hog_drill",
+      "assetVariant": "flipped",
+      "marker": "See the job",
+      "teaser": "Own products end to end, ship UX, talk to users, be Support Hero, and write docs.",
+      "sectionId": "content-section-3",
+      "sectionTitle": "What you'll be doing",
+      "fit": { "label": "Partial", "evidence": "Strong on end-to-end ownership, UX, and docs. Pricing, users, and support still need TODO(you) receipts." },
+      "lines": [
+        { "id": "do-0", "speaker": "hog", "kind": "say", "text": "Blueprints for the actual job. Five things you'd do every week." },
+        { "id": "do-1q", "speaker": "hog", "kind": "quote", "lead": "Owning products and features from beginning to end", "text": "It means testing MVPs in production with real users. It means iterating on their feedback, owning pricing, and ensuring the ongoing success of your work." },
+        { "id": "do-1a", "speaker": "me", "kind": "answer", "text": "Prehog is the whole loop, idea to production, and PostHog is wired into both the client and the Convex backend, so every interaction in this world is observable.", "tag": "posthog-js · convex/posthog.ts" },
+        { "id": "do-1g", "speaker": "me", "kind": "gap", "text": "I haven't owned pricing. TODO(you): how you'd close that gap." },
+        { "id": "do-2q", "speaker": "hog", "kind": "quote", "lead": "Collaborating with design (when necessary)", "text": "Product engineers at PostHog are full stack, so we expect you to ship and own the basic UX of your work using our design system." },
+        { "id": "do-2a", "speaker": "me", "kind": "answer", "text": "Prehog runs on its own locked design system: three surfaces, shared tokens, and contrast rules enforced by a verify script. I ported Base UI and shadcn to Solid to build it.", "tag": "DESIGN.md · verify:ds" },
+        { "id": "do-3q", "speaker": "hog", "kind": "quote", "lead": "Talking to users", "text": "Great product engineers have users they're friendly with, talk with them frequently, bounce ideas off them, and iterate with them when they ship new things." },
+        { "id": "do-3a", "speaker": "me", "kind": "answer", "text": "TODO(you): users you've worked with directly, and one thing you changed because of them." },
+        { "id": "do-4q", "speaker": "hog", "kind": "quote", "lead": "Doing support", "text": "Every week, one person in each engineering team is designated the Support hero. Their job is to investigate and resolve issues reported by customers for their product." },
+        { "id": "do-4a", "speaker": "me", "kind": "answer", "text": "TODO(you): support or on-call experience. A customer issue you resolved end to end." },
+        { "id": "do-5q", "speaker": "hog", "kind": "quote", "lead": "Writing docs", "text": "The best person to document a new feature is the person who built it." },
+        { "id": "do-5a", "speaker": "me", "kind": "answer", "text": "Prehog documents itself: a design-system contract in DESIGN.md and a written spec for each feature before it's built. TODO(you): a public doc you've written.", "tag": "DESIGN.md · feature specs" }
+      ]
+    },
+    {
+      "id": "requirements",
+      "hog": "Truck Hog",
+      "asset": "hog_truck",
+      "marker": "Check requirements",
+      "teaser": "Built things agents actually use, full-stack experience, 0 to 1 execution, and strong writing.",
+      "sectionId": "content-section-4",
+      "sectionTitle": "Requirements",
+      "fit": { "label": "Gap, with plan", "evidence": "Clear 0-to-1 and full-stack TypeScript receipts. Agent-facing work is scoped for this sprint but not shipped yet." },
+      "lines": [
+        { "id": "req-0", "speaker": "hog", "kind": "say", "text": "Heavy load coming through. These are the must-haves." },
+        { "id": "req-1q", "speaker": "hog", "kind": "quote", "lead": "You've built things agents actually use", "text": "We want someone who's done it and has the scars: an API an agent can drive, an MCP server, evals, docs written for a machine. Side projects count." },
+        { "id": "req-1g", "speaker": "me", "kind": "gap", "text": "Honest answer: not in Prehog yet. A chatbot and MCP server are scoped for this ship sprint, so agents can inspect and drive the world directly. TODO(you): agent-facing work from past jobs.", "tag": "next sprint slot" },
+        { "id": "req-2q", "speaker": "hog", "kind": "quote", "lead": "Full-stack experience", "text": "Full-stack experience with relevant technologies – e.g. Python or similar, React or similar, something to do with big data is a bonus." },
+        { "id": "req-2a", "speaker": "me", "kind": "answer", "text": "TypeScript end to end: reactive Solid UI, Convex queries, mutations and webhooks, Tailwind v4, Vite+, validated env schemas. TODO(you): Python and data experience.", "tag": "SolidJS · TanStack Start · Convex" },
+        { "id": "req-3q", "speaker": "hog", "kind": "quote", "lead": "Experience taking a project from 0 to 1", "text": "You might have led a project, been a founder previously, or built an impressive side project." },
+        { "id": "req-3a", "speaker": "me", "kind": "answer", "text": "From zero to a multi-room multiplayer web app with live chat, a from-scratch WebRTC engine, and a custom asset pipeline. You're walking around inside it.", "tag": "460-line WebRTC stack" },
+        { "id": "req-4q", "speaker": "hog", "kind": "quote", "lead": "Strong writing skills", "text": "We document everything, most of it publicly. The ability to communicate your ideas and make persuasive arguments is essential." },
+        { "id": "req-4a", "speaker": "me", "kind": "answer", "text": "TODO(you): link a technical post or doc you're proud of, and say why it persuaded someone." }
+      ]
+    },
+    {
+      "id": "nice",
+      "hog": "Noting Hog",
+      "asset": "hog_noting",
+      "marker": "Bonus points",
+      "teaser": "High-growth SaaS, Django or TypeScript React, and AI-native product experience.",
+      "sectionId": "content-section-5",
+      "sectionTitle": "Nice to have",
+      "fit": { "label": "Partial", "evidence": "Deep TypeScript and component-system work; a deliberate AI-native workflow. SaaS background: TODO(you)." },
+      "lines": [
+        { "id": "nice-0", "speaker": "hog", "kind": "say", "text": "I just take notes. Bonus points, nothing more." },
+        { "id": "nice-1q", "speaker": "hog", "kind": "quote", "lead": "High-growth SaaS", "text": "Have worked at a high-growth SaaS company before." },
+        { "id": "nice-1a", "speaker": "me", "kind": "answer", "text": "TODO(you): SaaS companies, stage, and what you owned there." },
+        { "id": "nice-2q", "speaker": "hog", "kind": "quote", "lead": "Django / TypeScript React", "text": "Extensive knowledge of Django and/or TypeScript-based React." },
+        { "id": "nice-2a", "speaker": "me", "kind": "answer", "text": "TypeScript, deeply. Porting Base UI and shadcn from React to Solid meant reading React component internals line by line. TODO(you): Django, if any.", "tag": "base-ui-solid · tailwind-variants" },
+        { "id": "nice-3q", "speaker": "hog", "kind": "quote", "lead": "AI-native products", "text": "Experience building AI-native products, or integrating AI into existing software." },
+        { "id": "nice-3a", "speaker": "me", "kind": "answer", "text": "I drew a line at handcrafted-checkpoint before bringing in AI tooling, then used it to lock design tokens, build sprite helpers, and ship. TODO(you): AI products shipped elsewhere.", "tag": "handcrafted-checkpoint → main" }
+      ]
+    }
+  ],
+  "outro": {
+    "id": "outro",
+    "lines": [
+      { "id": "outro-1", "kind": "say", "text": "That's the whole posting. Five hogs, every bullet, no skipping." },
+      { "id": "outro-2", "kind": "say", "text": "Here's my own scorecard. The honest version." }
+    ],
+    "cta": {
+      "contact": { "label": "Get in touch", "href": "TODO(you): mailto or calendar link" },
+      "evidence": { "label": "Inspect the handcrafted-checkpoint", "href": "TODO(you): repo URL /tree/handcrafted-checkpoint" },
+      "next": { "label": "Next scene", "goTo": "main" }
+    }
+  }
+}

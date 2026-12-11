@@ -9,6 +9,7 @@
  */
 
 import type * as activeCall from "../activeCall.js";
+import type * as applicationWalkthrough from "../applicationWalkthrough.js";
 import type * as callParticipants from "../callParticipants.js";
 import type * as calls from "../calls.js";
 import type * as chatMembers from "../chatMembers.js";
@@ -37,6 +38,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   activeCall: typeof activeCall;
+  applicationWalkthrough: typeof applicationWalkthrough;
   callParticipants: typeof callParticipants;
   calls: typeof calls;
   chatMembers: typeof chatMembers;

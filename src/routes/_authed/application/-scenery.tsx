@@ -4,6 +4,9 @@ import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { PosthogJobApplication, type JobApplicationSectionId } from './-PosthogJobApplication'
+import { Scorecard } from './-walkthrough/Scorecard'
+import { SpeakCaret } from './-walkthrough/SpeakCaret'
+import { stopsById, useWalkthrough } from './-walkthrough/store'
 
 const MARKER_Y = 72
 const POPOVER_Y = 52
@@ -11,14 +14,7 @@ const POPOVER_Y = 52
 export function Scenery() {
   const { interaction } = useGlobalState()
 
-  const openSectionDialog = (nodeId: string) => {
-    interaction.start({
-      type: 'dialog',
-      nodeId,
-      onStart: () => {},
-      onFinish: () => {},
-    })
-  }
+  const walkthrough = useWalkthrough()
 
   return (
     <Scene.Elements>
@@ -28,10 +24,10 @@ export function Scenery() {
         asset="bg_town.png"
         scale={1}
         height={420}
-        class="after:bg-repeat-x after:bg-size-[40%] w-full opacity-80 hue-rotate-230 blur-[0.7px]"
+        class="w-full opacity-80 blur-[0.7px] hue-rotate-230 after:bg-size-[40%] after:bg-repeat-x"
       />
 
-      <div data-scaffold class="game-transform relative opacity-80 scale-y-130">
+      <div data-scaffold class="relative scale-y-130 game-transform opacity-80">
         <Asset routeId="/_authed/application/" asset="c_asset_wide.png" scale={1} x={-4} y={0} />
         <Asset routeId="/_authed/application/" asset="c_asset_wide.png" scale={1} x={10} y={0} />
         <Asset routeId="/_authed/application/" asset="c_asset_wide.png" scale={1} x={24} y={0} />
@@ -49,56 +45,56 @@ export function Scenery() {
             asset="pilar.png"
             x={-5}
             y={25}
-            class="after:bg-repeat-x after:bg-auto! after:origin-center origin-center after:w-[150%] [--rz:-90deg]"
+            class="origin-center [--rz:-90deg] after:w-[150%] after:origin-center after:bg-auto! after:bg-repeat-x"
           />
           <Asset
             routeId="/_authed/application/"
             asset="pilar.png"
             x={10}
             y={25}
-            class="after:bg-repeat-x after:bg-auto! after:origin-center origin-center after:w-[150%] [--rz:-90deg]"
+            class="origin-center [--rz:-90deg] after:w-[150%] after:origin-center after:bg-auto! after:bg-repeat-x"
           />
           <Asset
             routeId="/_authed/application/"
             asset="pilar.png"
             x={25}
             y={25}
-            class="after:bg-repeat-x after:bg-auto! after:origin-center origin-center after:w-[150%] [--rz:-90deg]"
+            class="origin-center [--rz:-90deg] after:w-[150%] after:origin-center after:bg-auto! after:bg-repeat-x"
           />
           <Asset
             routeId="/_authed/application/"
             asset="pilar.png"
             x={40}
             y={25}
-            class="after:bg-repeat-x after:bg-auto! after:origin-center origin-center after:w-[150%] [--rz:-90deg]"
+            class="origin-center [--rz:-90deg] after:w-[150%] after:origin-center after:bg-auto! after:bg-repeat-x"
           />
           <Asset
             routeId="/_authed/application/"
             asset="pilar.png"
             x={55}
             y={25}
-            class="after:bg-repeat-x after:bg-auto! after:origin-center origin-center after:w-[150%] [--rz:-90deg]"
+            class="origin-center [--rz:-90deg] after:w-[150%] after:origin-center after:bg-auto! after:bg-repeat-x"
           />
           <Asset
             routeId="/_authed/application/"
             asset="pilar.png"
             x={70}
             y={25}
-            class="after:bg-repeat-x after:bg-auto! after:origin-center origin-center after:w-[150%] [--rz:-90deg]"
+            class="origin-center [--rz:-90deg] after:w-[150%] after:origin-center after:bg-auto! after:bg-repeat-x"
           />
           <Asset
             routeId="/_authed/application/"
             asset="pilar.png"
             x={85}
             y={25}
-            class="after:bg-repeat-x after:bg-auto! after:origin-center origin-center after:w-[150%] [--rz:-90deg]"
+            class="origin-center [--rz:-90deg] after:w-[150%] after:origin-center after:bg-auto! after:bg-repeat-x"
           />
           <Asset
             routeId="/_authed/application/"
             asset="pilar.png"
             x={100}
             y={25}
-            class="after:bg-repeat-x after:bg-auto after:origin-center origin-center after:w-[150%] [--rz:-90deg]"
+            class="origin-center [--rz:-90deg] after:w-[150%] after:origin-center after:bg-auto after:bg-repeat-x"
           />
         </div>
 
@@ -109,7 +105,7 @@ export function Scenery() {
           scale={1}
           x={-5}
           y={1}
-          class="after:bg-repeat-x after:bg-auto w-[120%]"
+          class="w-[120%] after:bg-auto after:bg-repeat-x"
         />
 
         <Asset
@@ -119,7 +115,7 @@ export function Scenery() {
           scale={1}
           x={-10}
           y={-2}
-          class="after:bg-repeat-x after:bg-auto w-[120%]"
+          class="w-[120%] after:bg-auto after:bg-repeat-x"
         />
       </div>
 
@@ -130,11 +126,13 @@ export function Scenery() {
         scale={0.9}
         x={85}
         y={18}
-        class="origin-center [--skx:2deg] z-0"
+        class="z-0 origin-center [--skx:2deg]"
       />
 
       <div data-truck-hog class="relative z-0">
-        <Asset routeId="/_authed/application/" asset="hog_donotcross.png" scale={0.5} x={0} y={20} />
+        <Asset routeId="/_authed/application/" asset="hog_donotcross.png" scale={0.5} x={0} y={20}>
+          <SpeakCaret for="values" />
+        </Asset>
         <Asset routeId="/_authed/application/" asset="boxes.png" scale={0.3} x={60} y={3.6} />
         <Asset
           data-truck
@@ -149,14 +147,15 @@ export function Scenery() {
             routeId="/_authed/application/"
             asset="truck_wheel.png"
             scale={0.3}
-            class="bottom-[2.5%] right-[34.2%] top-[unset] left-[unset] origin-center animate-truckWheelSpin [--tx:0] z-1"
+            class="top-[unset] right-[34.2%] bottom-[2.5%] left-[unset] z-1 origin-center animate-truckWheelSpin [--tx:0]"
           />
           <Asset
             routeId="/_authed/application/"
             asset="truck_wheel.png"
             scale={0.3}
-            class="bottom-[2.5%] left-[2%] delay-75 rotate-45 top-[unset] origin-center animate-truckWheelSpin [--tx:0] z-1"
+            class="top-[unset] bottom-[2.5%] left-[2%] z-1 origin-center rotate-45 animate-truckWheelSpin delay-75 [--tx:0]"
           />
+          <SpeakCaret for="requirements" />
         </Asset>
         <Asset routeId="/_authed/application/" asset="c_asset_normal.png" scale={0.8} x={65} y={28} />
       </div>
@@ -172,6 +171,9 @@ export function Scenery() {
           y={32}
           class="origin-center [--skx:-6deg]"
         />
+        <Asset routeId="/_authed/application/" asset="hog_drill.png" scale={0.3} x={31} y={13} class="aw-hog-flip">
+          <SpeakCaret for="do" />
+        </Asset>
       </div>
 
       <div data-interactive class="transform-3d">
@@ -186,8 +188,9 @@ export function Scenery() {
         <InteractiveNode.Root id="hog-values">
           <InteractiveNode.Marker.Root x={22} y={MARKER_Y}>
             <InteractiveNode.Marker.Pill
-              label="Read values"
-              onInteract={() => openSectionDialog('hog-values')}
+              preferNearest
+              label={stopsById.values.marker}
+              onInteract={() => void walkthrough.openStop('values')}
             />
           </InteractiveNode.Marker.Root>
           <InteractiveNode.Popover
@@ -198,9 +201,7 @@ export function Scenery() {
             <PopoverHeader>
               <PopoverTitle>Things We Care About</PopoverTitle>
             </PopoverHeader>
-            <PopoverDescription>
-              Transparency, autonomy, shipping fast, time for building, and being weird.
-            </PopoverDescription>
+            <PopoverDescription>{stopsById.values.teaser}</PopoverDescription>
           </InteractiveNode.Popover>
           <ApplicationDialog section="content-section-1" onClose={() => interaction.finish()} />
         </InteractiveNode.Root>
@@ -209,8 +210,9 @@ export function Scenery() {
         <InteractiveNode.Root id="hog-role">
           <InteractiveNode.Marker.Root x={38} y={MARKER_Y}>
             <InteractiveNode.Marker.Pill
-              label="Explore role"
-              onInteract={() => openSectionDialog('hog-role')}
+              preferNearest
+              label={stopsById.who.marker}
+              onInteract={() => void walkthrough.openStop('who')}
             />
           </InteractiveNode.Marker.Root>
           <InteractiveNode.Popover
@@ -221,19 +223,39 @@ export function Scenery() {
             <PopoverHeader>
               <PopoverTitle>Who We&apos;re Looking For &amp; What You&apos;ll Do</PopoverTitle>
             </PopoverHeader>
-            <PopoverDescription>
-              Enthusiastic drivers, end-to-end ownership, talking to users, Support Hero, and writing docs.
-            </PopoverDescription>
+            <PopoverDescription>{stopsById.who.teaser}</PopoverDescription>
           </InteractiveNode.Popover>
           <ApplicationDialog section="content-section-2" onClose={() => interaction.finish()} />
+        </InteractiveNode.Root>
+
+        <InteractiveNode.Root id="hog-do">
+          <InteractiveNode.Marker.Root x={30} y={MARKER_Y}>
+            <InteractiveNode.Marker.Pill
+              preferNearest
+              label={stopsById.do.marker}
+              onInteract={() => void walkthrough.openStop('do')}
+            />
+          </InteractiveNode.Marker.Root>
+          <InteractiveNode.Popover
+            anchorX={30}
+            anchorY={POPOVER_Y}
+            positionerProps={{ side: 'top', align: 'center', class: 'max-w-96' }}
+          >
+            <PopoverHeader>
+              <PopoverTitle>What You&apos;ll Be Doing</PopoverTitle>
+            </PopoverHeader>
+            <PopoverDescription>{stopsById.do.teaser}</PopoverDescription>
+          </InteractiveNode.Popover>
+          <ApplicationDialog section="content-section-3" onClose={() => interaction.finish()} />
         </InteractiveNode.Root>
 
         {/* 3. Truck Hog — Requirements */}
         <InteractiveNode.Root id="hog-requirements">
           <InteractiveNode.Marker.Root x={58} y={MARKER_Y}>
             <InteractiveNode.Marker.Pill
-              label="Check requirements"
-              onInteract={() => openSectionDialog('hog-requirements')}
+              preferNearest
+              label={stopsById.requirements.marker}
+              onInteract={() => void walkthrough.openStop('requirements')}
             />
           </InteractiveNode.Marker.Root>
           <InteractiveNode.Popover
@@ -244,9 +266,7 @@ export function Scenery() {
             <PopoverHeader>
               <PopoverTitle>Requirements</PopoverTitle>
             </PopoverHeader>
-            <PopoverDescription>
-              Built things agents actually use, full-stack experience, 0 to 1 execution, and strong writing.
-            </PopoverDescription>
+            <PopoverDescription>{stopsById.requirements.teaser}</PopoverDescription>
           </InteractiveNode.Popover>
           <ApplicationDialog section="content-section-4" onClose={() => interaction.finish()} />
         </InteractiveNode.Root>
@@ -255,8 +275,9 @@ export function Scenery() {
         <InteractiveNode.Root id="hog-nice-to-have">
           <InteractiveNode.Marker.Root x={78} y={MARKER_Y}>
             <InteractiveNode.Marker.Pill
-              label="Open full spec"
-              onInteract={() => openSectionDialog('hog-nice-to-have')}
+              preferNearest
+              label={stopsById.nice.marker}
+              onInteract={() => void walkthrough.openStop('nice')}
             />
           </InteractiveNode.Marker.Root>
           <InteractiveNode.Popover
@@ -267,19 +288,36 @@ export function Scenery() {
             <PopoverHeader>
               <PopoverTitle>Nice to Have &amp; Full Spec</PopoverTitle>
             </PopoverHeader>
-            <PopoverDescription>
-              High-growth SaaS, TypeScript/React/Solid depth, AI-native products, plus the full job spec.
-            </PopoverDescription>
+            <PopoverDescription>{stopsById.nice.teaser}</PopoverDescription>
           </InteractiveNode.Popover>
           <ApplicationDialog section="content-section-5" onClose={() => interaction.finish()} />
         </InteractiveNode.Root>
 
+        <InteractiveNode.Root id="walkthrough-scorecard">
+          <InteractiveNode.Dialog class="aw-scorecard-frame gap-0">
+            <Scorecard />
+          </InteractiveNode.Dialog>
+        </InteractiveNode.Root>
+
         <Scene.Players />
+        <div
+          class="asset aw-avatar-caret-anchor"
+          data-x={walkthrough.avatarX()}
+          data-y={34}
+          data-width={300}
+          data-height={1}
+        >
+          <SpeakCaret for="me" />
+        </div>
       </div>
 
       <div data-bottom-hogs class="relative z-0">
-        <Asset routeId="/_authed/application/" asset="hog_drill.png" scale={0.55} x={30} y={68} />
-        <Asset routeId="/_authed/application/" asset="hog_noting.png" scale={0.55} x={74} y={25} />
+        <Asset routeId="/_authed/application/" asset="hog_drill.png" scale={0.55} x={30} y={68}>
+          <SpeakCaret for="who" />
+        </Asset>
+        <Asset routeId="/_authed/application/" asset="hog_noting.png" scale={0.55} x={74} y={25}>
+          <SpeakCaret for="nice" />
+        </Asset>
       </div>
     </Scene.Elements>
   )

@@ -1,9 +1,13 @@
 import { defineSchema, defineTable } from 'convex/server'
 import type { Validator } from 'convex/values'
 import { v } from 'convex/values'
-import { sceneSchema } from './fields'
+import { sceneSchema, walkthroughStopId } from './fields'
 
 export default defineSchema({
+  application_walkthrough: defineTable({
+    userId: v.id('users'),
+    visited: v.array(walkthroughStopId),
+  }).index('by_user', ['userId']),
   users: defineTable({
     // Clerk ID, stored in the subject JWT field
     externalId: v.string(),

@@ -150,6 +150,7 @@ declare global {
       paused: boolean
     }
     direction: Accessor<MovementDirection>
+    autoWalkTo: (x: number) => Promise<void>
     isLocked: Accessor<boolean>
     setLocked: Setter<boolean>
     setIsWalking: Setter<boolean>
@@ -218,6 +219,7 @@ declare global {
     | {
         type: 'scene-change'
       }
+    | { type: 'narration'; nodeId: string }
     | {
         type: 'dialog'
         nodeId: string

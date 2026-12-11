@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Application walkthrough reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Grandstander:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+/* =====================================================================
+   REFERENCE MOCKUP: Application walkthrough (narrated construction site).
+   TOKENS are copied 1:1 from src/styles/index.css / DESIGN.md. Nothing else is used.
+   ===================================================================== */
+:root {
+  --ph-pure-black: oklch(0 0 0);
+  --ph-pure-white: oklch(1 0 0);
+  --ph-dark-cornflower-blue: oklch(0.481 0.096 252.15);
+  --ph-light-cornflower-blue: oklch(0.884 0.056 255.89);
+  --ph-soft-green: oklch(0.723 0.115 130.3);
+  --ph-warm-red: oklch(0.642 0.17 39.11);
+  --ph-mustard-yellow: oklch(0.78 0.141 73.61);
+  --ph-light-beige: oklch(0.905 0.066 67.56);
+  --ph-background: oklch(0.531 0.14 39.32);
+  --notebook-bg: oklch(0.979 0.0123 81.52);
+  --foreground: oklch(0.16 0.01 285.49);
+  --muted-foreground: oklch(0.42 0.02 65);
+  --border: var(--ph-pure-black);
+  --ring: var(--ph-dark-cornflower-blue);
+  --hud: oklch(0.207 0.01 285.49);
+  --hud-card: oklch(0.247 0.013 285.37);
+  --hud-ink: oklch(0.986 0.001 106.42);
+  --hud-border: oklch(0.36 0.014 285.37);
+  --hud-muted: oklch(0.72 0.01 285);
+  --font-sans: 'Space Grotesk', sans-serif;
+  --font-display: 'Grandstander', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --radius-sm: 4px; --radius-base: 6px; --radius-lg: 10px;
+  --shadow-2xs: 1px 1px 0 0 #000; --shadow-xs: 2px 2px 0 0 #000; --shadow-sm: 4px 4px 0 0 #000; --shadow-md: 6px 6px 0 0 #000;
+  --duration-fast: 120ms; --duration-normal: 200ms; --duration-slow: 350ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --z-scene: 10; --z-marker: 20; --z-hud: 40; --z-popover: 50; --z-modal: 60;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ph-background); font-family: var(--font-sans); color: var(--foreground); font-weight: 500; overflow: hidden; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Mockup-only control bar (NOT part of the product) ---------- */
+.dev { position: fixed; inset: 0 0 auto; z-index: 100; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; min-height: 48px; padding: 8px 16px; background: var(--hud); color: var(--hud-ink); font-size: 13px; }
+.dev label { display: flex; gap: 6px; align-items: center; }
+.dev select, .dev button { background: var(--hud-card); color: var(--hud-ink); border: 1px solid var(--hud-border); border-radius: var(--radius-base); padding: 4px 8px; font-size: 13px; cursor: pointer; }
+.dev .hint { color: var(--hud-muted); }
+
+/* ---------- Scene: faithful port of src/routes/_authed/application/-scenery.tsx ----------
+   Same math as the app: 1920x1080 world, --wux 19.2px, --wuy 10.8px, scale = min(viewportH / 1080, 1),
+   same .asset box model (width/height = natural * scale, ::after paints the PNG stretched),
+   same game-transform order, same per-asset classes, same truck animation. */
+@property --tx { syntax: '<length-percentage>'; inherits: false; initial-value: 0px; }
+@property --dtx { syntax: '<length-percentage>'; inherits: false; initial-value: 0px; }
+@property --rz { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.viewport { position: fixed; top: 48px; bottom: 0; left: 50%; width: min(var(--frame-w, 100vw), 100vw); translate: -50% 0; container: frame / inline-size; overflow: hidden; background: var(--hud); --wux: 19.2px; --wuy: 10.8px; }
+.scaled { position: absolute; top: 50%; left: 0; width: calc(1920px * var(--scale)); height: calc(1080px * var(--scale)); translate: var(--cam-x, 0px) -50%; transition: translate var(--pan-ms, 900ms) var(--ease-in-out); }
+.scene { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform: scale(var(--scale)); transform-origin: top left; }
+.bgimg { position: absolute; inset: 0; background: var(--img-BG) top left / 100% 100% no-repeat; }
+.elements { position: absolute; inset: 0; transform-style: preserve-3d; z-index: 2; }
+.asset { position: absolute; top: 0; left: 0; z-index: -1; transform-origin: center; width: var(--w); height: var(--h);
+  --tx: calc(var(--dtx) + var(--x, 0) * var(--wux)); --ty: calc(var(--y, 0) * var(--wuy));
+  transform: translate3d(var(--tx), var(--ty), 0) rotateZ(var(--rz)) skewX(var(--skx, 0deg)); }
+.asset::after { content: ''; position: absolute; inset: 0; background-image: var(--url); background-size: 100% 100%; background-repeat: no-repeat; background-position: top left; image-rendering: pixelated; transform-origin: top left; }
+.grp { position: relative; z-index: 0; }
+.a-town { width: 100%; opacity: .8; filter: hue-rotate(230deg) blur(.7px); }
+.a-town::after { background-repeat: repeat-x; background-size: 40%; }
+.g-scaffold-wide { position: relative; opacity: .8; scale: 1 1.3; }
+.g-pillars { filter: sepia(1); }
+.a-pilar-v { --rz: -90deg; }
+.a-pilar-v::after { width: 150%; background-size: auto; background-repeat: repeat-x; transform-origin: center; }
+.a-pilar-h { width: 120%; }
+.a-pilar-h::after { background-size: auto; background-repeat: repeat-x; }
+.a-ladder-r { --skx: 2deg; z-index: 0; }
+.a-ladder-l { --skx: -6deg; }
+.a-truck { animation: truckMoving 30s ease-in-out infinite; }
+.a-wheel { top: auto; left: auto; --tx: 0px; z-index: 1; animation: truckWheelSpin 30s ease-in-out infinite; transform: translate3d(0,0,0) rotateZ(var(--rz)); }
+.a-wheel.r { bottom: 2.5%; right: 34.2%; }
+.a-wheel.l { bottom: 2.5%; left: 2%; animation-delay: 75ms; }
+.a-flip::after { scale: -1 1; transform-origin: center; filter: hue-rotate(28deg) saturate(1.1); } /* NEW: placeholder "Blueprint Hog" */
+@keyframes truckMoving { 0%, 80%, 100% { --dtx: 0%; } 30% { --dtx: -320%; } }
+@keyframes truckWheelSpin { 0% { --rz: 0deg; } 30% { --rz: -3600deg; } 80%, 100% { --rz: 0deg; } }
+
+/* Player (port of player.css: 300x300 sprite centred on x * wux, 62 * wuy) */
+.avatar { position: absolute; top: 0; left: 0; width: 300px; height: 300px; z-index: 3; image-rendering: pixelated;
+  transform: translate3d(calc(var(--ax) * var(--wux)), calc(62 * var(--wuy)), 0) translate(-50%, -50%);
+  transition: transform var(--pan-ms, 900ms) var(--ease-in-out);
+  background: var(--img-skin_default_idle) 0 0 / calc(300px * 86) 300px; animation: idle 8.6s steps(86) infinite; }
+.avatar > i { position: absolute; inset: 0; }
+.avatar[data-walking] { background-image: var(--img-skin_default_walk); background-size: calc(300px * 11) 300px; animation: walk .8s steps(11) infinite; }
+.avatar[data-facing='left'] { scale: -1 1; }
+@keyframes idle { to { background-position-x: calc(300px * -86); } }
+@keyframes walk { to { background-position-x: calc(300px * -11); } }
+
+/* Speaking caret: lives inside the speaker's element, so it rides along with the moving truck */
+.caret { position: absolute; left: 50%; top: -18px; z-index: 5; width: 0; height: 0; translate: -50% -100%; border-inline: 18px solid transparent; border-top: 26px solid var(--ph-mustard-yellow); filter: drop-shadow(0 -4px 0 #000) drop-shadow(3px 0 0 #000) drop-shadow(-3px 0 0 #000); opacity: 0; transition: opacity var(--duration-fast) ease; pointer-events: none; }
+[data-speaking] > .caret { opacity: 1; animation: bob 1.1s var(--ease-in-out) infinite alternate; }
+.avatar[data-facing='left'] > .caret { scale: -1 1; }
+[data-hog='requirements'] > .caret { left: 43%; }
+/* Speaker low in the frame (Drill Hog, y 68): dock the box at the top so it never covers who's talking */
+.box.d3[data-dock='top'] { bottom: auto; top: 88px; } /* 88px clears the in-game ActionBar (fixed top, p-4 + 48px keycaps) */
+@keyframes bob { to { translate: -50% calc(-100% - 10px); } }
+
+/* Markers (stand-in for InteractiveNode.Marker.Pill at y = MARKER_Y 72) + hover teaser (POPOVER_Y 52) */
+.pin { position: absolute; top: 0; left: 0; z-index: 4; transform: translate3d(calc(var(--mx) * var(--wux)), calc(72 * var(--wuy)), 0) translateX(-50%); display: grid; justify-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; background: var(--notebook-bg); border: 4px solid var(--border); border-radius: 9px; box-shadow: 3px 3px 0 0 #000; font-family: var(--font-display); font-weight: 700; font-size: 24px; white-space: nowrap; cursor: pointer; transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
+.pill:active { transform: translate(1px, 1px) scale(.97); box-shadow: var(--shadow-2xs); }
+.pill .tick { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 3px solid var(--border); border-radius: 50%; background: var(--ph-soft-green); font-size: 15px; line-height: 1; }
+.teaser { position: absolute; bottom: calc(100% + 20 * var(--wuy)); width: max-content; max-width: 460px; padding: 14px 18px; background: var(--notebook-bg); border: 4px solid var(--border); border-radius: 14px; box-shadow: 8px 8px 0 0 #000; opacity: 0; transform: translateY(6px) scale(.97); transform-origin: bottom center; pointer-events: none; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out); }
+.teaser b { display: block; font-family: var(--font-display); font-size: 24px; margin-bottom: 4px; }
+.teaser span { font-size: 19px; color: var(--muted-foreground); }
+@media (hover: hover) and (pointer: fine) { .pin:hover .teaser { opacity: 1; transform: none; } }
+.pin:focus-within .teaser { opacity: 1; transform: none; }
+.narrating .pin { opacity: 0; pointer-events: none; }
+
+/* ---------- Shared narration bits ---------- */
+.box { position: absolute; z-index: var(--z-hud); transition: opacity var(--duration-normal) var(--ease-out), transform var(--duration-normal) var(--ease-out); }
+.box[hidden] { display: block; opacity: 0; transform: translateY(10px); pointer-events: none; }
+.portrait { flex-shrink: 0; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-base); background: var(--ph-light-beige); }
+.portrait img { max-width: 92%; max-height: 92%; object-fit: contain; }
+.portrait[data-flip] img { scale: -1 1; filter: hue-rotate(28deg) saturate(1.1); }
+.portrait .face { width: 100%; height: 100%; image-rendering: pixelated; background: var(--img-skin_default_idle) 0 0 / auto 100%; }
+.speclabel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ph-warm-red); }
+.speclabel em { font-style: normal; font-weight: 600; color: var(--muted-foreground); }
+.lead { font-family: var(--font-display); font-weight: 800; }
+.quote { margin: 0; padding-left: 12px; border-left: 4px solid var(--ph-warm-red); }
+.tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 2px 8px; border: 1px solid color-mix(in oklch, var(--ph-pure-black) 25%, transparent); border-radius: var(--radius-sm); background: color-mix(in oklch, var(--ph-light-beige) 80%, transparent); font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: color-mix(in oklch, var(--ph-pure-black) 80%, transparent); }
+.gapchip { display: inline-block; margin-right: 6px; padding: 0 6px; border: 2px dashed var(--ph-dark-cornflower-blue); border-radius: var(--radius-sm); background: color-mix(in oklch, var(--ph-light-cornflower-blue) 35%, transparent); color: var(--ph-dark-cornflower-blue); font-size: 12px; font-weight: 700; vertical-align: 2px; }
+.todo { padding: 0 4px; border: 1.5px dashed var(--ph-pure-black); border-radius: var(--radius-sm); background: color-mix(in oklch, var(--ph-mustard-yellow) 40%, transparent); font-weight: 600; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.todo:empty { display: none; }
+@media (max-width: 720px) { .dev .hint { display: none; } }
+.keycap { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 2px solid var(--border); border-radius: var(--radius-base); background: var(--notebook-bg); color: var(--ph-pure-black); box-shadow: var(--shadow-xs); font-family: var(--font-display); font-size: 14px; font-weight: 700; cursor: pointer; transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
+.keycap:active { transform: translate(1px, 1px) scale(.97); box-shadow: var(--shadow-2xs); }
+.keycap kbd { padding: 0 5px; border: 1px solid color-mix(in oklch, var(--ph-pure-black) 35%, transparent); border-radius: var(--radius-sm); background: var(--ph-light-beige); font-family: var(--font-mono); font-size: 11px; }
+.keycap.mustard { background: var(--ph-mustard-yellow); }
+.ghost { border: 0; background: none; padding: 4px 6px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; color: var(--muted-foreground); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.ghost:hover { color: var(--foreground); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.foot .spacer { flex: 1; }
+.progress { font-size: 12px; font-weight: 600; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.typed { white-space: pre-wrap; }
+
+/* "Where next?" chips */
+.chipsview h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 22px; font-weight: 800; }
+.chipsview p { margin: 0 0 12px; font-size: 14px; color: var(--muted-foreground); }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; }
+.chip { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; border: 2px solid var(--border); border-radius: var(--radius-base); background: var(--notebook-bg); box-shadow: var(--shadow-xs); cursor: pointer; transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color var(--duration-fast) ease; }
+@media (hover: hover) and (pointer: fine) { .chip:hover { background: var(--ph-light-beige); } }
+.chip:active { transform: translate(1px, 1px) scale(.97); box-shadow: var(--shadow-2xs); }
+.chip .portrait { width: 40px; height: 40px; border: 2px solid var(--border); }
+.chip b { display: block; font-family: var(--font-display); font-size: 15px; line-height: 1.15; }
+.chip small { display: block; font-size: 12px; color: var(--muted-foreground); }
+.chip kbd { position: absolute; top: 4px; right: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--muted-foreground); }
+.chip .tick { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--border); border-radius: 50%; background: var(--ph-soft-green); font-size: 11px; }
+.chip[data-visited] { background: color-mix(in oklch, var(--ph-light-beige) 50%, var(--notebook-bg)); }
+.chip.wrap { background: var(--ph-mustard-yellow); }
+
+/* ---------- D3 "Split ledger": one beat = PostHog wants (left) vs I bring (right) ---------- */
+.box.d3 { left: 50%; bottom: 20px; width: min(1100px, calc(100% - 32px)); translate: -50% 0; padding: 14px 18px 12px; background: var(--notebook-bg); border: 3px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 10px; }
+.d3 .ledger { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 150px; }
+.d3 .col { display: flex; flex-direction: column; gap: 8px; padding: 4px 18px; transition: opacity var(--duration-normal) ease; }
+.d3 .col:first-child { padding-left: 0; }
+.d3 .col + .col { border-left: 2px dashed color-mix(in oklch, var(--ph-pure-black) 25%, transparent); padding-right: 0; }
+.d3 .col[data-waiting] { opacity: .35; }
+.d3 .col[data-waiting] > :not(.colhead) { visibility: hidden; }
+.d3 .colhead { display: flex; align-items: center; gap: 8px; }
+.d3 .colhead .portrait { width: 36px; height: 36px; border: 2px solid var(--border); }
+.d3 .colhead b { font-family: var(--font-display); font-size: 15px; font-weight: 800; }
+.d3 .colhead span { font-size: 12px; font-weight: 700; color: var(--muted-foreground); }
+.d3 .col:first-child .colhead span { color: var(--ph-warm-red); }
+.d3 .text { font-size: 16px; line-height: 1.5; }
+.d3 .solo { display: grid; grid-template-columns: 56px minmax(0,1fr); gap: 14px; align-items: center; min-height: 90px; }
+.d3 .solo .portrait { width: 56px; height: 56px; border: 3px solid var(--border); }
+.d3 .solo .text { font-size: 18px; }
+@container frame (max-width: 760px) { .d3 .ledger { grid-template-columns: 1fr; } .d3 .col + .col { border-left: 0; border-top: 2px dashed color-mix(in oklch, var(--ph-pure-black) 25%, transparent); padding: 10px 0 0; margin-top: 8px; } .d3 .col { padding: 0; } }
+
+/* ---------- Modals: scorecard + original-spec stub (Paper surface) ---------- */
+.modal { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: 16px; background: color-mix(in oklch, var(--ph-pure-black) 40%, transparent); transition: opacity var(--duration-slow) var(--ease-out); }
+.modal[hidden] { display: grid; opacity: 0; pointer-events: none; }
+.sheet { width: min(760px, 100%); max-height: calc(100vh - 80px); display: flex; flex-direction: column; overflow: hidden; background: var(--notebook-bg); border: 3px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); transition: transform var(--duration-slow) var(--ease-out); }
+.modal[hidden] .sheet { transform: translateY(8px) scale(.98); }
+.sheet header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; background: var(--ph-mustard-yellow); border-bottom: 3px solid var(--border); }
+.sheet header h2 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 800; }
+.sheet header p { margin: 0; font-size: 13px; font-weight: 600; color: color-mix(in oklch, var(--ph-pure-black) 75%, transparent); }
+.sheet .scroll { overflow: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.sheet footer { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 18px; border-top: 2px solid color-mix(in oklch, var(--ph-pure-black) 15%, transparent); background: color-mix(in oklch, var(--ph-light-beige) 55%, transparent); }
+.row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 2px solid var(--border); border-radius: var(--radius-base); background: var(--ph-pure-white); box-shadow: var(--shadow-2xs); }
+.row .portrait { width: 48px; height: 48px; border: 2px solid var(--border); }
+.row b { font-family: var(--font-display); font-size: 16px; font-weight: 800; display: block; }
+.row span { font-size: 13px; line-height: 1.45; color: var(--muted-foreground); }
+.fit { padding: 2px 10px; border: 2px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-display); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.fit[data-fit='Strong fit'] { background: var(--ph-soft-green); }
+.fit[data-fit='Partial'] { background: var(--ph-mustard-yellow); }
+.fit[data-fit='Gap, with plan'] { background: var(--ph-light-cornflower-blue); color: var(--ph-dark-cornflower-blue); }
+@media (max-width: 560px) { .row { grid-template-columns: 40px minmax(0,1fr); } .row .fit { grid-column: 2; justify-self: start; } .row .portrait { width: 40px; height: 40px; } }
+.spec li { margin-bottom: 8px; font-size: 15px; line-height: 1.5; }
+.note { font-size: 12px; color: var(--muted-foreground); font-family: var(--font-mono); }
+
+/* Reduced motion: no pans/walks/bob/enter transforms; keep opacity */
+@media (prefers-reduced-motion: reduce) { :root { --rm: 1; } }
+.rm .scaled, .rm .avatar { transition: none !important; }
+.rm .avatar, .rm .caret, .rm .a-truck, .rm .a-wheel { animation: none !important; }
+.rm .box[hidden], .rm .modal[hidden] .sheet { transform: none; }
+.rm .chip:active, .rm .pill:active, .rm .keycap:active { transform: none; }
+</style>
+</head>
+<body>
+<div class="dev" role="toolbar" aria-label="Mockup controls (not part of product)">
+  <label>Width
+    <select id="width">
+      <option value="">Desktop (fill)</option>
+      <option value="600">~600px</option>
+      <option value="390">~390px</option>
+    </select>
+  </label>
+  <span class="hint">Variant: D3 · Split ledger (picked 2026-12-11)</span>
+  <label><input type="checkbox" id="rmToggle" /> Reduced motion</label>
+  <button id="resetBtn" type="button">Reset progress</button>
+  <button id="allBtn" type="button">Mark all visited</button>
+  <span class="hint">Space/Enter = next · Esc = leave · 1–6 = choose · ←/→ walk when free</span>
+</div>
+
+<main class="viewport" id="viewport">
+  <div class="scaled" id="scaled">
+    <div class="scene" id="world">
+      <div class="bgimg"></div>
+      <div class="elements" id="elements"></div>
+    </div>
+  </div>
+
+  <section class="box d3" id="box" hidden aria-label="Narration" tabindex="-1"></section>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+</main>
+
+<div class="modal" id="scoreModal" hidden role="dialog" aria-modal="true" aria-labelledby="scoreTitle">
+  <div class="sheet" data-surface="paper">
+    <header>
+      <div><h2 id="scoreTitle">My scorecard</h2><p>Every section of the PostHog Product Engineer posting, rated honestly.</p></div>
+      <button class="keycap" type="button" data-close>Close <kbd>Esc</kbd></button>
+    </header>
+    <div class="scroll" id="scoreRows"></div>
+    <footer id="scoreCta"></footer>
+  </div>
+</div>
+
+<div class="modal" id="specModal" hidden role="dialog" aria-modal="true" aria-labelledby="specTitle">
+  <div class="sheet" data-surface="paper">
+    <header>
+      <div><h2 id="specTitle">Original spec</h2><p id="specSub"></p></div>
+      <button class="keycap" type="button" data-close>Close <kbd>Esc</kbd></button>
+    </header>
+    <div class="scroll"><ul class="spec" id="specList"></ul><p class="note" id="specNote"></p></div>
+  </div>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null
+const IMG = /*__IMG__*/null
+for (const [k, v] of Object.entries(IMG)) document.documentElement.style.setProperty('--img-' + k, `url(${v})`)
+
+/* ---------- Layout constants (world units 0–100, same as -scenery.tsx), mirrored in SPEC ---------- */
+// Avatar stand spots = the existing marker x's; 'do' (Blueprint Hog) is the one new marker.
+const STOP_X = { door: 10, values: 22, do: 30, who: 38, requirements: 58, nice: 78 }
+const START_X = 4
+const DOCK_TOP = new Set(['who']) // stops whose hog sits below y 50
+const AVATAR_OFFSET = 0
+const CPS = 90 // typewriter chars / second
+const stops = DATA.stops
+const byId = Object.fromEntries(stops.map((s) => [s.id, s]))
+
+const $ = (s) => document.querySelector(s)
+const viewport = $('#viewport'), scaled = $('#scaled'), box = $('#box'), live = $('#live')
+let avatar
+
+/* ---------- State ---------- */
+const variant = 'd3'
+let visited = new Set(JSON.parse(localStorage.getItem('aw-visited') || '[]'))
+let ax = START_X // avatar x (world units)
+let mode = 'free' // free | narrate | chips | walking
+let scene = null // { kind: 'intro'|'stop'|'outro', stop?, steps, i }
+let typing = null
+let lastStop = null
+const reduced = () => document.documentElement.classList.contains('rm')
+$('#rmToggle').checked = matchMedia('(prefers-reduced-motion: reduce)').matches
+document.documentElement.classList.toggle('rm', $('#rmToggle').checked)
+
+/* ---------- World ---------- */
+const A = (name, natural, o = {}) => {
+  const sc = o.scale ?? 1
+  const w = natural[0] * sc, h = (o.height ?? natural[1]) * sc
+  return `<div class="asset ${o.cls || ''}" ${o.attrs || ''} style="--url:var(--img-${name});--w:${w}px;--h:${h}px;--x:${o.x ?? 0};--y:${o.y ?? 0}">${o.inner || ''}${o.speak ? '<span class="caret"></span>' : ''}</div>`
+}
+const SZ = { bg_town: [576, 324], c_asset_wide: [304, 335], pilar: [320, 64], c_asset_ladder: [67, 335], hog_donotcross: [855, 944], boxes: [1463, 1563], hog_truck: [1476, 949], truck_wheel: [196, 197], c_asset_normal: [221, 336], hog_drill: [1168, 617], hog_noting: [909, 1066] }
+function buildWorld() {
+  const wide = [-4, 10, 24, 38, 52, 66, 80, 94].map((x) => A('c_asset_wide', SZ.c_asset_wide, { x, y: 0 })).join('')
+  const pv = [-5, 10, 25, 40, 55, 70, 85, 100].map((x) => A('pilar', SZ.pilar, { x, y: 25, cls: 'a-pilar-v' })).join('')
+  $('#elements').innerHTML = `
+    ${A('bg_town', SZ.bg_town, { height: 420, cls: 'a-town' })}
+    <div class="g-scaffold-wide">${wide}</div>
+    <div class="grp g-pillars"><div>${pv}</div>
+      ${A('pilar', SZ.pilar, { x: -5, y: 1, cls: 'a-pilar-h' })}
+      ${A('pilar', SZ.pilar, { x: -10, y: -2, cls: 'a-pilar-h' })}
+    </div>
+    ${A('c_asset_ladder', SZ.c_asset_ladder, { scale: 0.9, x: 85, y: 18, cls: 'a-ladder-r' })}
+    <div class="grp">
+      ${A('hog_donotcross', SZ.hog_donotcross, { scale: 0.5, x: 0, y: 20, attrs: 'data-hog="values"', speak: true })}
+      ${A('boxes', SZ.boxes, { scale: 0.3, x: 60, y: 3.6 })}
+      ${A('hog_truck', SZ.hog_truck, { scale: 0.3, x: 50, y: 21, cls: 'a-truck', attrs: 'data-hog="requirements"', speak: true,
+          inner: A('truck_wheel', SZ.truck_wheel, { scale: 0.3, cls: 'a-wheel r' }) + A('truck_wheel', SZ.truck_wheel, { scale: 0.3, cls: 'a-wheel l' }) })}
+      ${A('c_asset_normal', SZ.c_asset_normal, { scale: 0.8, x: 65, y: 28 })}
+    </div>
+    <div class="grp">
+      ${A('c_asset_normal', SZ.c_asset_normal, { scale: 0.9, x: 30, y: 30 })}
+      ${A('c_asset_normal', SZ.c_asset_normal, { scale: 0.9, x: 37.5, y: 30 })}
+      ${A('c_asset_ladder', SZ.c_asset_ladder, { scale: 0.9, x: 33, y: 32, cls: 'a-ladder-l' })}
+      ${A('hog_drill', SZ.hog_drill, { scale: 0.3, x: 31, y: 13, cls: 'a-flip', attrs: 'data-hog="do"', speak: true })}
+    </div>
+    <div class="grp" style="z-index:3;transform-style:preserve-3d"><div id="pins"></div><div class="avatar" id="avatar" role="img" aria-label="You"><span class="caret"></span></div></div>
+    <div class="grp">
+      ${A('hog_drill', SZ.hog_drill, { scale: 0.55, x: 30, y: 68, attrs: 'data-hog="who"', speak: true })}
+      ${A('hog_noting', SZ.hog_noting, { scale: 0.55, x: 74, y: 25, attrs: 'data-hog="nice"', speak: true })}
+    </div>`
+  avatar = $('#avatar')
+  renderPins()
+}
+function renderPins() {
+  const door = `<div class="pin" style="--mx:${STOP_X.door}"><button class="pill" type="button" data-goto="main">Go back</button></div>`
+  $('#pins').innerHTML = door + stops.map((s) => `
+    <div class="pin" style="--mx:${STOP_X[s.id]}">
+      <div class="teaser" role="tooltip"><b>${s.sectionTitle}</b><span>${s.teaser}</span></div>
+      <button class="pill" type="button" data-stop="${s.id}">${visited.has(s.id) ? '<span class="tick" aria-label="visited">✓</span>' : ''}${s.marker}</button>
+    </div>`).join('')
+}
+let panMs = 900
+function sceneScale() { return Math.min(viewport.clientHeight / 1080, 1) }
+function layout() {
+  viewport.style.setProperty('--scale', sceneScale())
+  placeAvatar(ax, false)
+}
+// Camera: same clamp as getCameraOffset(); centred when the scaled scene is narrower than the viewport
+function centerCam(animate) {
+  const s = sceneScale(), vw = viewport.clientWidth, sw = 1920 * s
+  const camX = sw <= vw ? (vw - sw) / 2 : -Math.min(Math.max(ax * 19.2 * s - vw / 2, 0), sw - vw)
+  scaled.style.setProperty('--pan-ms', animate && !reduced() ? panMs + 'ms' : '0ms')
+  scaled.style.setProperty('--cam-x', camX + 'px')
+}
+function placeAvatar(x, animate) {
+  avatar.style.setProperty('--pan-ms', animate && !reduced() ? panMs + 'ms' : '0ms')
+  avatar.style.setProperty('--ax', x)
+  centerCam(animate)
+}
+
+function portraitHTML(kind, stop) {
+  if (kind === 'me') return `<div class="portrait"><div class="face"></div></div>`
+  return `<div class="portrait" ${stop.assetVariant === 'flipped' ? 'data-flip' : ''}><img alt="" src="${IMG[stop.asset]}"></div>`
+}
+
+/* ---------- Walking (player walks the y=62 line; camera follows) ---------- */
+function walkTo(x, done) {
+  const dist = Math.abs(x - ax)
+  if (dist < 0.5) { done?.(); return }
+  panMs = Math.round(Math.min(1800, Math.max(500, dist * 30)))
+  avatar.dataset.facing = x < ax ? 'left' : 'right'
+  if (!reduced()) avatar.dataset.walking = ''
+  ax = x
+  mode = 'walking'
+  closeBox()
+  placeAvatar(x, true)
+  setTimeout(() => { delete avatar.dataset.walking; avatar.dataset.facing = 'right'; done?.() }, reduced() ? 0 : panMs)
+}
+
+/* ---------- Steps: D1/D2 = one line per step; D3 = quote + its answers per step ---------- */
+function stepsFor(lines) {
+    const out = []
+  for (const l of lines) {
+    if (l.kind === 'quote' && l.speaker === 'hog') out.push({ pair: true, lines: [l] }) // a quote spoken by 'me' (intro) is a solo step
+    else if (out.at(-1)?.pair && (l.kind === 'answer' || l.kind === 'gap') && l.speaker === 'me') out.at(-1).lines.push(l)
+    else out.push({ lines: [l] })
+  }
+  return out
+}
+
+function startIntro() { startScene({ kind: 'intro', lines: DATA.intro.lines.map((l) => ({ ...l, speaker: 'me' })) }) }
+function startStop(id) {
+  const s = byId[id]
+  lastStop = id
+  walkTo(STOP_X[id] + AVATAR_OFFSET, () => startScene({ kind: 'stop', stop: s, lines: s.lines }))
+}
+function startOutro() {
+  walkTo(START_X, () => startScene({ kind: 'outro', lines: DATA.outro.lines.map((l) => ({ ...l, speaker: 'me' })) }))
+}
+function startScene(sc) {
+  scene = { ...sc, steps: stepsFor(sc.lines), i: 0 }
+  mode = 'narrate'
+  renderStep()
+}
+
+/* ---------- Typewriter (segments so TODO(you) stays highlighted while typing) ---------- */
+function segs(text) {
+  const i = text.indexOf('TODO(you)')
+  return i < 0 ? [{ t: text }] : [{ t: text.slice(0, i) }, { t: text.slice(i), todo: true }].filter((s) => s.t)
+}
+function typedHTML(text) {
+  return `<span class="typed" aria-hidden="true">${segs(text).map((s) => `<span ${s.todo ? 'class="todo"' : ''} data-full="${encodeURIComponent(s.t)}"></span>`).join('')}</span>`
+}
+function runTypers(groups, onGroupDone) {
+  // groups: array of arrays of segment spans, typed sequentially
+  cancelTyping()
+  const all = groups.map((g) => g.map((el) => ({ el, full: decodeURIComponent(el.dataset.full) })))
+  if (reduced()) { all.flat().forEach((s) => (s.el.textContent = s.full)); all.forEach((_, i) => onGroupDone?.(i)); return }
+  let gi = 0, start = performance.now(), raf
+  const tick = (now) => {
+    const g = all[gi]
+    let n = Math.floor(((now - start) / 1000) * CPS)
+    for (const s of g) { const k = Math.min(n, s.full.length); s.el.textContent = s.full.slice(0, k); n -= k }
+    if (n >= 0 && g.every((s) => s.el.textContent.length === s.full.length)) {
+      onGroupDone?.(gi); gi++; start = now
+      if (gi >= all.length) { typing = null; return }
+    }
+    raf = requestAnimationFrame(tick)
+  }
+  raf = requestAnimationFrame(tick)
+  typing = { finish() { cancelAnimationFrame(raf); all.flat().forEach((s) => (s.el.textContent = s.full)); for (let i = gi; i < all.length; i++) onGroupDone?.(i); typing = null } }
+}
+function cancelTyping() { if (typing) { typing.finish(); typing = null } }
+
+/* ---------- Rendering a step ---------- */
+function speakerName(l, stop) { return l.speaker === 'me' ? 'Me' : stop.hog }
+function lineBody(l, stop) {
+  const lead = l.kind === 'quote' ? `<div class="speclabel">PostHog spec <em>· ${stop.sectionTitle}</em></div>` : ''
+  if (l.kind === 'quote') return `${lead}<blockquote class="quote text">${l.lead ? `<span class="lead">${l.lead}.</span> ` : ''}${typedHTML(l.text)}</blockquote>`
+  const gap = l.kind === 'gap' ? `<span class="gapchip">Gap</span>` : ''
+  const tag = l.tag ? `<div><span class="tag">${l.tag}</span></div>` : ''
+  return `<div class="text">${gap}${typedHTML(l.text)}</div>${tag}`
+}
+function footerHTML() {
+  const st = scene.steps[scene.i]
+  const isQuote = false // D3 shows quote + answer together; no 'Skip to answer'
+  const spec = scene.kind === 'stop' ? `<button class="ghost" type="button" data-act="spec">View in original spec</button>` : ''
+  const skip = isQuote ? `<button class="ghost" type="button" data-act="skip">Skip to answer</button>` : ''
+  return `<div class="foot"><span class="progress">${scene.i + 1} / ${scene.steps.length}</span>${skip}${spec}<span class="spacer"></span>
+    <button class="keycap" type="button" data-act="leave">Leave <kbd>Esc</kbd></button>
+    <button class="keycap mustard" type="button" data-act="next">Next <kbd>Space</kbd></button></div>`
+}
+function setCaret(who) {
+  document.querySelectorAll('[data-speaking]').forEach((el) => el.removeAttribute('data-speaking'))
+  viewport.classList.toggle('narrating', !!who || mode === 'narrate')
+  if (!who) return
+  ;(who === 'me' ? avatar : document.querySelector(`[data-hog="${who}"]`))?.setAttribute('data-speaking', '')
+}
+
+function renderStep() {
+  const st = scene.steps[scene.i]
+  const stop = scene.stop || { hog: 'Me', sectionTitle: scene.kind === 'intro' ? DATA.intro.sectionTitle : '' }
+  box.className = `box ${variant}`
+  box.hidden = false
+  box.dataset.dock = DOCK_TOP.has(scene.stop?.id) ? 'top' : 'bottom'
+  const first = st.lines[0]
+  live.textContent = st.lines.map((l) => `${speakerName(l, stop)}: ${l.lead ? l.lead + '. ' : ''}${l.text}`).join(' ')
+
+  if (st.pair) {
+    box.innerHTML = `<div class="ledger">
+      <div class="col"><div class="colhead">${portraitHTML('hog', stop)}<div><b>${stop.hog}</b><br><span>PostHog wants</span></div></div>${lineBody(first, stop)}</div>
+      <div class="col" data-waiting><div class="colhead">${portraitHTML('me')}<div><b>Me</b><br><span>I bring</span></div></div>${st.lines.slice(1).map((l) => lineBody(l, stop)).join('') || '<div class="text">…</div>'}</div>
+    </div>${footerHTML()}`
+    const cols = [...box.querySelectorAll('.col')]
+    setCaret(stop.id)
+    runTypers(cols.map((c) => [...c.querySelectorAll('[data-full]')]), (gi) => { if (gi === 0) { cols[1].removeAttribute('data-waiting'); setCaret('me') } })
+  } else {
+    box.innerHTML = `<div class="solo">${portraitHTML(first.speaker, stop)}<div><div class="speclabel" style="color:var(--foreground)">${speakerName(first, stop)}</div>${lineBody(first, stop)}</div></div>${footerHTML()}`
+    setCaret(first.speaker === 'me' ? 'me' : stop.id)
+    runTypers([[...box.querySelectorAll('[data-full]')]])
+  }
+}
+
+function next() {
+  if (typing) { typing.finish(); return } // first press completes the line
+  if (scene.i < scene.steps.length - 1) { scene.i++; renderStep(); return }
+  endScene()
+}
+function skipToAnswer() {
+  cancelTyping()
+  const idx = scene.steps.findIndex((st, i) => i > scene.i && st.lines[0].speaker === 'me')
+  if (idx > 0) { scene.i = idx; renderStep() }
+}
+function endScene() {
+  if (scene.kind === 'stop') { visited.add(scene.stop.id); persist(); renderPins() }
+  if (scene.kind === 'outro') { closeBox(); openScore(); return }
+  showChips(scene.kind === 'stop' ? scene.stop.id : null)
+}
+
+/* ---------- Where next? ---------- */
+let chipTargets = []
+function showChips(fromId) {
+  cancelTyping(); setCaret(null)
+  mode = 'chips'
+  viewport.classList.add('narrating')
+  const others = stops.filter((s) => s.id !== fromId)
+  const all = visited.size === stops.length
+  chipTargets = others.map((s) => s.id)
+  if (all) chipTargets.unshift('wrap')
+  const title = fromId ? 'Where next?' : 'Where should we start?'
+  const sub = all ? 'Every hog visited. Wrap up for my scorecard, or revisit any stop.' : `${visited.size} of ${stops.length} sections visited. Pick any. There's no fixed order.`
+  const chips = chipTargets.map((id, i) => {
+    if (id === 'wrap') return `<button class="chip wrap" type="button" data-stop="wrap"><div class="portrait"><div class="face"></div></div><div><b>Wrap up</b><small>See my scorecard</small></div><kbd>${i + 1}</kbd></button>`
+    const s = byId[id]
+    return `<button class="chip" type="button" data-stop="${s.id}" ${visited.has(s.id) ? 'data-visited' : ''}>${visited.has(s.id) ? '<span class="tick" aria-label="visited">✓</span>' : ''}${portraitHTML('hog', s)}<div><b>${s.sectionTitle}</b><small>${s.hog}</small></div><kbd>${i + 1}</kbd></button>`
+  }).join('')
+  const spec = fromId ? `<button class="ghost" type="button" data-act="spec">View in original spec</button>` : ''
+  const inner = `<div class="chipsview"><h3>${title}</h3><p>${sub}</p><div class="chips">${chips}</div></div>
+    <div class="foot" style="margin-top:10px">${spec}<span class="spacer"></span><button class="keycap" type="button" data-act="leave">Explore freely <kbd>Esc</kbd></button></div>`
+  box.className = `box ${variant} chipsmode`
+  box.dataset.dock = 'bottom'
+  box.hidden = false
+  box.innerHTML = inner
+  live.textContent = `${title} ${sub}`
+  box.querySelector('.chip')?.focus({ preventScroll: true })
+}
+
+function closeBox() { cancelTyping(); box.hidden = true; if (mode !== 'walking') mode = 'free'; setCaret(null) }
+function leave() { closeBox(); mode = 'free'; scene = null } // stop is NOT marked visited unless its last line was seen
+function persist() { localStorage.setItem('aw-visited', JSON.stringify([...visited])) }
+
+/* ---------- Modals ---------- */
+function openScore() {
+  $('#scoreRows').innerHTML = stops.map((s) => `<div class="row">${portraitHTML('hog', s)}<div><b>${s.sectionTitle}</b><span>${s.fit.evidence.replace(/TODO\(you\)/g, '<span class="todo">TODO(you)</span>')}</span></div><span class="fit" data-fit="${s.fit.label}">${s.fit.label}</span></div>`).join('')
+  const c = DATA.outro.cta
+  $('#scoreCta').innerHTML = `<button class="keycap" type="button" title="${c.contact.href}">${c.contact.label}</button>
+    <button class="keycap" type="button" title="${c.evidence.href}">${c.evidence.label}</button><span style="flex:1"></span>
+    <button class="keycap mustard" type="button" data-goto="main">${c.next.label} ▸</button>`
+  openModal('#scoreModal')
+}
+function openSpec(id) {
+  const s = byId[id || lastStop]
+  $('#specSub').textContent = s.sectionTitle
+  $('#specList').innerHTML = s.lines.filter((l) => l.kind === 'quote').map((l) => `<li><strong>${l.lead}.</strong> ${l.text}</li>`).join('')
+  $('#specNote').textContent = `Stand-in. In the app this opens the existing PosthogJobApplication dossier with activeSection="${s.sectionId}".`
+  openModal('#specModal')
+}
+let modalOpen = null, modalReturn = null
+function openModal(sel) { modalReturn = document.activeElement; modalOpen = $(sel); modalOpen.hidden = false; modalOpen.querySelector('[data-close]').focus() }
+function closeModal() { if (!modalOpen) return; modalOpen.hidden = true; modalOpen = null; modalReturn?.focus?.() }
+
+/* ---------- Input ---------- */
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, .box')
+  if (!t) return
+  if (t.dataset.close !== undefined) return closeModal()
+  if (t.dataset.goto) { closeModal(); alert('→ goTo("main") in the app'); return }
+  if (t.dataset.stop === 'wrap') return startOutro()
+  if (t.dataset.stop) { closeModal(); return startStop(t.dataset.stop) }
+  const act = t.dataset.act
+  if (act === 'next') return next()
+  if (act === 'leave') return leave()
+  if (act === 'skip') return skipToAnswer()
+  if (act === 'spec') return openSpec(scene?.stop?.id)
+  if (t === box && mode === 'narrate') next() // clicking the box body advances
+})
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (modalOpen) { if (e.key === 'Escape') closeModal(); return }
+  if (e.key === 'Escape' && (mode === 'narrate' || mode === 'chips')) { e.preventDefault(); return leave() }
+  if (mode === 'narrate' && (e.key === ' ' || e.key === 'Enter') && !e.target.closest('.dev')) { if (e.target.closest('button[data-act]:not([data-act=next])')) return; e.preventDefault(); return next() }
+  if (mode === 'chips' && /^[1-9]$/.test(e.key)) { const id = chipTargets[+e.key - 1]; if (id) return id === 'wrap' ? startOutro() : startStop(id) }
+  if (mode === 'free' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault(); panMs = 260
+    ax = Math.min(98, Math.max(1, ax + (e.key === 'ArrowLeft' ? -3 : 3)))
+    avatar.dataset.facing = e.key === 'ArrowLeft' ? 'left' : 'right'
+    placeAvatar(ax, true)
+  }
+})
+$('#width').onchange = (e) => { viewport.style.setProperty('--frame-w', e.target.value ? e.target.value + 'px' : '100vw'); layout() }
+$('#rmToggle').onchange = (e) => document.documentElement.classList.toggle('rm', e.target.checked)
+$('#resetBtn').onclick = () => { visited.clear(); persist(); renderPins(); leave(); walkTo(START_X, startIntro) }
+$('#allBtn').onclick = () => { stops.forEach((s) => visited.add(s.id)); persist(); renderPins(); showChips(lastStop) }
+addEventListener('resize', layout)
+
+/* ---------- Boot: arrive at the door, intro plays, then free choice ---------- */
+buildWorld(); layout()
+// Deep links for review: ?intro=1&i=1  |  ?stop=values&i=2  |  ?chips=1  |  ?score=1  |  &w=600|390
+const q = new URLSearchParams(location.search)
+if (q.get('w')) { $('#width').value = q.get('w'); viewport.style.setProperty('--frame-w', q.get('w') + 'px'); layout() }
+if (q.get('intro')) { startIntro(); scene.i = +(q.get('i') || 0); renderStep() }
+else if (q.get('stop')) {
+  const s = byId[q.get('stop')]; lastStop = s.id; ax = STOP_X[s.id] + AVATAR_OFFSET; placeAvatar(ax, false)
+  scene = { kind: 'stop', stop: s, lines: s.lines, steps: stepsFor(s.lines), i: +(q.get('i') || 0) }; mode = 'narrate'; renderStep()
+} else if (q.get('chips')) { lastStop = 'values'; visited.add('values'); visited.add('who'); renderPins(); ax = STOP_X.values + AVATAR_OFFSET; placeAvatar(ax, false); showChips('values') }
+else if (q.get('score')) openScore()
+else setTimeout(startIntro, 400)
+</script>
+</body>
+</html>
