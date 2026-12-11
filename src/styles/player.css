@@ -213,7 +213,7 @@
   --hue-speed: 500ms;
   --is-skewed: max(0, calc(var(--is-running) + var(--is-walking) - 1));
   --player-y-on-scene: calc(var(--player-offset-y) * var(--wuy));
-  --ty: var(--player-y-on-scene);
+  --ty: calc(var(--player-y-on-scene) - var(--hop-lift, 0px));
   --skx: calc(var(--is-skewed, 0) * var(--facing-dir) * -1 * 10deg);
   --sx: var(--facing-dir);
   --bg-sprite: url('../routes/_authed/-assets/skin_default_idle.png');
@@ -534,6 +534,20 @@
     }
   }
 }
+
+/* Normal hop timing. Marker enter and exit use their own durations. */
+.player[data-hop='true'][data-action='jump-start'] { animation-duration: var(--hop-start-ms); }
+.player[data-hop='true'][data-action='jump-end'] { animation-duration: var(--hop-end-ms); }
+
+.player-hop-shadow {
+  position: absolute; left: 50%; top: 97.5cqw; z-index: -1;
+  width: 42cqw; height: 7cqw; border-radius: 50%;
+  background: color-mix(in oklch, var(--ph-pure-black) 22%, transparent);
+  translate: -50% calc(-50% + var(--hop-lift, 0px));
+  scale: var(--hop-shadow, 1); opacity: calc(var(--hop-shadow, 1) * 1.4 - 0.4);
+  pointer-events: none; display: none;
+}
+.player[data-hop-air='true'] > .player-hop-shadow { display: block; }
 
 @utility player-with-hat {
   @apply after:hat;

@@ -10,10 +10,10 @@ import {
   PLAYER_MARKER_VOID_CLOSE_MS,
   PLAYER_MARKER_VOID_OPEN_MS,
 } from '@/lib/constants'
+import { jumpPose, jumpTotal, resolveMovement, startHop, type HopState, type MoveInput } from '@/lib/touch-physics'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { Dialog as DialogPrimitive } from '@msviderok/base-ui-solid/dialog'
 import { Popover as PopoverPrimitive } from '@msviderok/base-ui-solid/popover'
-import { debounce } from '@solid-primitives/scheduled'
 import { createHeldKeys, createHotkey } from '@tanstack/solid-hotkeys'
 import { useBlocker } from '@tanstack/solid-router'
 import { useClerk } from 'clerk-solidjs-tanstack-start'
@@ -28,18 +28,22 @@ import {
   on,
   onCleanup,
   Show,
+  untrack,
   type ParentProps,
 } from 'solid-js'
 import { createRtcState } from '../../../lib/createRtcState'
 import { GameState, getCameraOffset } from './GameState'
 import { GlobalStateContext, useGlobalState } from './GlobalStateContext'
 import { Loading } from './Loading'
+import { TouchControls } from './TouchControls'
 import { useGameLoop } from './useGameLoop'
+import { createTouchPhysics } from './useTouchPhysics'
 import { useWatchPresence } from './useWatchPresence'
 
 type InitialState = FunctionReturnType<typeof api.gameState.getMyInitialState>
 
 export function GameEngine(props: ParentProps) {
+  const touchPhysics = createTouchPhysics()
   const { data: myPlayerInitialState } = useQuery(api.gameState.getMyInitialState, {})
   const isMyPlayerStateLoaded = createMemo(() => myPlayerInitialState() !== undefined)
 
@@ -51,15 +55,20 @@ export function GameEngine(props: ParentProps) {
       }}
     >
       <Show when={isMyPlayerStateLoaded()} fallback={<Loading type="convex" />}>
-        <GlobalStateProvider initialState={myPlayerInitialState()!}>{props.children}</GlobalStateProvider>
+        <GlobalStateProvider initialState={myPlayerInitialState()!} touchPhysics={touchPhysics}>
+          {props.children}
+        </GlobalStateProvider>
       </Show>
     </ErrorBoundary>
   )
 }
 
-function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>) {
+function GlobalStateProvider(
+  props: ParentProps<{ initialState: InitialState; touchPhysics: GlobalState['touchPhysics'] }>,
+) {
   const rtc = createRtcState()
-  const player = createPlayer(props.initialState, () => gameState)
+  const touchPhysics = props.touchPhysics
+  const player = createPlayer(props.initialState, () => gameState, touchPhysics)
   const popover = createPopover()
   const dialog = createDialog()
   const scene = createScene()
@@ -90,6 +99,7 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
         gameState,
         scene,
         rtc,
+        touchPhysics,
         player,
         popover,
         dialog,
@@ -103,7 +113,8 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
           <GameInnerImplementaion>
             {props.children}
             {/*<GameUI />*/}
-            <Show when={import.meta.env.DEV}>
+            <TouchControls />
+            <Show when={import.meta.env.DEV || touchPhysics.canEdit()}>
               <DebugPanel />
             </Show>
           </GameInnerImplementaion>
@@ -130,7 +141,11 @@ function GameInnerImplementaion(props: ParentProps) {
   return <>{props.children}</>
 }
 
-function createPlayer(initialState: InitialState, getGameState: () => GameState) {
+function createPlayer(
+  initialState: InitialState,
+  getGameState: () => GameState,
+  touchPhysics: GlobalState['touchPhysics'],
+) {
   const clerk = useClerk()
   const isAdmin = createMemo(() => !!clerk()?.user?.publicMetadata?.isAdmin)
   const [hat, setHat] = createSignal<number>(initialState.hat)
@@ -143,9 +158,9 @@ function createPlayer(initialState: InitialState, getGameState: () => GameState)
   const [action, setAction] = createSignal<MyPlayerAction>('idle')
   const [locked, setLocked] = createSignal(false)
   const isJumping = createMemo(() => action().startsWith('jump-'))
-  const autoWalkTo = createMovement(() => player, getGameState)
+  const { cancelHop, ...movement } = createMovement(() => player, getGameState, touchPhysics.settings)
   const player: GlobalState['player'] = {
-    autoWalkTo,
+    ...movement,
     x: 0,
     ref: undefined as any,
     renderedSlotRef,
@@ -166,11 +181,19 @@ function createPlayer(initialState: InitialState, getGameState: () => GameState)
     setDirection,
     facingDirection,
     isLocked: locked,
-    setLocked,
+    setLocked(value) {
+      if (value)
+        batch(() => {
+          setLocked(true)
+          cancelHop()
+        })
+      else setLocked(false)
+      return value
+    },
     __gameloop: {
       tx: 0,
       direction: 0,
-      speed: 1,
+      speed: 0,
       hitbox: { x1: 0, x2: 0, y1: 0, y2: 0 },
       shouldSendBatches: false,
       isHijacked: false,
@@ -185,17 +208,6 @@ function createPlayer(initialState: InitialState, getGameState: () => GameState)
         setDirection(0)
         setFacingDirection(data.direction)
       })
-    },
-    playAnimation: {
-      jump() {
-        player.setAction('jump-start')
-        debounce(() => {
-          player.setAction('jump-end')
-          debounce(() => {
-            player.setAction(player.isWalking() ? 'walk' : 'idle')
-          }, PLAYER_JUMP_END_ANIMATION_MS)()
-        }, PLAYER_JUMP_START_ANIMATION_MS)()
-      },
     },
     updateTx(sceneCache) {
       player.__gameloop.tx = (player.x - getCameraOffset(player, sceneCache)) * sceneCache.static.worldUnitX
@@ -379,15 +391,68 @@ function createScene(): GlobalState['scene'] {
   return scene
 }
 
-function createMovement(getPlayer: () => MyPlayer, getGameState: () => GameState) {
+function isTypingInField() {
+  const active = document.activeElement
+  return (
+    active instanceof HTMLInputElement ||
+    active instanceof HTMLTextAreaElement ||
+    (active instanceof HTMLElement && active.isContentEditable)
+  )
+}
+
+function createMovement(
+  getPlayer: () => MyPlayer,
+  getGameState: () => GameState,
+  settings: GlobalState['touchPhysics']['settings'],
+) {
   const updateIsWalking = useMutation(api.gameState.setIsWalking)
   const updateIsRunning = useMutation(api.gameState.setIsRunning)
   const updateDirection = useMutation(api.gameState.setDirection)
+  const heldKeys = createHeldKeys()
+  const [hasMoved, setHasMoved] = createSignal(false)
+  const stopped: MoveInput = { direction: 0, speed: 0 }
+  const grounded: HopState = { active: false, airDirection: 0, airSpeed: 0, airRunning: false }
 
+  let touchInput: MoveInput | null = null
+  let autoInput: { direction: -1 | 1; run: boolean } | undefined
   let stopAutoWalk: (() => void) | undefined
-  onCleanup(() => stopAutoWalk?.())
+  let hop = grounded
+  let hopFrame: number | undefined
+  let hopElement: HTMLDivElement | undefined
+  const readout: ReturnType<MyPlayer['touchReadout']> = { source: '—', hop: null }
 
-  function applyMovement(walking: boolean, running: boolean, direction: MovementDirection) {
+  function keyboardInput(): MoveInput {
+    if (isTypingInField()) return stopped
+    const keys = new Set(heldKeys().map((key) => key.toLowerCase()))
+    const left = keys.has('a') || keys.has('arrowleft')
+    const right = keys.has('d') || keys.has('arrowright')
+    const shiftHeld = keys.has('shift')
+    return {
+      direction: left === right ? 0 : left ? -1 : 1,
+      speed: shiftHeld ? settings().shiftRunMod : 1,
+      forceRunning: shiftHeld,
+    }
+  }
+
+  function currentInput(): MoveInput {
+    if (getPlayer().isLocked()) {
+      readout.source = '—'
+      return stopped
+    }
+    if (touchInput) {
+      readout.source = 'stick'
+      return touchInput
+    }
+    if (autoInput) {
+      readout.source = '—'
+      return { direction: autoInput.direction, speed: autoInput.run ? settings().shiftRunMod : 1 }
+    }
+    const keys = keyboardInput()
+    readout.source = keys.direction || keys.forceRunning ? 'keys' : '—'
+    return keys
+  }
+
+  function applyMovement({ walking, running, direction, speed }: ReturnType<typeof resolveMovement>) {
     const player = getPlayer()
     const prevWalking = player.isWalking()
     const prevRunning = player.isRunning()
@@ -397,50 +462,120 @@ function createMovement(getPlayer: () => MyPlayer, getGameState: () => GameState
       player.setIsWalking(walking)
       player.setIsRunning(running)
       player.setDirection(direction)
-      player.setAction(walking ? 'walk' : 'idle')
-      player.__gameloop.speed = running ? 2 : 1
+      if (!hop.active && !player.isLocked()) player.setAction(walking ? 'walk' : 'idle')
+      player.__gameloop.speed = speed
     })
 
-    if (prevWalking !== walking) {
-      void updateIsWalking.mutate({ isWalking: walking })
-    }
-    if (prevRunning !== running) {
-      void updateIsRunning.mutate({ isRunning: running })
-    }
-    if (direction !== 0 && prevDirection !== direction) {
-      void updateDirection.mutate({ direction })
-    }
+    if (prevWalking !== walking) void updateIsWalking.mutate({ isWalking: walking })
+    if (prevRunning !== running) void updateIsRunning.mutate({ isRunning: running })
+    if (direction !== 0 && prevDirection !== direction) void updateDirection.mutate({ direction })
   }
 
-  const heldKeys = createHeldKeys()
+  function syncMovement() {
+    const input = currentInput()
+    if (input.direction !== 0 && readout.source !== '—') setHasMoved(true)
+    const result = resolveMovement(input, hop, settings())
+    hop = result.hop
+    applyMovement(result)
+  }
+
+  function setTouchInput(input: MoveInput | null) {
+    touchInput = input
+    if (input?.direction) stopAutoWalk?.()
+    syncMovement()
+  }
+
+  function clearHop() {
+    if (hopFrame !== undefined) cancelAnimationFrame(hopFrame)
+    hopFrame = undefined
+    if (hopElement) {
+      delete hopElement.dataset.hop
+      delete hopElement.dataset.hopAir
+      for (const property of ['--hop-start-ms', '--hop-end-ms', '--hop-lift', '--hop-shadow']) {
+        hopElement.style.removeProperty(property)
+      }
+      hopElement = undefined
+    }
+    readout.hop = null
+    hop = grounded
+  }
+
+  function cancelHop() {
+    if (!hop.active) return
+    clearHop()
+    if (getPlayer().isLocked()) getPlayer().setAction('idle')
+    syncMovement()
+  }
+
+  function jump() {
+    const player = getPlayer()
+    if (hop.active || player.isJumping() || player.isLocked() || !player.ref || isTypingInField()) return false
+    const takeoffSettings = settings()
+    hop = startHop(currentInput(), takeoffSettings)
+    hopElement = player.ref
+    hopElement.dataset.hop = 'true'
+    player.setAction('jump-start')
+    setHasMoved(true)
+    const started = performance.now()
+    let appliedSettings: typeof takeoffSettings | undefined
+
+    function frame(now: number) {
+      const elapsed = now - started
+      const config = settings()
+      if (elapsed >= jumpTotal(config) || !hopElement) {
+        cancelHop()
+        return
+      }
+      if (appliedSettings !== config) {
+        hopElement.style.setProperty('--hop-start-ms', `${config.jumpCrouchMs + config.jumpAirMs / 2}ms`)
+        hopElement.style.setProperty('--hop-end-ms', `${config.jumpAirMs / 2 + config.jumpLandMs}ms`)
+        appliedSettings = config
+      }
+      const pose = jumpPose(elapsed, config)
+      if (player.action() !== pose.sprite) player.setAction(pose.sprite)
+      hopElement.dataset.hopAir = String(pose.phase === 'air')
+      hopElement.style.setProperty('--hop-lift', `${pose.lift}px`)
+      hopElement.style.setProperty('--hop-shadow', `${1 - (0.45 * pose.lift) / Math.max(1, config.jumpHeightPx)}`)
+      readout.hop = { phase: pose.phase, elapsed, lift: pose.lift, speed: hop.airSpeed }
+      syncMovement()
+      hopFrame = requestAnimationFrame(frame)
+    }
+
+    frame(started)
+    return true
+  }
+
+  createEffect(
+    on(heldKeys, () => {
+      if (keyboardInput().direction !== 0) stopAutoWalk?.()
+      syncMovement()
+    }),
+  )
+  createEffect(on(settings, syncMovement))
+  createEffect(() => {
+    if (getPlayer().isLocked())
+      untrack(() => {
+        touchInput = null
+        stopAutoWalk?.()
+        cancelHop()
+        syncMovement()
+      })
+    else untrack(syncMovement)
+  })
   createEffect(
     on(
-      () => heldKeys(),
-      (held) => {
-        const activeEl = document.activeElement
-        const isTypingInField =
-          activeEl instanceof HTMLInputElement ||
-          activeEl instanceof HTMLTextAreaElement ||
-          (activeEl instanceof HTMLElement && activeEl.isContentEditable)
-        if (getPlayer().isLocked() || isTypingInField) return
-
-        const keys = new Set(held.map((k) => k.toLowerCase()))
-        const left = keys.has('a') || keys.has('arrowleft')
-        const right = keys.has('d') || keys.has('arrowright')
-        const walking = left || right
-        const running = keys.has('shift')
-        const direction = left === right ? 0 : left ? -1 : 1
-
-        if (stopAutoWalk) {
-          if (!walking) return
-          stopAutoWalk()
-        }
-        applyMovement(walking, running, direction)
+      () => getGameState().currentScene(),
+      () => {
+        touchInput = null
+        stopAutoWalk?.()
+        cancelHop()
+        syncMovement()
       },
+      { defer: true },
     ),
   )
 
-  return async function autoWalkTo(x: number): Promise<void> {
+  async function autoWalkTo(x: number): Promise<void> {
     stopAutoWalk?.()
     const player = getPlayer()
     const gameState = getGameState()
@@ -456,7 +591,8 @@ function createMovement(getPlayer: () => MyPlayer, getGameState: () => GameState
       stopAutoWalk = () => {
         cancelAnimationFrame(frame)
         stopAutoWalk = undefined
-        applyMovement(false, false, 0)
+        autoInput = undefined
+        syncMovement()
         resolve()
       }
 
@@ -468,42 +604,32 @@ function createMovement(getPlayer: () => MyPlayer, getGameState: () => GameState
         frame = requestAnimationFrame(poll)
       }
 
-      applyMovement(true, Math.abs(distance) > 20, direction)
+      autoInput = { direction, run: Math.abs(distance) > 20 }
+      syncMovement()
       frame = requestAnimationFrame(poll)
     })
   }
+
+  onCleanup(() => {
+    clearHop()
+    stopAutoWalk?.()
+  })
+
+  return { autoWalkTo, jump, cancelHop, setTouchInput, hasMoved, touchReadout: () => readout }
 }
 
 function useKeyboardManager(): void {
   const { player } = useGlobalState()
-
   createHotkey(
     'Space',
     () => {
-      if (player.isJumping()) return
-      let timeout: NodeJS.Timeout
-      batch(() => {
-        player.setAction('jump-start')
-        timeout = setTimeout(() => {
-          player.setAction('jump-end')
-          clearTimeout(timeout)
-          timeout = setTimeout(() => {
-            player.setAction(player.isWalking() ? 'walk' : 'idle')
-            clearTimeout(timeout)
-          }, PLAYER_JUMP_END_ANIMATION_MS)
-        }, PLAYER_JUMP_START_ANIMATION_MS)
-      })
+      player.jump()
     },
     {
       requireReset: true,
       conflictBehavior: 'allow',
       get enabled() {
-        const activeEl = document.activeElement
-        const isTypingInField =
-          activeEl instanceof HTMLInputElement ||
-          activeEl instanceof HTMLTextAreaElement ||
-          (activeEl instanceof HTMLElement && activeEl.isContentEditable)
-        return player.isLocked() === false && !isTypingInField
+        return !player.isLocked() && !isTypingInField()
       },
     },
   )

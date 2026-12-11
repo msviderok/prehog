@@ -59,12 +59,12 @@ export function createRtcState() {
       }
     }
 
-    navigator.mediaDevices.addEventListener('devicechange', refetchDevices)
+    navigator.mediaDevices?.addEventListener('devicechange', refetchDevices)
   }
 
   function cleanup() {
     pendingCandidates.length = 0
-    navigator.mediaDevices.removeEventListener('devicechange', refetchDevices)
+    navigator.mediaDevices?.removeEventListener('devicechange', refetchDevices)
 
     /* Pause and clean up my video ref; stop and remove all the tracks from my stream. */
     if (myRef()) {

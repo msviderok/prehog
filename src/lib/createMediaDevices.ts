@@ -31,7 +31,7 @@ export function createMediaDevices() {
 
   const [devices, { refetch: refetchDevices }] = createResource<State>(
     async () => {
-      const devices = await navigator.mediaDevices.enumerateDevices()
+      const devices = (await navigator.mediaDevices?.enumerateDevices()) ?? [] // undefined on insecure origins (http LAN IP)
       return devices.reduce(
         (acc, device) => {
           acc.all.push(device)

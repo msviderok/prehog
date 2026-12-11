@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Mobile controls reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Grandstander:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+/* =====================================================================
+   REFERENCE MOCKUP: touch controls (walk / run / jump) for the game scenes.
+   TOKENS are copied 1:1 from src/styles/index.css / DESIGN.md. Nothing else is used.
+   Everything prefixed .tc-* is PRODUCT CSS (to be ported). Everything else is mockup scaffolding.
+   ===================================================================== */
+:root {
+  --ph-pure-black: oklch(0 0 0);
+  --ph-pure-white: oklch(1 0 0);
+  --ph-mustard-yellow: oklch(0.78 0.141 73.61);
+  --ph-light-beige: oklch(0.905 0.066 67.56);
+  --ph-background: oklch(0.531 0.14 39.32);
+  --ph-soft-green: oklch(0.723 0.115 130.3);
+  --notebook-bg: oklch(0.979 0.0123 81.52);
+  --paper-ink: oklch(0.16 0.01 285.49);
+  --paper-muted: oklch(0.42 0.02 65);
+  /* HUD surface (DebugPanel) */
+  --background: oklch(0.207 0.01 285.49);
+  --foreground: oklch(0.986 0.001 106.42);
+  --card: oklch(0.247 0.013 285.37);
+  --muted-foreground: oklch(0.78 0.012 106.71);
+  --accent: oklch(0.918 0.243 96.79);
+  --border: oklch(0.36 0.014 285.37);
+  --ring: oklch(0.918 0.243 96.79);
+  --surface-hover: oklch(0.3 0.014 285.37);
+  --primary: oklch(0.713 0.153 21.68);
+  --font-sans: 'Space Grotesk', sans-serif;
+  --font-display: 'Grandstander', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --radius-sm: 4px; --radius-base: 6px; --radius-lg: 10px;
+  --shadow-2xs: 1px 1px 0 0 #000; --shadow-xs: 2px 2px 0 0 #000; --shadow-sm: 4px 4px 0 0 #000; --shadow-md: 6px 6px 0 0 #000;
+  --duration-fast: 120ms; --duration-normal: 200ms; --duration-slow: 350ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --z-scene: 10; --z-marker: 20; --z-hud: 40; --z-popover: 50; --z-modal: 60; --z-tooltip: 70;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--ph-background); font-family: var(--font-sans); color: var(--foreground); font-weight: 500; overflow: hidden; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* ---------- Mockup-only dev bar (NOT product) ---------- */
+.dev { overflow-x: auto; position: fixed; inset: 0 0 auto; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; min-height: 48px; padding: 8px 12px; background: var(--background); color: var(--foreground); font-size: 13px; border-bottom: 1px solid var(--border); }
+.dev label { display: flex; gap: 6px; align-items: center; }
+.dev select, .dev button { background: var(--card); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius-base); padding: 4px 8px; font-size: 13px; cursor: pointer; }
+.dev button[aria-pressed='true'] { background: var(--accent); color: var(--ph-pure-black); border-color: var(--accent); }
+.dev .seg { display: inline-flex; gap: 2px; }
+.dev .seg button { border-radius: var(--radius-sm); }
+.dev .hint { color: var(--muted-foreground); font-size: 12px; }
+@media (max-width: 900px) { .panel { width: min(320px, 100vw); box-shadow: -8px 0 24px color-mix(in oklch, var(--ph-pure-black) 40%, transparent); } .dev .hint { display: none; } }
+
+.stage { position: fixed; top: var(--dev-h, 48px); left: 0; bottom: 0; right: var(--panel-w, 0px); display: grid; place-items: center; overflow: hidden; }
+.device-wrap { width: calc(var(--dw) * var(--fs)); height: calc(var(--dh) * var(--fs)); }
+.device { position: relative; width: calc(var(--dw) * 1px); height: calc(var(--dh) * 1px); transform: scale(var(--fs)); transform-origin: top left; overflow: hidden; background: var(--background); container: device / size; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.device[data-framed] { outline: 3px solid var(--ph-pure-black); border-radius: 28px; }
+.device[data-framed]::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 90; }
+/* simulated notch / home indicator so safe-area insets are visible */
+.notch { position: absolute; z-index: 91; pointer-events: none; background: var(--ph-pure-black); }
+.notch.t { top: 0; left: 50%; width: 120px; height: 30px; translate: -50% 0; border-radius: 0 0 16px 16px; }
+.notch.l { left: 0; top: 50%; width: 30px; height: 120px; translate: 0 -50%; border-radius: 0 16px 16px 0; }
+.homebar { position: absolute; z-index: 91; bottom: 8px; left: 50%; width: 134px; height: 5px; translate: -50% 0; border-radius: 3px; background: var(--ph-pure-black); pointer-events: none; }
+
+/* ---------- Scene (stand-in for the real scaled scene: main hub, 1080px tall world) ---------- */
+.game { position: absolute; inset: 0; overflow: hidden; }
+.world { position: absolute; top: 0; left: 0; height: 100%; width: calc(var(--ww) * 1px); background: var(--img-main_v2) top left / 100% 100% no-repeat; translate: calc(var(--cam) * 1px) 0; will-change: translate; }
+.avatar { position: absolute; left: 0; top: 0; width: calc(var(--av) * 1px); height: calc(var(--av) * 1px); image-rendering: pixelated; z-index: 3;
+  translate: calc(var(--px) * 1px - 50%) calc(var(--py) * 1px - 50%);
+  background: var(--img-skin_default_idle) 0 0 / calc(var(--av) * 86px) calc(var(--av) * 1px); animation: sp-idle 8.6s steps(86) infinite; }
+.avatar[data-facing='left'] { scale: -1 1; }
+/* isRunning = true → exactly what Shift triggers today (player.css): fire behind the hog (opacity .5), 10° forward lean
+   while moving (--is-skewed), walk cycle ×2.5 (--movement-speed); AudioManager: walk sound ×2 + fire sound */
+.avatar { transform-origin: center bottom; transition: transform var(--duration-fast) var(--ease-out); }
+.avatar::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--img-fire_effect) 0 0 / calc(var(--av) * 14px) 100% no-repeat; image-rendering: pixelated; animation: sp-fire 1500ms steps(14) infinite; opacity: 0; transform-origin: center bottom; }
+.avatar[data-running]::before { opacity: .5; }
+.avatar[data-running][data-action='walk'], .avatar[data-running][data-action='jump'] { transform: skewX(-10deg); }
+@keyframes sp-fire { to { background-position-x: calc(var(--av) * -14px); } }
+.avatar[data-action='walk'] { background-image: var(--img-skin_default_walk); background-size: calc(var(--av) * 11px) calc(var(--av) * 1px); animation: sp-walk calc(800ms / var(--walk-rate, 1)) steps(11) infinite; }
+.avatar[data-action='jump'] { background-image: var(--img-skin_default_jump); background-size: calc(var(--av) * 8px) calc(var(--av) * 1px); background-position-x: calc(var(--av) * var(--jf, 0) * -1px); animation: none;
+  translate: calc(var(--px) * 1px - 50%) calc((var(--py) - var(--lift, 0)) * 1px - 50%); }
+/* ground shadow: stays on the floor while the sprite lifts; shrinks + fades with height */
+.ground-shadow { position: absolute; left: 0; top: 0; z-index: 2; width: calc(var(--av) * .42px); height: calc(var(--av) * .07px); border-radius: 50%; background: color-mix(in oklch, var(--ph-pure-black) 22%, transparent);
+  translate: calc(var(--px) * 1px - 50%) calc((var(--py) + var(--av) * .44) * 1px - 50%); scale: var(--sh, 1); opacity: calc(var(--sh, 1) * 1.4 - .4); pointer-events: none; }
+@keyframes sp-idle { to { background-position-x: calc(var(--av) * -86px); } }
+@keyframes sp-walk { to { background-position-x: calc(var(--av) * -11px); } }
+
+/* Marker pills + popover (stand-ins for InteractiveNode.Marker.Pill / Popover) */
+.pin { position: absolute; left: 0; top: 0; z-index: 4; translate: calc(var(--mx) * 1px) calc(var(--my) * 1px); }
+.pill { position: absolute; left: 0; top: 0; translate: -50% -50%; scale: var(--ps); display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; background: var(--notebook-bg); color: var(--ph-pure-black); border: 4px solid var(--ph-pure-black); border-radius: 9px; box-shadow: 3px 3px 0 0 #000; font-family: var(--font-display); font-weight: 700; font-size: 24px; white-space: nowrap; cursor: pointer; }
+.pop { position: absolute; left: 0; bottom: 34px; translate: -50% 0; width: max-content; max-width: min(320px, calc(var(--dwv) * 1px - 32px)); padding: 14px 16px; background: var(--notebook-bg); color: var(--paper-ink); border: 3px solid var(--ph-pure-black); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); opacity: 0; scale: .97; pointer-events: none; transition: opacity 150ms var(--ease-out), scale 150ms var(--ease-out); }
+.pin[data-open] .pop { opacity: 1; scale: 1; pointer-events: auto; }
+.pop h4 { margin: 0 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--font-display); font-size: 20px; }
+.pop p { margin: 0 0 12px; font-size: 15px; color: var(--paper-muted); }
+.pop footer { display: flex; align-items: center; gap: 10px; }
+.pop .lbl { font-family: var(--font-display); font-size: 18px; font-weight: 800; }
+/* Q9: info trigger is a real button that toggles on tap */
+.info-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--ph-pure-black); border-radius: var(--radius-base); background: var(--notebook-bg); color: var(--ph-pure-black); font-family: var(--font-display); font-weight: 800; font-size: 16px; cursor: pointer; touch-action: manipulation; }
+.info-btn[aria-expanded='true'] { background: var(--ph-light-beige); }
+.info-tip { position: absolute; right: 8px; top: -12px; translate: 0 -100%; width: 220px; padding: 10px 14px; background: var(--background); color: var(--foreground); border-radius: var(--radius-base); font-size: 13.5px; line-height: 1.35; z-index: 2; }
+.info-tip[hidden] { display: none; }
+
+/* Fake stage dialog (player locked) */
+.fake-dialog { position: absolute; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; background: color-mix(in oklch, var(--ph-pure-black) 45%, transparent); }
+.fake-dialog[hidden] { display: none; }
+.fake-dialog > div { width: min(420px, calc(100% - 32px)); padding: 20px; background: var(--notebook-bg); color: var(--paper-ink); border: 2px solid var(--ph-pure-black); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
+.fake-dialog h3 { margin: 0 0 8px; font-family: var(--font-display); font-size: 24px; }
+.fake-dialog p { margin: 0 0 16px; }
+
+/* Keycap (verbatim from button.tsx variant "keycap") — used by popover E and the touch controls */
+.keycap { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; min-width: 40px; padding: 4px; border: 2px solid var(--ph-pure-black); border-radius: var(--radius-base); background: var(--notebook-bg); color: var(--ph-pure-black); font-family: var(--font-display); font-size: 18px; font-weight: 700; cursor: pointer; --s: 3px; --sy: var(--s); box-shadow: 0 var(--sy) 0 0 var(--ph-pure-black); transition: translate var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.keycap:active, .keycap[data-pressed='true'] { translate: 0 var(--s); --sy: 0px; }
+@media (hover: hover) and (pointer: fine) { .keycap:hover { background: var(--ph-light-beige); --sy: 2px; } }
+
+/* =====================================================================
+   PRODUCT CSS — touch controls (.tc-*)
+   ===================================================================== */
+.tc {
+  position: absolute; /* product: position: fixed; inset: 0 */
+  inset: 0;
+  z-index: var(--z-hud);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  opacity: 1;
+  transition: opacity var(--duration-normal) var(--ease-out);
+}
+.tc[hidden], .tc [hidden] { display: none; }
+.tc[data-hidden] { opacity: 0; }
+.tc[data-hidden] * { pointer-events: none !important; }
+
+
+/* Floating flick stick */
+.tc-stick { position: absolute; left: 0; top: 0; width: var(--tc-ring); height: var(--tc-ring); translate: calc(var(--cx) * 1px - 50%) calc(var(--cy) * 1px - 50%); border: 3px solid var(--ph-pure-black); border-radius: 50%; background: color-mix(in oklch, var(--notebook-bg) 35%, transparent); opacity: 0; scale: .9; transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.tc-stick[data-active] { opacity: 1; scale: 1; }
+.tc-stick-flick { position: absolute; left: 50%; top: 4px; translate: -50% 0; width: 18px; height: 18px; color: var(--ph-pure-black); opacity: .7; }
+.tc-stick-flick[data-armed='false'] { opacity: .25; }
+.tc-knob { position: absolute; left: 50%; top: 50%; width: var(--tc-knob); height: var(--tc-knob); translate: calc(var(--kx) * 1px - 50%) calc(var(--ky) * 1px - 50%); border: 2px solid var(--ph-pure-black); border-radius: 50%; background: var(--notebook-bg); box-shadow: 0 3px 0 0 var(--ph-pure-black); transition: background-color var(--duration-fast) var(--ease-out); display: grid; place-items: center; }
+.tc-knob[data-run] { background: var(--ph-mustard-yellow); }
+
+
+/* First-time hint (scenery placard) */
+.tc-hint { position: absolute; left: 50%; top: max(88px, calc(var(--safe-t, env(safe-area-inset-top)) + 76px)); translate: -50% 0; display: grid; justify-items: center; gap: 2px; max-width: calc(100% - 32px); padding: 8px 16px; background: var(--notebook-bg); color: var(--ph-pure-black); border: 3px solid var(--ph-pure-black); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); font-family: var(--font-display); text-align: center; white-space: nowrap; pointer-events: none; transition: opacity var(--duration-normal) var(--ease-out), translate var(--duration-normal) var(--ease-out); }
+.tc-hint b { font-size: 17px; font-weight: 800; }
+.tc-hint span { font-size: 14px; font-weight: 600; }
+.tc-hint[data-gone] { opacity: 0; translate: -50% -8px; }
+/* 88px clears the in-game ActionBar (fixed top, p-4 + 48px keycaps) */
+@container device (max-height: 500px) { .tc-hint { top: max(16px, calc(var(--safe-t, env(safe-area-inset-top)) + 12px)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tc, .tc-stick, .tc-knob, .tc-hint { transition: none; }
+}
+/* mockup-only mirror of the reduced-motion media query */
+.rm .tc, .rm .tc-stick, .rm .tc-knob, .rm .tc-hint { transition: none; }
+
+/* ---------- DebugPanel section stand-in (HUD surface; mirrors DebugPanel.tsx classes) ---------- */
+.panel { position: fixed; top: var(--dev-h, 48px); right: 0; bottom: 0; width: 320px; z-index: 99; overflow-y: auto; background: color-mix(in oklch, var(--card) 95%, transparent); border-left: 1px solid var(--border); font-size: 12px; color: var(--foreground); }
+.panel[hidden] { display: none; }
+.dbg-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: 12px; font-weight: 600; }
+.dbg-body { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.dbg-group { display: flex; flex-direction: column; gap: 8px; }
+.dbg-group + .dbg-group { border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent); padding-top: 8px; }
+.dbg-title { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted-foreground); }
+.dbg-row { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 8px; }
+.dbg-row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted-foreground); }
+.dbg-row input { width: 100%; height: 6px; accent-color: var(--accent); cursor: pointer; }
+.dbg-row output { text-align: right; font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+.dbg-check { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: color-mix(in oklch, var(--background) 50%, transparent); cursor: pointer; font-size: 11px; }
+.dbg-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.dbg-btn { height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-base); background: var(--card); color: var(--foreground); font-size: 12px; cursor: pointer; }
+.dbg-btn[aria-pressed='true'] { background: var(--primary); color: var(--background); border-color: var(--primary); }
+.dbg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.dbg-readout { padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: color-mix(in oklch, var(--background) 50%, transparent); font-family: var(--font-mono); font-size: 11px; line-height: 1.6; white-space: pre; }
+.mock-note { color: var(--muted-foreground); font-size: 11px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div class="dev" id="dev">
+  <label>Device <select id="selDev">
+    <option value="desktop">Desktop (fill)</option>
+    <option value="tablet">Tablet 820×1180</option>
+    <option value="600">600×900</option>
+    <option value="phone" selected>Phone 390×844</option>
+    <option value="land">Phone landscape 844×390</option>
+  </select></label>
+  <label>Touch UI <span class="seg" id="segTU"><button data-tu="auto">auto</button><button data-tu="on">on</button><button data-tu="off">off</button></span></label>
+  <button id="btnLock" aria-pressed="false">Lock player</button>
+  <button id="btnHint">Reset hint</button>
+  <button id="btnRM" aria-pressed="false">Reduced motion</button>
+  <button id="btnPanel" aria-pressed="true">Physics panel</button>
+  <span class="hint">Mouse = one finger · keyboard A/D/Shift/Space works alongside</span>
+</div>
+
+<main class="stage" id="stage">
+  <div class="device-wrap" id="wrap">
+    <div class="device" id="device">
+      <div class="game" id="game">
+        <div class="world" id="world">
+          <div class="ground-shadow" id="gshadow" hidden></div>
+          <div class="avatar" id="avatar" data-action="idle" data-facing="right"></div>
+        </div>
+      </div>
+
+      <!-- PRODUCT: touch controls layer -->
+      <div class="tc" id="tc" aria-hidden="false">
+        <!-- floating flick stick -->
+        <div class="tc-stick" id="stick" aria-hidden="true">
+          <svg class="tc-stick-flick" id="flickMark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+          <div class="tc-knob" id="knob"></div>
+        </div>
+        <div class="tc-hint" id="hint" role="status"></div>
+      </div>
+
+      <div class="fake-dialog" id="dlg" hidden><div data-surface="paper">
+        <h3>Stage dialog (stand-in)</h3>
+        <p>Player is locked → touch controls fade out and stop any movement.</p>
+        <button class="keycap" id="dlgClose" style="padding:0 10px">Esc&nbsp;Close</button>
+      </div></div>
+      <i class="notch t" id="notchT" hidden></i><i class="notch l" id="notchL" hidden></i><i class="homebar" id="homebar" hidden></i>
+    </div>
+  </div>
+</main>
+
+<aside class="panel" id="panel" data-surface="hud">
+  <div class="dbg-head"><span>Debug · Touch controls</span><span style="display:flex;gap:8px;align-items:center"><span id="fps" class="mock-note"></span><button class="dbg-btn" id="panelClose" aria-label="Hide physics panel">✕</button></span></div>
+  <div class="dbg-body" id="dbg"></div>
+</aside>
+
+<script>
+const IMG = /*__IMG__*/null;
+for (const [k, v] of Object.entries(IMG)) document.documentElement.style.setProperty('--img-' + k, `url(${v})`);
+
+/* ===================== PURE LOGIC (port to touch-physics.ts) ===================== */
+const DEFAULTS = {
+  basePxPerSec: 1000, shiftRunMod: 2,
+  ringPx: 120, knobPx: 52, deadZone: 0.15, minSpeed: 0.35, maxSpeed: 2, curve: 1.24, runAnimAt: 1.3,
+  flickJumpAt: 0.4, flickRearmAt: 0.2,
+  jumpCrouchMs: 175, jumpAirMs: 420, jumpLandMs: 175, jumpHeightPx: 140, airMomentum: true, airSteer: true,
+  hapticMs: 12,
+  touchUi: 'auto',
+};
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+/** n = |horizontal knob offset| / ring radius, 0..1 → speed multiplier (0 inside dead zone) */
+function stickSpeed(n, c) {
+  if (n <= c.deadZone) return 0;
+  const t = Math.min(1, (n - c.deadZone) / (1 - c.deadZone));
+  return c.minSpeed + (c.maxSpeed - c.minSpeed) * Math.pow(t, c.curve);
+}
+/** dragging past the ring pulls the ring along */
+function followRing(center, finger, r) {
+  const dx = finger.x - center.x, dy = finger.y - center.y, d = Math.hypot(dx, dy);
+  if (d <= r) return center;
+  const k = (d - r) / d;
+  return { x: center.x + dx * k, y: center.y + dy * k };
+}
+/** up = upward knob offset / radius (positive = up) */
+function flickStep(armed, up, c) {
+  if (armed && up >= c.flickJumpAt) return { armed: false, jump: true };
+  if (!armed && up < c.flickRearmAt) return { armed: true, jump: false };
+  return { armed, jump: false };
+}
+function createMotion(x) { return { x, facing: 1, air: false, jumpT: 0, airDir: 0, airSpeed: 0, dir: 0, speed: 0 }; }
+/** intent: { dir: -1|0|1, speed } ; returns true if a jump started */
+function startJump(m, intent) {
+  if (m.air) return false;
+  m.air = true; m.jumpT = 0;
+  m.airDir = intent.dir; m.airSpeed = intent.dir ? intent.speed : 0;
+  return true;
+}
+function stepMotion(m, intent, dtMs, c, worldPx) {
+  let dir = intent.dir, speed = intent.dir ? intent.speed : 0;
+  if (m.air) {
+    m.jumpT += dtMs;
+    if (c.airMomentum) {
+      if (c.airSteer && intent.dir) m.airDir = intent.dir;
+      dir = m.airDir; speed = m.airSpeed;
+    }
+    if (m.jumpT >= jumpTotal(c)) m.air = false;
+  }
+  const worldUnit = worldPx / 100;
+  m.x = clamp(m.x + (dir * speed * c.basePxPerSec * dtMs / 1000) / worldUnit, 1.6, 98.4);
+  if (dir) m.facing = dir;
+  m.dir = dir; m.speed = dir ? speed : 0;
+  return m;
+}
+/** Jump timeline → existing sprite phases + lift (scene px, 1080-tall scene).
+ *  'jump-start' (existing keyframes, 5 steps for hog) runs from 0 to apex = crouch + air/2;
+ *  'jump-end' (existing keyframes, 3 steps) runs from apex to the end = air/2 + land.
+ *  lift: 0 during crouch, parabola 4h·p(1−p) during air, 0 during land. */
+function jumpTotal(c) { return c.jumpCrouchMs + c.jumpAirMs + c.jumpLandMs; }
+function jumpPose(t, c) {
+  const apex = c.jumpCrouchMs + c.jumpAirMs / 2;
+  const sprite = t < apex ? 'jump-start' : 'jump-end';
+  const frame = t < apex ? Math.min(4, Math.floor((t / apex) * 5)) : 5 + Math.min(2, Math.floor(((t - apex) / (jumpTotal(c) - apex)) * 3));
+  const ta = t - c.jumpCrouchMs;
+  const phase = ta < 0 ? 'crouch' : ta < c.jumpAirMs ? 'air' : 'land';
+  const lift = phase === 'air' ? 4 * c.jumpHeightPx * (ta / c.jumpAirMs) * (1 - ta / c.jumpAirMs) : 0;
+  return { phase, sprite, frame, lift };
+}
+function actionOf(m, c) {
+  if (m.air) return 'jump';
+  return m.dir ? 'walk' : 'idle';
+}
+
+/* ===================== MOCKUP WIRING ===================== */
+const $ = (id) => document.getElementById(id);
+const P = new URLSearchParams(location.search);
+const LS_CFG = 'prehog.debug.touchPhysics', LS_HINT = 'prehog.touchHintSeen';
+const cfg = { ...DEFAULTS, ...(safeJSON(lsGet(LS_CFG)) || {}) };
+function lsGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function lsSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
+function safeJSON(s) { try { return JSON.parse(s); } catch { return null; } }
+
+const DEVICES = {
+  desktop: { w: 0, h: 0 },
+  tablet: { w: 820, h: 1180, safe: { t: 24, b: 20, l: 0, r: 0 } },
+  600: { w: 600, h: 900, safe: { t: 0, b: 0, l: 0, r: 0 } },
+  phone: { w: 390, h: 844, safe: { t: 47, b: 34, l: 0, r: 0 }, notch: 't' },
+  land: { w: 844, h: 390, safe: { t: 0, b: 21, l: 47, r: 47 }, notch: 'l' },
+};
+const HINT = ['Drag to walk', 'flick up to jump'];
+const PILLS = [ // real main-scene marker x positions (MARKER_Y = 94)
+  { x: 29.5, label: 'Explore', title: 'Experience', desc: 'Where I have worked and what I shipped.' },
+  { x: 47, label: 'Explore', title: 'Application', desc: 'The construction site of this very app.' },
+  { x: 77.8, label: 'Explore', title: 'Personal', desc: 'Notebook, hobbies and side quests.' },
+  { x: 86, label: 'Start Party', title: 'DJ Hog — Dance Party', desc: 'Everyone in the room dances.' },
+];
+
+const S = {
+  dev: DEVICES[P.get('dev')] ? P.get('dev') : innerWidth <= 900 ? 'desktop' : 'phone', // on a real phone: fill the screen
+  tu: ['auto', 'on', 'off'].includes(P.get('tu')) ? P.get('tu') : 'on',
+  locked: P.get('lock') === '1',
+  panel: P.has('panel') ? P.get('panel') !== '0' : innerWidth > 900, // closed by default on phones
+  rm: P.get('rm') === '1',
+  touchSeen: false,
+  hintSeen: P.get('hint') === '1' ? false : lsGet(LS_HINT) === '1',
+  fs: 1, W: 390, H: 844, worldPx: 0, s: 1,
+};
+if (P.get('hint') === '1') lsSet(LS_HINT, null);
+const motion = createMotion(Number(P.get('x')) || 24);
+const keys = new Set();
+// touch sources
+const T = {
+  stick: null,  // { id, c:{x,y}, f:{x,y}, armed }
+};
+
+/* ---------- layout ---------- */
+function layout() {
+  const d = DEVICES[S.dev];
+  const devH = $('dev').offsetHeight;
+  document.documentElement.style.setProperty('--dev-h', devH + 'px');
+  const panelW = S.panel && innerWidth > 900 ? 320 : 0;
+  document.documentElement.style.setProperty('--panel-w', panelW + 'px');
+  $('panel').hidden = !S.panel;
+  const availW = innerWidth - panelW, availH = innerHeight - devH;
+  let w = d.w, h = d.h, fs = 1;
+  if (!w) { w = availW; h = availH; } else fs = Math.min(1, (availW - 24) / w, (availH - 24) / h);
+  S.W = w; S.H = h; S.fs = fs;
+  const wrap = $('wrap'), dev = $('device');
+  wrap.style.setProperty('--dw', w); wrap.style.setProperty('--dh', h); wrap.style.setProperty('--fs', fs);
+  dev.style.setProperty('--dw', w); dev.style.setProperty('--dh', h); dev.style.setProperty('--fs', fs);
+  dev.style.setProperty('--dwv', w);
+  dev.toggleAttribute('data-framed', !!d.w && S.dev !== '600');
+  const safe = d.safe || { t: 0, b: 0, l: 0, r: 0 };
+  for (const k of ['t', 'b', 'l', 'r']) $('tc').style.setProperty('--safe-' + k, safe[k] + 'px');
+  $('notchT').hidden = d.notch !== 't'; $('notchL').hidden = d.notch !== 'l'; $('homebar').hidden = !d.notch;
+  // world: main_v2.png is 6636×732 → scale to device height
+  S.s = h / 732; S.worldPx = 6636 * S.s;
+  const world = $('world');
+  world.style.setProperty('--ww', S.worldPx);
+  const sceneScale = h / 1080;
+  $('avatar').style.setProperty('--av', 300 * sceneScale);
+  world.querySelectorAll('.pin').forEach((pin) => {
+    pin.style.setProperty('--mx', (pin.dataset.x / 100) * S.worldPx);
+    pin.style.setProperty('--my', 0.94 * h);
+    pin.style.setProperty('--ps', Math.max(0.55, sceneScale));
+  });
+  document.documentElement.classList.toggle('rm', S.rm);
+}
+function buildPins() {
+  const world = $('world');
+  PILLS.forEach((p, i) => {
+    const pin = document.createElement('div');
+    pin.className = 'pin'; pin.dataset.x = p.x;
+    pin.innerHTML = `<div class="pop" data-surface="scenery" role="dialog" aria-label="${p.title}">
+      <h4>${p.title}<button class="info-btn" aria-expanded="false" aria-label="More info">i</button></h4>
+      <div class="info-tip" hidden>Tap again to close. Keyboard keeps the <b>I</b> shortcut.</div>
+      <p>${p.desc}</p>
+      <footer><button class="keycap" data-enter>E</button><span class="lbl">Tell me more!</span></footer></div>
+      <button class="pill" data-pill>${p.label}</button>`;
+    world.append(pin);
+  });
+  world.addEventListener('click', (e) => {
+    const pill = e.target.closest('[data-pill]');
+    if (pill) { const pin = pill.closest('.pin'); const open = !pin.hasAttribute('data-open'); world.querySelectorAll('.pin').forEach((p) => p.removeAttribute('data-open')); pin.toggleAttribute('data-open', open); return; }
+    const info = e.target.closest('.info-btn');
+    if (info) { const tip = info.closest('.pop').querySelector('.info-tip'); tip.hidden = !tip.hidden; info.setAttribute('aria-expanded', String(!tip.hidden)); return; }
+    if (e.target.closest('[data-enter]')) { setLocked(true); }
+  });
+}
+
+/* ---------- visibility ---------- */
+const coarse = matchMedia('(hover: none) and (pointer: coarse)');
+function touchUiOn() {
+  const mode = S.tu !== 'auto' ? S.tu : cfg.touchUi;
+  if (mode === 'on') return true;
+  if (mode === 'off') return false;
+  return coarse.matches || S.touchSeen;
+}
+function setLocked(v) {
+  S.locked = v; $('dlg').hidden = !v; $('btnLock').setAttribute('aria-pressed', String(v));
+  if (v) releaseAll();
+}
+function releaseAll() { T.stick = null; keys.clear(); }
+function renderStatic() {
+  const tc = $('tc');
+  const on = touchUiOn();
+  tc.hidden = !on;
+  tc.toggleAttribute('data-hidden', S.locked);
+  tc.setAttribute('aria-hidden', String(S.locked));
+  $('hint').innerHTML = `<b>${HINT[0]}</b><span>${HINT[1]}</span>`;
+  $('hint').toggleAttribute('data-gone', S.hintSeen);
+  tc.style.setProperty('--tc-ring', cfg.ringPx + 'px');
+  tc.style.setProperty('--tc-knob', cfg.knobPx + 'px');
+  for (const b of $('segTU').children) b.setAttribute('aria-pressed', String(b.dataset.tu === S.tu));
+  $('selDev').value = S.dev;
+  $('btnPanel').setAttribute('aria-pressed', String(S.panel));
+  $('btnRM').setAttribute('aria-pressed', String(S.rm));
+  $('btnLock').setAttribute('aria-pressed', String(S.locked));
+  $('dlg').hidden = !S.locked;
+}
+
+/* ---------- input → intent ---------- */
+function localPoint(e) {
+  const r = $('device').getBoundingClientRect();
+  return { x: (e.clientX - r.left) / S.fs, y: (e.clientY - r.top) / S.fs };
+}
+const IGNORE = 'button, a, input, textarea, select, [role="button"], [data-interactive], .pop, .panel, .dev';
+function vibrate() { if (cfg.hapticMs > 0) try { navigator.vibrate?.(cfg.hapticMs); } catch {} }
+function doJump(intent) { if (startJump(motion, intent)) { vibrate(); markMoved(); } }
+function markMoved() { if (!S.hintSeen) { S.hintSeen = true; lsSet(LS_HINT, '1'); $('hint').setAttribute('data-gone', ''); } }
+
+function touchIntent(now) {
+  const R = cfg.ringPx / 2;
+  if (T.stick) {
+    const kx = T.stick.f.x - T.stick.c.x;
+    const n = Math.abs(kx) / R;
+    const sp = stickSpeed(n, cfg);
+    return sp ? { dir: Math.sign(kx), speed: sp, src: 'stick' } : { dir: 0, speed: 0, src: 'stick' };
+  }
+  return null;
+}
+function keyIntent() {
+  const l = keys.has('a') || keys.has('arrowleft'), r = keys.has('d') || keys.has('arrowright');
+  const dir = l === r ? 0 : l ? -1 : 1;
+  return { dir, speed: keys.has('shift') ? cfg.shiftRunMod : 1, src: 'keys' };
+}
+
+// device-level pointer handling (stick)
+$('device').addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') S.touchSeen = true;
+  if (S.locked || !touchUiOn()) return;
+  if (e.target.closest(IGNORE)) return;
+  const p = localPoint(e);
+  if (T.stick) return; // second free finger ignored
+  T.stick = { id: e.pointerId, c: { ...p }, f: { ...p }, armed: true };
+  e.preventDefault();
+});
+addEventListener('pointermove', (e) => {
+  const p = localPoint(e);
+  if (T.stick && T.stick.id === e.pointerId) {
+    T.stick.f = p;
+    T.stick.c = followRing(T.stick.c, p, cfg.ringPx / 2);
+    const up = (T.stick.c.y - p.y) / (cfg.ringPx / 2);
+    const r = flickStep(T.stick.armed, up, cfg);
+    T.stick.armed = r.armed;
+    if (r.jump) { const it = touchIntent(performance.now()); doJump(it && it.dir ? it : { dir: 0, speed: 0 }); }
+  }
+});
+function endPointer(e) {
+  if (T.stick && T.stick.id === e.pointerId) T.stick = null;
+}
+addEventListener('pointerup', endPointer);
+addEventListener('pointercancel', endPointer);
+addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', () => document.hidden && releaseAll());
+$('device').addEventListener('contextmenu', (e) => e.preventDefault());
+
+
+addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('input, select, textarea')) return;
+  if (S.locked) { if (e.key === 'Escape') setLocked(false); return; }
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); if (!e.repeat) doJump(touchIntent(performance.now()) || keyIntent()); return; }
+  keys.add(k);
+});
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+/* ---------- frame loop ---------- */
+let last = performance.now(), fpsAcc = 0, fpsN = 0;
+function frame(now) {
+  const dt = Math.min(50, now - last); last = now;
+  fpsAcc += dt; fpsN++;
+  if (fpsAcc > 500) { $('fps').textContent = Math.round(1000 / (fpsAcc / fpsN)) + ' fps'; fpsAcc = 0; fpsN = 0; }
+  const demo = demoIntent();
+  let intent = S.locked ? { dir: 0, speed: 0 } : (demo || touchIntent(now) || keyIntent());
+  if (intent.dir && !demo) markMoved();
+  stepMotion(motion, intent, dt, cfg, S.worldPx);
+  render(intent);
+  requestAnimationFrame(frame);
+}
+function render(intent) {
+  const av = $('avatar');
+  const act = actionOf(motion, cfg);
+  if (av.dataset.action !== act) av.dataset.action = act;
+  av.dataset.facing = motion.facing < 0 ? 'left' : 'right';
+  const isRunning = motion.speed >= cfg.runAnimAt; // the one flag the app sends (setIsRunning) — drives fire, lean, walk ×2.5, sounds
+  av.toggleAttribute('data-running', isRunning);
+  av.style.setProperty('--walk-rate', isRunning ? 2.5 : Math.max(0.5, motion.speed));
+  const px = (motion.x / 100) * S.worldPx, py = (H_PLAYER_Y / 100) * S.H;
+  av.style.setProperty('--px', px); av.style.setProperty('--py', py);
+  const sceneScale = S.H / 1080, gs = $('gshadow');
+  const pose = motion.air ? jumpPose(motion.jumpT, cfg) : null;
+  av.style.setProperty('--jf', pose ? pose.frame : 0);
+  av.style.setProperty('--lift', pose ? pose.lift * sceneScale : 0);
+  gs.hidden = !pose || pose.lift <= 0;
+  gs.style.setProperty('--av', 300 * sceneScale); gs.style.setProperty('--px', px); gs.style.setProperty('--py', py);
+  gs.style.setProperty('--sh', pose ? 1 - 0.45 * (pose.lift / Math.max(1, cfg.jumpHeightPx)) : 1);
+  const cam = clamp(S.W / 2 - px, S.W - S.worldPx, 0);
+  $('world').style.setProperty('--cam', S.worldPx <= S.W ? (S.W - S.worldPx) / 2 : cam);
+  const running = motion.speed >= cfg.runAnimAt;
+  // stick
+  const st = $('stick'), R = cfg.ringPx / 2;
+  const sk = T.stick || (S.demoStick);
+  st.toggleAttribute('data-active', !!sk && !S.locked);
+  if (sk) {
+    st.style.setProperty('--cx', sk.c.x); st.style.setProperty('--cy', sk.c.y);
+    $('knob').style.setProperty('--kx', clamp(sk.f.x - sk.c.x, -R, R)); $('knob').style.setProperty('--ky', clamp(sk.f.y - sk.c.y, -R, R));
+    $('flickMark').dataset.armed = String(sk.armed !== false);
+  }
+  $('knob').toggleAttribute('data-run', !!sk && running);
+  // readout
+  if (S.panel) $('readout').textContent =
+    `src    ${intent.src || '—'}\ndir    ${motion.dir < 0 ? '←' : motion.dir > 0 ? '→' : '·'}   facing ${motion.facing < 0 ? '←' : '→'}\nspeed  ${motion.speed.toFixed(2)}×  ${running ? 'RUN (isRunning=true)' : motion.speed ? 'walk' : ''}\nair    ${motion.air ? `${jumpPose(motion.jumpT, cfg).phase} ${Math.round(motion.jumpT)}ms lift ${Math.round(jumpPose(motion.jumpT, cfg).lift)}px · locked ${motion.airSpeed.toFixed(2)}×` : 'grounded'}\nx      ${motion.x.toFixed(2)} wu`;
+}
+const H_PLAYER_Y = 81; // % of scene height where the sprite centre sits (feet on the marker line)
+
+/* ---------- demo states for screenshots (?demo=...) ---------- */
+function demoIntent() {
+  const d = P.get('demo'); if (!d) return null;
+  const R = cfg.ringPx / 2;
+  if (d === 'stick') {
+    const c = { x: S.W * 0.3, y: S.H * 0.78 };
+    S.demoStick = { c, f: { x: c.x + R * 0.85, y: c.y - R * 0.1 }, armed: true };
+    return { dir: 1, speed: stickSpeed(0.85, cfg), src: 'demo' };
+  }
+  if (d === 'jump') { motion.air = true; motion.jumpT = cfg.jumpCrouchMs + cfg.jumpAirMs / 2; motion.airDir = 1; motion.airSpeed = 0; return { dir: 0, speed: 0, src: 'demo' }; }
+  return null;
+}
+
+/* ---------- debug panel (port into DebugPanel.tsx as a "Touch controls" section) ---------- */
+const GROUPS = [
+  ['Movement', [['basePxPerSec', 'Base px/s', 200, 2000, 10, ''], ['shiftRunMod', 'Shift run', 1, 4, 0.05, 'x']]],
+  ['Stick', [['ringPx', 'Ring px', 80, 200, 2, ''], ['knobPx', 'Knob px', 32, 80, 2, ''], ['deadZone', 'Dead zone', 0, 0.5, 0.01, ''], ['minSpeed', 'Min speed', 0.1, 1, 0.05, 'x'], ['maxSpeed', 'Max speed', 1, 4, 0.05, 'x'], ['curve', 'Curve', 0.5, 3, 0.01, ''], ['runAnimAt', 'Run anim ≥', 1, 3, 0.05, 'x']]],
+  ['Flick', [['flickJumpAt', 'Jump at', 0.2, 0.9, 0.01, ''], ['flickRearmAt', 'Re-arm <', 0, 0.5, 0.01, '']]],
+  ['Jump', [['jumpHeightPx', 'Height px', 0, 400, 5, ''], ['jumpCrouchMs', 'Crouch ms', 0, 600, 5, ''], ['jumpAirMs', 'Air ms', 150, 1500, 10, ''], ['jumpLandMs', 'Land ms', 0, 600, 5, '']]],
+  ['Haptics', [['hapticMs', 'Vibrate ms', 0, 50, 1, '']]],
+];
+function buildPanel() {
+  const root = $('dbg'); root.innerHTML = '';
+  const tuG = document.createElement('div'); tuG.className = 'dbg-group';
+  tuG.innerHTML = `<span class="dbg-title">Touch UI</span><div class="dbg-seg">${['auto', 'on', 'off'].map((m) => `<button class="dbg-btn" data-tui="${m}" aria-pressed="${cfg.touchUi === m}">${m}</button>`).join('')}</div>
+    <div class="dbg-readout" id="readout"></div>`;
+  root.append(tuG);
+  tuG.addEventListener('click', (e) => { const b = e.target.closest('[data-tui]'); if (!b) return; cfg.touchUi = b.dataset.tui; S.tu = 'auto'; persist(); buildPanel(); renderStatic(); });
+  for (const [title, rows] of GROUPS) {
+    const g = document.createElement('div'); g.className = 'dbg-group';
+    g.innerHTML = `<span class="dbg-title">${title}</span>` + rows.map(([k, l, mn, mx, st, u]) =>
+      `<label class="dbg-row"><span title="${l}">${l}</span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${cfg[k]}" data-k="${k}"><output>${cfg[k]}${u}</output></label>`).join('');
+    if (title === 'Jump') g.innerHTML += ['airMomentum', 'airSteer'].map((k) => `<label class="dbg-check">${k === 'airMomentum' ? 'Keep speed in air' : 'Steer in air'}<input type="checkbox" data-k="${k}" ${cfg[k] ? 'checked' : ''}></label>`).join('');
+    root.append(g);
+  }
+  const act = document.createElement('div'); act.className = 'dbg-group';
+  act.innerHTML = `<div class="dbg-actions"><button class="dbg-btn" id="cpy">Copy config</button><button class="dbg-btn" id="rst">Reset to defaults</button></div>
+    <p class="mock-note" id="saveNote">Saved globally for every player.</p>`;
+  root.append(act);
+  root.oninput = (e) => {
+    const k = e.target.dataset.k; if (!k) return;
+    cfg[k] = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
+    const out = e.target.nextElementSibling; if (out && out.tagName === 'OUTPUT') { const u = GROUPS.flatMap((g) => g[1]).find((r) => r[0] === k)[5]; out.textContent = cfg[k] + u; }
+    persist(); renderStatic();
+  };
+  $('cpy').onclick = () => navigator.clipboard?.writeText(JSON.stringify(cfg, null, 2));
+  $('rst').onclick = () => { Object.assign(cfg, DEFAULTS); persist(); buildPanel(); renderStatic(); };
+}
+function persist() { lsSet(LS_CFG, JSON.stringify(cfg)); }
+
+/* ---------- dev bar ---------- */
+$('segTU').onclick = (e) => { const b = e.target.closest('[data-tu]'); if (!b) return; S.tu = b.dataset.tu; sync(); };
+$('selDev').onchange = (e) => { S.dev = e.target.value; sync(); };
+$('btnLock').onclick = () => { setLocked(!S.locked); sync(); };
+$('dlgClose').onclick = () => { setLocked(false); sync(); };
+$('btnHint').onclick = () => { S.hintSeen = false; lsSet(LS_HINT, null); sync(); };
+$('btnRM').onclick = () => { S.rm = !S.rm; sync(); };
+$('btnPanel').onclick = () => { S.panel = !S.panel; sync(); };
+$('panelClose').onclick = () => { S.panel = false; sync(); };
+function sync() {
+  const u = new URL(location.href);
+  u.searchParams.set('dev', S.dev); u.searchParams.set('tu', S.tu);
+  S.locked ? u.searchParams.set('lock', '1') : u.searchParams.delete('lock');
+  S.panel ? u.searchParams.delete('panel') : u.searchParams.set('panel', '0');
+  try { history.replaceState(null, '', u); } catch {} // sandboxed viewers (file preview iframes) block this
+  layout(); renderStatic();
+}
+addEventListener('resize', layout);
+
+buildPins(); buildPanel(); layout(); setLocked(S.locked); renderStatic();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

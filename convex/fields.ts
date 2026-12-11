@@ -15,3 +15,25 @@ export const walkthroughStopId = v.union(
   v.literal('requirements'),
   v.literal('nice'),
 )
+
+export const touchPhysicsSettings = v.object({
+  basePxPerSec: v.number(),
+  shiftRunMod: v.number(),
+  ringPx: v.number(),
+  knobPx: v.number(),
+  deadZone: v.number(),
+  minSpeed: v.number(),
+  maxSpeed: v.number(),
+  curve: v.number(),
+  runAnimAt: v.number(),
+  flickJumpAt: v.number(),
+  flickRearmAt: v.number(),
+  jumpCrouchMs: v.number(),
+  jumpAirMs: v.number(),
+  jumpLandMs: v.number(),
+  jumpHeightPx: v.number(),
+  airMomentum: v.boolean(),
+  airSteer: v.boolean(),
+  hapticMs: v.number(),
+  touchUi: v.union(v.literal('auto'), v.literal('on'), v.literal('off')),
+})

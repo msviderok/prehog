@@ -1,9 +1,10 @@
 import { defineSchema, defineTable } from 'convex/server'
 import type { Validator } from 'convex/values'
 import { v } from 'convex/values'
-import { sceneSchema, walkthroughStopId } from './fields'
+import { sceneSchema, touchPhysicsSettings, walkthroughStopId } from './fields'
 
 export default defineSchema({
+  touch_physics_settings: defineTable({ settings: touchPhysicsSettings, updatedAt: v.number() }),
   application_walkthrough: defineTable({
     userId: v.id('users'),
     visited: v.array(walkthroughStopId),

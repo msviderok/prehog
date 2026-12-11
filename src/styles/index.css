@@ -9,6 +9,7 @@
 @import './utils.css';
 @import './animations.css';
 @import './player.css';
+@import './touch-controls.css';
 @import './asset-float.defaults.css';
 @import './asset.component.css';
 @import './marker.component.css';
