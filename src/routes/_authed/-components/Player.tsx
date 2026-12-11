@@ -6,7 +6,7 @@ import { DEFAULT_HAT_INDEX, DEFAULT_SKIN_INDEX, SKINS_BY_INDEX } from '@/lib/con
 import { useStableQuery } from '@/lib/useStableQuery'
 import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex-solidjs'
-import { createEffect, createMemo, on, onMount, type ComponentProps } from 'solid-js'
+import { createEffect, createMemo, on, onMount, type ComponentProps, type ParentProps } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { useGlobalState } from './GlobalStateContext'
 import { createInteractiveNode } from './interactive-layer/createInteractiveNode'
@@ -16,7 +16,7 @@ interface Props<MyPlayer extends boolean | undefined> extends Pick<ComponentProp
   player: CommonPlayerProps<MyPlayer extends true ? MyPlayerAction : OtherPlayerAction>
 }
 
-function PlayerDiv<MyPlayer extends boolean | undefined>(props: Props<MyPlayer>) {
+function PlayerDiv<MyPlayer extends boolean | undefined>(props: ParentProps<Props<MyPlayer>>) {
   return (
     <div
       ref={props.ref}
@@ -30,7 +30,9 @@ function PlayerDiv<MyPlayer extends boolean | undefined>(props: Props<MyPlayer>)
       data-action={props.player.action()}
       data-hat={props.player.hat()}
       data-skin={SKINS_BY_INDEX[props.player.skin()]}
-    />
+    >
+      {props.children}
+    </div>
   )
 }
 
@@ -39,7 +41,9 @@ export const Player = {
     const { player, interaction } = useGlobalState()
     return (
       <Portal mount={interaction.hostRef() ?? player.renderedSlotRef()}>
-        <PlayerDiv myPlayer ref={player.ref} player={player} />
+        <PlayerDiv myPlayer ref={player.ref} player={player}>
+          <div class="player-hop-shadow" aria-hidden="true" />
+        </PlayerDiv>
       </Portal>
     )
   },

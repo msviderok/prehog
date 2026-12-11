@@ -28,6 +28,7 @@ import type * as model_floatingPanels from "../model/floatingPanels.js";
 import type * as model_users from "../model/users.js";
 import type * as posthog from "../posthog.js";
 import type * as presence from "../presence.js";
+import type * as touchPhysics from "../touchPhysics.js";
 import type * as users from "../users.js";
 
 import type {
@@ -57,6 +58,7 @@ declare const fullApi: ApiFromModules<{
   "model/users": typeof model_users;
   posthog: typeof posthog;
   presence: typeof presence;
+  touchPhysics: typeof touchPhysics;
   users: typeof users;
 }>;
 

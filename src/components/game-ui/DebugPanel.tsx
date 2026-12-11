@@ -8,6 +8,7 @@ import {
   SCENE,
   SKIN_INDEX,
 } from '@/lib/constants'
+import { TOUCH_PHYSICS_FIELDS } from '@/lib/touch-physics'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { useLocation, useNavigate } from '@tanstack/solid-router'
@@ -174,7 +175,7 @@ export function DebugPanel() {
 
   const [open, setOpen] = createSignal(false)
   const [collapsed, setCollapsed] = createSignal(false)
-  const [tab, setTab] = createSignal<'float' | 'scene' | 'void' | 'audio'>('void')
+  const [tab, setTab] = createSignal<'touch' | 'float' | 'scene' | 'void' | 'audio'>(import.meta.env.DEV ? 'void' : 'touch')
   const [audioGroup, setAudioGroup] = createSignal<'All' | DebugSoundEntry['group']>('Effects')
   const [audioCopied, setAudioCopied] = createSignal(false)
   const [audioState, setAudioState] = createSignal<Record<string, { volume: number; rate: number }>>(
@@ -260,10 +261,11 @@ export function DebugPanel() {
   const [voidPlaying, setVoidPlaying] = createSignal(false)
 
   createEffect(() => {
-    applyVoidCssVars(voidConfig())
+    if (import.meta.env.DEV) applyVoidCssVars(voidConfig())
   })
 
   createEffect(() => {
+    if (!import.meta.env.DEV) return
     const phase = voidPhaseHold()
     const root = document.documentElement
     if (phase === 'off') {
@@ -363,23 +365,23 @@ export function DebugPanel() {
   }
 
   createEffect(() => {
-    applyCssVars(config())
+    if (import.meta.env.DEV) applyCssVars(config())
   })
 
   createEffect(() => {
-    if (typeof document === 'undefined') return
+    if (!import.meta.env.DEV || typeof document === 'undefined') return
     if (forceFloatAll()) document.documentElement.setAttribute('data-debug-float-all', 'true')
     else document.documentElement.removeAttribute('data-debug-float-all')
   })
 
   createEffect(() => {
-    if (typeof document === 'undefined') return
+    if (!import.meta.env.DEV || typeof document === 'undefined') return
     if (showHitboxes()) document.documentElement.setAttribute('data-debug-hitboxes', 'true')
     else document.documentElement.removeAttribute('data-debug-hitboxes')
   })
 
   onMount(() => {
-    void fetch(DEFAULTS_ENDPOINT)
+    if (import.meta.env.DEV) void fetch(DEFAULTS_ENDPOINT)
       .then((res) => (res.ok ? (res.json() as Promise<FloatShadowConfig>) : null))
       .then((loaded) => {
         if (loaded) setConfig(loaded)
@@ -409,9 +411,11 @@ export function DebugPanel() {
       window.clearInterval(timer)
       if (saveTimer) window.clearTimeout(saveTimer)
       if (savedResetTimer) window.clearTimeout(savedResetTimer)
-      document.documentElement.removeAttribute('data-debug-float-all')
-      document.documentElement.removeAttribute('data-debug-hitboxes')
-      clearCssVars()
+      if (import.meta.env.DEV) {
+        document.documentElement.removeAttribute('data-debug-float-all')
+        document.documentElement.removeAttribute('data-debug-hitboxes')
+        clearCssVars()
+      }
     })
   })
 
@@ -568,50 +572,35 @@ export function DebugPanel() {
 
           <Show when={!collapsed()}>
             {/* Tabs */}
-            <div class="grid grid-cols-4 border-b border-border bg-background/40 p-1">
-              <button
-                type="button"
-                onClick={() => setTab('void')}
-                class={cn(
-                  'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
-                  tab() === 'void' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Void
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('float')}
-                class={cn(
-                  'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
-                  tab() === 'float' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Float
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('scene')}
-                class={cn(
-                  'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
-                  tab() === 'scene' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Scene
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('audio')}
-                class={cn(
-                  'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
-                  tab() === 'audio' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Audio
-              </button>
-            </div>
+            <Show when={import.meta.env.DEV}>
+              <div class="grid grid-cols-5 border-b border-border bg-background/40 p-1">
+                <For each={[
+                  ['touch', 'Touch'],
+                  ['void', 'Void'],
+                  ['float', 'Float'],
+                  ['scene', 'Scene'],
+                  ['audio', 'Audio'],
+                ] as const}>
+                  {([id, label]) => (
+                    <button
+                      type="button"
+                      onClick={() => setTab(id)}
+                      class={cn(
+                        'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
+                        tab() === id ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
 
             <div class="flex max-h-[70dvh] flex-col gap-3 overflow-y-auto p-3">
+              <Show when={tab() === 'touch'}>
+                <DebugTouchTab />
+              </Show>
               <Show when={tab() === 'void'}>
                 <div class="flex items-center gap-1.5">
                   <Button
@@ -1123,6 +1112,111 @@ export function DebugPanel() {
         </div>
       </Show>
     </Portal>
+  )
+}
+
+const TOUCH_GROUPS = [...new Set(TOUCH_PHYSICS_FIELDS.map((field) => field.group))]
+const TOUCH_SAVE_COPY = {
+  idle: 'Saved globally for every player.',
+  saving: 'Saving…',
+  saved: 'Saved ✓',
+  error: "Couldn't save. Only the admin can change these.",
+}
+
+function DebugTouchTab() {
+  const { player, touchPhysics } = useGlobalState()
+  const [readout, setReadout] = createSignal('')
+  const [copied, setCopied] = createSignal(false)
+  let copyTimer: ReturnType<typeof setTimeout> | undefined
+
+  onMount(() => {
+    let frame: number
+    function updateReadout() {
+      const { source, hop } = player.touchReadout()
+      const direction = player.direction()
+      const facing = player.facingDirection() === 'left' ? '←' : '→'
+      const speed = player.__gameloop.speed.toFixed(2)
+      const motion = player.isRunning() ? '  RUN (isRunning=true)' : player.isWalking() ? '  walk' : ''
+      const air = hop
+        ? `${hop.phase} ${Math.round(hop.elapsed)}ms lift ${Math.round(hop.lift)}px · locked ${hop.speed.toFixed(2)}×`
+        : 'grounded'
+      setReadout(`src    ${source}\ndir    ${direction < 0 ? '←' : direction > 0 ? '→' : '·'}   facing ${facing}\nspeed  ${speed}×${motion}\nair    ${air}`)
+      frame = requestAnimationFrame(updateReadout)
+    }
+    updateReadout()
+    onCleanup(() => cancelAnimationFrame(frame))
+  })
+
+  async function copyConfig() {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(touchPhysics.settings(), null, 2))
+      setCopied(true)
+      clearTimeout(copyTimer)
+      copyTimer = setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // Clipboard access can be unavailable.
+    }
+  }
+  onCleanup(() => clearTimeout(copyTimer))
+
+  return (
+    <>
+      <div class="flex flex-col gap-1.5">
+        <span class="font-mono text-[11px] font-semibold text-muted-foreground">Touch UI</span>
+        <div class="grid grid-cols-3 gap-1">
+          <For each={['auto', 'on', 'off'] as const}>
+            {(mode) => (
+              <Button size="xs" variant={touchPhysics.settings().touchUi === mode ? 'default' : 'outline'}
+                onClick={() => touchPhysics.update({ touchUi: mode })}>
+                {mode}
+              </Button>
+            )}
+          </For>
+        </div>
+      </div>
+      <div class="rounded-sm border border-border bg-background/50 px-2 py-1.5 font-mono text-[11px] whitespace-pre leading-relaxed">
+        {readout()}
+      </div>
+      <For each={TOUCH_GROUPS}>
+        {(group) => (
+          <div class="flex flex-col gap-2 border-t border-border/70 pt-2">
+            <span class="font-mono text-[11px] font-semibold text-muted-foreground">{group}</span>
+            <For each={TOUCH_PHYSICS_FIELDS.filter((field) => field.group === group)}>
+              {(field) => (
+                <DebugSlider label={field.label} value={touchPhysics.settings()[field.key]} min={field.min} max={field.max}
+                  step={field.step} unit={field.unit} onInput={(value) => touchPhysics.update({ [field.key]: value })} />
+              )}
+            </For>
+            <Show when={group === 'Jump'}>
+              <For each={[
+                ['airMomentum', 'Keep speed in air'],
+                ['airSteer', 'Steer in air'],
+              ] as const}>
+                {([key, label]) => (
+                  <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-background/50 px-2.5 py-1.5">
+                    <span class="text-xs font-medium text-foreground">{label}</span>
+                    <input type="checkbox" checked={touchPhysics.settings()[key]}
+                      onChange={(event) => touchPhysics.update({ [key]: event.currentTarget.checked })}
+                      class="size-3.5 accent-accent" />
+                  </label>
+                )}
+              </For>
+            </Show>
+          </div>
+        )}
+      </For>
+      <div class="grid grid-cols-2 gap-1">
+        <Button size="xs" variant="outline" onClick={() => void copyConfig()}>
+          <Show when={copied()} fallback={<CopyIcon />}><CheckIcon /></Show>
+          Copy config
+        </Button>
+        <Button size="xs" variant="outline" onClick={touchPhysics.reset}>
+          <RotateCcwIcon />
+          Reset to defaults
+        </Button>
+      </div>
+      <div class="text-[11px] text-muted-foreground">{TOUCH_SAVE_COPY[touchPhysics.saveState()]}</div>
+    </>
   )
 }
 

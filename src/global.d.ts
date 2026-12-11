@@ -4,6 +4,8 @@ import type { Accessor, JSX, Setter } from 'solid-js'
 import type { api } from '../convex/_generated/api'
 import type { Doc, Id } from '../convex/_generated/dataModel'
 import type { RtcState } from './lib/createRtcState'
+import type { MoveInput, jumpPose } from './lib/touch-physics'
+import type { createTouchPhysics } from './routes/_authed/-components/useTouchPhysics'
 import type { NodeRegistry } from './routes/_authed/-components/NodeRegistry'
 import type { SoundsUI } from './audio/index'
 import type { GameState } from './routes/_authed/-components/GameState'
@@ -152,7 +154,7 @@ declare global {
     direction: Accessor<MovementDirection>
     autoWalkTo: (x: number) => Promise<void>
     isLocked: Accessor<boolean>
-    setLocked: Setter<boolean>
+    setLocked: (locked: boolean) => boolean
     setIsWalking: Setter<boolean>
     setIsRunning: Setter<boolean>
     setHat: Setter<number>
@@ -162,7 +164,13 @@ declare global {
     setInitialData: (data: FunctionReturnType<typeof api.gameState.getMyInitialState>) => void
     renderedSlotRef: Accessor<HTMLElement | undefined>
     setRenderedSlotRef: Setter<HTMLElement | undefined>
-    playAnimation: Record<'jump', () => void>
+    jump: () => boolean
+    setTouchInput: (input: MoveInput | null) => void
+    hasMoved: Accessor<boolean>
+    touchReadout: () => {
+      source: 'stick' | 'keys' | '—'
+      hop: { phase: ReturnType<typeof jumpPose>['phase']; elapsed: number; lift: number; speed: number } | null
+    }
     updatePosition: (newPlayerX: number, sceneCache: SceneCache) => void
     updateForNewScene: (sceneCache: SceneCache, lastKnownX: number | undefined) => void
     updateTx: (sceneCache: SceneCache) => void
@@ -244,6 +252,7 @@ declare global {
     interaction: Interaction
     player: MyPlayer
     rtc: RtcState
+    touchPhysics: ReturnType<typeof createTouchPhysics>
     otherPlayersIds: Accessor<Id<'users'>[]>
     animations: {
       enterMarker: (nodeId: string, isDrama?: boolean, opts?: { keepClosedOnFinish?: boolean }) => Promise<void>

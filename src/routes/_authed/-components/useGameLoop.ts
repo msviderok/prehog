@@ -1,6 +1,6 @@
 import { api } from '@/convex/api'
 import type { Doc } from '@/convex/dataModel'
-import { INTERPOLATION_DELAY_MS, PLAYER_BASE_SPEED_PX_PER_SEC } from '@/lib/constants'
+import { INTERPOLATION_DELAY_MS } from '@/lib/constants'
 import { createRAFLoop } from '@/lib/createRAFLoop'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
 import { clamp, fastRound, lerp } from '@/lib/utils'
@@ -9,7 +9,7 @@ import { createRenderEffect, on, onMount } from 'solid-js'
 import { useGlobalState } from './GlobalStateContext'
 
 export function useGameLoop() {
-  const { player, scene, gameState, popover } = useGlobalState()
+  const { player, scene, gameState, popover, touchPhysics } = useGlobalState()
   const sendBatch = useMutation(api.gameState.sendMyBatch)
   const updateMyPosition = useSingleFlightMutation(api.gameState.updateMyPosition)
   let eventBatch: Doc<'game_event_batches'>['batch'] = []
@@ -57,7 +57,7 @@ export function useGameLoop() {
   function movePlayerAndCamera(dt: number) {
     if (player.__gameloop.isHijacked) return
     const velocity = player.__gameloop.direction * player.__gameloop.speed * dt
-    const distanceThisFrameWU = (velocity * PLAYER_BASE_SPEED_PX_PER_SEC) / sceneCache.static.worldUnitX
+    const distanceThisFrameWU = (velocity * touchPhysics.settings().basePxPerSec) / sceneCache.static.worldUnitX
 
     player.updatePosition(
       clamp(sceneCache.static.walkableMinX, player.x + distanceThisFrameWU, sceneCache.static.walkableMaxX),

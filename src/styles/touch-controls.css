@@ -1,0 +1,129 @@
+/* =====================================================================
+   PRODUCT CSS — touch controls (.tc-*)
+   ===================================================================== */
+.tc {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-hud);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  opacity: 1;
+  transition: opacity var(--duration-normal) var(--ease-out);
+}
+.tc[hidden],
+.tc [hidden] {
+  display: none;
+}
+.tc[data-hidden] {
+  opacity: 0;
+}
+.tc[data-hidden] * {
+  pointer-events: none !important;
+}
+
+/* Floating flick stick */
+.tc-stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--tc-ring);
+  height: var(--tc-ring);
+  translate: calc(var(--cx) * 1px - 50%) calc(var(--cy) * 1px - 50%);
+  border: 3px solid var(--ph-pure-black);
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--notebook-bg) 35%, transparent);
+  opacity: 0;
+  scale: 0.9;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    scale var(--duration-fast) var(--ease-out);
+}
+.tc-stick[data-active] {
+  opacity: 1;
+  scale: 1;
+}
+.tc-stick-flick {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  translate: -50% 0;
+  width: 18px;
+  height: 18px;
+  color: var(--ph-pure-black);
+  opacity: 0.7;
+}
+.tc-stick-flick[data-armed='false'] {
+  opacity: 0.25;
+}
+.tc-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--tc-knob);
+  height: var(--tc-knob);
+  translate: calc(var(--kx) * 1px - 50%) calc(var(--ky) * 1px - 50%);
+  border: 2px solid var(--ph-pure-black);
+  border-radius: 50%;
+  background: var(--notebook-bg);
+  box-shadow: 0 3px 0 0 var(--ph-pure-black);
+  transition: background-color var(--duration-fast) var(--ease-out);
+  display: grid;
+  place-items: center;
+}
+.tc-knob[data-run] {
+  background: var(--ph-mustard-yellow);
+}
+
+/* First-time hint (scenery placard) */
+.tc-hint {
+  position: absolute;
+  left: 50%;
+  top: max(88px, calc(env(safe-area-inset-top) + 76px));
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: calc(100% - 32px);
+  padding: 8px 16px;
+  background: var(--notebook-bg);
+  color: var(--ph-pure-black);
+  border: 3px solid var(--ph-pure-black);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-display);
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    translate var(--duration-normal) var(--ease-out);
+}
+.tc-hint b {
+  font-size: 17px;
+  font-weight: 800;
+}
+.tc-hint span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tc-hint[data-gone] {
+  opacity: 0;
+  translate: -50% -8px;
+}
+/* 88px clears the in-game ActionBar (fixed top, p-4 + 48px keycaps) */
+@media (max-height: 500px) {
+  .tc-hint {
+    top: max(16px, calc(env(safe-area-inset-top) + 12px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc,
+  .tc-stick,
+  .tc-knob,
+  .tc-hint {
+    transition: none;
+  }
+}

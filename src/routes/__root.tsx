@@ -16,7 +16,10 @@ import type { ConvexHttpClient } from 'convex/browser'
 
 export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpClient }>()({
   staticData: { scene: null },
-  head: () => ({ links: [{ rel: 'stylesheet', href: styleCss }] }),
+  head: () => ({
+    meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }],
+    links: [{ rel: 'stylesheet', href: styleCss }],
+  }),
   /**
    * Authentication is based on two parts:
    *  - Clerk JWT token

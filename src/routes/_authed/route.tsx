@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_authed')({
       <GameEngine>
         <main
           class={cn(
-            'flex h-screen max-h-screen min-h-screen w-screen max-w-screen min-w-screen items-center justify-center overflow-hidden',
+            'flex h-dvh max-h-dvh min-h-dvh w-screen max-w-screen min-w-screen items-center justify-center overflow-hidden',
           )}
         >
           <Outlet />

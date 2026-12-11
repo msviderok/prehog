@@ -75,9 +75,18 @@ export function InfoTooltip(
   })
 
   return (
-    <Tooltip open={open()} onOpenChange={setOpen}>
+    <Tooltip
+      open={open()}
+      onOpenChange={(next, _event, reason) => {
+        // The click handler owns toggling. Base UI also dismisses on trigger press.
+        if (reason !== 'trigger-press') setOpen(next)
+      }}
+    >
       <TooltipTrigger
-        render="span"
+        render="button"
+        type="button"
+        aria-label={props.trigger ? undefined : 'More info'}
+        onClick={() => setOpen((previous) => !previous)}
         class={cn('text-ph-dark-cornflower-blue inline-flex items-baseline gap-1.5', props.class)}
       >
         <span>{props.trigger}</span>

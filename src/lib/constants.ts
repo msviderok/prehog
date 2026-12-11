@@ -65,8 +65,6 @@ export const PLAYER_MARKER_VOID_OPEN_MS = 280
 export const PLAYER_MARKER_RISE_ANIMATION_MS = 420
 export const PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS = 5_000
 
-export const PLAYER_BASE_SPEED_PX_PER_SEC = 1000
-export const PLAYER_RUNNING_SPEED_MOD = 2.0
 export const PLAYER_SIZE = { width: 300, height: 300 } as const
 export const PLAYER_HITBOX_SIZE = { width: 200, height: 300 } as const
 
