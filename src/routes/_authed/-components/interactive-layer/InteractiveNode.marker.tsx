@@ -1,17 +1,13 @@
 import { SOUNDS } from '@/audio'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
-import { api } from '@/convex/api'
-import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
-import { createPolygonClipPath, isMarkerAction, random, waitForPlayerHop } from '@/lib/utils'
+import { createPolygonClipPath, isMarkerAction, random } from '@/lib/utils'
 import type { Hotkey } from '@tanstack/solid-hotkeys'
 import { cn } from 'cn'
 import { batch, createEffect, createMemo, createSignal, Index, on, type JSX, type ParentProps } from 'solid-js'
 import { useGlobalState } from '../GlobalStateContext'
 import { useSceneContext } from '../Scene.context'
 import { useInteractiveNode } from './context'
-import { throttle } from '@solid-primitives/scheduled'
-import { PLAYER_JUMP_ANIMATION_MS, SCENE } from '@/lib/constants'
-import { useNavigate } from '@tanstack/solid-router'
+import { useSceneChange } from './useSceneChange'
 
 const POLYGON_SIDES = 14
 const POLYGON_ARR = Array.from({ length: POLYGON_SIDES }, (_, i) => i)
@@ -93,6 +89,7 @@ export function Pill(
     offsetY?: number
     /** @default "E" */
     hotkey?: Hotkey
+    preferNearest?: boolean
     static?: boolean
   } & (
     | {
@@ -106,11 +103,10 @@ export function Pill(
       }
   ),
 ) {
-  const navigate = useNavigate()
+  const sceneChange = useSceneChange()
   const { node, id } = useInteractiveNode()
-  const { player, interaction, gameState, animations } = useGlobalState()
+  const { player, interaction, gameState } = useGlobalState()
   const sceneName = useSceneContext()
-  const setScene = useSingleFlightMutation(api.gameState.setScene)
   const y = createMemo(
     () =>
       (props.offsetY ?? gameState.scene(sceneName).static.playerHeight * 1.3 * -1) *
@@ -126,51 +122,41 @@ export function Pill(
       style={{ '--ty': `${y()}px`, '--tx': `${x()}px` }}
     >
       <div class={cn((props.static === false || props.static === undefined) && 'animate-pulseY')}>
-        <div class="bg-shade-ph-dark-cornflower-blue/60 border-6 rounded-full flex items-center justify-center gap-3 h-18 px-5 border-glow-ph-light-cornflower-blue w-max">
+        <div class="border-glow-ph-light-cornflower-blue flex h-18 w-max items-center justify-center gap-3 rounded-full border-6 bg-shade-ph-dark-cornflower-blue/60 px-5">
           <KeycapButton.Keycap
             disabled={disabled()}
             hotkey={props.hotkey ?? 'E'}
             class="w-auto"
-            onPress={async () => {
+            onPress={async (event) => {
+              if (props.preferNearest && event instanceof KeyboardEvent && node.type === 'popover') {
+                const x = node.data.marker.x
+                const distance = Math.abs(x - player.x)
+                const candidates = gameState.scene(sceneName).nodes.byType('popover')
+                for (const candidate of candidates.values()) {
+                  if (!candidate.collided()) continue
+                  const otherX = candidate.data.marker.x
+                  const otherDistance = Math.abs(otherX - player.x)
+                  if (otherDistance < distance || (otherDistance === distance && otherX < x)) return
+                }
+              }
               if (props.onInteract) {
                 return props.onInteract(node)
               }
 
               if (props.goTo) {
-                const newScene = props.goTo
-                const lastKnownX = props.goTo === 'main' ? SCENE[sceneName].playerInitialX : player.x
-
-                gameState.initiateSceneChange(newScene)
-                await animations.enterMarker(id, props.dramatic, { keepClosedOnFinish: true })
-                void setScene.mutate({ scene: props.goTo!, x: lastKnownX })
-
-                const transition = document.startViewTransition({
-                  types: ['slide-top'],
-                  update: async () => {
-                    await navigate({ to: `/${newScene}` })
-                    gameState.update(newScene)
-                    animations.cancelEnterMarker()
-                    animations.prepareExitMarker()
-                  },
+                await sceneChange({
+                  nodeId: id,
+                  goTo: props.goTo,
+                  dramatic: props.dramatic,
+                  fromScene: sceneName,
                 })
-
-                try {
-                  await transition.finished
-                } catch (e) {
-                  console.error('VT Error', e)
-                } finally {
-                  animations.cancelEnterMarker()
-                  gameState.sceneChangeSettled()
-                }
-
-                await animations.exitMarker()
                 return
               }
 
               throw new Error('Unhandled event interaction')
             }}
           />
-          <span class="comic text-xl">{props.label ?? 'Interact'}</span>
+          <span class="text-xl comic">{props.label ?? 'Interact'}</span>
         </div>
       </div>
     </div>

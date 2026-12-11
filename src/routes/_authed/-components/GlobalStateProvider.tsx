@@ -19,7 +19,17 @@ import { useBlocker } from '@tanstack/solid-router'
 import { useClerk } from 'clerk-solidjs-tanstack-start'
 import { useMutation, useQuery } from 'convex-solidjs'
 import type { FunctionReturnType } from 'convex/server'
-import { batch, createEffect, createMemo, createSignal, ErrorBoundary, on, Show, type ParentProps } from 'solid-js'
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  ErrorBoundary,
+  on,
+  onCleanup,
+  Show,
+  type ParentProps,
+} from 'solid-js'
 import { createRtcState } from '../../../lib/createRtcState'
 import { GameState, getCameraOffset } from './GameState'
 import { GlobalStateContext, useGlobalState } from './GlobalStateContext'
@@ -49,7 +59,7 @@ export function GameEngine(props: ParentProps) {
 
 function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>) {
   const rtc = createRtcState()
-  const player = createPlayer(props.initialState)
+  const player = createPlayer(props.initialState, () => gameState)
   const popover = createPopover()
   const dialog = createDialog()
   const scene = createScene()
@@ -62,7 +72,10 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
   }
   const interaction = createInteraction({ player, dialog, animations })
   const { data: otherPlayersIds } = useStableQuery(api.users.listOnlineUsers, {}, { initialData: [] })
-  const gameState = new GameState({ globalState: { player, scene }, initialState: props.initialState })
+  const gameState = new GameState({
+    globalState: { player, scene },
+    initialState: props.initialState,
+  })
 
   if (import.meta.hot) {
     import.meta.hot.on('vite:afterUpdate', () => {
@@ -85,12 +98,7 @@ function GlobalStateProvider(props: ParentProps<{ initialState: InitialState }>)
         animations,
       }}
     >
-      <DialogPrimitive.Root
-        data-slot="dialog"
-        modal="trap-focus"
-        open={dialog.isOpen()}
-        dismissible={false}
-      >
+      <DialogPrimitive.Root data-slot="dialog" modal="trap-focus" open={dialog.isOpen()} dismissible={false}>
         <PopoverPrimitive.Root open={popover.isOpen()}>
           <GameInnerImplementaion>
             {props.children}
@@ -122,7 +130,7 @@ function GameInnerImplementaion(props: ParentProps) {
   return <>{props.children}</>
 }
 
-function createPlayer(initialState: InitialState) {
+function createPlayer(initialState: InitialState, getGameState: () => GameState) {
   const clerk = useClerk()
   const isAdmin = createMemo(() => !!clerk()?.user?.publicMetadata?.isAdmin)
   const [hat, setHat] = createSignal<number>(initialState.hat)
@@ -135,7 +143,9 @@ function createPlayer(initialState: InitialState) {
   const [action, setAction] = createSignal<MyPlayerAction>('idle')
   const [locked, setLocked] = createSignal(false)
   const isJumping = createMemo(() => action().startsWith('jump-'))
+  const autoWalkTo = createMovement(() => player, getGameState)
   const player: GlobalState['player'] = {
+    autoWalkTo,
     x: 0,
     ref: undefined as any,
     renderedSlotRef,
@@ -278,6 +288,11 @@ function createInteraction(props: Pick<GlobalState, 'player' | 'dialog' | 'anima
           break
         }
 
+        case 'narration': {
+          root.dataset.activeNode = initialData.nodeId
+          break
+        }
+
         case 'dialog': {
           props.dialog.open(initialData.nodeId, 'black')
           root.dataset.activeNode = initialData.nodeId
@@ -364,11 +379,38 @@ function createScene(): GlobalState['scene'] {
   return scene
 }
 
-function useKeyboardManager(): void {
-  const { player } = useGlobalState()
+function createMovement(getPlayer: () => MyPlayer, getGameState: () => GameState) {
   const updateIsWalking = useMutation(api.gameState.setIsWalking)
   const updateIsRunning = useMutation(api.gameState.setIsRunning)
   const updateDirection = useMutation(api.gameState.setDirection)
+
+  let stopAutoWalk: (() => void) | undefined
+  onCleanup(() => stopAutoWalk?.())
+
+  function applyMovement(walking: boolean, running: boolean, direction: MovementDirection) {
+    const player = getPlayer()
+    const prevWalking = player.isWalking()
+    const prevRunning = player.isRunning()
+    const prevDirection = player.direction()
+
+    batch(() => {
+      player.setIsWalking(walking)
+      player.setIsRunning(running)
+      player.setDirection(direction)
+      player.setAction(walking ? 'walk' : 'idle')
+      player.__gameloop.speed = running ? 2 : 1
+    })
+
+    if (prevWalking !== walking) {
+      void updateIsWalking.mutate({ isWalking: walking })
+    }
+    if (prevRunning !== running) {
+      void updateIsRunning.mutate({ isRunning: running })
+    }
+    if (direction !== 0 && prevDirection !== direction) {
+      void updateDirection.mutate({ direction })
+    }
+  }
 
   const heldKeys = createHeldKeys()
   createEffect(
@@ -380,7 +422,7 @@ function useKeyboardManager(): void {
           activeEl instanceof HTMLInputElement ||
           activeEl instanceof HTMLTextAreaElement ||
           (activeEl instanceof HTMLElement && activeEl.isContentEditable)
-        if (player.isLocked() || isTypingInField) return
+        if (getPlayer().isLocked() || isTypingInField) return
 
         const keys = new Set(held.map((k) => k.toLowerCase()))
         const left = keys.has('a') || keys.has('arrowleft')
@@ -389,30 +431,51 @@ function useKeyboardManager(): void {
         const running = keys.has('shift')
         const direction = left === right ? 0 : left ? -1 : 1
 
-        const prevWalking = player.isWalking()
-        const prevRunning = player.isRunning()
-        const prevDirection = player.direction()
-
-        batch(() => {
-          player.setIsWalking(walking)
-          player.setIsRunning(running)
-          player.setDirection(direction)
-          player.setAction(walking ? 'walk' : 'idle')
-          player.__gameloop.speed = running ? 2 : 1
-        })
-
-        if (prevWalking !== walking) {
-          void updateIsWalking.mutate({ isWalking: walking })
+        if (stopAutoWalk) {
+          if (!walking) return
+          stopAutoWalk()
         }
-        if (prevRunning !== running) {
-          void updateIsRunning.mutate({ isRunning: running })
-        }
-        if (direction !== 0 && prevDirection !== direction) {
-          void updateDirection.mutate({ direction: direction })
-        }
+        applyMovement(walking, running, direction)
       },
     ),
   )
+
+  return async function autoWalkTo(x: number): Promise<void> {
+    stopAutoWalk?.()
+    const player = getPlayer()
+    const gameState = getGameState()
+    const scene = gameState.currentScene()
+    const { walkableMinX, walkableMaxX } = gameState.scene(scene).static
+    const target = Math.min(Math.max(x, walkableMinX), walkableMaxX)
+    const distance = target - player.x
+    if (Math.abs(distance) < 0.5 || player.isLocked()) return
+    const direction = distance < 0 ? -1 : 1
+
+    await new Promise<void>((resolve) => {
+      let frame: number
+      stopAutoWalk = () => {
+        cancelAnimationFrame(frame)
+        stopAutoWalk = undefined
+        applyMovement(false, false, 0)
+        resolve()
+      }
+
+      const poll = () => {
+        if (gameState.currentScene() !== scene || player.isLocked() || (target - player.x) * direction <= 0) {
+          stopAutoWalk?.()
+          return
+        }
+        frame = requestAnimationFrame(poll)
+      }
+
+      applyMovement(true, Math.abs(distance) > 20, direction)
+      frame = requestAnimationFrame(poll)
+    })
+  }
+}
+
+function useKeyboardManager(): void {
+  const { player } = useGlobalState()
 
   createHotkey(
     'Space',
