@@ -27,6 +27,7 @@ import {
   ErrorBoundary,
   on,
   onCleanup,
+  onMount,
   Show,
   untrack,
   type ParentProps,
@@ -35,6 +36,7 @@ import { createRtcState } from '../../../lib/createRtcState'
 import { GameState, getCameraOffset } from './GameState'
 import { GlobalStateContext, useGlobalState } from './GlobalStateContext'
 import { Loading } from './Loading'
+import { preloadPlayerSkins } from './preloadPlayerSkins'
 import { TouchControls } from './TouchControls'
 import { useGameLoop } from './useGameLoop'
 import { createTouchPhysics } from './useTouchPhysics'
@@ -45,7 +47,19 @@ type InitialState = FunctionReturnType<typeof api.gameState.getMyInitialState>
 export function GameEngine(props: ParentProps) {
   const touchPhysics = createTouchPhysics()
   const { data: myPlayerInitialState } = useQuery(api.gameState.getMyInitialState, {})
-  const isMyPlayerStateLoaded = createMemo(() => myPlayerInitialState() !== undefined)
+  const [arePlayerSkinsReady, setPlayerSkinsReady] = createSignal(false)
+
+  onMount(() => {
+    let mounted = true
+    onCleanup(() => {
+      mounted = false
+    })
+    void preloadPlayerSkins().then(() => {
+      if (mounted) setPlayerSkinsReady(true)
+    })
+  })
+
+  const isGameReady = createMemo(() => myPlayerInitialState() !== undefined && arePlayerSkinsReady())
 
   return (
     <ErrorBoundary
@@ -54,7 +68,7 @@ export function GameEngine(props: ParentProps) {
         console.error(err)
       }}
     >
-      <Show when={isMyPlayerStateLoaded()} fallback={<Loading type="convex" />}>
+      <Show when={isGameReady()} fallback={<Loading type="convex" />}>
         <GlobalStateProvider initialState={myPlayerInitialState()!} touchPhysics={touchPhysics}>
           {props.children}
         </GlobalStateProvider>
