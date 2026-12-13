@@ -56,6 +56,11 @@ export function useGameLoop() {
 
   function movePlayerAndCamera(dt: number) {
     if (player.__gameloop.isHijacked) return
+    if (sceneCache.static.floor) {
+      player.floorStep(dt * touchPhysics.settings().basePxPerSec, sceneCache)
+      scene.centerCameraAtPlayer(player, sceneCache)
+      return
+    }
     const velocity = player.__gameloop.direction * player.__gameloop.speed * dt
     const distanceThisFrameWU = (velocity * touchPhysics.settings().basePxPerSec) / sceneCache.static.worldUnitX
 

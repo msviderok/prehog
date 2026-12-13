@@ -5,7 +5,7 @@ import { batch, createContext, createEffect, createMemo, createSignal, onCleanup
 import { createStore } from 'solid-js/store'
 import { createTypewriter } from './typewriter'
 import type { ChipTarget, Line, SceneKind, Step, StopId } from './types'
-import { SCRIPT, STOP_X, chipTargets, stepsFor } from './walkthroughState'
+import { SCRIPT, STOP_POS, normalizeVisited, chipTargets, stepsFor } from './walkthroughState'
 
 type Mode = 'idle' | 'walking' | 'narrate' | 'chips'
 interface WalkthroughState {
@@ -20,8 +20,7 @@ interface WalkthroughState {
 
 const dossierNodes: Record<StopId, string> = {
   values: 'hog-values',
-  who: 'hog-role',
-  do: 'hog-do',
+  role: 'hog-role',
   requirements: 'hog-requirements',
   nice: 'hog-nice-to-have',
 }
@@ -35,7 +34,7 @@ export function createWalkthrough() {
   const { interaction, player, gameState } = useGlobalState()
   const { data } = useQuery(api.applicationWalkthrough.getMyVisited, {})
   const markVisited = useMutation(api.applicationWalkthrough.markVisited)
-  const visited = createMemo(() => new Set(data()))
+  const visited = createMemo(() => new Set(normalizeVisited(data() ?? [])))
   const [state, setState] = createStore<WalkthroughState>({
     mode: 'idle',
     kind: null,
@@ -122,16 +121,12 @@ export function createWalkthrough() {
     })
   }
 
-  async function walkTo(x: number) {
+  async function walkTo(target: { x: number; y: number }) {
     if (state.mode === 'narrate' || state.mode === 'chips') leave()
     const request = ++walk
-    const { walkableMinX, walkableMaxX } = gameState.scene('application').static
-    const target = Math.min(Math.max(x, walkableMinX), walkableMaxX)
-    const distance = target - player.x
     setState('mode', 'walking')
-    await player.autoWalkTo(x)
+    const canceled = !(await player.autoWalkTo2D(target))
     if (disposed || request !== walk) return false
-    const canceled = Math.abs(distance) >= 0.5 && (target - player.x) * Math.sign(distance) > 0
     if (gameState.currentScene() !== 'application' || interaction.isActive() || canceled) {
       setState('mode', 'idle')
       return false
@@ -140,11 +135,11 @@ export function createWalkthrough() {
   }
 
   async function openStop(id: StopId) {
-    if (await walkTo(STOP_X[id])) startScene('stop', stopsById[id].lines, id)
+    if (await walkTo(STOP_POS[id])) startScene('stop', stopsById[id].lines, id)
   }
 
   async function wrapUp() {
-    if (await walkTo(4))
+    if (await walkTo(STOP_POS.door))
       startScene(
         'outro',
         SCRIPT.outro.lines.map((line) => ({ ...line, speaker: 'me' })),
@@ -175,7 +170,7 @@ export function createWalkthrough() {
       })
       return
     }
-    if (state.stopId) {
+    if (state.stopId && !visited().has(state.stopId)) {
       const request = walk
       saving = true
       try {
@@ -224,7 +219,7 @@ export function createWalkthrough() {
     const loaded = data()
     if (introConsidered || !settled() || loaded === undefined || interaction.isActive() || state.mode !== 'idle') return
     introConsidered = true
-    if (loaded.length === 0 && state.lastStopId === null) startIntro()
+    if (visited().size === 0 && state.lastStopId === null) startIntro()
   })
   onCleanup(() => {
     disposed = true

@@ -152,6 +152,10 @@ declare global {
       paused: boolean
     }
     direction: Accessor<MovementDirection>
+    y: number
+    floorPosition: Accessor<{ x: number; y: number }>
+    floorStep: (step: number, scene: SceneCache) => void
+    autoWalkTo2D: (target: { x: number; y: number }) => Promise<boolean>
     autoWalkTo: (x: number) => Promise<void>
     isLocked: Accessor<boolean>
     setLocked: (locked: boolean) => boolean
@@ -165,13 +169,18 @@ declare global {
     renderedSlotRef: Accessor<HTMLElement | undefined>
     setRenderedSlotRef: Setter<HTMLElement | undefined>
     jump: () => boolean
-    setTouchInput: (input: MoveInput | null) => void
+    setTouchInput: (input: (MoveInput & { dx?: number; dy?: number }) | null) => void
     hasMoved: Accessor<boolean>
     touchReadout: () => {
       source: 'stick' | 'keys' | '—'
-      hop: { phase: ReturnType<typeof jumpPose>['phase']; elapsed: number; lift: number; speed: number } | null
+      hop: {
+        phase: ReturnType<typeof jumpPose>['phase']
+        elapsed: number
+        lift: number
+        speed: number
+      } | null
     }
-    updatePosition: (newPlayerX: number, sceneCache: SceneCache) => void
+    updatePosition: (newPlayerX: number, sceneCache: SceneCache, y?: number) => void
     updateForNewScene: (sceneCache: SceneCache, lastKnownX: number | undefined) => void
     updateTx: (sceneCache: SceneCache) => void
   }

@@ -1,16 +1,45 @@
+import { PLAYER_HITBOX_SIZE, SCENE } from '@/lib/constants'
+import { sceneFootprint, type SceneFloorConfig } from './scene-floor'
+import bounds from './footprints.gen.json'
 import script from './script.json'
-import type { ChipTarget, Line, SceneKind, Script, Segment, Step, Stop, StopId } from './types'
+import type { ChipTarget, LegacyStopId, Line, SceneKind, Script, Segment, Step, Stop, StopId } from './types'
 
 export const SCRIPT = script as Script
-export const STOP_X: Record<StopId | 'door', number> = {
-  door: 10,
-  values: 22,
-  do: 30,
-  who: 38,
-  requirements: 58,
-  nice: 78,
+type Points = Record<StopId | 'door', { x: number; y: number }>
+export const STOP_POS: Points = {
+  door: { x: 10, y: 68 },
+  values: { x: 22, y: 68 },
+  role: { x: 34, y: 68 },
+  requirements: { x: 58, y: 68 },
+  nice: { x: 71, y: 82 },
 }
-export const DOCK_TOP: ReadonlySet<StopId> = new Set<StopId>(['who'])
+const minX = (PLAYER_HITBOX_SIZE.width * 50) / SCENE.application.width
+function collider(name: keyof typeof bounds, x: number, y: number, scale: number, id: string = name, skew = 0) {
+  const { rect: pixels, height } = bounds[name]
+  const rect = sceneFootprint(pixels, { x, y, scale, height, skew }, SCENE.application)
+  if (name === 'hog_donotcross') rect.y1 = top
+  return { id, rect }
+}
+const top = 58
+export const FLOOR: SceneFloorConfig = {
+  top,
+  bottom: 92,
+  minX,
+  maxX: 100 - minX,
+  playerFoot: { halfW: 2, halfH: 1.5 },
+  depthScale: { top: 0.85, bottom: 1 },
+  colliders: [
+    collider('hog_donotcross', 0, 20, 0.5),
+    collider('c_asset_normal', 30, 30, 0.9, 'c_asset_normal_left'),
+    collider('c_asset_normal', 37.5, 30, 0.9, 'c_asset_normal_right'),
+    collider('c_asset_ladder', 33, 32, 0.9, 'c_asset_ladder', -6),
+    collider('hog_noting', 74, 25, 0.55),
+  ],
+}
+export function normalizeVisited(ids: (StopId | LegacyStopId)[]): StopId[] {
+  return [...new Set(ids.map((id) => (id === 'who' || id === 'do' ? 'role' : id)))]
+}
+export const DOCK_TOP: ReadonlySet<StopId> = new Set<StopId>(['role'])
 export const TYPE_CPS = 90
 const TODO = 'TODO(you)'
 

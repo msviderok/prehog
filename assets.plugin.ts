@@ -1,4 +1,6 @@
 import imageSize from 'image-size'
+import { PNG } from 'pngjs'
+import { alphaFootprint } from './src/routes/_authed/application/-walkthrough/scene-floor'
 import type { ISize } from 'image-size/types/interface'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { relative, resolve, sep } from 'node:path'
@@ -57,6 +59,22 @@ export function routeAssetsPlugin(): Plugin {
     }
 
     await walk(routesDir)
+
+    const application = resolve(routesDir, '_authed/application')
+    const bounds = Object.fromEntries(
+      await Promise.all(
+        ['hog_donotcross', 'hog_noting', 'c_asset_normal', 'c_asset_ladder'].map(async (name) => {
+          const { width, height, data } = PNG.sync.read(await readFile(resolve(application, ASSETS_DIR, `${name}.png`)))
+          const rows = Array.from({ length: height }, (_, y) =>
+            Uint8Array.from({ length: width }, (_pixel, x) => data[(y * width + x) * 4 + 3]!),
+          )
+          return [name, { height, rect: alphaFootprint(rows, width, height) }]
+        }),
+      ),
+    )
+    const json = resolve(application, '-walkthrough/footprints.gen.json')
+    const formatted = await format(json, JSON.stringify(bounds), oxfmtConfig as any)
+    await writeFile(json, formatted.code)
 
     entries.sort((a, b) => a.routeId.localeCompare(b.routeId))
 
@@ -124,6 +142,7 @@ export function routeAssetsPlugin(): Plugin {
         }
       }
 
+      server.watcher.on('change', update)
       server.watcher.on('add', update)
       server.watcher.on('unlink', update)
     },

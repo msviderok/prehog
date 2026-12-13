@@ -72,7 +72,7 @@ const SECTION_BRIEFS: SectionBrief[] = [
   {
     id: 'content-section-2',
     shortLabel: 'Who we want',
-    title: "Who we're looking for",
+    title: "Who We're Looking For & What You'll Do",
     crewRole: 'Drill Hog',
     summary: 'Enthusiastic drivers, optimistic problem solvers, grown ups, and genuine builders.',
     receipts: [
@@ -201,7 +201,7 @@ const SECTION_IDS: JobApplicationSectionId[] = [
 const SECTION_LABELS: Record<JobApplicationSectionId, string> = {
   'content-section-0': 'About PostHog',
   'content-section-1': 'Things we care about',
-  'content-section-2': "Who we're looking for",
+  'content-section-2': "Who We're Looking For & What You'll Do",
   'content-section-3': "What you'll be doing",
   'content-section-4': 'Requirements',
   'content-section-5': 'Nice to have',
@@ -392,13 +392,18 @@ function Section(props: {
   defaultOpen?: boolean
   children: JSX.Element
 }) {
-  const isActive = createMemo(() => props.activeSection === props.id)
+  const isActive = createMemo(
+    () =>
+      props.activeSection === props.id ||
+      (props.activeSection === 'content-section-2' && props.id === 'content-section-3'),
+  )
   const [open, setOpen] = createSignal(props.defaultOpen ?? true)
   let containerRef: HTMLDivElement | undefined
 
   createEffect(() => {
     if (!isActive()) return
     setOpen(true)
+    if (props.activeSection !== props.id) return
     queueMicrotask(() => {
       const prefersReducedMotion =
         typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -594,7 +599,11 @@ function Template(props: { activeSection: JobApplicationSectionId }) {
             </ul>
           </Section>
 
-          <Section id="content-section-2" title="Who we're looking for" activeSection={props.activeSection}>
+          <Section
+            id="content-section-2"
+            title="Who We're Looking For &amp; What You'll Do"
+            activeSection={props.activeSection}
+          >
             <p>
               We&apos;re hiring for a range of roles here. What you end up working on will depend on your exact skillset
               and preferences, so choose your own adventure.

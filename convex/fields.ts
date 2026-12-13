@@ -10,6 +10,7 @@ export const sceneSchema = v.union(
 
 export const walkthroughStopId = v.union(
   v.literal('values'),
+  v.literal('role'),
   v.literal('who'),
   v.literal('do'),
   v.literal('requirements'),

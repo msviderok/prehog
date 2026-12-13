@@ -1,0 +1,6 @@
+{
+  "hog_donotcross": { "height": 944, "rect": { "x1": 18, "y1": 755, "x2": 854, "y2": 944 } },
+  "hog_noting": { "height": 1066, "rect": { "x1": 2, "y1": 848, "x2": 852, "y2": 1061 } },
+  "c_asset_normal": { "height": 336, "rect": { "x1": 0, "y1": 269, "x2": 221, "y2": 336 } },
+  "c_asset_ladder": { "height": 335, "rect": { "x1": 0, "y1": 268, "x2": 67, "y2": 335 } }
+}
