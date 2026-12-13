@@ -10,6 +10,12 @@ import {
 } from '@/lib/constants'
 import { TOUCH_PHYSICS_FIELDS } from '@/lib/touch-physics'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
+import {
+  currentFloor,
+  sceneSettings,
+  updateSceneSettings,
+} from '@/routes/_authed/application/-walkthrough/scene-settings'
+import { STOP_POS } from '@/routes/_authed/application/-walkthrough/walkthroughState'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { useLocation, useNavigate } from '@tanstack/solid-router'
 import { cn } from 'cn'
@@ -175,12 +181,17 @@ export function DebugPanel() {
 
   const [open, setOpen] = createSignal(false)
   const [collapsed, setCollapsed] = createSignal(false)
-  const [tab, setTab] = createSignal<'touch' | 'float' | 'scene' | 'void' | 'audio'>(import.meta.env.DEV ? 'void' : 'touch')
+  const [tab, setTab] = createSignal<'touch' | 'float' | 'scene' | 'void' | 'audio'>(
+    import.meta.env.DEV ? 'void' : 'touch',
+  )
   const [audioGroup, setAudioGroup] = createSignal<'All' | DebugSoundEntry['group']>('Effects')
   const [audioCopied, setAudioCopied] = createSignal(false)
   const [audioState, setAudioState] = createSignal<Record<string, { volume: number; rate: number }>>(
     Object.fromEntries(
-      DEBUG_SOUND_ENTRIES.map((e) => [e.id, { volume: Number(e.defaultVolume.toFixed(2)), rate: Number(e.defaultRate.toFixed(2)) }]),
+      DEBUG_SOUND_ENTRIES.map((e) => [
+        e.id,
+        { volume: Number(e.defaultVolume.toFixed(2)), rate: Number(e.defaultRate.toFixed(2)) },
+      ]),
     ),
   )
   const [playingLoops, setPlayingLoops] = createSignal<Record<string, boolean>>({})
@@ -243,10 +254,7 @@ export function DebugPanel() {
     for (const entry of DEBUG_SOUND_ENTRIES) {
       const cur = state[entry.id]
       if (!cur) continue
-      if (
-        Math.abs(cur.volume - entry.defaultVolume) > 0.005 ||
-        Math.abs(cur.rate - entry.defaultRate) > 0.005
-      ) {
+      if (Math.abs(cur.volume - entry.defaultVolume) > 0.005 || Math.abs(cur.rate - entry.defaultRate) > 0.005) {
         changed[entry.id] = cur
       }
     }
@@ -255,7 +263,9 @@ export function DebugPanel() {
     setAudioCopied(true)
     setTimeout(() => setAudioCopied(false), 1500)
   }
-  const [voidConfig, setVoidConfig] = createSignal<VoidTransitionConfig>({ ...DEFAULT_VOID_CONFIG })
+  const [voidConfig, setVoidConfig] = createSignal<VoidTransitionConfig>({
+    ...DEFAULT_VOID_CONFIG,
+  })
   const [voidPhaseHold, setVoidPhaseHold] = createSignal<'off' | 'jump' | 'fall' | 'close'>('off')
   const [voidCopied, setVoidCopied] = createSignal(false)
   const [voidPlaying, setVoidPlaying] = createSignal(false)
@@ -381,12 +391,13 @@ export function DebugPanel() {
   })
 
   onMount(() => {
-    if (import.meta.env.DEV) void fetch(DEFAULTS_ENDPOINT)
-      .then((res) => (res.ok ? (res.json() as Promise<FloatShadowConfig>) : null))
-      .then((loaded) => {
-        if (loaded) setConfig(loaded)
-      })
-      .catch(() => {})
+    if (import.meta.env.DEV)
+      void fetch(DEFAULTS_ENDPOINT)
+        .then((res) => (res.ok ? (res.json() as Promise<FloatShadowConfig>) : null))
+        .then((loaded) => {
+          if (loaded) setConfig(loaded)
+        })
+        .catch(() => {})
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && e.key.toLowerCase() === 'd') {
@@ -473,8 +484,14 @@ export function DebugPanel() {
     if (!dragging()) return
     const width = panelRef?.offsetWidth ?? 310
     const height = panelRef?.offsetHeight ?? 48
-    const nextX = Math.max(8, Math.min(window.innerWidth - width - 8, dragStart.startX + (e.clientX - dragStart.pointerX)))
-    const nextY = Math.max(8, Math.min(window.innerHeight - height - 8, dragStart.startY + (e.clientY - dragStart.pointerY)))
+    const nextX = Math.max(
+      8,
+      Math.min(window.innerWidth - width - 8, dragStart.startX + (e.clientX - dragStart.pointerX)),
+    )
+    const nextY = Math.max(
+      8,
+      Math.min(window.innerHeight - height - 8, dragStart.startY + (e.clientY - dragStart.pointerY)),
+    )
     setPos({ x: nextX, y: nextY })
   }
 
@@ -505,6 +522,7 @@ export function DebugPanel() {
             data-interactive="true"
             onClick={() => setOpen(true)}
             title="Open Debug Panel (Alt+D)"
+            data-debug-trigger
             class="fixed right-4 bottom-4 z-(--z-tooltip) inline-flex cursor-pointer items-center gap-1.5 rounded-base border border-border bg-card px-2.5 py-1.5 font-mono text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-surface-hover"
           >
             <BugIcon class="size-3.5 text-accent" />
@@ -574,20 +592,26 @@ export function DebugPanel() {
             {/* Tabs */}
             <Show when={import.meta.env.DEV}>
               <div class="grid grid-cols-5 border-b border-border bg-background/40 p-1">
-                <For each={[
-                  ['touch', 'Touch'],
-                  ['void', 'Void'],
-                  ['float', 'Float'],
-                  ['scene', 'Scene'],
-                  ['audio', 'Audio'],
-                ] as const}>
+                <For
+                  each={
+                    [
+                      ['touch', 'Touch'],
+                      ['void', 'Void'],
+                      ['float', 'Float'],
+                      ['scene', 'Scene'],
+                      ['audio', 'Audio'],
+                    ] as const
+                  }
+                >
                   {([id, label]) => (
                     <button
                       type="button"
                       onClick={() => setTab(id)}
                       class={cn(
                         'cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors',
-                        tab() === id ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
+                        tab() === id
+                          ? 'bg-card text-foreground shadow-2xs'
+                          : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
                       {label}
@@ -603,20 +627,10 @@ export function DebugPanel() {
               </Show>
               <Show when={tab() === 'void'}>
                 <div class="flex items-center gap-1.5">
-                  <Button
-                    variant="default"
-                    size="xs"
-                    class="flex-1"
-                    onClick={() => void playVoidPreview(false)}
-                  >
+                  <Button variant="default" size="xs" class="flex-1" onClick={() => void playVoidPreview(false)}>
                     Play Normal
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    class="flex-1"
-                    onClick={() => void playVoidPreview(true)}
-                  >
+                  <Button variant="outline" size="xs" class="flex-1" onClick={() => void playVoidPreview(true)}>
                     Play Drama
                   </Button>
                   <Button
@@ -900,6 +914,7 @@ export function DebugPanel() {
               </Show>
 
               <Show when={tab() === 'scene'}>
+                {import.meta.env.DEV && location().pathname.startsWith('/application') && <SceneControls />}
                 {/* Telemetry */}
                 <div class="grid grid-cols-2 gap-1.5 rounded-sm border border-border bg-background/50 p-2 font-mono text-[11px] tabular-nums">
                   <span class="text-muted-foreground">route</span>
@@ -1030,13 +1045,14 @@ export function DebugPanel() {
                 {/* Sound sliders */}
                 <div class="flex flex-col gap-2">
                   <For
-                    each={DEBUG_SOUND_ENTRIES.filter(
-                      (entry) => audioGroup() === 'All' || entry.group === audioGroup(),
-                    )}
+                    each={DEBUG_SOUND_ENTRIES.filter((entry) => audioGroup() === 'All' || entry.group === audioGroup())}
                   >
                     {(entry) => {
                       const val = () =>
-                        audioState()[entry.id] ?? { volume: entry.defaultVolume, rate: entry.defaultRate }
+                        audioState()[entry.id] ?? {
+                          volume: entry.defaultVolume,
+                          rate: entry.defaultRate,
+                        }
                       const isDirty = () =>
                         Math.abs(val().volume - entry.defaultVolume) > 0.005 ||
                         Math.abs(val().rate - entry.defaultRate) > 0.005
@@ -1140,7 +1156,9 @@ function DebugTouchTab() {
       const air = hop
         ? `${hop.phase} ${Math.round(hop.elapsed)}ms lift ${Math.round(hop.lift)}px · locked ${hop.speed.toFixed(2)}×`
         : 'grounded'
-      setReadout(`src    ${source}\ndir    ${direction < 0 ? '←' : direction > 0 ? '→' : '·'}   facing ${facing}\nspeed  ${speed}×${motion}\nair    ${air}`)
+      setReadout(
+        `src    ${source}\ndir    ${direction < 0 ? '←' : direction > 0 ? '→' : '·'}   facing ${facing}\nspeed  ${speed}×${motion}\nair    ${air}`,
+      )
       frame = requestAnimationFrame(updateReadout)
     }
     updateReadout()
@@ -1166,15 +1184,18 @@ function DebugTouchTab() {
         <div class="grid grid-cols-3 gap-1">
           <For each={['auto', 'on', 'off'] as const}>
             {(mode) => (
-              <Button size="xs" variant={touchPhysics.settings().touchUi === mode ? 'default' : 'outline'}
-                onClick={() => touchPhysics.update({ touchUi: mode })}>
+              <Button
+                size="xs"
+                variant={touchPhysics.settings().touchUi === mode ? 'default' : 'outline'}
+                onClick={() => touchPhysics.update({ touchUi: mode })}
+              >
                 {mode}
               </Button>
             )}
           </For>
         </div>
       </div>
-      <div class="rounded-sm border border-border bg-background/50 px-2 py-1.5 font-mono text-[11px] whitespace-pre leading-relaxed">
+      <div class="rounded-sm border border-border bg-background/50 px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre">
         {readout()}
       </div>
       <For each={TOUCH_GROUPS}>
@@ -1183,21 +1204,35 @@ function DebugTouchTab() {
             <span class="font-mono text-[11px] font-semibold text-muted-foreground">{group}</span>
             <For each={TOUCH_PHYSICS_FIELDS.filter((field) => field.group === group)}>
               {(field) => (
-                <DebugSlider label={field.label} value={touchPhysics.settings()[field.key]} min={field.min} max={field.max}
-                  step={field.step} unit={field.unit} onInput={(value) => touchPhysics.update({ [field.key]: value })} />
+                <DebugSlider
+                  label={field.label}
+                  value={touchPhysics.settings()[field.key]}
+                  min={field.min}
+                  max={field.max}
+                  step={field.step}
+                  unit={field.unit}
+                  onInput={(value) => touchPhysics.update({ [field.key]: value })}
+                />
               )}
             </For>
             <Show when={group === 'Jump'}>
-              <For each={[
-                ['airMomentum', 'Keep speed in air'],
-                ['airSteer', 'Steer in air'],
-              ] as const}>
+              <For
+                each={
+                  [
+                    ['airMomentum', 'Keep speed in air'],
+                    ['airSteer', 'Steer in air'],
+                  ] as const
+                }
+              >
                 {([key, label]) => (
                   <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-background/50 px-2.5 py-1.5">
                     <span class="text-xs font-medium text-foreground">{label}</span>
-                    <input type="checkbox" checked={touchPhysics.settings()[key]}
+                    <input
+                      type="checkbox"
+                      checked={touchPhysics.settings()[key]}
                       onChange={(event) => touchPhysics.update({ [key]: event.currentTarget.checked })}
-                      class="size-3.5 accent-accent" />
+                      class="size-3.5 accent-accent"
+                    />
                   </label>
                 )}
               </For>
@@ -1207,7 +1242,9 @@ function DebugTouchTab() {
       </For>
       <div class="grid grid-cols-2 gap-1">
         <Button size="xs" variant="outline" onClick={() => void copyConfig()}>
-          <Show when={copied()} fallback={<CopyIcon />}><CheckIcon /></Show>
+          <Show when={copied()} fallback={<CopyIcon />}>
+            <CheckIcon />
+          </Show>
           Copy config
         </Button>
         <Button size="xs" variant="outline" onClick={touchPhysics.reset}>
@@ -1217,6 +1254,78 @@ function DebugTouchTab() {
       </div>
       <div class="text-[11px] text-muted-foreground">{TOUCH_SAVE_COPY[touchPhysics.saveState()]}</div>
     </>
+  )
+}
+
+function SceneControls() {
+  const sliders = [
+    ['top', 'Floor top', 30, 90, 0.5],
+    ['bottom', 'Floor bottom', 50, 100, 0.5],
+    ['speed', 'Speed ×', 0.5, 2, 0.05],
+    ['scaleTop', 'Depth scale top', 0.6, 1, 0.01],
+    ['scaleBottom', 'Depth scale bottom', 0.8, 1.2, 0.01],
+  ] as const
+  const [copied, setCopied] = createSignal(false)
+  async function copyScene() {
+    const floor = currentFloor()
+    const { markerStyle, speed } = sceneSettings()
+    const json = { floor, stopPos: STOP_POS, colliders: floor.colliders, markerStyle, speed }
+    await navigator.clipboard.writeText(JSON.stringify(json, null, 2))
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+  return (
+    <div class="flex flex-col gap-2">
+      <div class="grid grid-cols-3 items-center gap-1 text-[11px]">
+        Marker style
+        <For each={['pip', 'classic'] as const}>
+          {(markerStyle) => (
+            <Button
+              size="xs"
+              variant={sceneSettings().markerStyle === markerStyle ? 'default' : 'outline'}
+              aria-pressed={sceneSettings().markerStyle === markerStyle}
+              onClick={() => updateSceneSettings({ markerStyle })}
+            >
+              {markerStyle}
+            </Button>
+          )}
+        </For>
+      </div>
+      <For
+        each={
+          [
+            ['showColliders', 'Show colliders'],
+            ['showPoints', 'Show marker hitboxes'],
+          ] as const
+        }
+      >
+        {([key, label]) => (
+          <label class="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={sceneSettings()[key]}
+              onChange={(e) => updateSceneSettings({ [key]: e.currentTarget.checked })}
+            />
+            {label}
+          </label>
+        )}
+      </For>
+      <For each={sliders}>
+        {([key, label, min, max, step]) => (
+          <DebugSlider
+            label={label}
+            value={sceneSettings()[key]}
+            min={min}
+            max={max}
+            step={step}
+            onInput={(value) => updateSceneSettings({ [key]: value })}
+          />
+        )}
+      </For>
+      <Button variant="outline" size="xs" onClick={() => void copyScene()}>
+        {copied() ? <CheckIcon /> : <CopyIcon />}Copy scene JSON
+      </Button>
+    </div>
   )
 }
 

@@ -129,10 +129,10 @@
       ]
     },
     {
-      "id": "who",
+      "id": "role",
       "hog": "Drill Hog",
       "asset": "hog_drill",
-      "marker": "Who they want",
+      "marker": "Meet the role",
       "teaser": "Enthusiastic drivers, optimistic problem solvers, grown ups, and genuine builders.",
       "sectionId": "content-section-2",
       "sectionTitle": "Who we're looking for",
@@ -201,23 +201,7 @@
           "kind": "answer",
           "text": "Seven months of nights and weekends, no paycheck: a delta-time requestAnimationFrame loop, a custom Vite asset codegen plugin, and 114 hand-placed PNG assets.",
           "tag": "94 handcrafted commits"
-        }
-      ]
-    },
-    {
-      "id": "do",
-      "hog": "Blueprint Hog",
-      "asset": "hog_drill",
-      "assetVariant": "flipped",
-      "marker": "See the job",
-      "teaser": "Own products end to end, ship UX, talk to users, be Support Hero, and write docs.",
-      "sectionId": "content-section-3",
-      "sectionTitle": "What you'll be doing",
-      "fit": {
-        "label": "Partial",
-        "evidence": "Strong on end-to-end ownership, UX, and docs. Pricing, users, and support still need TODO(you) receipts."
-      },
-      "lines": [
+        },
         {
           "id": "do-0",
           "speaker": "hog",
@@ -445,7 +429,7 @@
       {
         "id": "outro-1",
         "kind": "say",
-        "text": "That's the whole posting. Five hogs, every bullet, no skipping."
+        "text": "That's the whole posting. Four hogs, every bullet, no skipping."
       },
       { "id": "outro-2", "kind": "say", "text": "Here's my own scorecard. The honest version." }
     ],

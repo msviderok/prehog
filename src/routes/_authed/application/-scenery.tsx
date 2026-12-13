@@ -3,18 +3,25 @@ import { Asset } from '@/routes/_authed/-components/Asset'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
+import { For, Show } from 'solid-js'
 import { PosthogJobApplication, type JobApplicationSectionId } from './-PosthogJobApplication'
 import { Scorecard } from './-walkthrough/Scorecard'
 import { SpeakCaret } from './-walkthrough/SpeakCaret'
 import { stopsById, useWalkthrough } from './-walkthrough/store'
+import { depthOrder, type Rect } from './-walkthrough/scene-floor'
+import { currentFloor, sceneSettings } from './-walkthrough/scene-settings'
+import type { StopId } from './-walkthrough/types'
+import { FLOOR, STOP_POS } from './-walkthrough/walkthroughState'
+import './-floor.css'
 
-const MARKER_Y = 72
 const POPOVER_Y = 52
+const classic = () => sceneSettings().markerStyle === 'classic'
 
 export function Scenery() {
-  const { interaction } = useGlobalState()
+  const { interaction, player } = useGlobalState()
 
   const walkthrough = useWalkthrough()
+  const notingFoot = FLOOR.colliders.find((c) => c.id === 'hog_noting')!.rect.y2
 
   return (
     <Scene.Elements>
@@ -172,124 +179,48 @@ export function Scenery() {
           class="origin-center [--skx:-6deg]"
         />
         <Asset routeId="/_authed/application/" asset="hog_drill.png" scale={0.3} x={31} y={13} class="aw-hog-flip">
-          <SpeakCaret for="do" />
+          <SpeakCaret for="role" />
         </Asset>
       </div>
 
-      <div data-interactive class="transform-3d">
+      <div
+        data-interactive
+        class="transform-3d"
+        style={{ 'z-index': depthOrder(player.floorPosition().y, currentFloor()) }}
+      >
         <InteractiveNode.Root id="door">
           <InteractiveNode.Preload.Route route="main" />
-          <InteractiveNode.Marker.Root x={10} y={MARKER_Y}>
-            <InteractiveNode.Marker.Pill label="Go back" goTo="main" />
+          <InteractiveNode.Marker.Root {...STOP_POS.door} pip={!classic()}>
+            <Show
+              when={classic()}
+              fallback={<InteractiveNode.Marker.Pip {...STOP_POS.door} label="Go back" preferNearest goTo="main" />}
+            >
+              <InteractiveNode.Marker.Pill label="Go back" goTo="main" />
+            </Show>
           </InteractiveNode.Marker.Root>
         </InteractiveNode.Root>
 
         {/* 1. Do-Not-Cross Hog — Things We Care About */}
         <InteractiveNode.Root id="hog-values">
-          <InteractiveNode.Marker.Root x={22} y={MARKER_Y}>
-            <InteractiveNode.Marker.Pill
-              preferNearest
-              label={stopsById.values.marker}
-              onInteract={() => void walkthrough.openStop('values')}
-            />
-          </InteractiveNode.Marker.Root>
-          <InteractiveNode.Popover
-            anchorX={22}
-            anchorY={POPOVER_Y}
-            positionerProps={{ side: 'top', align: 'start', class: 'max-w-96' }}
-          >
-            <PopoverHeader>
-              <PopoverTitle>Things We Care About</PopoverTitle>
-            </PopoverHeader>
-            <PopoverDescription>{stopsById.values.teaser}</PopoverDescription>
-          </InteractiveNode.Popover>
+          <StopMarker id="values" title="Things We Care About" align="start" />
           <ApplicationDialog section="content-section-1" onClose={() => interaction.finish()} />
         </InteractiveNode.Root>
 
         {/* 2. Drill Hog — Who We're Looking For & What You'll Do */}
         <InteractiveNode.Root id="hog-role">
-          <InteractiveNode.Marker.Root x={38} y={MARKER_Y}>
-            <InteractiveNode.Marker.Pill
-              preferNearest
-              label={stopsById.who.marker}
-              onInteract={() => void walkthrough.openStop('who')}
-            />
-          </InteractiveNode.Marker.Root>
-          <InteractiveNode.Popover
-            anchorX={38}
-            anchorY={POPOVER_Y}
-            positionerProps={{ side: 'top', align: 'center', class: 'max-w-96' }}
-          >
-            <PopoverHeader>
-              <PopoverTitle>Who We&apos;re Looking For &amp; What You&apos;ll Do</PopoverTitle>
-            </PopoverHeader>
-            <PopoverDescription>{stopsById.who.teaser}</PopoverDescription>
-          </InteractiveNode.Popover>
+          <StopMarker id="role" title="Who We're Looking For &amp; What You'll Do" align="center" />
           <ApplicationDialog section="content-section-2" onClose={() => interaction.finish()} />
-        </InteractiveNode.Root>
-
-        <InteractiveNode.Root id="hog-do">
-          <InteractiveNode.Marker.Root x={30} y={MARKER_Y}>
-            <InteractiveNode.Marker.Pill
-              preferNearest
-              label={stopsById.do.marker}
-              onInteract={() => void walkthrough.openStop('do')}
-            />
-          </InteractiveNode.Marker.Root>
-          <InteractiveNode.Popover
-            anchorX={30}
-            anchorY={POPOVER_Y}
-            positionerProps={{ side: 'top', align: 'center', class: 'max-w-96' }}
-          >
-            <PopoverHeader>
-              <PopoverTitle>What You&apos;ll Be Doing</PopoverTitle>
-            </PopoverHeader>
-            <PopoverDescription>{stopsById.do.teaser}</PopoverDescription>
-          </InteractiveNode.Popover>
-          <ApplicationDialog section="content-section-3" onClose={() => interaction.finish()} />
         </InteractiveNode.Root>
 
         {/* 3. Truck Hog — Requirements */}
         <InteractiveNode.Root id="hog-requirements">
-          <InteractiveNode.Marker.Root x={58} y={MARKER_Y}>
-            <InteractiveNode.Marker.Pill
-              preferNearest
-              label={stopsById.requirements.marker}
-              onInteract={() => void walkthrough.openStop('requirements')}
-            />
-          </InteractiveNode.Marker.Root>
-          <InteractiveNode.Popover
-            anchorX={58}
-            anchorY={POPOVER_Y}
-            positionerProps={{ side: 'top', align: 'center', class: 'max-w-96' }}
-          >
-            <PopoverHeader>
-              <PopoverTitle>Requirements</PopoverTitle>
-            </PopoverHeader>
-            <PopoverDescription>{stopsById.requirements.teaser}</PopoverDescription>
-          </InteractiveNode.Popover>
+          <StopMarker id="requirements" title="Requirements" align="center" />
           <ApplicationDialog section="content-section-4" onClose={() => interaction.finish()} />
         </InteractiveNode.Root>
 
         {/* 4. Noting Hog — Nice to Have & Full Spec */}
         <InteractiveNode.Root id="hog-nice-to-have">
-          <InteractiveNode.Marker.Root x={78} y={MARKER_Y}>
-            <InteractiveNode.Marker.Pill
-              preferNearest
-              label={stopsById.nice.marker}
-              onInteract={() => void walkthrough.openStop('nice')}
-            />
-          </InteractiveNode.Marker.Root>
-          <InteractiveNode.Popover
-            anchorX={78}
-            anchorY={POPOVER_Y}
-            positionerProps={{ side: 'top', align: 'end', class: 'max-w-96' }}
-          >
-            <PopoverHeader>
-              <PopoverTitle>Nice to Have &amp; Full Spec</PopoverTitle>
-            </PopoverHeader>
-            <PopoverDescription>{stopsById.nice.teaser}</PopoverDescription>
-          </InteractiveNode.Popover>
+          <StopMarker id="nice" title="Nice to Have &amp; Full Spec" align="end" />
           <ApplicationDialog section="content-section-5" onClose={() => interaction.finish()} />
         </InteractiveNode.Root>
 
@@ -300,10 +231,11 @@ export function Scenery() {
         </InteractiveNode.Root>
 
         <Scene.Players />
+
         <div
           class="asset aw-avatar-caret-anchor"
           data-x={walkthrough.avatarX()}
-          data-y={34}
+          data-y={player.floorPosition().y - 40}
           data-width={300}
           data-height={1}
         >
@@ -311,14 +243,12 @@ export function Scenery() {
         </div>
       </div>
 
-      <div data-bottom-hogs class="relative z-0">
-        <Asset routeId="/_authed/application/" asset="hog_drill.png" scale={0.55} x={30} y={68}>
-          <SpeakCaret for="who" />
-        </Asset>
+      <div data-bottom-hogs class="relative z-0" style={{ 'z-index': depthOrder(notingFoot, currentFloor()) }}>
         <Asset routeId="/_authed/application/" asset="hog_noting.png" scale={0.55} x={74} y={25}>
           <SpeakCaret for="nice" />
         </Asset>
       </div>
+      {import.meta.env.DEV && <FloorOverlay />}
     </Scene.Elements>
   )
 }
@@ -328,5 +258,92 @@ function ApplicationDialog(props: { section: JobApplicationSectionId; onClose: (
     <InteractiveNode.Dialog class="gap-0">
       <PosthogJobApplication activeSection={props.section} onClose={props.onClose} />
     </InteractiveNode.Dialog>
+  )
+}
+
+function StopMarker(props: { id: StopId; title: string; align: 'start' | 'center' | 'end' }) {
+  const walkthrough = useWalkthrough()
+  const info = stopsById[props.id]
+  const point = STOP_POS[props.id]
+  const open = () => void walkthrough.openStop(props.id)
+  return (
+    <>
+      <InteractiveNode.Marker.Root {...point} pip={!classic()}>
+        <Show
+          when={classic()}
+          fallback={
+            <InteractiveNode.Marker.Pip
+              {...point}
+              label={info.marker}
+              preferNearest
+              visited={walkthrough.visited().has(props.id)}
+              onInteract={open}
+            />
+          }
+        >
+          <InteractiveNode.Marker.Pill preferNearest label={info.marker} onInteract={open} />
+        </Show>
+      </InteractiveNode.Marker.Root>
+      <Show when={classic()}>
+        <InteractiveNode.Popover
+          anchorX={point.x}
+          anchorY={POPOVER_Y}
+          positionerProps={{ side: 'top', align: props.align, class: 'max-w-96' }}
+        >
+          <PopoverHeader>
+            <PopoverTitle>{props.title}</PopoverTitle>
+          </PopoverHeader>
+          <PopoverDescription>{info.teaser}</PopoverDescription>
+        </InteractiveNode.Popover>
+      </Show>
+    </>
+  )
+}
+
+function FloorOverlay() {
+  const { player, gameState } = useGlobalState()
+  const nodes = gameState.scene('application').nodes.list
+  const box = (r: Rect) => ({
+    left: `${r.x1}%`,
+    top: `${r.y1}%`,
+    width: `${r.x2 - r.x1}%`,
+    height: `${r.y2 - r.y1}%`,
+  })
+  const foot = () => {
+    const { x, y } = player.floorPosition()
+    const { halfW, halfH } = currentFloor().playerFoot
+    return box({ x1: x - halfW, x2: x + halfW, y1: y - halfH, y2: y + halfH })
+  }
+  return (
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 z-(--z-marker) font-mono text-[10px]"
+      style={{ translate: 'var(--scene-tx, 0px) 0' }}
+    >
+      <Show when={sceneSettings().showColliders}>
+        <div
+          class="absolute inset-x-0 border-y border-red-500/50 bg-red-500/10"
+          style={{ top: `${currentFloor().top}%`, bottom: `${100 - currentFloor().bottom}%` }}
+        />
+        <For each={currentFloor().colliders}>
+          {({ id, rect }) => (
+            <div class="absolute text-red-500 outline outline-red-500 outline-dashed" style={box(rect)}>
+              {id}
+            </div>
+          )}
+        </For>
+        <div class="absolute outline outline-green-500" style={foot()} />
+      </Show>
+      <Show when={sceneSettings().showPoints}>
+        <For each={['door', 'hog-values', 'hog-role', 'hog-requirements', 'hog-nice-to-have']}>
+          {(id) => (
+            <div class="absolute text-blue-500 outline outline-blue-500" style={box(nodes.get(id)!.hitbox)}>
+              {id}
+              <span class="absolute top-1/2 left-1/2 -translate-1/2 text-lg">+</span>
+            </div>
+          )}
+        </For>
+      </Show>
+    </div>
   )
 }

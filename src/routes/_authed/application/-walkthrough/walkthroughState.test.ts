@@ -12,7 +12,7 @@ import {
   stepsFor,
 } from './walkthroughState'
 
-const [values, , job, , nice] = SCRIPT.stops
+const [values, role, , nice] = SCRIPT.stops
 const order = SCRIPT.stops.map((stop) => stop.id)
 
 it('pairs a quote with one following answer', () => {
@@ -21,7 +21,7 @@ it('pairs a quote with one following answer', () => {
 })
 
 it('pairs a quote with a following answer and gap', () => {
-  const [quote, answer, gap] = job!.lines.slice(1, 4)
+  const [quote, answer, gap] = role!.lines.slice(10, 13)
   expect([quote?.id, answer?.id, gap?.id]).toEqual(['do-1q', 'do-1a', 'do-1g'])
   expect(stepsFor([quote!, answer!, gap!])).toEqual([{ pair: true, quote, answers: [answer, gap] }])
 })
@@ -34,8 +34,7 @@ it('keeps a hog say line unpaired', () => {
 it('groups every stop, the intro, and the outro into the expected number of steps', () => {
   expect(Object.fromEntries(SCRIPT.stops.map((stop) => [stop.id, stepsFor(stop.lines).length]))).toEqual({
     values: 7,
-    who: 5,
-    do: 6,
+    role: 11,
     requirements: 5,
     nice: 4,
   })
@@ -58,35 +57,35 @@ it('splits at the first TODO', () => {
   ])
 })
 
-it('offers all five stops in script order at the start', () => {
-  expect(chipTargets(null, new Set<StopId>(), order)).toEqual(['values', 'who', 'do', 'requirements', 'nice'])
+it('offers all four stops in script order at the start', () => {
+  expect(chipTargets(null, new Set<StopId>(), order)).toEqual(['values', 'role', 'requirements', 'nice'])
 })
 
 it('excludes the stop just visited', () => {
-  expect(chipTargets('values', new Set<StopId>(['values']), order)).toEqual(['who', 'do', 'requirements', 'nice'])
+  expect(chipTargets('values', new Set<StopId>(['values']), order)).toEqual(['role', 'requirements', 'nice'])
 })
 
-it('offers wrap up first after all five stops', () => {
+it('offers wrap up first after all four stops', () => {
   expect(chipTargets('values', new Set(order), order)[0]).toBe('wrap')
 })
 
 it('uses the start, progress, and completion copy', () => {
-  expect(chipsCopy(null, 0, 5)).toEqual({
+  expect(chipsCopy(null, 0, 4)).toEqual({
     title: 'Where should we start?',
-    sub: "0 of 5 sections visited. Pick any. There's no fixed order.",
+    sub: "0 of 4 sections visited. Pick any. There's no fixed order.",
   })
-  expect(chipsCopy('values', 2, 5)).toEqual({
+  expect(chipsCopy('values', 2, 4)).toEqual({
     title: 'Where next?',
-    sub: "2 of 5 sections visited. Pick any. There's no fixed order.",
+    sub: "2 of 4 sections visited. Pick any. There's no fixed order.",
   })
-  expect(chipsCopy('values', 5, 5)).toEqual({
+  expect(chipsCopy('values', 4, 4)).toEqual({
     title: 'Where next?',
     sub: 'Every hog visited. Wrap up for my scorecard, or revisit any stop.',
   })
 })
 
-it('docks only the who stop at the top', () => {
-  expect(dockFor('stop', 'who')).toBe('top')
+it('docks only the role stop at the top', () => {
+  expect(dockFor('stop', 'role')).toBe('top')
   expect(dockFor('stop', 'values')).toBe('bottom')
   expect(dockFor('intro', null)).toBe('bottom')
 })
@@ -98,7 +97,7 @@ it('announces both speakers and the quote lead', () => {
 })
 
 it('marks each TODO in evidence separately', () => {
-  for (const stop of [job!, nice!]) {
+  for (const stop of [nice!]) {
     expect(scoreEvidenceSegments(stop.fit.evidence).filter((segment) => segment.todo)).toEqual([
       { text: 'TODO(you)', todo: true },
     ])

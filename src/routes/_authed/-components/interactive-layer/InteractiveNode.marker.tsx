@@ -3,7 +3,7 @@ import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { createPolygonClipPath, isMarkerAction, random } from '@/lib/utils'
 import type { Hotkey } from '@tanstack/solid-hotkeys'
 import { cn } from 'cn'
-import { batch, createEffect, createMemo, createSignal, Index, on, type JSX, type ParentProps } from 'solid-js'
+import { createEffect, createMemo, createSignal, Index, on, Show, type JSX, type ParentProps } from 'solid-js'
 import { useGlobalState } from '../GlobalStateContext'
 import { useSceneContext } from '../Scene.context'
 import { useInteractiveNode } from './context'
@@ -13,7 +13,7 @@ const POLYGON_SIDES = 14
 const POLYGON_ARR = Array.from({ length: POLYGON_SIDES }, (_, i) => i)
 const POLYGON_BOTTOM_PLANE_CLIP_PATH = createPolygonClipPath(POLYGON_SIDES)
 
-export function Root(props: ParentProps<{ x: number; y: number }>) {
+export function Root(props: ParentProps<{ x: number; y: number; pip?: boolean }>) {
   const { id, node } = useInteractiveNode<'popover'>()
   const { gameState } = useGlobalState()
   const sceneName = useSceneContext()
@@ -30,7 +30,11 @@ export function Root(props: ParentProps<{ x: number; y: number }>) {
   node.data.marker.reactive.setSize(node.size)
   node.data.marker.reactive.setHitbox(node.hitbox)
 
-  gameState.scene(sceneName).nodes.registerSlot(id, 'marker', () => <EventMarker {...props} />)
+  gameState.scene(sceneName).nodes.registerSlot(id, 'marker', () => (
+    <Show when={props.pip} fallback={<EventMarker {...props} />}>
+      {props.children}
+    </Show>
+  ))
   return null
 }
 
@@ -39,15 +43,7 @@ function EventMarker(props: ParentProps<{ x: number; y: number }>) {
   const { id, node } = useInteractiveNode<'popover'>()
   const delay = random(1, 10)
 
-  createEffect(
-    on(
-      () => node.collided(),
-      (isOpen, prevIsOpen) => {
-        if (prevIsOpen == null) return
-        SOUNDS.effects[isOpen ? 'markerEnter' : 'markerLeave'].play()
-      },
-    ),
-  )
+  useMarkerSounds(node)
 
   const action = createMemo(() => {
     const data = interaction.data()
@@ -77,6 +73,82 @@ function EventMarker(props: ParentProps<{ x: number; y: number }>) {
       {props.children}
     </div>
   )
+}
+
+function useMarkerSounds(node: InteractiveNode) {
+  createEffect(
+    on(node.collided, (collided, previous) => {
+      if (previous != null) SOUNDS.effects[collided ? 'markerEnter' : 'markerLeave'].play()
+    }),
+  )
+}
+
+export function Pip(props: {
+  x: number
+  y: number
+  label: string
+  preferNearest?: boolean
+  visited?: boolean
+  onInteract?: () => void
+  goTo?: CurrentScene
+}) {
+  const { player, interaction, gameState } = useGlobalState()
+  const { id, node } = useInteractiveNode<'popover'>()
+  const fromScene = useSceneContext()
+  const sceneChange = useSceneChange()
+  const busy = () => player.isLocked() || interaction.isActive()
+  useMarkerSounds(node)
+  const scene = gameState.scene(fromScene)
+  const near = createMemo(
+    () => node.collided() && !busy() && (!props.preferNearest || isNearest(node, player.floorPosition().x, scene)),
+  )
+  const activate = () => {
+    if (!near()) return
+    if (props.goTo) void sceneChange({ nodeId: id, goTo: props.goTo, fromScene })
+    else props.onInteract?.()
+  }
+  return (
+    <div
+      data-marker-pip
+      data-anchor-node-id={id}
+      data-surface="scenery"
+      data-state={near() ? 'near' : props.visited ? 'visited' : 'idle'}
+      data-kind={props.goTo ? 'exit' : 'stop'}
+      style={{
+        '--pip-x': String(props.x),
+        '--pip-y': String(props.y),
+        '--chip-lift': String(scene.static.playerHeight),
+      }}
+    >
+      <span data-pip aria-hidden="true">
+        {props.goTo ? '←' : props.visited && !near() ? <span>✓</span> : null}
+      </span>
+      <span data-chip aria-hidden={!near()}>
+        <span data-chip-label>{props.label}</span>
+        <KeycapButton.Keycap size="sm" hotkey="E" disabled={!near()} onPress={activate} />
+      </span>
+      <button
+        type="button"
+        data-hit
+        class="sr-only-focusable"
+        disabled={!near()}
+        aria-label={props.label}
+        onClick={activate}
+      />
+    </div>
+  )
+}
+
+function isNearest(node: InteractiveNodeOf<'popover'>, playerX: number, scene: SceneCache) {
+  const x = node.data.marker.x
+  const distance = Math.abs(x - playerX)
+  for (const candidate of scene.nodes.byType('popover').values()) {
+    if (!candidate.collided()) continue
+    const otherX = candidate.data.marker.x
+    const otherDistance = Math.abs(otherX - playerX)
+    if (otherDistance < distance || (otherDistance === distance && otherX < x)) return false
+  }
+  return true
 }
 
 export function Pill(
@@ -129,15 +201,7 @@ export function Pill(
             class="w-auto"
             onPress={async (event) => {
               if (props.preferNearest && event instanceof KeyboardEvent && node.type === 'popover') {
-                const x = node.data.marker.x
-                const distance = Math.abs(x - player.x)
-                const candidates = gameState.scene(sceneName).nodes.byType('popover')
-                for (const candidate of candidates.values()) {
-                  if (!candidate.collided()) continue
-                  const otherX = candidate.data.marker.x
-                  const otherDistance = Math.abs(otherX - player.x)
-                  if (otherDistance < distance || (otherDistance === distance && otherX < x)) return
-                }
+                if (!isNearest(node, player.x, gameState.scene(sceneName))) return
               }
               if (props.onInteract) {
                 return props.onInteract(node)

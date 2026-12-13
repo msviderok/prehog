@@ -6,7 +6,8 @@ import { For, splitProps, type ComponentProps, type JSX } from 'solid-js'
 import { Asset, type AssetProps } from './Asset'
 import { useGlobalState } from './GlobalStateContext'
 import { Player } from './Player'
-import { SceneContext } from './Scene.context'
+import { SceneContext, useSceneContext } from './Scene.context'
+import { sceneSettings } from '../application/-walkthrough/scene-settings'
 import { DialogLayer } from './interactive-layer/Dialog.layer'
 import { MarkersLayer } from './interactive-layer/Markers.layer'
 import { PopoverLayer } from './interactive-layer/Popover.layer'
@@ -22,14 +23,14 @@ export function Root(props: { children: JSX.Element }) {
     <SceneContext.Provider value={sceneName() as any}>
       <div
         data-viewport
-        class="box-content w-min h-(--real-scene-height) overflow-hidden relative [view-transition-name:scene]"
+        class="relative box-content h-(--real-scene-height) w-min overflow-hidden [view-transition-name:scene]"
       >
-        <div data-scaled-box class="relative z-1 box-content w-(--real-scene-width) h-(--real-scene-height)">
+        <div data-scaled-box class="relative z-1 box-content h-(--real-scene-height) w-(--real-scene-width)">
           <div
             data-scrollable-scene
-            class="w-(--original-scene-width) h-(--original-scene-height) scale-(--scale) origin-top-left"
+            class="h-(--original-scene-height) w-(--original-scene-width) origin-top-left scale-(--scale)"
           >
-            <div data-scene ref={(el) => (scene.ref = el)} class="size-full relative z-1">
+            <div data-scene ref={(el) => (scene.ref = el)} class="relative z-1 size-full">
               {props.children}
             </div>
           </div>
@@ -38,7 +39,7 @@ export function Root(props: { children: JSX.Element }) {
         <div
           data-dialog-slot
           class={cn(
-            'fixed left-0 z-0 w-full h-(--real-scene-height) top-[calc((100%-var(--real-scene-height))/2)] flex items-center justify-center',
+            'fixed top-[calc((100%-var(--real-scene-height))/2)] left-0 z-0 flex h-(--real-scene-height) w-full items-center justify-center',
             interaction.isActive() && 'z-1',
           )}
         >
@@ -52,7 +53,7 @@ export function Root(props: { children: JSX.Element }) {
 export function Elements(props: { children: JSX.Element }) {
   const { scene } = useGlobalState()
   return (
-    <div ref={(el) => (scene.elementsContainerRef = el)} class="absolute top-0 left-0 size-[inherit] transform-3d z-2">
+    <div ref={(el) => (scene.elementsContainerRef = el)} class="absolute top-0 left-0 z-2 size-[inherit] transform-3d">
       {props.children}
     </div>
   )
@@ -68,7 +69,7 @@ export function Background<K extends keyof Assets, A extends keyof Assets[K]>(pr
           scene.backgroundRef = el
           typeof local.ref === 'function' ? local.ref(el) : (local.ref = el)
         }}
-        class={cn('bg-background relative size-[inherit]', local.class)}
+        class={cn('relative size-[inherit] bg-background', local.class)}
         {...rest}
       />
       <BackdropLayers />
@@ -86,7 +87,7 @@ export function BareBackground(props: ComponentProps<'div'>) {
           scene.backgroundRef = el
           typeof local.ref === 'function' ? local.ref(el) : (local.ref = el)
         }}
-        class={cn('bg-background size-[inherit] absolute inset-0 z-0', local.class)}
+        class={cn('absolute inset-0 z-0 size-[inherit] bg-background', local.class)}
         {...rest}
       />
       <BackdropLayers />
@@ -97,11 +98,14 @@ export function BareBackground(props: ComponentProps<'div'>) {
 Background.Bare = BareBackground
 
 function BackdropLayers() {
+  const scene = useSceneContext()
+  // Slots outlive their registration component when Debug switches marker styles.
+  const popovers = () => scene !== 'application' || sceneSettings().markerStyle === 'classic'
   return (
     <>
-      <PopoverLayer />
+      {popovers() && <PopoverLayer />}
       <DialogLayer />
-      <SlotLayer type="popoverAnchor" />
+      {popovers() && <SlotLayer type="popoverAnchor" />}
       <SlotLayer type="asset" />
     </>
   )

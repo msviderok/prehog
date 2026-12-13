@@ -1,5 +1,7 @@
 import { SOUNDS } from '@/audio'
 import { DebugPanel } from '@/components/game-ui/DebugPanel'
+import { clampToBand, depthOrder, depthScaleAt, resolveMove } from '../application/-walkthrough/scene-floor'
+import { sceneSettings } from '../application/-walkthrough/scene-settings'
 import { api } from '@/convex/api'
 import {
   PLAYER_JUMP_END_ANIMATION_MS,
@@ -159,8 +161,11 @@ function createPlayer(
   const [locked, setLocked] = createSignal(false)
   const isJumping = createMemo(() => action().startsWith('jump-'))
   const { cancelHop, ...movement } = createMovement(() => player, getGameState, touchPhysics.settings)
+  const [floorPosition, setFloorPosition] = createSignal({ x: 0, y: 74 })
   const player: GlobalState['player'] = {
     ...movement,
+    floorPosition,
+    y: 74,
     x: 0,
     ref: undefined as any,
     renderedSlotRef,
@@ -213,14 +218,39 @@ function createPlayer(
       player.__gameloop.tx = (player.x - getCameraOffset(player, sceneCache)) * sceneCache.static.worldUnitX
       player.ref?.style.setProperty('--tx', `${Math.round(player.__gameloop.tx)}px`)
     },
-    updatePosition(newPlayerX, sceneCache) {
+    updatePosition(newPlayerX, sceneCache, y = player.y) {
       player.x = newPlayerX
+      const { floor, worldUnitY, playerHalfHeight } = sceneCache.static
+      if (floor) {
+        player.y = y
+        const { halfW, halfH } = floor.playerFoot
+        Object.assign(player.__gameloop.hitbox, {
+          x1: player.x - halfW,
+          x2: player.x + halfW,
+          y1: y - halfH,
+          y2: y + halfH,
+        })
+        this.updateTx(sceneCache)
+        player.ref?.style.setProperty('--ty', `${(y - playerHalfHeight) * worldUnitY}px`)
+        const slot = renderedSlotRef()?.style
+        slot?.setProperty('--depth', String(depthOrder(y, floor)))
+        slot?.setProperty('--depth-scale', String(depthScaleAt(y, floor)))
+        slot?.setProperty('--foot-origin', `${player.__gameloop.tx}px ${y * worldUnitY}px`)
+        if (floorPosition().x !== player.x || floorPosition().y !== y) setFloorPosition({ x: player.x, y })
+        return
+      }
       player.__gameloop.hitbox.x1 = player.x - sceneCache.static.playerHalfWidth
       player.__gameloop.hitbox.x2 = player.x + sceneCache.static.playerHalfWidth
       this.updateTx(sceneCache)
     },
     updateForNewScene(sceneCache, lastKnownX) {
       player.x = lastKnownX ?? sceneCache.static.initialPositionOnSceneX ?? 0
+      const floor = sceneCache.static.floor
+      if (floor) {
+        const point = clampToBand({ x: player.x, y: 68 }, floor)
+        this.updatePosition(point.x, sceneCache, point.y)
+        return
+      }
       player.__gameloop.hitbox.y1 = sceneCache.static.playerHitboxY1
       player.__gameloop.hitbox.y2 = sceneCache.static.playerHitboxY2
       player.__gameloop.hitbox.x1 = sceneCache.static.initialPositionOnSceneX
@@ -413,7 +443,11 @@ function createMovement(
   const stopped: MoveInput = { direction: 0, speed: 0 }
   const grounded: HopState = { active: false, airDirection: 0, airSpeed: 0, airRunning: false }
 
-  let touchInput: MoveInput | null = null
+  type Input = MoveInput & { dx?: number; dy?: number }
+  let touchInput: Input | null = null
+  let vector = { x: 0, y: 0 }
+  let goal: { x: number; y: number } | undefined
+  const hasFloor = () => !!getGameState().scene(getGameState().currentScene()).static.floor
   let autoInput: { direction: -1 | 1; run: boolean } | undefined
   let stopAutoWalk: (() => void) | undefined
   let hop = grounded
@@ -421,20 +455,23 @@ function createMovement(
   let hopElement: HTMLDivElement | undefined
   const readout: ReturnType<MyPlayer['touchReadout']> = { source: '—', hop: null }
 
-  function keyboardInput(): MoveInput {
+  function keyboardInput(): Input {
     if (isTypingInField()) return stopped
     const keys = new Set(heldKeys().map((key) => key.toLowerCase()))
     const left = keys.has('a') || keys.has('arrowleft')
     const right = keys.has('d') || keys.has('arrowright')
     const shiftHeld = keys.has('shift')
+    const up = keys.has('w') || keys.has('arrowup')
+    const down = keys.has('s') || keys.has('arrowdown')
     return {
+      dy: hasFloor() ? Number(down) - Number(up) : 0,
       direction: left === right ? 0 : left ? -1 : 1,
       speed: shiftHeld ? settings().shiftRunMod : 1,
       forceRunning: shiftHeld,
     }
   }
 
-  function currentInput(): MoveInput {
+  function currentInput(): Input {
     if (getPlayer().isLocked()) {
       readout.source = '—'
       return stopped
@@ -448,7 +485,7 @@ function createMovement(
       return { direction: autoInput.direction, speed: autoInput.run ? settings().shiftRunMod : 1 }
     }
     const keys = keyboardInput()
-    readout.source = keys.direction || keys.forceRunning ? 'keys' : '—'
+    readout.source = keys.direction || keys.dy || keys.forceRunning ? 'keys' : '—'
     return keys
   }
 
@@ -473,15 +510,18 @@ function createMovement(
 
   function syncMovement() {
     const input = currentInput()
-    if (input.direction !== 0 && readout.source !== '—') setHasMoved(true)
-    const result = resolveMovement(input, hop, settings())
+    if ((input.direction || input.dy) && readout.source !== '—') setHasMoved(true)
+    const vertical = input.dy && !input.direction
+    const result = resolveMovement(vertical ? { ...input, direction: 1 } : input, hop, settings())
+    if (vertical) result.direction = 0
+    vector = { x: input.dx ?? result.direction, y: input.dy ?? 0 }
     hop = result.hop
     applyMovement(result)
   }
 
-  function setTouchInput(input: MoveInput | null) {
+  function setTouchInput(input: Input | null) {
     touchInput = input
-    if (input?.direction) stopAutoWalk?.()
+    if (input?.direction || input?.dy) stopAutoWalk?.()
     syncMovement()
   }
 
@@ -547,7 +587,8 @@ function createMovement(
 
   createEffect(
     on(heldKeys, () => {
-      if (keyboardInput().direction !== 0) stopAutoWalk?.()
+      const input = keyboardInput()
+      if (input.direction || input.dy) stopAutoWalk?.()
       syncMovement()
     }),
   )
@@ -574,6 +615,56 @@ function createMovement(
       { defer: true },
     ),
   )
+
+  function floorStep(pixels: number, cache: SceneCache) {
+    const player = getPlayer()
+    const { floor, worldUnitX, worldUnitY } = cache.static
+    if (!floor) return
+    const dx = goal ? (goal.x - player.x) * worldUnitX : vector.x
+    const dy = goal ? (goal.y - player.y) * worldUnitY : vector.y
+    const length = Math.hypot(dx, dy)
+    const speed = pixels * player.__gameloop.speed * sceneSettings().speed
+    const ratio = length ? (goal ? Math.min(length, speed) : speed) / length : 0
+    const point = resolveMove(player, { x: (dx * ratio) / worldUnitX, y: (dy * ratio) / worldUnitY }, floor)
+    player.updatePosition(point.x, cache, point.y)
+  }
+
+  async function autoWalkTo2D(target: { x: number; y: number }): Promise<boolean> {
+    stopAutoWalk?.()
+    const player = getPlayer()
+    if (!hasFloor() || player.isLocked()) return false
+    const distance = () => Math.hypot(target.x - player.x, target.y - player.y)
+    let remaining = distance()
+    if (remaining <= 0.5) return true
+    let since = performance.now()
+    return new Promise((resolve) => {
+      let frame: number
+      const finish = (arrived: boolean) => {
+        cancelAnimationFrame(frame)
+        goal = undefined
+        stopAutoWalk = undefined
+        autoInput = undefined
+        syncMovement()
+        resolve(arrived)
+      }
+      const poll = (now: number) => {
+        const next = distance()
+        if (next <= 0.5) return finish(true)
+        if (now - since >= 250) {
+          if (remaining - next < 0.05) return finish(false)
+          since = now
+          remaining = next
+        }
+        frame = requestAnimationFrame(poll)
+      }
+      stopAutoWalk = () => finish(false)
+      goal = target
+      touchInput = null
+      autoInput = { direction: target.x < player.x ? -1 : 1, run: remaining > 20 }
+      syncMovement()
+      frame = requestAnimationFrame(poll)
+    })
+  }
 
   async function autoWalkTo(x: number): Promise<void> {
     stopAutoWalk?.()
@@ -615,7 +706,16 @@ function createMovement(
     stopAutoWalk?.()
   })
 
-  return { autoWalkTo, jump, cancelHop, setTouchInput, hasMoved, touchReadout: () => readout }
+  return {
+    autoWalkTo,
+    autoWalkTo2D,
+    floorStep,
+    jump,
+    cancelHop,
+    setTouchInput,
+    hasMoved,
+    touchReadout: () => readout,
+  }
 }
 
 function useKeyboardManager(): void {

@@ -4,7 +4,7 @@ import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { useSceneChange } from '@/routes/_authed/-components/interactive-layer'
 import { For, Show } from 'solid-js'
 import { Portrait } from './WalkthroughHud'
-import { SCRIPT, STOP_X, scoreEvidenceSegments } from './walkthroughState'
+import { SCRIPT, STOP_POS, scoreEvidenceSegments } from './walkthroughState'
 
 function ScorecardLink(props: { label: string; href: string }) {
   return (
@@ -30,9 +30,7 @@ export function Scorecard() {
 
   async function nextScene() {
     interaction.finish()
-    const distance = STOP_X.door - player.x
-    await player.autoWalkTo(STOP_X.door)
-    const canceled = Math.abs(distance) >= 0.5 && (STOP_X.door - player.x) * Math.sign(distance) > 0
+    const canceled = !(await player.autoWalkTo2D(STOP_POS.door))
     if (gameState.currentScene() !== 'application' || interaction.isActive() || canceled) return
     await sceneChange({ nodeId: 'door', goTo: next.goTo, fromScene: 'application' })
   }

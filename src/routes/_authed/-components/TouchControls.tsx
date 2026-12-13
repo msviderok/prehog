@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { flickStep, followRing, stickSpeed } from '@/lib/touch-physics'
 import { clamp } from '@/lib/utils'
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
@@ -23,8 +24,21 @@ export function TouchControls() {
   })
   const radius = () => touchPhysics.settings().ringPx / 2
 
+  const floor = () => gameState.scene(gameState.currentScene()).static.floor
+
   function updateInput(current: Stick) {
     const offset = current.f.x - current.c.x
+    if (floor()) {
+      const dy = current.f.y - current.c.y
+      const speed = stickSpeed(Math.hypot(offset, dy) / radius(), touchPhysics.settings())
+      player.setTouchInput({
+        direction: !speed || !offset ? 0 : offset < 0 ? -1 : 1,
+        speed,
+        dx: speed ? offset : 0,
+        dy: speed ? dy : 0,
+      })
+      return
+    }
     const speed = stickSpeed(Math.abs(offset) / radius(), touchPhysics.settings())
     player.setTouchInput({ direction: speed === 0 ? 0 : offset < 0 ? -1 : 1, speed })
   }
@@ -99,7 +113,7 @@ export function TouchControls() {
       lastStick = next
       setStick(next)
       updateInput(next)
-      if (flick.jump && player.jump() && config.hapticMs > 0) {
+      if (!floor() && flick.jump && player.jump() && config.hapticMs > 0) {
         try {
           navigator.vibrate?.(config.hapticMs)
         } catch {
@@ -156,7 +170,7 @@ export function TouchControls() {
   return (
     <div
       class="tc"
-      aria-hidden="true"
+      aria-hidden={!floor()}
       hidden={!visible()}
       data-hidden={player.isLocked() ? '' : undefined}
       style={{
@@ -171,6 +185,7 @@ export function TouchControls() {
       >
         <svg
           class="tc-stick-flick"
+          style={{ display: floor() ? 'none' : undefined }}
           data-armed={renderedStick()?.armed === false ? 'false' : 'true'}
           viewBox="0 0 24 24"
           fill="none"
@@ -187,7 +202,24 @@ export function TouchControls() {
           style={{ '--kx': `${knob('x')}`, '--ky': `${knob('y')}` }}
         />
       </div>
-      <div class="tc-hint" role="status" data-gone={hintSeen() ? '' : undefined}>
+      {floor() && visible() && !player.isLocked() && (
+        <Button
+          variant="keycap"
+          size="keycap"
+          aria-label="Jump"
+          class="pointer-events-auto absolute right-5 min-h-11 min-w-11 touch-none select-none"
+          style={{ bottom: 'calc(var(--jump-bottom, 1.25rem) + env(safe-area-inset-bottom))' }}
+          onClick={() => player.jump()}
+        >
+          <span>Jump</span>
+        </Button>
+      )}
+      <div
+        class="tc-hint"
+        style={{ display: floor() ? 'none' : undefined }}
+        role="status"
+        data-gone={hintSeen() ? '' : undefined}
+      >
         <b>Drag to walk</b>
         <span>flick up to jump</span>
       </div>

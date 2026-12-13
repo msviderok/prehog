@@ -1,3 +1,5 @@
+import { currentFloor } from '../application/-walkthrough/scene-settings'
+import type { SceneFloorConfig } from '../application/-walkthrough/scene-floor'
 import { api } from '@/convex/api'
 import {
   COMMON_SCENE_HEIGHT,
@@ -62,6 +64,7 @@ interface _SceneCache {
     byType<K extends InteractiveNode['type'], R = Map<string, InteractiveNodeOf<K>>>(type: K): R
   }
   static: {
+    floor?: SceneFloorConfig
     originalSceneWidth: number
     originalSceneHeight: number
     initialPositionOnSceneX: number
@@ -292,6 +295,9 @@ function createSceneStatic(scene: CurrentScene): SceneCache['static'] {
     playerHeight,
     playerHalfWidth,
     playerHalfHeight,
+    get floor() {
+      return scene === 'application' ? currentFloor() : undefined
+    },
     originalSceneWidth: initial.width,
     originalSceneHeight: initial.height,
     initialPositionOnSceneX: initial.playerInitialX,

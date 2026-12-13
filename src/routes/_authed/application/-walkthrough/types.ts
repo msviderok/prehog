@@ -1,4 +1,5 @@
-export type StopId = 'values' | 'who' | 'do' | 'requirements' | 'nice'
+export type LegacyStopId = 'who' | 'do'
+export type StopId = 'values' | 'role' | 'requirements' | 'nice'
 export type Speaker = 'hog' | 'me'
 export type LineKind = 'say' | 'quote' | 'answer' | 'gap'
 export type FitLabel = 'Strong fit' | 'Partial' | 'Gap, with plan'
