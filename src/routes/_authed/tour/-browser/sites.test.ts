@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
 import draft from '../-stageOneContent.json'
+import stageTwoDraft from '../-stageTwoContent.json'
 import { allRefs, excerpt, parseUrl, readingMinutes, slugify, suggestRefs, urlOf } from './sites'
-import { createStageOneSites } from './stageOneSites'
+import { createStageOneSites, createStageTwoSites } from './stageOneSites'
 
 const sites = createStageOneSites()
+const stageTwoSites = createStageTwoSites()
 
 describe('Hog Browser sites', () => {
   it('uses the nine specified stage-one slugs', () => {
@@ -53,5 +55,20 @@ describe('Hog Browser sites', () => {
   it('counts 220 words per minute with a one-minute minimum', () => {
     expect(readingMinutes('{{PULLQUOTE}}')).toBe(1)
     expect(readingMinutes('word '.repeat(221))).toBe(2)
+  })
+
+  it('uses the three specified stage-two slugs and round-trips addresses', () => {
+    expect(stageTwoDraft.flatMap((tab) => tab.projects.map((project) => slugify(project.title)))).toEqual([
+      'crypto-exchange-front-end',
+      'fintech8',
+      'an-analytics-page-whose-name-i-forgot',
+    ])
+    for (const ref of allRefs(stageTwoSites)) {
+      expect(parseUrl(urlOf(ref, stageTwoSites), stageTwoSites)).toEqual(ref)
+    }
+    expect(stageTwoSites[1]!.posts[1]!.live).toEqual({
+      kind: 'was-live',
+      display: 'definitely-had-charts.com',
+    })
   })
 })

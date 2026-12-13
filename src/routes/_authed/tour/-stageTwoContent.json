@@ -1,0 +1,103 @@
+[
+  {
+    "tab": "The Hatch",
+    "role": "Elm Front-End Developer",
+    "period": "August – October 2019",
+    "subtitle": "Two months, one Elm front end, and a crypto exchange flow, from picking a currency to order history.",
+    "intro": "Near the end of PettersonApps I had fallen for Elm and functional programming and asked my boss to find me more Elm work. He found a South African crypto exchange startup. Not long after, I left PettersonApps. My boss handed me the client, because nobody else at the company knew Elm.",
+    "closingNote": "There were a few other minor projects at PettersonApps and Superseed. They are not part of this story.",
+    "projects": [
+      {
+        "title": "Crypto Exchange Front End",
+        "link": "PLACEHOLDER_URL",
+        "period": "Aug – Oct 2019, two months",
+        "stack": ["Elm", ".NET back end (not mine)", "SQL"],
+        "metrics": [
+          {
+            "value": "2 months",
+            "label": "one developer, whole front end"
+          }
+        ],
+        "pullQuote": "It felt like a new toy I had just found, and it was a joy to play with.",
+        "media": [
+          {
+            "id": "hatch-flow",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "Currency picker, order summary, and order history in the sidebar.",
+            "todo": "Any screenshot or recording of the exchange. Otherwise the agent draws a simple flow diagram (label it as a diagram, not a screenshot)."
+          }
+        ],
+        "content": "Near the end of PettersonApps I had fallen for Elm. It was my first real functional programming, and I asked my boss to find me more of it. He found a South African crypto exchange, The Hatch, that needed its front end built in [[Elm|A functional language for building web front ends. Its compiler refuses to build code with unhandled errors.]]. Their back end was .NET, and as far as I remember most of the calculations happened in SQL.\n\nNot long after, I left PettersonApps. My boss told me I could take the client with me, since nobody else at the company knew Elm.\n\nI built the whole exchange flow in two months. A user enters the amount and currency to exchange from, picks the currency and amount to exchange to, and moves on to an order summary. Confirm, and the order executes, then it lands in a sidebar with the transaction history. The rates refreshed by polling about every ten seconds.\n\n{{MEDIA:hatch-flow}}\n\nThe project simply ended after two months, and the company got its product finished. For me the best part was the language itself. {{PULLQUOTE}}"
+      }
+    ]
+  },
+  {
+    "tab": "Superseed",
+    "role": "Front-End Developer",
+    "period": "October 2019 – September 2020",
+    "subtitle": "React, a FinTech CRM, and the Kanban I'm still proud of.",
+    "intro": "The founder of Superseed was the client from Kerdowney Africa and the Recruiting Platform. He reached out to me in October 2019, after The Hatch ended, and I joined as a front-end developer.",
+    "closingNote": "There were a few other minor projects at PettersonApps and Superseed. They are not part of this story.",
+    "sabbaticalNote": "In the autumn of 2020 I took three months off. I hadn't had a proper rest in a long time.",
+    "projects": [
+      {
+        "title": "FinTech8",
+        "link": "PLACEHOLDER_URL",
+        "period": "October 2019 – September 2020, in two releases",
+        "stack": ["React (started before hooks)", "React Beautiful DnD", "Microsoft Outlook integration"],
+        "metrics": [
+          {
+            "value": "~1 year",
+            "label": "two releases, V1 and V2"
+          },
+          {
+            "value": "2",
+            "label": "iterations: V1 handed over, V2 after feedback"
+          }
+        ],
+        "pullQuote": "The Kanban is the thing I'm proudest of, end to end. The filtering was the most complex.",
+        "media": [
+          {
+            "id": "fintech8-kanban",
+            "kind": "gif",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "Cards move between columns as their status changes.",
+            "todo": "Any screenshot or recording of the Kanban board."
+          },
+          {
+            "id": "fintech8-filters",
+            "kind": "image",
+            "aspect": "16:9",
+            "src": null,
+            "caption": "Filtering entities by name, category and rating.",
+            "todo": "Screenshot of the filter builder, if any exists."
+          },
+          {
+            "id": "fintech8-calendar",
+            "kind": "image",
+            "aspect": "4:3",
+            "src": null,
+            "caption": "Calendar and Outlook-synced emails.",
+            "todo": "Optional."
+          }
+        ],
+        "content": "FinTech8 was an all-in-one CMS and CRM for a fintech company. I started on it in October 2019, with React, before hooks had really been adopted.\n\nThe first release was the foundation: user management, entity management, and a sophisticated roles and permissions system. We handed that over just after the new year and took a winter break while we waited for feedback.\n\nThe second release, from about February to September 2020, was the part people saw: a Kanban board, a calendar, and the filtering system. There was also an integration with Microsoft Outlook that hooked into employees' emails.\n\nThe Kanban was my favourite end-to-end feature. I built it on [[React Beautiful DnD|A drag-and-drop library for React. At the time it was built on class components and did not support hooks.]], which was honestly unpleasant to work with back then, because it predated hooks. On top of it I built proper status management: when a task's status changed, it moved to a different column, and there was automation too. Assigning a task to someone, for example, moved it to a particular column.\n\n{{MEDIA:fintech8-kanban}}\n\nThe filtering was the most complex piece. Entities could be anything, with properties you could define yourself, and then you could search them with filters like \"names that include this lowercase word, in this category, with a rating above two stars\".\n\n{{MEDIA:fintech8-filters}}\n\n{{PULLQUOTE}}"
+      },
+      {
+        "title": "An analytics page whose name I forgot",
+        "link_display_only": "definitely-had-charts.com",
+        "badge": {
+          "label": "Forgot the name, was definitely charts",
+          "tooltip": "A fintech or analytics page for Superseed. I remember how it looked and nothing else."
+        },
+        "period": "Around the end of 2020",
+        "stack": ["React", "charts", "tables"],
+        "media": [],
+        "content": "There was one more Superseed project, a fintech or analytics product whose name I have completely lost. I was the front-end developer and built a page full of charts and tables. I remember how it looked, and nothing else."
+      }
+    ]
+  }
+]
