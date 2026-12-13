@@ -2,7 +2,7 @@ import type { Assets } from '@/routeAssets.gen'
 import type { Popover as PopoverPrimitive } from '@msviderok/base-ui-solid/popover'
 import type { JSX } from 'solid-js'
 import { SITE_DOMAINS, slugify } from './-browser/sites'
-import { createStageOneSites } from './-browser/stageOneSites'
+import { createStageOneSites, createStageTwoSites } from './-browser/stageOneSites'
 import type { BrowserSite, LiveLink } from './-browser/types'
 
 export type TourStageId = 'stage1' | 'stage2' | 'stage3' | 'stage4'
@@ -74,7 +74,7 @@ function draftingSites(
   }))
 }
 
-const stageTwoPeriod = { from: 2019, class: 'top-[70%] left-[34.1%]' }
+const stageTwoPeriod = { from: 2019, to: 2020, label: '2019–2020', class: 'top-[70%] left-[34.1%]' }
 const stageThreePeriod = { from: 2021, class: 'top-[70%] left-[49.55%]' }
 const stageFourPeriod = { from: 2024, class: 'top-[70%] left-[64.9%]' }
 
@@ -118,7 +118,7 @@ export const TOUR_STAGES: TourStageConfig[] = [
     id: 'stage2',
     asset: {
       name: 'stage2.png',
-      alt: 'Stage 2 — Post-PettersonApps era (2019)',
+      alt: 'Stage 2 — Embracing the Front End (2019–2020)',
       x: 31.5,
       y: 25,
       shadowY: 35,
@@ -127,8 +127,13 @@ export const TOUR_STAGES: TourStageConfig[] = [
     markerX: 34.5,
     popover: {
       anchorX: 34.5,
-      title: 'Post-PettersonApps',
-      description: () => <p>Drafting slot: one-line framing for the 2019 chapter.</p>,
+      title: 'Embracing the Front End',
+      description: () => (
+        <p>
+          By the end of PettersonApps I was hooked on functional programming. Stage 2 is the year I stopped being a
+          generalist and went all in on the front end: first in Elm, then in React.
+        </p>
+      ),
       positionerProps: {
         side: 'top',
         align: 'center',
@@ -136,42 +141,7 @@ export const TOUR_STAGES: TourStageConfig[] = [
       },
     },
     period: stageTwoPeriod,
-    sites: () =>
-      draftingSites(stageTwoPeriod, [
-        {
-          id: 'post-pettersonapps',
-          name: 'Post-PettersonApps',
-          role: 'Drafting slot: Role',
-          subtitle: 'Drafting slot: 2019 chapter headline.',
-          intro: () => (
-            <>
-              <p>
-                <b>Drafting slot — Role:</b> Company, title, and primary stack for the 2019 chapter.
-              </p>
-              <p>
-                <b>Drafting slot — Core work:</b> Key systems, teams, or stack shifts from this period.
-              </p>
-              <p>
-                <b>Drafting slot — Takeaway:</b> One turning point or lesson to carry forward.
-              </p>
-            </>
-          ),
-          projects: [
-            {
-              title: 'Drafting slot: Flagship project',
-              badge: 'Drafting slot: link',
-              body: () => (
-                <>
-                  <h3>Context</h3>
-                  <p>Drafting slot: What the project was and why it mattered.</p>
-                  <h3>What I Built</h3>
-                  <p>Drafting slot: Your ownership, technical hurdle, and outcome.</p>
-                </>
-              ),
-            },
-          ],
-        },
-      ]),
+    sites: createStageTwoSites,
   },
   {
     id: 'stage3',

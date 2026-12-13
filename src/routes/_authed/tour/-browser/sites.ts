@@ -3,6 +3,8 @@ import type { BrowserSite, PageRef } from './types'
 export const SITE_DOMAINS: Record<string, string> = {
   yedynka: 'hoglet.dev',
   pettersonapps: 'full-stack-hog.com',
+  'the-hatch': 'elm-hog.dev',
+  superseed: 'hog-wild.io',
   'post-pettersonapps': 'hog-wild.io',
   'overlay-analytics': 'hog-on-a-mission.app',
   valora: 'whole-hog.dev',

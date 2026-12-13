@@ -68,6 +68,16 @@ export function HomePage(props: { site: BrowserSite }) {
       <div class="hb-grid">
         <For each={props.site.posts.slice(1)}>{(post) => <PostCard post={post} />}</For>
       </div>
+      <Show when={props.site.closingNote}>
+        <p class="hb-meta" style="margin-top:24px">
+          {props.site.closingNote}
+        </p>
+      </Show>
+      <Show when={props.site.sabbaticalNote}>
+        <div class="hb-prose" style="margin-top:16px">
+          <blockquote>{props.site.sabbaticalNote}</blockquote>
+        </div>
+      </Show>
     </div>
   )
 }

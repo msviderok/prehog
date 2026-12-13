@@ -1,25 +1,49 @@
 import type { Component, JSX } from 'solid-js'
-import draft from '../-stageOneContent.json'
+import stageOneDraft from '../-stageOneContent.json'
+import stageTwoDraft from '../-stageTwoContent.json'
 import { HogTerm } from './HogTerm'
 import { MediaFigure } from './Media'
 import { excerpt, readingMinutes, SITE_DOMAINS, slugify } from './sites'
 import type { BrowserSite, LiveLink, MediaSlot } from './types'
 
 type TermComponent = Component<{ text: string; definition: string }>
-type Project = (typeof draft)[number]['projects'][number]
 
-function liveLink(project: Project): LiveLink {
+interface DraftProject {
+  title: string
+  link?: string
+  link_display_only?: string
+  badge?: { label: string; tooltip: string }
+  period: string
+  stack?: string[]
+  metrics?: { value: string; label: string }[]
+  pullQuote?: string
+  media?: MediaSlot[]
+  content: string
+}
+
+interface DraftTab {
+  tab: string
+  role: string
+  period: string
+  subtitle: string
+  intro: string
+  media?: MediaSlot[]
+  closingNote?: string
+  sabbaticalNote?: string
+  projects: DraftProject[]
+}
+
+function liveLink(project: DraftProject): LiveLink {
   if (project.link === 'PLACEHOLDER_URL') return { kind: 'todo' }
   if (project.link) return { kind: 'external', href: project.link, hostname: new URL(project.link).hostname }
-  if ('link_display_only' in project && project.link_display_only)
-    return { kind: 'was-live', display: project.link_display_only }
+  if (project.link_display_only) return { kind: 'was-live', display: project.link_display_only }
   if (project.badge) return { kind: 'badge', label: project.badge.label, definition: project.badge.tooltip }
   return { kind: 'none' }
 }
 
-export function createStageOneSites(): BrowserSite[] {
+function createDraftSites(draft: DraftTab[]): BrowserSite[] {
   return draft.map((tab) => {
-    const id = tab.tab.toLowerCase()
+    const id = slugify(tab.tab)
     return {
       id,
       domain: SITE_DOMAINS[id]!,
@@ -28,9 +52,11 @@ export function createStageOneSites(): BrowserSite[] {
       period: tab.period,
       subtitle: tab.subtitle,
       intro: () => <p>{tab.intro}</p>,
-      introMedia: (tab.media ?? []) as MediaSlot[],
+      introMedia: tab.media ?? [],
+      closingNote: tab.closingNote,
+      sabbaticalNote: tab.sabbaticalNote,
       posts: tab.projects.map((project) => {
-        const media = project.media as MediaSlot[]
+        const media = project.media ?? []
         return {
           siteId: id,
           slug: slugify(project.title),
@@ -50,6 +76,14 @@ export function createStageOneSites(): BrowserSite[] {
       }),
     }
   })
+}
+
+export function createStageOneSites(): BrowserSite[] {
+  return createDraftSites(stageOneDraft as DraftTab[])
+}
+
+export function createStageTwoSites(): BrowserSite[] {
+  return createDraftSites(stageTwoDraft as DraftTab[])
 }
 
 function renderStory(

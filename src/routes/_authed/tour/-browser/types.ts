@@ -41,6 +41,8 @@ export interface BrowserSite {
   intro: () => JSX.Element
   introMedia: MediaSlot[]
   posts: BrowserPost[]
+  closingNote?: string
+  sabbaticalNote?: string
 }
 
 export type PageRef =
