@@ -115,7 +115,8 @@ export function PopoverLayer() {
     const x = clamp(minX, idealX, maxX)
     let y = clamp(minY, idealY, maxY)
 
-    const playerRect = player.ref?.getBoundingClientRect()
+    const wasHorizontallyClamped = Math.abs(x - idealX) > 1
+    const playerRect = wasHorizontallyClamped ? player.ref?.getBoundingClientRect() : undefined
     if (playerRect && playerRect.width > 0 && playerRect.height > 0) {
       const gap = 16
       const overlapsX = x < playerRect.right + gap && x + popupW > playerRect.left - gap
@@ -137,6 +138,7 @@ export function PopoverLayer() {
   }
 
   function applyPosition(now = performance.now()) {
+    if (!popover.isOpen()) return
     const el = currentlyRenderedElement()
     if (!el || !positionerEl || !popupEl()) return
 
