@@ -5,6 +5,7 @@ packages:
   - .
   - engine
 allowBuilds:
+  msgpackr-extract: false
   esbuild: true
   '@clerk/shared': false
   '@parcel/watcher': false
