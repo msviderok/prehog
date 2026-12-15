@@ -1,0 +1,25 @@
+{
+  "name": "@prehog/engine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "verify:ds": "node verify-design-system.mjs"
+  },
+  "dependencies": {
+    "solid-js": "catalog:engine",
+    "@solidjs/web": "catalog:engine",
+    "@ui-sdk/solid": "catalog:engine",
+    "@ui-sdk/core": "catalog:engine",
+    "@fontsource-variable/geist": "catalog:engine",
+    "lucide": "catalog:engine"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "catalog:engine",
+    "@solidjs/babel-plugin": "catalog:engine",
+    "@babel/core": "catalog:engine",
+    "vite": "catalog:",
+    "typescript": "catalog:"
+  }
+}

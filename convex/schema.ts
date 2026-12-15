@@ -1,9 +1,34 @@
 import { defineSchema, defineTable } from 'convex/server'
 import type { Validator } from 'convex/values'
 import { v } from 'convex/values'
+import { floorSnapshot, floorView } from './hallPublishingFields'
 import { sceneSchema, touchPhysicsSettings, walkthroughStopId } from './fields'
 
 export default defineSchema({
+  hall_drafts: defineTable({
+    owner: v.id('users'),
+    version: v.number(),
+    updatedAt: v.number(),
+    snapshot: floorSnapshot,
+  }).index('by_owner', ['owner']),
+  hall_uploads: defineTable({
+    digest: v.string(),
+    state: v.union(
+      v.object({ kind: v.literal('pending'), expires: v.number(), lease: v.string() }),
+      v.object({ kind: v.literal('ready'), key: v.string(), url: v.string() }),
+    ),
+  }).index('by_digest', ['digest']),
+  hall_revisions: defineTable({
+    revision: v.number(),
+    date: v.number(),
+    restoredFrom: v.optional(v.number()),
+    snapshot: floorSnapshot,
+  }).index('by_revision', ['revision']),
+  hall_live: defineTable({
+    scene: v.literal('personal'),
+    revision: v.number(),
+    floor: floorView,
+  }).index('by_scene', ['scene']),
   touch_physics_settings: defineTable({ settings: touchPhysicsSettings, updatedAt: v.number() }),
   application_walkthrough: defineTable({
     userId: v.id('users'),

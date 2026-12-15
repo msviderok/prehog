@@ -257,7 +257,13 @@ export class GameState {
     }
     onMount(() => {
       window.addEventListener('resize', onResize)
-      onCleanup(() => window.removeEventListener('resize', onResize))
+      const frame = import.meta.env.DEV && document.querySelector('[data-game-frame]')
+      const observer = frame ? new ResizeObserver(onResize) : undefined
+      if (frame) observer?.observe(frame)
+      onCleanup(() => {
+        observer?.disconnect()
+        window.removeEventListener('resize', onResize)
+      })
     })
   }
 
@@ -314,11 +320,12 @@ function createSceneStatic(scene: CurrentScene): SceneCache['static'] {
 }
 
 function createSceneScaled(staticCache: SceneCache['static']): SceneCache['scaled'] {
-  const gameContentHeight = window.innerHeight * GAME_CONTENT_HEIGHT_RATIO
+  const frame = import.meta.env.DEV ? document.querySelector<HTMLElement>('[data-game-frame]') : null
+  const gameContentHeight = (frame?.clientHeight || window.innerHeight) * GAME_CONTENT_HEIGHT_RATIO
   const scale = Math.min(gameContentHeight / COMMON_SCENE_HEIGHT, 1)
   const scaledWidth = staticCache.originalSceneWidth * scale
   const scaledHeight = staticCache.originalSceneHeight * scale
-  const s50PX = Math.min(window.innerWidth, scaledWidth) / 2
+  const s50PX = Math.min(frame?.clientWidth || window.innerWidth, scaledWidth) / 2
   const s50WU = (s50PX / scaledWidth) * 100
   return {
     scale,

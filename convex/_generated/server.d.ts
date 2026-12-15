@@ -39,6 +39,7 @@ type Env = {
   readonly POSTHOG_PROJECT_TOKEN: string;
   readonly TG_BOT_CHAT_ID: string | undefined;
   readonly TG_BOT_TOKEN: string | undefined;
+  readonly UPLOADTHING_TOKEN: string | undefined;
 };
 
 /**

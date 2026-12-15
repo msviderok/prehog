@@ -1,4 +1,4 @@
-import { Howl } from 'howler'
+import { Howl, Howler } from 'howler'
 import { createHoverWhooshLoop, createWhooshSound } from './whoosh'
 import accept from './files/accept.m4a'
 import call from './files/call.m4a'
@@ -78,8 +78,57 @@ function createSounds() {
 
 type SoundsMap = ReturnType<typeof createSounds>
 
-const globalSoundsHolder = globalThis as typeof globalThis & { __PREHOG_SOUNDS__?: SoundsMap }
+const MUTE_STORAGE_KEY = 'prehog:debug-mute-all-sounds'
+
+function loadInitialMuted(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(MUTE_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+const globalSoundsHolder = globalThis as typeof globalThis & {
+  __PREHOG_SOUNDS__?: SoundsMap
+  __PREHOG_SOUNDS_MUTED__?: boolean
+  __PREHOG_SOUNDS_MUTE_LISTENERS__?: Set<(muted: boolean) => void>
+}
 export const SOUNDS: SoundsMap = (globalSoundsHolder.__PREHOG_SOUNDS__ ??= createSounds())
+
+const muteListeners = (globalSoundsHolder.__PREHOG_SOUNDS_MUTE_LISTENERS__ ??= new Set())
+if (globalSoundsHolder.__PREHOG_SOUNDS_MUTED__ === undefined) {
+  globalSoundsHolder.__PREHOG_SOUNDS_MUTED__ = loadInitialMuted()
+}
+if (typeof window !== 'undefined') {
+  Howler.mute(globalSoundsHolder.__PREHOG_SOUNDS_MUTED__)
+}
+
+export function isSoundsMuted(): boolean {
+  return globalSoundsHolder.__PREHOG_SOUNDS_MUTED__ ?? false
+}
+
+export function setSoundsMuted(muted: boolean): void {
+  globalSoundsHolder.__PREHOG_SOUNDS_MUTED__ = muted
+  if (typeof window !== 'undefined') {
+    Howler.mute(muted)
+    try {
+      window.localStorage.setItem(MUTE_STORAGE_KEY, String(muted))
+    } catch {
+      // ignore storage errors
+    }
+  }
+  for (const listener of muteListeners) {
+    listener(muted)
+  }
+}
+
+export function subscribeSoundsMuted(listener: (muted: boolean) => void): () => void {
+  muteListeners.add(listener)
+  return () => {
+    muteListeners.delete(listener)
+  }
+}
 
 const soundBaseRates = new WeakMap<object, number>()
 

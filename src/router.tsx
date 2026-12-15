@@ -16,6 +16,12 @@ export function getRouter() {
     },
   })
 
+  if (import.meta.env.DEV && typeof window !== 'undefined') {
+    router.subscribe('onResolved', () => {
+      window.dispatchEvent(new Event('prehog:navigation'))
+    })
+  }
+
   return router
 }
 

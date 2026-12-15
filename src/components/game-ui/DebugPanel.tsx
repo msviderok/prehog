@@ -1,4 +1,12 @@
-import { DEBUG_SOUND_ENTRIES, setSoundRate, setSoundVolume, type DebugSoundEntry } from '@/audio'
+import {
+  DEBUG_SOUND_ENTRIES,
+  isSoundsMuted,
+  setSoundRate,
+  setSoundsMuted,
+  setSoundVolume,
+  subscribeSoundsMuted,
+  type DebugSoundEntry,
+} from '@/audio'
 import { api } from '@/convex/api'
 import {
   PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS,
@@ -30,6 +38,8 @@ import {
   RotateCcwIcon,
   SquareIcon,
   UnlockIcon,
+  Volume2Icon,
+  VolumeXIcon,
   XIcon,
 } from 'lucide-solid'
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
@@ -185,6 +195,7 @@ export function DebugPanel() {
     import.meta.env.DEV ? 'void' : 'touch',
   )
   const [audioGroup, setAudioGroup] = createSignal<'All' | DebugSoundEntry['group']>('Effects')
+  const [soundsMuted, setSoundsMutedState] = createSignal(isSoundsMuted())
   const [audioCopied, setAudioCopied] = createSignal(false)
   const [audioState, setAudioState] = createSignal<Record<string, { volume: number; rate: number }>>(
     Object.fromEntries(
@@ -219,6 +230,10 @@ export function DebugPanel() {
     for (const entry of DEBUG_SOUND_ENTRIES) {
       resetSound(entry)
     }
+  }
+
+  function toggleSoundsMuted(next = !soundsMuted()) {
+    setSoundsMuted(next)
   }
 
   function stopAllSounds() {
@@ -399,6 +414,8 @@ export function DebugPanel() {
         })
         .catch(() => {})
 
+    const unsubMute = subscribeSoundsMuted(setSoundsMutedState)
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && e.key.toLowerCase() === 'd') {
         e.preventDefault()
@@ -418,6 +435,7 @@ export function DebugPanel() {
     }, 150)
 
     onCleanup(() => {
+      unsubMute()
       window.removeEventListener('keydown', onKeyDown)
       window.clearInterval(timer)
       if (saveTimer) window.clearTimeout(saveTimer)
@@ -513,23 +531,7 @@ export function DebugPanel() {
 
   return (
     <Portal>
-      <Show
-        when={open()}
-        fallback={
-          <button
-            type="button"
-            data-surface="hud"
-            data-interactive="true"
-            onClick={() => setOpen(true)}
-            title="Open Debug Panel (Alt+D)"
-            data-debug-trigger
-            class="fixed right-4 bottom-4 z-(--z-tooltip) inline-flex cursor-pointer items-center gap-1.5 rounded-base border border-border bg-card px-2.5 py-1.5 font-mono text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-surface-hover"
-          >
-            <BugIcon class="size-3.5 text-accent" />
-            Debug
-          </button>
-        }
-      >
+      <Show when={open()}>
         <div
           ref={panelRef}
           data-surface="hud"
@@ -572,6 +574,19 @@ export function DebugPanel() {
             </div>
 
             <div class="flex items-center gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={soundsMuted() ? 'Unmute all sounds' : 'Mute all sounds'}
+                aria-pressed={soundsMuted()}
+                title={soundsMuted() ? 'Unmute all sounds' : 'Mute all sounds'}
+                class={cn(soundsMuted() && 'text-destructive hover:text-destructive')}
+                onClick={() => toggleSoundsMuted()}
+              >
+                <Show when={soundsMuted()} fallback={<Volume2Icon />}>
+                  <VolumeXIcon />
+                </Show>
+              </Button>
               <Button
                 variant="ghost"
                 size="icon-xs"
@@ -1006,6 +1021,26 @@ export function DebugPanel() {
               </Show>
 
               <Show when={tab() === 'audio'}>
+                <label
+                  class={cn(
+                    'flex cursor-pointer items-center justify-between gap-2 rounded-sm border px-2.5 py-1.5 transition-colors',
+                    soundsMuted() ? 'border-destructive/60 bg-destructive/10' : 'border-border bg-background/50',
+                  )}
+                >
+                  <span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <Show when={soundsMuted()} fallback={<Volume2Icon class="size-3.5 text-muted-foreground" />}>
+                      <VolumeXIcon class="size-3.5 text-destructive" />
+                    </Show>
+                    Mute all sounds
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={soundsMuted()}
+                    onChange={(e) => toggleSoundsMuted(e.currentTarget.checked)}
+                    class="size-3.5 accent-accent"
+                  />
+                </label>
+
                 <div class="flex items-center gap-1.5">
                   <Button variant="outline" size="xs" class="flex-1" onClick={copyAudioJson}>
                     <Show when={audioCopied()} fallback={<CopyIcon />}>
