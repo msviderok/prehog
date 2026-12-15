@@ -1,3 +1,4 @@
+import { enginePlugin } from './engine.plugin.ts'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/solid-start/plugin/vite'
 import { nitro } from 'nitro/vite'
@@ -152,7 +153,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       tsconfigPaths: true,
     },
-    plugins: [nitro(), tanstackStart(), solidPlugin({ ssr: true }), tailwindcss(), routeAssetsPlugin(), debugDefaultsPlugin()],
+    plugins: [enginePlugin(), nitro(), tanstackStart(), solidPlugin({ ssr: true }), tailwindcss(), routeAssetsPlugin(), debugDefaultsPlugin()],
     environments: {
       ssr: {
         define: {

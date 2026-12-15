@@ -1,4 +1,5 @@
 import { SOUNDS } from '@/audio'
+import { EngineToggle } from '@/components/game-ui/EngineToggle'
 import { DebugPanel } from '@/components/game-ui/DebugPanel'
 import { clampToBand, depthOrder, depthScaleAt, resolveMove } from '../application/-walkthrough/scene-floor'
 import { sceneSettings } from '../application/-walkthrough/scene-settings'
@@ -132,6 +133,7 @@ function GlobalStateProvider(
             <TouchControls />
             <Show when={import.meta.env.DEV || touchPhysics.canEdit()}>
               <DebugPanel />
+              <Show when={import.meta.env.DEV}><EngineToggle /></Show>
             </Show>
           </GameInnerImplementaion>
         </PopoverPrimitive.Root>

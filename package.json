@@ -51,26 +51,31 @@
     "tailwind-variants": "catalog:",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:",
+    "uploadthing": "catalog:",
     "valibot": "catalog:"
   },
   "devDependencies": {
     "@clerk/backend": "catalog:",
+    "@edge-runtime/vm": "catalog:",
     "@shadcn/lint": "catalog:",
     "@tailwindcss/typography": "catalog:",
     "@total-typescript/ts-reset": "catalog:",
     "@types/howler": "catalog:",
     "@types/node": "catalog:",
+    "convex-test": "catalog:",
     "@types/pngjs": "^6.0.5",
     "image-size": "catalog:",
     "knip": "catalog:",
     "oxfmt": "catalog:",
     "oxlint-tailwindcss": "catalog:",
+    "playwright-core": "catalog:",
     "pngjs": "^7.0.0",
     "shadcn": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-solid": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
   },
   "devEngines": {
     "packageManager": {

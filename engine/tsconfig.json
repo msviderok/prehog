@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["src", "../engine-bridge"],
+  "exclude": ["node_modules"],
+  "compilerOptions": {
+    "jsxImportSource": "@solidjs/web",
+    "paths": { "@/*": ["./src/*"] },
+    "types": ["vite/client"]
+  }
+}

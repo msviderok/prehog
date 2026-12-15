@@ -13,6 +13,7 @@ const app = defineApp({
     CLERK_WEBHOOK_SECRET: v.optional(v.string()),
     TG_BOT_TOKEN: v.optional(v.string()),
     TG_BOT_CHAT_ID: v.optional(v.string()),
+    UPLOADTHING_TOKEN: v.optional(v.string()),
     ADMIN_ID: v.optional(v.string()),
   },
 })
