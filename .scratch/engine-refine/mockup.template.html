@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engine refine mockup</title>
+<style>
+@font-face{font-family:"Geist Variable";src:url(FONTURL) format("woff2");font-weight:100 900}
+/*THEME*/
+*{box-sizing:border-box}
+html,body{margin:0;background:#050505;color:#eee;font:500 12px/1.5 "Geist Variable",sans-serif}
+.switcher{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:10px 16px;background:#000;border-bottom:1px solid #222}
+.switcher fieldset{border:0;margin:0;padding:0;display:flex;gap:4px;align-items:center}
+.switcher legend{float:left;margin-right:6px;color:#888}
+.switcher label{padding:4px 8px;border:1px solid #333;cursor:pointer}
+.switcher input{position:absolute;opacity:0}
+.switcher label:has(:checked){background:#e6e6e6;color:#000}
+.switcher label:has(:focus-visible){outline:2px solid var(--sidebar-primary)}
+.stage{padding:24px;overflow:auto}
+.screen{position:relative;display:grid;margin:0 auto;border:1px solid #222;overflow:hidden;background:var(--background)}
+.screen[data-w="1440"]{width:1440px;height:900px;grid-template-columns:minmax(0,1fr) 420px}
+.screen[data-w="390"]{width:390px;height:844px;grid-template-rows:460px minmax(0,1fr)}
+.game{background:url(SCENEURL) 0 0/1440px 900px no-repeat;min-width:0;min-height:0}
+.screen[data-w="390"] .game{background-size:auto 900px;background-position:-160px -20px;border-bottom:1px solid var(--border)}
+
+/* ===== TARGET: dock styles (port into engine/src/styles/editor.css) ===== */
+.dock{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;background:var(--background);color:var(--foreground);font:500 .75rem/1.5 var(--font-sans);border-left:1px solid var(--border)}
+.dock svg{width:14px;height:14px;flex:none}
+.dock :focus-visible{outline:2px solid var(--sidebar-primary);outline-offset:2px}
+
+.bar{display:flex;align-items:center;gap:8px;height:44px;padding:0 8px 0 12px;background:var(--card);border-bottom:1px solid var(--border);min-width:0}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
+.brand svg{width:18px;height:18px;color:var(--sidebar-primary)}
+.scene{display:flex;gap:8px;min-width:0;color:var(--muted-foreground);font-variant-numeric:tabular-nums;padding-left:8px;border-left:1px solid var(--border);white-space:nowrap}
+.scene i{font-style:normal}
+.scene b{font-weight:500;color:var(--foreground);overflow:hidden;text-overflow:ellipsis}
+.bar > :last-child{margin-left:auto}
+
+.viewbar{padding:8px 12px;border-bottom:1px solid var(--border);background:var(--card)}
+.seg{display:flex;gap:2px;padding:2px;background:var(--background);border:1px solid var(--border)}
+.seg .button{flex:1;background:transparent;border-color:transparent}
+
+.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;min-width:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--secondary);color:var(--foreground);font:inherit;white-space:nowrap;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease,transform 100ms ease}
+.button[data-variant=primary]{background:var(--primary);border-color:transparent;color:var(--primary-foreground)}
+.button[data-variant=ghost]{background:transparent;border-color:transparent}
+.button[data-variant=icon]{background:transparent;border-color:transparent;padding:0;width:28px}
+.button[aria-pressed=true]{background:var(--primary);border-color:transparent;color:var(--primary-foreground)}
+.button:disabled{opacity:.45;cursor:default}
+@media (hover:hover) and (pointer:fine){
+  .button:enabled:hover{background:color-mix(in oklch,var(--secondary),white 8%)}
+  .button:is([data-variant=ghost],[data-variant=icon]):enabled:hover,.seg .button:enabled:hover{background:var(--muted)}
+  .button:is([data-variant=primary],[aria-pressed=true]):enabled:hover{background:color-mix(in oklch,var(--primary),white 10%)}
+}
+.button:enabled:active{transform:translateY(1px)}
+@media (prefers-reduced-motion:reduce){.button{transition:none}.button:enabled:active{transform:none}}
+
+.panel{display:flex;flex-direction:column;gap:12px;min-height:0;padding:12px;overflow:auto;background:var(--card)}
+.panel > :not(.browser){flex:none}
+.ph{display:flex;align-items:center;gap:6px;min-height:28px}
+.ph h2{margin:0 auto 0 0;font:600 .875rem var(--font-heading)}
+.ph .button[data-variant=icon]:first-child{margin-left:-6px}
+.ph .button[data-variant=icon]:first-child + h2{margin-left:-2px}
+
+.empty{display:grid;justify-items:start;gap:8px;padding:4px 0}
+.empty-icon{display:grid;place-items:center;width:32px;height:32px;background:var(--muted);color:var(--sidebar-primary)}
+.empty-icon svg{width:16px;height:16px}
+.empty strong{font-size:.8125rem;font-weight:600}
+.empty p{margin:0;color:var(--muted-foreground);font-weight:400;max-width:36ch}
+
+.mat{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.mat span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;height:20px;padding:0 6px;flex:none;background:var(--muted);color:var(--muted-foreground);font-size:11px}
+.badge[data-tone=preview]{background:color-mix(in oklch,var(--primary),transparent 55%);color:var(--chart-1)}
+
+.field{width:100%;height:28px;padding:0 8px;border:1px solid var(--input);border-radius:var(--radius);background:var(--background);color:var(--foreground);font:inherit}
+.field::placeholder{color:var(--muted-foreground)}
+.filters{display:flex;align-items:center;gap:8px}
+.filters .field{flex:1;min-width:0}
+.filters span{color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+
+.browser{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px}
+.swatches .button{height:auto;aspect-ratio:1;padding:2px;min-width:0;background:var(--background);border-color:transparent}
+.swatches .button[aria-pressed=true]{background:var(--sidebar-primary)}
+.swatches .button[data-preview=true]{border-color:var(--foreground)}
+@media (hover:hover) and (pointer:fine){.swatches .button:enabled:hover{background:var(--background);border-color:color-mix(in oklch,var(--foreground),transparent 50%)}.swatches .button[aria-pressed=true]:enabled:hover{background:var(--sidebar-primary)}}
+.swatches img{display:block;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.preview{position:relative;flex:1;min-height:120px;margin:0;border:1px solid var(--border);background:repeating-conic-gradient(var(--muted) 0 25%,var(--background) 0 50%) 0 0/16px 16px}
+.preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.lrow{display:flex;align-items:center;gap:4px;min-width:0}
+.lrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-foreground)}
+.lrow .button[aria-pressed=true]{background:transparent;color:var(--chart-1)}
+
+.adjustments{display:grid;gap:0;padding-top:8px;border-top:1px solid var(--border)}
+.adjustment{display:grid;grid-template-columns:56px 1fr 48px;gap:8px;align-items:center;height:28px}
+.adjustment span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.track{position:relative;height:4px;background:var(--muted)}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--sidebar-primary)}
+.thumb{position:absolute;top:-4px;width:12px;height:12px;margin-left:-6px;background:var(--foreground)}
+
+.hint{display:flex;gap:6px;margin:0;color:var(--muted-foreground);font-weight:400}
+.hint svg{margin-top:2px}
+
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0}
+.facts dt{color:var(--muted-foreground);font-weight:400}
+.facts dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.notice{display:flex;gap:8px;margin:0;padding:8px 10px;border:1px solid var(--border);background:var(--background);font-weight:400;line-height:1.5}
+.notice svg{margin-top:2px;color:var(--muted-foreground)}
+.notice[data-tone=error]{border-color:color-mix(in oklch,var(--destructive),transparent 60%)}
+.notice[data-tone=error] svg{color:var(--destructive)}
+.section{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.section h3{display:flex;align-items:center;gap:6px;margin:0;font:600 .75rem var(--font-heading)}
+.section p{margin:0;color:var(--muted-foreground);font-weight:400}
+
+.sample{height:clamp(100px,22dvh,200px);flex:none;background:repeating-conic-gradient(var(--muted) 0 25%,var(--background) 0 50%) 0 0/16px 16px;border:1px solid var(--border)}
+.sample div{height:100%;background-size:96px;image-rendering:pixelated}
+
+.foot{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--card);border-top:1px solid var(--border)}
+.foot > .button:first-of-type{margin-left:auto}
+.foot .button:not([aria-pressed=true]){background:transparent;border-color:transparent}
+.foot .status{color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+
+/* 390 / bottom dock */
+.screen[data-w="390"] .dock{border-left:0}
+.screen[data-w="390"] .browser{display:grid;grid-template-columns:minmax(0,1fr) 38%;gap:8px;flex:none}
+.screen[data-w="390"] .swatches{grid-template-columns:repeat(4,minmax(0,1fr))}
+.screen[data-w="390"] .preview{min-height:0;height:100%}
+.screen[data-w="390"] .panel{gap:10px}
+
+/* Variant B: compact single bar, outline buttons */
+[data-variant-root=b] .viewbar{display:none}
+[data-variant-root=b] .dock{grid-template-rows:auto minmax(0,1fr) auto}
+[data-variant-root=b] .bar .seg{margin-left:auto}
+[data-variant-root=b] .bar .seg .button{width:28px;padding:0;flex:none}
+[data-variant-root=b] .bar .seg .button span{display:none}
+[data-variant-root=b] .bar > .button:last-child{margin-left:0}
+[data-variant-root=b] .scene i{display:none}
+[data-variant-root=b] .button:not([data-variant],[aria-pressed=true],.seg .button,.swatches .button,.foot .button){background:transparent;border-color:var(--input)}
+[data-variant-root=a] .foot .status{display:none}
+[data-variant-root=b] .bar .seg{display:flex}
+[data-variant-root=a] .bar .seg{display:none}
+</style>
+</head>
+<body>
+<form class="switcher" aria-label="Mockup controls">
+  <fieldset><legend>Variant</legend>
+    <label><input type="radio" name="variant" value="a" checked>A · Tonal + viewport row</label>
+    <label><input type="radio" name="variant" value="b">B · Outline + one bar</label>
+  </fieldset>
+  <fieldset><legend>State</legend>
+    <label><input type="radio" name="state" value="idle" checked>Idle</label>
+    <label><input type="radio" name="state" value="empty">No editable</label>
+    <label><input type="radio" name="state" value="library">Floor</label>
+    <label><input type="radio" name="state" value="publish">Publishing</label>
+    <label><input type="radio" name="state" value="components">Components</label>
+  </fieldset>
+  <fieldset><legend>Width</legend>
+    <label><input type="radio" name="w" value="1440" checked>1440</label>
+    <label><input type="radio" name="w" value="390">390</label>
+  </fieldset>
+</form>
+<div class="stage"><div class="screen" id="screen" data-w="1440" data-variant-root="a"><div class="game"></div><div class="dock" id="dock"></div></div></div>
+<script>
+/*DATA*/
+const i = k => ICONS[k]
+const B = (label, attrs = '') => `<button type="button" class="button" ${attrs}>${label}</button>`
+const swatches = (sel, prev) => TEX.map((t, n) => `<button type="button" class="button" aria-label="${t.name}" aria-pressed="${n === sel}" data-preview="${n === prev}"><img src="${t.src}" alt=""></button>`).join('')
+const label = n => n.replace('_', ' ').replace(/-(\d+)x\d+$/, ' · $1px source')
+const views = {
+  idle: () => `<div class="ph"><h2>Inspector</h2>${B('Inspect floor', 'data-variant="primary"')}</div>
+    <div class="empty"><span class="empty-icon">${i('MousePointerClick')}</span><strong>Nothing selected</strong>
+    <p>Click the highlighted floor in the game, or choose Inspect floor.</p></div>`,
+  empty: () => `<div class="ph"><h2>Inspector</h2>${B('Inspect floor', 'data-variant="primary" disabled')}</div>
+    <div class="empty"><span class="empty-icon">${i('Box')}</span><strong>No editable objects</strong>
+    <p>This scene has nothing to edit yet. The floor is editable in the personal hall.</p></div>`,
+  library: () => `<div class="ph"><h2>Floor</h2>${B(i('Undo2') + 'Undo', 'disabled')}${B('Reset')}${B(i('Upload') + 'Publishing')}${B(i('X'), 'data-variant="icon" aria-label="Close floor inspector"')}</div>
+    <div class="mat"><span>${label(TEX[19].name)}</span><span class="badge" data-tone="preview">Preview</span></div>
+    <div class="seg" role="group" aria-label="Asset source">${['Library', 'Favorites', 'Recent', 'itch.io'].map((k, n) => B(k, `aria-pressed="${n === 0}"`)).join('')}</div>
+    <input class="field" placeholder="Search materials or tags" aria-label="Search materials or tags">
+    <div class="filters"><select class="field" aria-label="Filter materials"><option>Floor materials</option></select><span>279</span></div>
+    <div class="browser"><div class="swatches" role="group" aria-label="Floor textures">${swatches(19, 16)}</div>
+      <figure class="preview"><img src="${TEX[16].src}" alt="Wood 16"></figure></div>
+    <div class="lrow"><span>Wood 16 · 256px source</span>${B(i('Star'), 'data-variant="icon" aria-label="Favorite selected asset" aria-pressed="false"')}${B('Details')}</div>
+    <div class="adjustments">${[['Tile size', 50, '256px'], ['Opacity', 100, '100%'], ['Hue', 33, '120°']].map(([l, p, v]) => `<div class="adjustment"><span>${l}</span><div class="track"><div class="fill" style="width:${p}%"></div><div class="thumb" style="left:${p}%"></div></div><span>${v}</span></div>`).join('')}</div>
+    <p class="hint">${i('Info')}<span>Hover or use arrows to preview. Hold C to compare. Click or Enter keeps it. Esc cancels.</span></p>`,
+  publish: () => `<div class="ph">${B(i('ArrowLeft'), 'data-variant="icon" aria-label="Back to floor"')}<h2>Publishing</h2><span class="badge">Original</span></div>
+    <dl class="facts"><dt>Material</dt><dd>${label(TEX[19].name)}</dd><dt>Tile</dt><dd>256 px</dd><dt>Opacity</dt><dd>100%</dd><dt>Hue</dt><dd>120°</dd></dl>
+    <div class="actions">${B('Save draft', 'disabled')}${B('Load draft', 'disabled')}${B('Publish', 'data-variant="primary" disabled')}</div>
+    <p class="notice" data-tone="error" role="status">${i('CircleAlert')}<span>Publishing unavailable. Reopen Publishing to retry.</span></p>
+    <div class="section"><h3>${i('History')}Revision history</h3><p>No published revisions yet.</p></div>`,
+  components: () => `<div class="ph"><h2>Components</h2>${B(i('X'), 'data-variant="icon" aria-label="Close components"')}</div>
+    <div class="sample"><div style="background-image:url(${TEX[15].src})"></div></div>
+    <div class="mat"><span>Wood_04-256x256.png</span><span class="badge">Preview</span></div>
+    <div class="section"><h3>Button</h3><div class="seg" role="group" aria-label="Sample material">${B('Wood', 'aria-pressed="true"')}${B('Brick', 'aria-pressed="false"')}${B('Tile', 'aria-pressed="false"')}${B('Disabled', 'disabled')}</div>
+    <div class="actions">${B('Primary', 'data-variant="primary"')}${B('Secondary')}${B('Ghost', 'data-variant="ghost"')}${B(i('X'), 'data-variant="icon" aria-label="Icon"')}</div></div>
+    <div class="section"><div class="ph"><h3>Adjustment</h3>${B('Reset')}</div>
+    <div class="adjustments" style="border:0;padding:0">${[['Tile size', 35, '96px'], ['Opacity', 100, '100%'], ['Hue', 0, '0°']].map(([l, p, v]) => `<div class="adjustment"><span>${l}</span><div class="track"><div class="fill" style="width:${p}%"></div><div class="thumb" style="left:${p}%"></div></div><span>${v}</span></div>`).join('')}</div></div>
+    <select class="field" aria-label="Sample filter"><option>Wood</option></select>
+    <input class="field" placeholder="Sample text" aria-label="Sample text">
+    <p class="hint">${i('Info')}<span>These controls affect only the sample above.</span></p>`,
+}
+function render() {
+  const f = new FormData(document.querySelector('.switcher'))
+  const state = f.get('state'), w = f.get('w'), v = f.get('variant')
+  const screen = document.getElementById('screen')
+  screen.dataset.w = w; screen.dataset.variantRoot = v
+  const lib = state === 'library' || state === 'publish'
+  document.getElementById('dock').innerHTML = `
+    <header class="bar"><span class="brand">${i('Box')}Prehog Engine</span>
+      <span class="scene"><b>/personal</b><i>${w === '1440' ? '1000 × 880' : '390 × 460'}</i></span>
+      <div class="seg" role="group" aria-label="Viewport width">${[['Monitor', 'Fit'], ['Tablet', 'Tablet'], ['Smartphone', 'Phone']].map(([k, l], n) => B(i(k) + `<span>${l}</span>`, `aria-pressed="${n === 0}" aria-label="${l}"`)).join('')}</div>
+      ${B(i('X'), 'data-variant="icon" aria-label="Exit engine mode"')}</header>
+    <div class="viewbar"><div class="seg" role="group" aria-label="Viewport width">${[['Monitor', 'Fit'], ['Tablet', 'Tablet'], ['Smartphone', 'Phone']].map(([k, l], n) => B(i(k) + l, `aria-pressed="${n === 0}"`)).join('')}</div></div>
+    <section class="panel">${views[state]()}</section>
+    <footer class="foot"><span class="status">${w === '1440' ? '1000 × 880' : '390 × 460'}</span>${B(i('Images') + 'Asset library', `aria-pressed="${lib}"`)}${B(i('Blocks') + 'Components', `aria-expanded="${state === 'components'}" aria-pressed="${state === 'components'}"`)}</footer>`
+}
+document.querySelector('.switcher').addEventListener('change', render)
+render()
+</script>
+</body>
+</html>

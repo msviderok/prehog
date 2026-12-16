@@ -23,8 +23,8 @@ export function enginePlugin(): Plugin {
           });
           return res.end();
         }
-        if (!asset && pathname !== "/engine/sidebar.html") return next();
-        const name = asset ? pathname.slice("/engine/".length) : "index.html";
+        if (!asset) return next();
+        const name = pathname.slice("/engine/".length);
         try {
           assets ??= import("./engine/build.mjs").then((m) => m.bundle());
           const content = (await assets).get(name);

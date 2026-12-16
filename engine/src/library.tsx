@@ -1,41 +1,58 @@
-import { createMemo, createSignal, flush, For, onCleanup, Show } from "solid-js";
+/* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
+import { createMemo, createSignal, For, Show, onCleanup } from "solid-js";
+import {
+  filterAssets,
+  toggleFavorite,
+  pushRecent,
+  matchPacks,
+  type Show as Filter,
+} from "./logic/library-filter";
 import { Button } from "./components/ui/Button";
-import { Field, Filter } from "./components/ui/Field";
-import type { Texture } from "../../engine-bridge";
-import { adjacentItem, scrollToItem } from "./library-geometry";
-import { VirtualLibrary } from "./virtual-library";
-import { AssetDetail } from "./asset-detail";
-import { sourceLink } from "./credits";
+import { Input, Select, Section, ScrollArea, Segments, icon } from "./components/ui/Controls";
+import { Search, Star, Download, Check } from "lucide";
 import { request, type Asset, type Pack } from "./library-data";
-import { fitsCrop, libraryEndpoint as endpoint, parseTileId, tileId, tileUrl, type Crop } from "../../engine-bridge/tiles.ts";
-import type { Material } from "../../engine-bridge";
+import {
+  fitsCrop,
+  libraryEndpoint as endpoint,
+  parseTileId,
+  tileId,
+  tileUrl,
+  type Crop,
+} from "../../engine-bridge/tiles.ts";
+import type { Material, Texture } from "../../engine-bridge";
 
-type Listing = { url: string; title: string; cover: string };
+type Listing = { url: string; title: string; cover: string; creator?: string; license?: string };
 type Upload = { id: number; filename: string; size: number };
-const marketCardPitch = 98;
 const tileStorage = "prehog.library.tiles.v1";
 const tileLimit = 256;
 
 function savedTiles() {
   try {
     const items = JSON.parse(localStorage.getItem(tileStorage) ?? "[]");
-    if (Array.isArray(items)) return [...new Set(items.slice(0, tileLimit).filter(
-      (id): id is string => typeof id === "string" && !!parseTileId(id),
-    ))];
+    if (Array.isArray(items))
+      return [
+        ...new Set(
+          items
+            .slice(0, tileLimit)
+            .filter((id): id is string => typeof id === "string" && !!parseTileId(id)),
+        ),
+      ];
   } catch {}
   return [] as string[];
 }
 
-function preference<T>(key: string, fallback: T) {
+function preference(key: string) {
   const storageKey = "prehog.library." + key;
-  let initial = fallback;
+  let initial: string[] = [];
   try {
-    initial = JSON.parse(localStorage.getItem(storageKey) ?? "null") ?? fallback;
+    const value = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    if (Array.isArray(value) && value.every((n) => typeof n === "string"))
+      initial = key === "recent" ? value.slice(0, 24) : value;
   } catch {}
-  const [read, write] = createSignal<T>(() => initial);
+  const [read, write] = createSignal(initial);
   return [
     read,
-    (value: T) => {
+    (value: string[]) => {
       write(() => value);
       try {
         localStorage.setItem(storageKey, JSON.stringify(value));
@@ -53,41 +70,33 @@ function category(path: string) {
 }
 
 export function createLibrary(options: {
-  textures: () => Texture[];
-  selected: () => string;
+  textures: () => readonly Texture[];
   material: () => Material;
-  desktop: () => boolean;
-  previewed: () => string | undefined;
-  preview: (name: string) => void;
   keep: (name: string) => void;
+  preview: (name: string) => void;
   restore: () => void;
+  previewed: () => string | undefined;
+  error: () => string;
 }) {
   const [packs, setPacks] = createSignal<Pack[]>([]);
-  const [tab, setTab] = createSignal("Library");
   const [search, setSearch] = createSignal("");
-  const [filter, setFilter] = createSignal("Materials");
-  const [favorites, setFavorites] = preference<string[]>("favorites", []);
-  const [recent, setRecent] = preference<string[]>("recent", []);
-  const [tags, setTags] = preference<Record<string, string>>("tags", {});
-  const [details, setDetails] = createSignal(false);
-  const [picked, setPicked] = createSignal("");
+  const [filter, setFilter] = createSignal("all");
+  const [tab, setTab] = createSignal<Filter>("all");
+  const [favorites, setFavorites] = preference("favorites");
+  const [recent, setRecent] = preference("recent");
   const [tileIds, setTileIds] = createSignal<string[]>([]);
-  const [detailId, setDetailId] = createSignal("");
-  const committed = () => options.textures().length ? options.selected() : picked();
+  const committed = () => options.material().name;
   const [loading, setLoading] = createSignal("");
   const [error, setError] = createSignal("");
   const [listings, setListings] = createSignal<Listing[]>([]);
   const [listing, setListing] = createSignal<Listing>();
   const [uploads, setUploads] = createSignal<Upload[]>([]);
-  const [tag, setTag] = createSignal("textures");
-  const [notice, setNotice] = createSignal("");
-  let loaded = false;
+  const tag = () => "textures";
 
   async function task(message: string, run: () => Promise<void>) {
     if (loading()) return;
     setLoading(message);
     setError("");
-    setNotice("");
     try {
       await run();
     } catch (e) {
@@ -97,21 +106,20 @@ export function createLibrary(options: {
     }
   }
   function load() {
-    if (!loaded)
-      void task("Opening local library…", async () => {
-        setPacks(await request<Pack[]>("catalog"));
-        loaded = true;
-        // The registry is server-local. Restore only tiles with a still-indexed parent.
-        const saved = savedTiles();
-        void (async () => {
-          for (const id of saved) {
-            try {
-              await request("register-tile", { id });
-              setTileIds((before) => before.includes(id) || before.length >= tileLimit ? before : [...before, id]);
-            } catch {}
-          }
-        })();
-      });
+    return task("Opening local library…", async () => {
+      setPacks(await request<Pack[]>("catalog"));
+
+      // The registry is server-local. Restore only tiles with a still-indexed parent.
+      const saved = savedTiles();
+      for (const id of saved) {
+        try {
+          await request("register-tile", { id });
+          setTileIds((before) =>
+            before.includes(id) || before.length >= tileLimit ? before : [...before, id],
+          );
+        } catch {}
+      }
+    });
   }
   const assets = createMemo(() => {
     const result = new Map<string, Asset>();
@@ -149,12 +157,17 @@ export function createLibrary(options: {
     for (const id of tileIds()) {
       const parsed = parseTileId(id)!;
       const parent = result.get("local:" + parsed.pack + ":" + parsed.hash);
-      if (!parent?.image || !fitsCrop(parsed.crop, parent.image.width, parent.image.height)) continue;
+      if (!parent?.image || !fitsCrop(parsed.crop, parent.image.width, parent.image.height))
+        continue;
       const { x, y, size } = parsed.crop;
       const name = "tile:" + id;
       const src = tileUrl(id);
       result.set(name, {
-        ...parent, name, src, original: src, crop: parsed.crop,
+        ...parent,
+        name,
+        src,
+        original: src,
+        crop: parsed.crop,
         label: parent.label + ` · Crop ${size} × ${size} at ${x}, ${y}`,
       });
     }
@@ -162,8 +175,6 @@ export function createLibrary(options: {
   });
 
   const selectedAsset = () => assets().get(committed());
-  const openDetail = () => options.desktop() ? assets().get(detailId()) : undefined;
-
   async function useTile(parent: Asset, crop: Crop, signal: AbortSignal) {
     const id = tileId(parent.pack!.id, parent.image!.sha256, crop);
     const assignment = committed();
@@ -178,7 +189,8 @@ export function createLibrary(options: {
     } catch {
       throw new Error("Image unavailable");
     }
-    if (signal.aborted || assignment !== committed() || material !== options.material()) return true;
+    if (signal.aborted || assignment !== committed() || material !== options.material())
+      return true;
     const next = [...new Set([...ids, id])];
     let saved = true;
     try {
@@ -188,81 +200,8 @@ export function createLibrary(options: {
     }
     setTileIds((before) => [...new Set([...before, id])]);
     const name = "tile:" + id;
-    remember(name);
-    if (options.textures().length) options.keep(name);
-    else setPicked(name);
+    options.keep(name);
     return saved;
-  }
-  const items = createMemo(() => {
-    const all = assets();
-    const values =
-      tab() === "Recent"
-        ? recent()
-            .map((id) => all.get(id))
-            .filter((a): a is Asset => !!a)
-        : [...all.values()];
-    const words = search().trim().toLowerCase().split(/\s+/);
-    return values.filter((a) => {
-      if (tab() === "Favorites" && !favorites().includes(a.name)) return false;
-      if (tab() === "Library") {
-        const key = filter();
-        if (
-          key === "Materials" &&
-          a.pack &&
-          (/sprite[-_ ]?sheet|\bvfx\b/i.test(a.path + " " + a.pack.title) ||
-            (a.category === "other" && !/texture|material|tileset/i.test(a.pack.title)))
-        )
-          return false;
-        if (key === "Bundled" && a.pack) return false;
-        if (key.startsWith("pack:") && a.pack?.id !== key.slice(5)) return false;
-        if (key.startsWith("tag:") && a.category !== key.slice(4)) return false;
-      }
-      const text = [a.path, a.label, a.pack?.title, a.pack?.creator, tags()[a.name]]
-        .join(" ")
-        .toLowerCase();
-      return words.every((word) => text.includes(word));
-    });
-  });
-  const active = () =>
-    assets().get(
-      options.previewed() ?? (options.textures().length ? options.selected() : picked()),
-    );
-  function remember(id: string) {
-    if (tab() !== "Recent" && recent()[0] !== id)
-      setRecent([id, ...recent().filter((item) => item !== id)].slice(0, 48));
-  }
-  function preview(asset: Asset) {
-    remember(asset.name);
-    if (options.textures().length) options.preview(asset.name);
-  }
-  function choose(asset: Asset) {
-    remember(asset.name);
-    if (options.textures().length) options.keep(asset.name);
-    else setPicked(asset.name);
-  }
-  function favorite(id: string) {
-    setFavorites(
-      favorites().includes(id) ? favorites().filter((item) => item !== id) : [id, ...favorites()],
-    );
-  }
-  function changeTab(next: string) {
-    options.restore();
-    setTab(next);
-    setSearch("");
-    setDetails(false);
-    setNotice("");
-    setError("");
-    if (next === "itch.io" && !listings().length) discover(tag());
-    if (next === "Library" && !loaded) load();
-  }
-  function discover(value: string) {
-    setTag(value);
-    setListing(undefined);
-    setSearch("");
-    setListings([]);
-    void task("Finding free packs…", async () => {
-      setListings(await request<Listing[]>("discover", { tag: value }));
-    });
   }
   async function install(item: Listing, upload: Upload) {
     const existing = packs().find((pack) => pack.uploadId === upload.id);
@@ -272,9 +211,9 @@ export function createLibrary(options: {
       (await request<Pack>("import", { url: item.url, tag: tag(), upload: String(upload.id) }));
     setPacks((previous) => [pack, ...previous.filter((p) => p.id !== pack.id)]);
     setListing(undefined);
-    setFilter("pack:" + pack.id);
-    changeTab("Library");
-    setNotice(pack.images.length + " images · " + pack.title);
+    setFilter(pack.id);
+    setTab("all");
+    setSearch("");
   }
   function importPack(item: Listing) {
     void task("Checking available files…", async () => {
@@ -287,283 +226,226 @@ export function createLibrary(options: {
       }
     });
   }
-  const results = createMemo(() =>
-    listings().filter((item) => item.title.toLowerCase().includes(search().toLowerCase())),
+  const items = createMemo(() =>
+    filterAssets(
+      [...assets().values()],
+      { text: search(), show: tab(), pack: filter() },
+      favorites(),
+      recent(),
+    ),
   );
-  function Market() {
+  const results = createMemo(() => matchPacks(listings(), search()));
+  let timer: ReturnType<typeof setTimeout>, controller: AbortController | undefined;
+  onCleanup(() => {
+    clearTimeout(timer);
+    controller?.abort();
+  });
+  function query(text: string) {
+    setSearch(text);
+    clearTimeout(timer);
+    controller?.abort();
+    setListings([]);
+    setListing(undefined);
+    if (text.trim())
+      timer = setTimeout(() => {
+        controller = new AbortController();
+        const { signal } = controller;
+        void request<Listing[]>("discover", { tag: tag() }, signal)
+          .then((data) => setListings(data))
+          .catch((e) => {
+            if (!signal.aborted) setError(String(e));
+          });
+      }, 250);
+  }
+  const favorite = (name = options.previewed() ?? committed()) =>
+    setFavorites(toggleFavorite(favorites(), name));
+  const [index, setIndex] = createSignal(0);
+  function Library() {
     return (
-      <div class="market">
-        <Show
-          when={!listing()}
-          fallback={
-            <>
-              <Button disabled={!!loading()} onClick={() => setListing(undefined)}>
-                ← All packs
-              </Button>
-              <strong>{listing()?.title}</strong>
-              <p>Choose one file to import.</p>
-              <For each={uploads()}>
-                {(upload) => (
-                  <Button
-                    disabled={!!loading()}
-                    onClick={() => void task("Importing…", () => install(listing()!, upload))}
-                  >
-                    {upload.filename} · {(upload.size / 1048576).toFixed(1)} MB
+      <>
+        <div class="lhead">
+          <label class="input">
+            {icon(Search)}
+            <Input
+              value={search()}
+              placeholder="Search textures and itch.io"
+              onValueChange={query}
+            />
+            <kbd>/</kbd>
+          </label>
+          <div class="lrow">
+            <Segments label="Show" value={tab()}>
+              <For each={["all", "favorites", "recent"] as const}>
+                {(v) => (
+                  <Button aria-pressed={tab() === v ? "true" : "false"} onClick={() => setTab(v)}>
+                    {v.charAt(0).toUpperCase() + v.slice(1)}
                   </Button>
                 )}
               </For>
-            </>
-          }
-        >
-          <div role="group" aria-label="itch.io category">
-            {["textures", "tileset", "pixel-art"].map((value) => (
-              <Button
-                disabled={!!loading()}
-                aria-pressed={tag() === value ? "true" : "false"}
-                onClick={() => discover(value)}
-              >
-                {value}
-              </Button>
-            ))}
+            </Segments>
+            <Select
+              label="Filter by pack"
+              value={filter()}
+              items={["all", ...packs().map((p) => p.id)]}
+              name={(v) => packs().find((p) => p.id === v)?.title ?? "All packs"}
+              change={setFilter}
+            />
           </div>
-          <Show when={results().length} fallback={<Show when={!loading()}><p>No packs found.</p></Show>}>
-            <div class="market-results">
-              <VirtualLibrary count={results().length} reset={search()} cardPitch={marketCardPitch}>
-                {(index, style) => (
-                  <div class="pack" data-library-index={index} style={style()}>
-                    <img loading="lazy" referrerpolicy="no-referrer" src={results()[index]?.cover} alt="" />
-                    <div>
-                      <a target="_blank" rel="noopener noreferrer" href={results()[index]?.url} title={results()[index]?.title}>
-                        {results()[index]?.title} ↗
-                      </a>
-                      <Button disabled={!!loading()} onClick={() => importPack(results()[index]!)}>
-                        Import
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </VirtualLibrary>
-            </div>
-          </Show>
-        </Show>
-      </div>
-    );
-  }
-  function navigate(event: KeyboardEvent) {
-    const grid = event.currentTarget as HTMLElement;
-    const count = items().length;
-    if (!count) return;
-    const columns = Number(grid.dataset.columns);
-    const pitch = Number(grid.dataset.pitch);
-    const index = Number((event.target as HTMLElement).dataset.libraryIndex ?? Math.floor(grid.scrollTop / pitch) * columns);
-    const next = adjacentItem(event.key, index, columns, count);
-    if (next === undefined) return;
-    event.preventDefault();
-    grid.scrollTop = scrollToItem(next, columns, pitch, grid.scrollTop, grid.clientHeight);
-    grid.dispatchEvent(new Event("scroll"));
-    flush();
-    const button = grid.querySelector<HTMLButtonElement>(`[data-library-index="${next}"]`);
-    if (!button) return;
-    button.focus({ preventScroll: true });
-    preview(items()[next]!);
-  }
-  const filters = createMemo(() => [
-    { label: "Floor materials", value: "Materials" },
-    { label: "All images", value: "All" },
-    ...(options.textures().length ? [{ label: "Bundled textures", value: "Bundled" }] : []),
-    ...packs().map((p) => ({ label: p.title + " · " + p.filename, value: "pack:" + p.id })),
-    ...Array.from(new Set([...assets().values()].map((a) => a.category)))
-      .sort()
-      .map((tag) => ({ label: tag[0]!.toUpperCase() + tag.slice(1), value: "tag:" + tag })),
-  ]);
-  let detailTrigger: HTMLButtonElement | undefined;
-  function closeDetail() {
-    if (!openDetail()) return false;
-    setDetailId("");
-    queueMicrotask(() => detailTrigger?.focus());
-    return true;
-  }
-
-  let browserVersion = 0;
-  function Browser() {
-    const version = ++browserVersion;
-    onCleanup(() => queueMicrotask(() => {
-      if (version !== browserVersion) return;
-      setDetailId("");
-      detailTrigger = undefined;
-    }));
-    const [hovered, setHovered] = createSignal<string>();
-    const [focused, setFocused] = createSignal<string>();
-    const image = createMemo(() => {
-      const results = items();
-      const candidate = hovered() ?? focused();
-      const current = options.textures().length ? options.selected() : picked();
-      return results.find((asset) => asset.name === candidate)
-        ?? results.find((asset) => asset.name === current)
-        ?? results[0];
-    });
-    queueMicrotask(load);
-    return (
-      <div class="library-region">
-      <div class="library" inert={!!openDetail()} data-detail-open={openDetail() ? "" : undefined}>
-        <div role="group" aria-label="Asset source" class="sources">
-          {["Library", "Favorites", "Recent", "itch.io"].map((key) => (
-            <Button
-              disabled={!!loading()}
-              aria-pressed={tab() === key ? "true" : "false"}
-              onClick={() => changeTab(key)}
-            >
-              {key}
-            </Button>
-          ))}
         </div>
-        <Show when={tab() !== "itch.io" || !listing()}>
-          <Field
-            label={tab() === "itch.io" ? "Search free packs" : "Search materials or tags"}
-            value={search()}
-            change={setSearch}
-          />
-        </Show>
-        <Show when={error() || loading() || notice()}>
-          <p role="status">{error() || loading() || notice()}</p>
-        </Show>
-        <Show when={tab() !== "itch.io"} fallback={<Market />}>
-          <Show when={tab() === "Library"}>
-            <div class="filters">
-              <Filter
-                label="Filter materials"
-                value={filter()}
-                options={filters()}
-                change={(key) => {
-                  setFilter(key);
-                  setNotice("");
-                }}
-              />
-              <span>{items().length}</span>
-            </div>
-          </Show>
-          <div class="library-browser">
-            <VirtualLibrary
-              count={items().length}
-              reset={JSON.stringify([tab(), search(), filter()])}
-              swatches={{
-                role: "group",
-                "aria-label": "Floor textures",
-                onKeyDown: navigate,
-                onPointerLeave: () => {
-                  setHovered(undefined);
-                  options.restore();
-                },
-                onFocusOut: (event) => {
-                  const grid = event.currentTarget;
-                  if (!grid.contains(event.relatedTarget as Node | null) || event.relatedTarget === grid) {
-                    setFocused(undefined);
-                    options.restore();
-                  }
-                },
-              }}
-            >
-              {(index, style, firstVisible) => {
-                const asset = () => items()[index]!;
-                return (
-                  <Button
-                    title={asset().path}
-                    data-library-index={index}
-                    style={style()}
-                    aria-label={asset().label}
-                    aria-pressed={
-                      options.selected() === asset().name || picked() === asset().name ? "true" : "false"
+        <ScrollArea class="lscroll">
+          <div
+            class="grid"
+            role="grid"
+            aria-label="Floor textures"
+            onPointerLeave={options.restore}
+          >
+            <For each={items()}>
+              {(a, i) => (
+                <Button
+                  class="sw"
+                  aria-label={a.label}
+                  aria-pressed={committed() === a.name ? "true" : "false"}
+                  data-preview={options.previewed() === a.name ? "" : undefined}
+                  tabindex={i() === Math.min(index(), items().length - 1) ? 0 : -1}
+                  onPointerEnter={() => options.preview(a.name)}
+                  onClick={() => options.keep(a.name)}
+                  onKeyDown={(e) => {
+                    const grid = e.currentTarget.parentElement!,
+                      cols = Math.round(grid.clientWidth / 60);
+                    const delta: Record<string, number> = {
+                      ArrowLeft: -1,
+                      ArrowRight: 1,
+                      ArrowUp: -cols,
+                      ArrowDown: cols,
+                    };
+                    const d = delta[e.key];
+                    if (!d) return;
+                    e.preventDefault();
+                    const n = i() + d,
+                      target = items()[n];
+                    if (target) {
+                      setIndex(n);
+                      (grid.children[n] as HTMLElement).focus();
+                      options.preview(target.name);
                     }
-                    tabindex={asset().name === focused() || (!focused() && index === firstVisible()) ? 0 : -1}
-                    data-preview={options.previewed() === asset().name}
-                    onFocus={() => {
-                      setHovered(undefined);
-                      setFocused(asset().name);
+                  }}
+                >
+                  <img
+                    src={a.src}
+                    alt=""
+                    loading="lazy"
+                    style={
+                      a.pack
+                        ? undefined
+                        : {
+                            "background-size": "0 0",
+                            "background-image": "url(" + JSON.stringify(a.src) + ")",
+                          }
+                    }
+                    onLoad={(e) => {
+                      if (!a.pack) return;
+                      // Chrome caches CSS backgrounds separately from image elements. Warm the
+                      // floor's CSS resource when its thumbnail loads, without painting it twice.
+                      e.currentTarget.style.backgroundSize = "0 0";
+                      e.currentTarget.style.backgroundImage =
+                        "url(" + JSON.stringify(a.original) + ")";
                     }}
-                    onPointerEnter={(event) => {
-                      if (event.pointerType !== "touch") {
-                        setHovered(asset().name);
-                        preview(asset());
-                      }
-                    }}
-                    onClick={() => {
-                      setHovered(undefined);
-                      choose(asset());
+                  />
+                  <span
+                    class="fav"
+                    role="button"
+                    aria-label="Favorite"
+                    aria-pressed={favorites().includes(a.name) ? "true" : "false"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      favorite(a.name);
                     }}
                   >
-                    <img src={asset().src} alt="" draggable={false} loading="lazy" />
-                  </Button>
-                );
-              }}
-            </VirtualLibrary>
-            <figure class="library-preview">
-              <Show when={image()} keyed fallback={<p>No matching assets.</p>}>
-                {(asset) => {
-                  const [failed, setFailed] = createSignal(false);
-                  return (
-                    <Show when={!failed()} fallback={<p>Preview unavailable</p>}>
-                      <img src={asset.original} alt={asset.label} onError={() => setFailed(true)} />
-                    </Show>
-                  );
-                }}
-              </Show>
-            </figure>
+                    {icon(Star)}
+                  </span>
+                </Button>
+              )}
+            </For>
           </div>
-          <div class="library-row">
-            <Button
-              disabled={!active()}
-              title="Favorite selected asset"
-              aria-label="Favorite selected asset"
-              aria-pressed={favorites().includes(active()?.name ?? "") ? "true" : "false"}
-              onClick={() => favorite(active()!.name)}
-            >
-              ★
-            </Button>
-            <Button disabled={!active()} onClick={() => setDetails(!details())}>
-              Details
-            </Button>
-          </div>
-          <Show when={details() && active()}>
-            {(asset) => (
-              <div class="asset-info">
-                <strong>{asset().path}</strong>
-                <Show when={sourceLink(asset().pack?.source)}>
-                  {(url) => (
-                    <a href={url()} target="_blank" rel="noopener noreferrer">
-                      {asset().pack?.creator} · {asset().pack?.title} ↗
-                    </a>
-                  )}
-                </Show>
-                <Show when={options.desktop() && selectedAsset()?.pack}>
-                  <Button ref={(element) => { detailTrigger = element as HTMLButtonElement; }}
-                    onClick={() => {
-                      options.restore();
-                      setDetailId(committed());
-                    }}>Tiles &amp; credits</Button>
-                </Show>
-                <Field
-                  label="Custom tags"
-                  value={tags()[asset().name] ?? ""}
-                  change={(v) => setTags({ ...tags(), [asset().name]: v })}
-                />
-              </div>
-            )}
+          <Show when={!items().length}>
+            <p class="empty">
+              {search()
+                ? "No local textures match."
+                : tab() === "favorites"
+                  ? "No favorites yet. Press F on a texture."
+                  : "Nothing here yet."}
+            </p>
           </Show>
-        </Show>
-      </div>
-      <Show when={openDetail()?.name} keyed>
-        {(name) => {
-          const asset = assets().get(name)!;
-          const parent = assets().get("local:" + asset.pack!.id + ":" + asset.image!.sha256)!;
-          return <AssetDetail asset={asset} parent={parent} assigned={selectedAsset()}
-            material={options.textures().length ? options.material() : undefined}
-            back={closeDetail} useTile={useTile} />;
-        }}
-      </Show>
-      </div>
+          <Show when={search().trim()}>
+            <Section title="itch.io packs" id="itch" count={results().length}>
+              <For
+                each={results()}
+                fallback={<p class="empty">No free packs match “{search()}”.</p>}
+              >
+                {(item) => (
+                  <>
+                    <div class="pack">
+                      <img src={item.cover} alt="" />
+                      <div>
+                        <b>{item.title}</b>
+                        <small>
+                          {[item.creator, item.license ?? "license unknown"]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                      </div>
+                      <Show
+                        when={!packs().some((p) => p.source === item.url)}
+                        fallback={<span class="badge">{icon(Check)}Added</span>}
+                      >
+                        <Button disabled={!!loading()} onClick={() => importPack(item)}>
+                          {icon(Download)}
+                          {loading() ? "Importing…" : "Import"}
+                        </Button>
+                      </Show>
+                    </div>
+                    <Show when={listing() === item}>
+                      <For each={uploads()}>
+                        {(file) => (
+                          <div class="pack">
+                            <span />
+                            <b>{file.filename}</b>
+                            <Button
+                              onClick={() => void task("Importing…", () => install(item, file))}
+                            >
+                              Import
+                            </Button>
+                          </div>
+                        )}
+                      </For>
+                    </Show>
+                  </>
+                )}
+              </For>
+            </Section>
+          </Show>
+        </ScrollArea>
+        <div class="lfoot">
+          <span style={{ color: options.error() ? "var(--destructive)" : undefined }}>
+            {options.error() ||
+              error() ||
+              assets().get(options.previewed() ?? committed())?.label ||
+              committed()}
+          </span>
+          <span>{items().length} textures</span>
+        </div>
+      </>
     );
   }
-  return { Browser, active, asset: (name: string) => assets().get(name), tab, openDetail,
-    closeDetail,
+  const ready = options.textures().length ? Promise.resolve().then(load) : Promise.resolve();
+  return {
+    Library,
+    ready,
+    assets,
+    selectedAsset,
+    favorite,
+    favorites,
+    remember: (n: string) => setRecent(pushRecent(recent(), n)),
+    useTile,
   };
 }

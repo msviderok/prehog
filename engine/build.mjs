@@ -8,13 +8,18 @@ export async function bundle() {
     envDir: false,
     base: "/engine/",
     plugins: [solid()],
-    build: { write: false, assetsInlineLimit: 0 },
+    build: {
+      rollupOptions: { output: { chunkFileNames: "assets/[name]-[hash].js" } },
+      lib: { entry: "src/main.tsx", formats: ["es"], fileName: () => "assets/editor.js" },
+      write: false,
+      assetsInlineLimit: 0,
+    },
   });
   return new Map(
-    result.output.map((entry) => [
-      entry.fileName,
-      entry.type === "chunk" ? entry.code : entry.source,
-    ]),
+    [result]
+      .flat()
+      .flatMap((r) => r.output)
+      .map((entry) => [entry.fileName, entry.type === "chunk" ? entry.code : entry.source]),
   );
 }
 

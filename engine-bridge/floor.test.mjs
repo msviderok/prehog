@@ -1,15 +1,15 @@
+import { currentHall, onHall } from "./hall.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { connectFloor } from "./floor.ts";
-import { original, isHallEvent } from "./index.ts";
+import { original } from "./index.ts";
 
-test("floor messages are scoped, latest wins, and failures retain the prior texture", async (t) => {
+test("hall registration is scoped, latest wins, and failures retain the prior texture", async (t) => {
   const events = [];
-  const parent = { postMessage: (event) => events.push(event) };
   const origin = "http://localhost:3000";
   const pending = [];
   globalThis.location = new URL(origin);
-  globalThis.window = Object.assign(new EventTarget(), { parent });
+  globalThis.window = new EventTarget();
   globalThis.Image = class {
     getAttribute() {
       return this.src;
@@ -32,30 +32,25 @@ test("floor messages are scoped, latest wins, and failures retain the prior text
     },
     toggleAttribute() {},
   };
-  const stop = connectFloor(
-    new EventTarget(),
-    floor,
-    [
-      { name: original.name, src: "/wood.png" },
-      { name: "tile", src: "/tile.png" },
-    ],
-    parent,
-  );
-  assert.ok(isHallEvent({ source: parent, origin, data: events[0] }, parent));
-  assert.ok(
-    !isHallEvent({ source: parent, origin, data: { type: "prehog.hall", ready: true } }, parent),
-  );
-  function apply(material, source = parent, from = origin) {
-    window.dispatchEvent(
-      Object.assign(new Event("message"), {
-        source,
-        origin: from,
-        data: { type: "floor.apply", material: { ...original, ...material } },
-      }),
-    );
+  const off = onHall((api) => events.push(api));
+  assert.equal(currentHall(), null);
+  const stop = connectFloor(new EventTarget(), floor, [
+    { name: original.name, src: "/wood.png" },
+    { name: "tile", src: "/tile.png" },
+  ]);
+  assert.equal(events.at(-1), currentHall());
+  function apply(material) {
+    return currentHall().apply({ ...original, ...material });
   }
-  apply({}, {});
-  apply({}, parent, "https://example.org");
+  for (const invalid of [
+    { tile: 513 },
+    { opacity: -1 },
+    { opacity: 101 },
+    { hue: -1 },
+    { hue: 361 },
+    { tile: 32.5 },
+  ])
+    assert.equal(await apply(invalid), false);
   apply({ name: "unregistered" });
   apply({ tile: -1 });
   apply({ name: "local:../../butler.db" });
@@ -71,10 +66,10 @@ test("floor messages are scoped, latest wins, and failures retain the prior text
   pending[0].resolve();
   await Promise.resolve();
   assert.equal(styles.get("--pp-img-wood"), 'url("/tile.png")');
-  apply({});
+  const failed = apply({});
   pending[2].reject();
   await new Promise(setImmediate);
-  assert.equal(events.at(-1).type, "floor.failed");
+  assert.equal(await failed, false);
   assert.equal(styles.get("--pp-img-wood"), 'url("/tile.png")');
   const hash = "a".repeat(64);
   apply({ name: "local:123-456:" + hash });
@@ -87,9 +82,11 @@ test("floor messages are scoped, latest wins, and failures retain the prior text
   await Promise.resolve();
   assert.equal(styles.get("--pp-img-wood"), 'url("/engine/library/tile/' + tile + '")');
   apply({});
+  currentHall().clear();
   stop();
+  off();
   pending[5].resolve();
   await Promise.resolve();
   assert.equal(styles.has("--pp-img-wood"), false);
-  assert.equal(events.at(-1).ready, false);
+  assert.equal(events.at(-1), null);
 });

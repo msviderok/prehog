@@ -1,26 +1,27 @@
-import { api } from '@/convex/api'
-import { ConvexError } from 'convex/values'
-import type { ConvexClient } from 'convex/browser'
-import { registerHall } from '../../../../../engine-bridge/session'
-import type { Texture } from '../../../../../engine-bridge'
+import { api } from "@/convex/api";
+import { ConvexError } from "convex/values";
+import type { ConvexClient } from "convex/browser";
+import { connectSession } from "../../../../../engine-bridge/session";
+import type { Texture } from "../../../../../engine-bridge";
 
 async function editorRequest<T>(request: Promise<T>) {
   try {
-    return await request
+    return await request;
   } catch (error) {
-    if (error instanceof ConvexError && typeof error.data === 'string') throw new Error(error.data)
-    throw new Error('Publishing unavailable. Try again.')
+    if (error instanceof ConvexError && typeof error.data === "string") throw new Error(error.data);
+    throw new Error("Publishing unavailable. Try again.");
   }
 }
 
 export function connectHallPublishing(
-  client: ConvexClient,
+  client: ConvexClient | null | undefined,
   viewport: HTMLElement,
   floor: HTMLElement,
   textures: Texture[],
-  editor = import.meta.env.DEV,
+  editor = false,
 ) {
-  return registerHall(viewport, floor, textures, {
+  if (!client) return connectSession(viewport, floor, textures);
+  return connectSession(viewport, floor, textures, {
     subscribe: (update) => client.onUpdate(api.hallPublishing.live, {}, update, () => update(null)),
     publishing: editor
       ? {
@@ -32,5 +33,5 @@ export function connectHallPublishing(
           rollback: (args) => editorRequest(client.mutation(api.hallPublishing.rollback, args)),
         }
       : undefined,
-  })
+  });
 }

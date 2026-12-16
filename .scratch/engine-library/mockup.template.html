@@ -1,0 +1,104 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prehog · Library</title>
+<style>
+THEME
+@font-face{font-family:"Geist Variable";src:url(FONTURL)}
+*{box-sizing:border-box}body{background:var(--background);color:var(--foreground);font:500 12px var(--font-sans);margin:0}
+nav,header,footer{display:flex;align-items:center;gap:6px;padding:8px;background:var(--card)}nav{justify-content:center;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+button,select,input{font:inherit;color:inherit;background:var(--secondary);border:1px solid var(--border);height:28px;padding:0 9px;cursor:pointer}
+button:is(:hover,[aria-pressed=true]){background:var(--primary)}button:active{opacity:.8}:focus-visible{outline:2px solid var(--chart-1);outline-offset:1px}
+main{margin:auto;position:relative;overflow:hidden;container-type:inline-size;height:calc(100dvh - 48px);--t:130ms;--ease:cubic-bezier(.23,1,.32,1)}
+main.on{--t:160ms}
+section{position:absolute;inset:0;overflow:hidden;transition:inset var(--t) var(--ease),border-radius var(--t) var(--ease)}
+.on section{inset:10px calc(var(--w) + 10px) 10px 10px;border-radius:10px;outline:1px solid var(--border)}
+article{position:absolute;inset:0;overflow:hidden;container-type:size}
+article img{position:absolute;width:max(130cqw,206.46cqh);top:50%;transform:translateY(-49%);pointer-events:none}
+aside{position:absolute;right:0;height:100%;width:var(--w);display:flex;flex-direction:column;gap:10px;padding:0 12px;background:var(--background);transition:width var(--t) var(--ease);overflow:hidden}
+aside>*{min-width:296px}header,footer{margin:0 -12px;padding:10px 12px;justify-content:space-between}
+#grip{position:absolute;right:calc(var(--w) - 5px);top:0;height:100%;width:11px;cursor:ew-resize;touch-action:none;transition:right var(--t) var(--ease)}
+#grip:after{content:'';display:block;margin:0 auto;height:100%;width:2px;background:var(--border)}
+#grip:is(:hover,:focus-visible,:active):after{background:var(--chart-1)}
+main:not(.on) :is(aside,#grip){visibility:hidden}
+.drag *{transition:none;user-select:none}
+#bodybox{display:flex;flex:1;flex-direction:column;min-height:0;gap:10px}
+#grid{overflow:auto;scrollbar-width:thin;overflow-anchor:none;flex:none;scrollbar-gutter:stable}
+#space{position:relative}
+#space button{position:absolute;padding:2px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#space img{width:100%;height:100%;display:block;image-rendering:pixelated}
+#space button:is(:hover,:focus-visible){outline:2px solid var(--chart-1);outline-offset:-2px}
+figure{margin:0;flex:1;min-height:0;background:var(--card);display:grid;place-items:center;position:relative}
+figure img{position:absolute;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+small,output{color:var(--muted-foreground);font-size:12px}output{width:54px}
+#tabs{display:flex;gap:5px;align-items:center}#tabs small{margin-left:auto}
+#label{overflow-wrap:anywhere}#source{color:var(--chart-1);padding:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<nav><button id="b">B · Large preview</button><select id="size" aria-label="Sidebar width"><option value="320">Compact</option><option value="420" selected>Default</option><option value="560">Expanded</option><option value="9999">Maximum</option></select><output id="measure"></output><button id="toggle">Toggle engine</button></nav>
+<main id="stage"><section><article><img src="SCENE" alt="Personal hall"></article></section>
+<aside id="panel"><header><strong>Asset library</strong><button id="closeBtn">Close</button></header>
+<div id="tabs"><button id="lib">Library</button><button id="itch">itch.io</button><small id="count"></small></div>
+<input type="search" id="q" placeholder="Search textures" aria-label="Search">
+<div id="bodybox"><div id="grid"><div id="space"></div></div><figure><img id="big" alt=""><a id="source" target="_blank" rel="noopener"></a><span id="msg"></span></figure></div>
+<footer><strong id="label"></strong><small id="meta"></small></footer></aside>
+<div id="grip" role="separator" aria-orientation="vertical" aria-label="Resize library" tabindex="0"></div></main>
+<script>
+const [textures,packs]=ASSETS,params=new URLSearchParams(location.search)
+let market=params.get('tab')==='itch',saved=+(localStorage.libraryWidth||420),width=0,drag=false,items=[],cols=1,row=52,index=0,selected=null
+const max=()=>Math.floor(stage.clientWidth*.45)
+function resize(n,remember=false){
+width=n?Math.min(max(),Math.max(320,n)):0
+stage.classList.toggle('on',!!width);stage.style.setProperty('--w',width+'px');panel.inert=!width
+measure.value=width+' px';grip.ariaValueNow=width;grip.ariaValueMax=max();grip.ariaValueMin=0
+if(remember&&width)localStorage.libraryWidth=saved=width
+size.value=[320,420,560].includes(width)?width:width===max()?9999:''
+}
+toggle.onclick=()=>resize(width?0:saved);closeBtn.onclick=()=>{resize(0);toggle.focus()}
+size.onchange=()=>resize(+size.value,true);onresize=()=>resize(width?saved:0)
+grip.ondblclick=()=>resize(420,true)
+grip.onpointerdown=e=>{drag=true;grip.setPointerCapture(e.pointerId);stage.classList.add('drag')}
+const raw=e=>stage.getBoundingClientRect().right-e.clientX
+grip.onpointermove=e=>{if(drag){resize(Math.max(1,raw(e)));measure.value=raw(e)<200?'Close':width+' px'}}
+grip.onpointerup=e=>{drag=false;stage.classList.remove('drag');let n=raw(e);resize(n<200?0:[320,420,560,max()].find(x=>Math.abs(n-x)<22)||n,true);if(!width)toggle.focus()}
+grip.onpointercancel=()=>{drag=false;stage.classList.remove('drag');resize(saved)}
+grip.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End','Enter'].includes(e.key)){e.preventDefault();resize(({Home:0,End:max(),Enter:420,ArrowLeft:width+10,ArrowRight:width-10})[e.key],true)}}
+function preview(i){
+index=i;let item=items[i];big.hidden=market||!item;source.hidden=!market||!item;msg.textContent=item?'':'No matching assets.'
+label.textContent=item?.[0]||'No preview';meta.textContent=item?(market?'itch.io':'128 × 128'):''
+if(!item)return
+if(market){source.href=item[1];source.textContent='View on itch.io ↗'}else{big.src=item[1];big.alt=item[0]}
+}
+big.onerror=()=>{big.hidden=true;msg.textContent='Preview unavailable'}
+function render(){
+let start=Math.max(0,Math.floor(grid.scrollTop/row)-1)*cols,end=Math.min(items.length,(Math.ceil((grid.scrollTop+grid.clientHeight)/row)+1)*cols)
+let cell=grid.clientWidth/cols
+space.style.height=Math.ceil(items.length/cols)*row+'px'
+for(let el of [...space.children])if(+el.dataset.i<start||+el.dataset.i>=end)el.remove()
+for(let i=start;i<end;i++){
+let btn=space.querySelector('[data-i="'+i+'"]')
+if(!btn){btn=document.createElement('button');btn.dataset.i=i;btn.title=items[i][0]
+if(market)btn.textContent=items[i][0];else{let im=new Image;im.alt=items[i][0];im.src=items[i][1];btn.append(im)}
+btn.onpointerenter=btn.onfocus=()=>preview(i);btn.onclick=()=>{selected=items[i];preview(i);render()};space.append(btn)}
+btn.tabIndex=i===(index>=start&&index<end?index:start)?0:-1
+btn.setAttribute('aria-pressed',items[i]===selected)
+btn.style.cssText='top:'+Math.floor(i/cols)*row+'px;left:'+i%cols*cell+'px;width:'+(cell-4)+'px;height:'+(row-4)+'px'
+}}
+function layout(){
+let anchor=Math.floor(grid.scrollTop/row)*cols
+cols=market?1:Math.max(1,Math.floor(grid.clientWidth/(56)))
+row=market?40:Math.ceil(grid.clientWidth/cols)
+let rows=Math.min(8,Math.ceil(items.length/cols),Math.max(1,Math.floor(bodybox.clientHeight*(.46)/row)))
+grid.style.height=rows*row+'px';render();grid.scrollTop=Math.floor(anchor/cols)*row;render()
+}
+function reset(){
+b.ariaPressed=true;lib.ariaPressed=!market;itch.ariaPressed=market;q.placeholder=market?'Search packs':'Search textures'
+items=(market?packs:textures).filter(x=>x[0].toLowerCase().includes(q.value.toLowerCase()))
+count.textContent=items.length+(market?' packs':' textures');space.replaceChildren();grid.scrollTop=0;preview(0);layout()
+}
+grid.onscroll=render;grid.onkeydown=e=>{
+let step={ArrowUp:-cols,ArrowDown:cols,ArrowRight:1,ArrowLeft:-1}[e.key];if(!step)return;e.preventDefault()
+let i=Math.max(0,Math.min(items.length-1,+e.target.dataset.i+step)),top=Math.floor(i/cols)*row
+grid.scrollTop=Math.max(top+row-grid.clientHeight,Math.min(top,grid.scrollTop));render();space.querySelector('[data-i="'+i+'"]').focus({preventScroll:true})
+}
+lib.onclick=itch.onclick=e=>{market=e.target===itch;q.value='';reset()};q.oninput=reset
+new ResizeObserver(layout).observe(bodybox)
+resize(+(params.get('width')??saved));if(params.get('state')==='empty')q.value='zzz';reset();if(params.get('state')==='error')big.onerror()
+</script>

@@ -1,0 +1,90 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prehog · Library</title>
+<style>
+THEME
+@font-face{font-family:"Geist Variable";src:url(FONTURL)}
+*{box-sizing:border-box}body{background:var(--background);color:var(--foreground);font:500 12px var(--font-sans);margin:0}
+nav,header,footer{display:flex;align-items:center;gap:6px;padding:8px;background:var(--card)}nav{justify-content:center;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+button,select,input{font:inherit;color:inherit;background:var(--secondary);border:1px solid var(--border);height:28px;padding:0 9px;cursor:pointer}
+button:is(:hover,[aria-pressed=true]){background:var(--primary)}button:active{opacity:.8}:focus-visible{outline:2px solid var(--chart-1);outline-offset:1px}
+main{margin:auto;position:relative;overflow:hidden;container-type:inline-size;height:calc(100dvh - 48px);--t:130ms;--ease:cubic-bezier(.23,1,.32,1)}
+main.on{--t:160ms}
+section{position:absolute;inset:0;overflow:hidden;transition:inset var(--t) var(--ease),border-radius var(--t) var(--ease)}
+.on section{inset:10px calc(var(--w) + 10px) 10px 10px;border-radius:10px;outline:1px solid var(--border)}
+article{position:absolute;inset:0;overflow:hidden;container-type:size}
+article img{position:absolute;width:max(130cqw,206.46cqh);top:50%;transform:translateY(-49%);pointer-events:none}
+aside{position:absolute;right:0;height:100%;width:var(--w);display:flex;flex-direction:column;gap:10px;padding:0 12px;background:var(--background);transition:width var(--t) var(--ease);overflow:hidden}
+aside>*{min-width:296px}header,footer{margin:0 -12px;padding:10px 12px;justify-content:space-between}
+#scroll{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;padding:2px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
+h3{font-size:13px;margin:0 auto 0 0}label{display:grid;gap:5px;margin:10px 0;color:var(--muted-foreground)}
+select,input{width:100%;min-width:0;color:var(--foreground)}input{cursor:text}
+a,#flag,#note{color:var(--chart-1)}small{color:var(--muted-foreground);font-size:12px}
+hr{border:0;border-top:1px solid var(--border);margin:14px 0}
+details,p{line-height:1.55;overflow-wrap:anywhere}summary{cursor:pointer}
+#sheet{width:100%;display:block;cursor:crosshair;background:var(--card)}
+canvas{image-rendering:pixelated}#crop{width:94px;height:94px;background:var(--card)}
+#caption{flex:1;line-height:1.7}#credit{border-left:2px solid var(--primary);padding-left:10px}
+#apply,#save{background:var(--primary)}button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}#navtabs button{flex:1}
+</style>
+<nav><strong>Tiles &amp; credits</strong><select id="sizes" style="width:auto" aria-label="Dock width"><option>320</option><option selected>420</option><option>560</option></select><small>Prototype · Session only</small></nav>
+<main class="on" id="stage"><section><article><img src="SCENE" alt="Personal hall"></article></section>
+<aside><header><strong>Asset library</strong><span id="flag"></span></header>
+<select id="pack" aria-label="Pack"></select><select id="asset" aria-label="Image"></select>
+<div id="navtabs" class="row"><button id="slice">Tiles</button><button id="review">Credits</button></div>
+<div id="scroll">
+<div id="tiles"><div class="row"><h3>Tile size</h3><button>16 px</button><button>32 px</button><button>64 px</button></div>
+<canvas id="sheet" tabindex="0" aria-label="Tile picker, use arrow keys to move"></canvas>
+<div class="row"><canvas id="crop"></canvas><div id="caption"></div><button id="apply">Use tile</button></div><small id="note" role="status"></small><hr></div>
+<div id="credits"><div class="row"><h3>Attribution</h3><a id="link" target="_blank" rel="noopener">View source ↗</a></div>
+<details id="evidence"><summary id="summaryText"></summary><div id="proof"></div></details>
+<label>Apply to<select id="scope"><option>Entire pack</option><option>This image only</option></select></label>
+<label>Creator<input id="author"></label><label>License<input id="license"></label><label>Required attribution<input id="line" placeholder="Enter credit text or None"></label>
+<div class="row"><button id="save">Confirm rights &amp; credits</button><button id="inherit">Use pack defaults</button></div>
+<p id="credit"></p></div></div>
+<footer><strong id="statusText"></strong><button id="jump"></button></footer></aside></main>
+<script>
+const data=ASSETS,p=new URLSearchParams(location.search),records={},img=new Image()
+let tab=p.get('tab')==='credits',n=32,x=0,y=0,used=null
+const current=()=>data[pack.selectedIndex],key=()=>pack.value+'-'+asset.value,record=()=>records[key()]||records[pack.value]
+function view(){tiles.hidden=tab;credits.hidden=!tab;slice.ariaPressed=!tab;review.ariaPressed=tab;jump.textContent=tab?'Back to tiles':'Review credits';scrollBox.scrollTop=0}
+const scrollBox=document.getElementById('scroll')
+slice.onclick=review.onclick=jump.onclick=e=>{tab=e.target===jump?!tab:e.target===review;view()}
+sizes.onchange=()=>stage.style.setProperty('--w',sizes.value+'px');sizes.value=p.get('width')||420;sizes.onchange()
+function info(){
+let r=record(),ok=!!r,active=used&&used.key===key()
+flag.textContent=ok?'Reviewed':'Needs review'
+statusText.textContent=ok?'Credits confirmed':'Publishing blocked'
+credit.textContent=[current().title,author.value,license.value,line.value,active?used.text:'',current().source].filter(Boolean).join(' · ')
+save.disabled=![author,license,line].every(i=>i.value.trim())
+note.textContent=active?'Selected · '+used.text:'Select a tile with the pointer or arrow keys.'
+}
+function load(){
+let c=current(),r=scope.selectedIndex?record():records[pack.value]
+author.value=r?.creator||c.creator;license.value=r?.license||'CC0 (suggested)'.split(' ')[0];line.value=r?.text||'';inherit.hidden=!scope.selectedIndex
+link.href=c.source;summaryText.textContent='License evidence ('+c.licenseEvidence.length+')'+(c.licenseEvidence.length>1?' · Check multiple notices':'')
+proof.replaceChildren(...c.licenseEvidence.map(t=>{let el=document.createElement('p');el.textContent=t;return el}));info()
+}
+for(let el of [author,license,line])el.oninput=()=>{info();flag.textContent='Unsaved changes';statusText.textContent='Review pending'}
+save.onclick=()=>{records[scope.selectedIndex?key():pack.value]={creator:author.value,license:license.value,text:line.value};scope.selectedIndex=+!!records[key()];load()}
+inherit.onclick=()=>{delete records[key()];scope.selectedIndex=0;load()};scope.onchange=load
+function draw(){
+if(!img.naturalWidth)return
+const w=img.width,k=w/n,c=sheet.getContext('2d'),s=512/k
+sheet.width=sheet.height=512;c.imageSmoothingEnabled=false;c.drawImage(img,0,0,512,512)
+c.strokeStyle='rgba(255,255,255,.28)'
+for(let i=1;i<k;i++){c.beginPath();c.moveTo(i*s,0);c.lineTo(i*s,512);c.moveTo(0,i*s);c.lineTo(512,i*s);c.stroke()}
+c.strokeStyle=getComputedStyle(stage).getPropertyValue('--chart-1');c.lineWidth=3;c.strokeRect(x*s+1.5,y*s+1.5,s-3,s-3)
+crop.width=crop.height=n;crop.getContext('2d').drawImage(img,x*n,y*n,n,n,0,0,n,n)
+caption.innerText='Column '+(x+1)+' · Row '+(y+1)+'\n'+n+' × '+n+' px'
+for(let el of tiles.querySelectorAll('.row:first-child button'))el.ariaPressed=parseInt(el.textContent)===n
+}
+for(let el of tiles.querySelectorAll('.row:first-child button'))el.onclick=()=>{n=parseInt(el.textContent);x=y=0;draw()}
+sheet.onclick=e=>{x=Math.floor(e.offsetX/sheet.clientWidth*img.width/n);y=Math.floor(e.offsetY/sheet.clientHeight*img.height/n);draw();sheet.focus()}
+sheet.onkeydown=e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();let clamp=v=>Math.max(0,Math.min(img.width/n-1,v));x=clamp(x+(e.key==='ArrowRight')-(e.key==='ArrowLeft'));y=clamp(y+(e.key==='ArrowDown')-(e.key==='ArrowUp'));draw()}
+apply.onclick=()=>{used={key:key(),text:'Crop '+n+' × '+n+' at '+x*n+', '+y*n};info()}
+img.onload=()=>{draw();view()};img.onerror=()=>{note.textContent='Image unavailable';apply.disabled=true;sheet.width=crop.width=0}
+asset.onchange=()=>{x=y=0;apply.disabled=false;img.src=p.get('state')==='error'?'data:,':current().images[asset.selectedIndex][1];scope.selectedIndex=+!!records[key()];load()}
+pack.onchange=()=>{asset.replaceChildren(...current().images.map(([name],i)=>new Option(name,i)));asset.onchange()}
+data.forEach((c,i)=>pack.add(new Option(c.title,i)));pack.selectedIndex=+(p.get('pack')||0);pack.onchange();view()
+</script>

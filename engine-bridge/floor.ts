@@ -1,81 +1,58 @@
+import { provideHall, type HallApi } from "./hall.ts";
 import { createFloorLayer } from "./live-floor.ts";
 import { libraryEndpoint, parseTileId, tileUrl } from "./tiles.ts";
-import { validMaterial, type HallEvent, type Texture } from "./index.ts";
+import { validMaterial, type Texture } from "./index.ts";
 
 // Only the registered floor and known asset IDs can be modified by the editor.
 export function connectFloor(
   viewport: HTMLElement,
   floor: HTMLElement,
   textures: Texture[],
-  editor: Window,
+  publishing: HallApi["publishing"] = null,
   layer = createFloorLayer(floor),
   loadedSource?: (name: string) => string | undefined,
 ) {
-  const send = (event: HallEvent) => editor.postMessage(event, location.origin);
-  const controller = new AbortController();
-  const { signal } = controller;
-  function inspect(enabled: boolean) {
-    floor.toggleAttribute("data-inspecting", enabled);
-  }
-  viewport.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (!floor.hasAttribute("data-inspecting") || event.button !== 0) return;
-      const rect = floor.getBoundingClientRect();
-      if (
-        event.clientY < rect.top ||
-        event.clientY > rect.bottom ||
-        event.clientX < rect.left ||
-        event.clientX > rect.right
-      )
-        return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      inspect(false);
-      send({ type: "floor.selected" });
+  const api: HallApi = {
+    textures,
+    objects: [{ id: "floor", label: "Floor" }],
+    publishing,
+    rectOf() {
+      const r = floor.getBoundingClientRect();
+      return r.width &&
+        r.height &&
+        r.bottom > 0 &&
+        r.top < innerHeight &&
+        r.right > 0 &&
+        r.left < innerWidth
+        ? r
+        : null;
     },
-    { capture: true, signal },
-  );
-
-  window.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key !== "Escape" || viewport.closest(".pp-root")?.querySelector("dialog[open]"))
-        return;
-      inspect(false);
-      send({ type: "floor.escape" });
+    highlight(id) {
+      floor.toggleAttribute("data-inspecting", id === "floor");
     },
-    { signal },
-  );
-
-  window.addEventListener(
-    "message",
-    async (event) => {
-      if (event.source !== editor || event.origin !== location.origin) return;
-      const data = event.data;
-      if (data?.type === "floor.inspect" && typeof data.enabled === "boolean") {
-        inspect(data.enabled);
-        return;
-      }
-      if (data?.type !== "floor.apply" || !validMaterial(data.material)) return;
-      const { name } = data.material;
+    focusGame() {
+      viewport.focus({ preventScroll: true });
+    },
+    clear: layer.clearLocal,
+    async apply(material) {
+      if (!validMaterial(material)) return false;
+      const { name } = material;
       const id = name.startsWith("tile:") ? name.slice(5) : "";
-      const src = loadedSource?.(name) ?? (parseTileId(id) ? tileUrl(id) : /^local:\d+-\d+:[0-9a-f]{64}$/.test(name)
-        ? libraryEndpoint + "image/" + name.slice(-64)
-        : textures.find((item) => item.name === name)?.src);
-      if (!src) return;
-      const applied = await layer.setLocal(src, data.material);
-      if (signal.aborted) return;
-      if (applied === true) send({ type: "floor.applied" });
-      if (applied === false) send({ type: "floor.failed", name });
+      const src =
+        loadedSource?.(name) ??
+        (parseTileId(id)
+          ? tileUrl(id)
+          : /^local:\d+-\d+:[0-9a-f]{64}$/.test(name)
+            ? libraryEndpoint + "image/" + name.slice(-64)
+            : textures.find((item) => item.name === name)?.src);
+
+      return !!src && (await layer.setLocal(src, material)) === true;
     },
-    { signal },
-  );
-  send({ type: "prehog.hall", ready: true, textures });
+  };
+  const unregister = provideHall(api);
   return () => {
-    controller.abort();
-    layer.clearLocal();
-    inspect(false);
-    send({ type: "prehog.hall", ready: false });
+    unregister();
+    api.clear();
+    api.highlight(null);
   };
 }

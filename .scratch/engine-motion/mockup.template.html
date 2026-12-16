@@ -1,0 +1,39 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prehog · Panel motion</title>
+<style>
+THEME
+@font-face{font-family:"Geist Variable";src:url(FONTURL)}
+*{box-sizing:border-box}body{background:var(--background);color:var(--foreground);font:500 12px var(--font-sans);margin:0}
+nav,header,footer{display:flex;align-items:center;gap:6px;padding:8px;background:var(--card)}nav{justify-content:center;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+button,select,input{font:inherit;color:inherit;background:var(--secondary);border:1px solid var(--border);height:28px;padding:0 9px;cursor:pointer}
+button:is(:hover,[aria-pressed=true]){background:var(--primary)}button:active{opacity:.8}:focus-visible{outline:2px solid var(--chart-1);outline-offset:1px}
+main{margin:auto;position:relative;overflow:hidden;container-type:inline-size;height:calc(100dvh - 48px);--t:130ms;--ease:cubic-bezier(.23,1,.32,1)}
+main.on{--t:160ms}
+section{position:absolute;inset:0;overflow:hidden;transition:inset var(--t) var(--ease),border-radius var(--t) var(--ease)}
+.on section{inset:10px 330px 10px 10px;border-radius:10px;outline:1px solid var(--border)}
+article{position:absolute;inset:0;container-type:size;overflow:hidden}
+article img{position:absolute;width:max(130cqw,206.46cqh);left:0;top:50%;transform:translateY(-49%)}
+aside{position:absolute;inset:0 0 0 auto;width:320px;display:grid;grid-template-rows:auto auto 1fr auto auto;background:var(--background);transform:translateX(100%);transition:transform var(--t) var(--ease),opacity var(--t) var(--ease),clip-path var(--t) var(--ease);clip-path:inset(0)}
+.b aside{transform:translateX(16px);opacity:0;clip-path:inset(0 0 0 100%)}
+main.on aside{transform:none;opacity:1;clip-path:inset(0)}
+header,footer{justify-content:space-between}input{margin:10px;cursor:text}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;align-content:start;overflow:auto;padding:4px 10px}
+#grid button{aspect-ratio:1;height:auto;padding:2px}#grid img{width:100%;display:block}#grid button:is(:hover,:focus-visible){outline:2px solid var(--chart-1)}
+figure{margin:8px 10px;display:grid;place-items:center;background:var(--card);height:160px}figure img{height:100%;max-width:100%;min-height:0;object-fit:contain;image-rendering:pixelated}
+@container(max-width:720px){.on section{inset:6px 6px calc(45dvh + 6px)}aside{inset:auto 0 0;width:auto;height:45dvh;transform:translateY(100%);grid-template-columns:1fr 38%;grid-template-rows:auto auto 1fr auto}header,footer,input{grid-column:1/-1}.b aside{transform:translateY(16px);clip-path:inset(100% 0 0)}figure{height:min(160px,23dvh);min-height:0;margin:4px}#grid{grid-template-columns:repeat(auto-fill,minmax(42px,1fr))}}
+@media(prefers-reduced-motion:reduce){aside,section{transition:none}}
+</style>
+<nav><button id="b">B · Reveal</button><select aria-label="Width" id="w"><option value="100%">Desktop</option><option value="600px">600</option><option value="390px">390</option></select><button id="toggle">Toggle engine</button></nav>
+<main id="stage" class="b"><section><article><img src="SCENE" alt="Personal hall"></article></section><aside id="panel"><header>Asset library<button id="exit">Close</button></header><input type="search" placeholder="Search textures" aria-label="Search textures" id="q"><div id="grid"></div><figure><img id="big" alt=""></figure><footer><span id="label"></span><span>128 × 128</span></footer></aside></main>
+<script>
+const items=ASSETS,p=new URLSearchParams(location.search)
+function show([name,url]){big.src=url;label.textContent=big.alt=name}
+big.onerror=()=>{label.textContent='Preview unavailable';big.hidden=true}
+function fill(){grid.replaceChildren();big.hidden=true;for(const item of items.filter(i=>i[0].toLowerCase().includes(q.value.toLowerCase()))){let btn=document.createElement('button'),img=new Image;img.alt=item[0];img.src=item[1];btn.append(img);btn.onpointerenter=btn.onfocus=btn.onclick=()=>{big.hidden=false;show(item)};grid.append(btn)}
+if(!grid.children.length){grid.textContent='No matches';label.textContent='No preview'}else grid.firstChild.onclick()}
+q.oninput=fill
+function openPanel(on){clearTimeout(window.replay);stage.classList.toggle('on',on);panel.inert=!on}
+toggle.onclick=()=>openPanel(panel.inert);exit.onclick=()=>{openPanel(false);toggle.focus()}
+b.onclick=()=>{openPanel(false);window.replay=setTimeout(()=>openPanel(true),150)};w.onchange=()=>stage.style.width=w.value
+w.value=p.has('width')?p.get('width')+'px':'100%';w.onchange();openPanel(p.get('state')!=='closed');if(p.get('state')==='empty')q.value='zzz';fill();if(p.get('state')==='error')big.onerror()
+document.onkeydown=e=>{if(e.key==='Escape')exit.click();if(e.target.parentNode===grid&&e.key.startsWith('Arrow')){e.preventDefault();let cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;grid.children[[...grid.children].indexOf(e.target)+({ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols})[e.key]]?.focus()}}
+</script>

@@ -1,22 +1,13 @@
-@property --engine-desktop-panel {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 420px;
-}
-
-html {
-  --engine-panel: var(--engine-desktop-panel, 420px);
-  --engine-gap: 10px;
-}
 html[data-engine] [data-game-frame] {
   position: fixed;
   display: block;
-  inset: var(--engine-gap) calc(var(--engine-panel) + var(--engine-gap)) var(--engine-gap)
-    var(--engine-gap);
-  margin-inline: auto;
-  max-width: var(--engine-width, 100%);
+  top: var(--engine-frame-top);
+  left: var(--engine-frame-left);
+  width: var(--engine-frame-width);
+  height: var(--engine-frame-height);
+  transform: scale(var(--engine-frame-scale, 1));
+  transform-origin: 0 0;
   contain: layout paint;
-  border-radius: var(--radius-lg);
   outline: 1px solid var(--border);
   box-shadow: 0 0 0 100vmax var(--background);
 }
@@ -26,62 +17,13 @@ html[data-engine] [data-game-frame] > main {
   min-width: 0;
   min-height: 0;
 }
-.engine-sidebar {
+html[data-engine][data-engine-playing] [data-game-frame] {
+  outline: 2px solid var(--sidebar-primary);
+  outline-offset: calc(2px / var(--engine-frame-scale, 1));
+}
+.engine-host {
   position: fixed;
-  inset: 0 0 0 auto;
-  width: var(--engine-panel);
-  height: 100%;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(16px);
-  clip-path: inset(0 0 0 100%);
-  border: 0;
+  inset: 0;
   z-index: var(--z-tooltip);
-}
-.engine-grip{position:fixed;right:calc(var(--engine-panel) - 5px);top:0;height:100%;width:11px;cursor:ew-resize;touch-action:none;z-index:var(--z-tooltip)}
-.engine-grip:after{content:'';display:block;margin:0 auto;height:100%;width:2px;background:var(--border)}
-.engine-grip:is(:hover,:focus-visible,:active):after{background:var(--primary)}
-.engine-grip {
-  -webkit-user-select: none;
-  user-select: none;
-}
-.engine-sidebar:not([data-visible]) + .engine-grip {
-  visibility: hidden;
-}
-@media (max-width: 720px) {
-  html {
-    --engine-panel: 45dvh;
-    --engine-gap: 6px;
-  }
-  html[data-engine] [data-game-frame] {
-    inset: var(--engine-gap) var(--engine-gap) calc(var(--engine-panel) + var(--engine-gap));
-  }
-  .engine-sidebar {
-    inset: auto 0 0;
-    width: 100%;
-    height: var(--engine-panel);
-    transform: translateY(16px);
-    clip-path: inset(100% 0 0);
-  }
-}
-
-.engine-sidebar[data-motion="true"] {
-  transition:
-    transform 130ms var(--ease-out),
-    opacity 130ms var(--ease-out),
-    clip-path 130ms var(--ease-out);
-}
-.engine-sidebar[data-visible] {
-  pointer-events: auto;
-  transform: none;
-  opacity: 1;
-  clip-path: inset(0);
-}
-.engine-sidebar[data-motion="true"][data-visible] {
-  transition-duration: 160ms;
-}
-@media (prefers-reduced-motion: reduce) {
-  .engine-sidebar[data-motion="true"] {
-    transition: none;
-  }
+  pointer-events: none;
 }

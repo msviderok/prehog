@@ -47,16 +47,18 @@ export function PersonalHall() {
   onMount(() => {
     player.setLocked(true);
     engine = createHallEngine(refs, { onExit: exitToMain });
-    refs.vp.focus({ preventScroll: true });
-    if (client) {
-      const textures = bundledFloor.map((name) => ({ name, src: assets["/_authed/tour/"][name].src }));
-      disconnectEditor = connectHallPublishing(
-        client,
-        refs.vp,
-        refs.world.querySelector<HTMLElement>(".pp-floor")!,
-        textures,
-      );
-    }
+    if (!new URL(location.href).searchParams.has("engine")) refs.vp.focus({ preventScroll: true });
+    const textures = bundledFloor.map((name) => ({
+      name,
+      src: assets["/_authed/tour/"][name].src,
+    }));
+    disconnectEditor = connectHallPublishing(
+      client,
+      refs.vp,
+      refs.world.querySelector<HTMLElement>(".pp-floor")!,
+      textures,
+      import.meta.env.DEV && player.isAdmin(),
+    );
   });
   createEffect(
     on(player.isLocked, (locked) => {

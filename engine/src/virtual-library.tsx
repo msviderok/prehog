@@ -1,3 +1,4 @@
+/* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
 import { createEffect, createMemo, createSignal, For, onCleanup } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { anchoredScroll, gridHeight, swatchLayout, visibleItems } from "./library-geometry";
@@ -10,7 +11,11 @@ export function VirtualLibrary(props: {
   reset: unknown;
   swatches?: JSX.HTMLAttributes<HTMLDivElement>;
   cardPitch?: number;
-  children: (index: number, style: () => JSX.CSSProperties, firstVisible: () => number) => JSX.Element;
+  children: (
+    index: number,
+    style: () => JSX.CSSProperties,
+    firstVisible: () => number,
+  ) => JSX.Element;
 }) {
   const [layout, setLayout] = createSignal(initialLayout);
   const [scroll, setScroll] = createSignal(0);
@@ -49,33 +54,36 @@ export function VirtualLibrary(props: {
   function measure(count: number, reset: unknown) {
     const parent = port.parentElement!;
     const width = port.clientWidth;
-    const bottom = !!port.closest("[data-bottom-dock]");
     const { columns, pitch } = props.cardPitch
       ? { columns: 1, pitch: props.cardPitch }
-      : swatchLayout(width, bottom ? 44 : 56);
+      : swatchLayout(width, 56);
     if (port.scrollTop !== knownTop) {
       anchor = Math.floor(port.scrollTop / previous.pitch) * previous.columns;
     }
     if (reset !== previousReset) anchor = 0;
     const sameRows = columns === previous.columns && pitch === previous.pitch;
-    const top = reset === previousReset && sameRows
-      ? port.scrollTop
-      : anchoredScroll(anchor, columns, pitch);
+    const top =
+      reset === previousReset && sameRows ? port.scrollTop : anchoredScroll(anchor, columns, pitch);
     previousReset = reset;
     if (props.cardPitch) port.style.height = parent.clientHeight + "px";
-    else if (!bottom) port.style.height = gridHeight(count, columns, pitch, parent.clientHeight) + "px";
-    else port.style.removeProperty("height");
+    else port.style.height = gridHeight(count, columns, pitch, parent.clientHeight) + "px";
 
     const height = port.clientHeight;
     const next = { columns, pitch, width, height };
     // Wait until the spacer reflects the new row count before restoring the anchor.
-    (port.firstElementChild as HTMLElement).style.height = Math.ceil(count / columns) * pitch + "px";
+    (port.firstElementChild as HTMLElement).style.height =
+      Math.ceil(count / columns) * pitch + "px";
     previous = next;
     port.scrollTop = top;
     knownTop = port.scrollTop;
     port.dataset.columns = String(columns);
     port.dataset.pitch = String(pitch);
-    if (width !== layout().width || columns !== layout().columns || pitch !== layout().pitch || height !== layout().height) {
+    if (
+      width !== layout().width ||
+      columns !== layout().columns ||
+      pitch !== layout().pitch ||
+      height !== layout().height
+    ) {
       setLayout(next);
     }
     readScroll();
@@ -106,12 +114,16 @@ export function VirtualLibrary(props: {
         <For each={indices()}>
           {(index) => {
             const cell = () => layout().width / layout().columns;
-            return props.children(index, () => ({
-              top: Math.floor(index / layout().columns) * layout().pitch + "px",
-              left: index % layout().columns * cell() + "px",
-              width: Math.max(0, cell() - 4) + "px",
-              height: layout().pitch - (props.cardPitch ? 10 : 4) + "px",
-            }), firstVisible);
+            return props.children(
+              index,
+              () => ({
+                top: Math.floor(index / layout().columns) * layout().pitch + "px",
+                left: (index % layout().columns) * cell() + "px",
+                width: Math.max(0, cell() - 4) + "px",
+                height: layout().pitch - (props.cardPitch ? 10 : 4) + "px",
+              }),
+              firstVisible,
+            );
           }}
         </For>
       </div>

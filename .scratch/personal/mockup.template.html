@@ -1,0 +1,1261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Personal scene mockup</title>
+<style>
+/*FONTS*/
+/* =====================================================================
+   REFERENCE MOCKUP — /personal as a /tour-style platformer scene.
+   Tokens copied 1:1 from src/styles/index.css + DESIGN.md. Nothing invented.
+   World math mirrors the app: world px, scale = viewportH / 1080, sprites 300x300.
+   ===================================================================== */
+:root {
+  --ph-pure-black: oklch(0 0 0);
+  --ph-pure-white: oklch(1 0 0);
+  --ph-dark-cornflower-blue: oklch(0.481 0.096 252.15);
+  --ph-cornflower-blue: oklch(0.662 0.13 256.35);
+  --ph-light-cornflower-blue: oklch(0.884 0.056 255.89);
+  --ph-soft-green: oklch(0.723 0.115 130.3);
+  --ph-warm-red: oklch(0.642 0.17 39.11);
+  --ph-mustard-yellow: oklch(0.78 0.141 73.61);
+  --ph-light-beige: oklch(0.905 0.066 67.56);
+  --ph-beige: oklch(0.728 0.093 64.94);
+  --ph-brown: oklch(0.599 0.08 65.29);
+  --ph-background: oklch(0.531 0.14 39.32);
+  --ph-hedgehog-body: oklch(0.833 0.099 62.33);
+  --notebook-bg: oklch(0.979 0.0123 81.52);
+  --paper-ink: oklch(0.16 0.01 285.49);
+  --muted-foreground: oklch(0.42 0.02 65);
+  --border: var(--ph-pure-black);
+  --ring: var(--ph-dark-cornflower-blue);
+  --primary: oklch(0.713 0.153 21.68);
+  --hud: oklch(0.207 0.01 285.49);
+  --hud-card: oklch(0.247 0.013 285.37);
+  --hud-ink: oklch(0.986 0.001 106.42);
+  --hud-border: oklch(0.36 0.014 285.37);
+  --hud-muted: oklch(0.72 0.01 285);
+  --font-sans: 'Space Grotesk', system-ui, sans-serif;
+  --font-display: 'Grandstander', 'Space Grotesk', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --radius-sm: 4px; --radius-base: 6px; --radius-lg: 10px;
+  --shadow-xs: 2px 2px 0 0 #000; --shadow-sm: 4px 4px 0 0 #000; --shadow-md: 6px 6px 0 0 #000;
+  --duration-fast: 120ms; --duration-normal: 200ms; --duration-slow: 350ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --z-scene: 10; --z-marker: 20; --z-hud: 40; --z-popover: 50; --z-modal: 60;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--hud); color: var(--hud-ink); font-family: var(--font-sans); font-weight: 500; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Mockup-only dev bar (NOT part of the product) ---------- */
+.dev { position: fixed; inset: 0 0 auto; z-index: 100; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; background: var(--hud); border-bottom: 1px solid var(--hud-border); font-size: 13px; overflow-x: auto; scrollbar-width: none; }
+.dev b { font-family: var(--font-display); font-size: 15px; white-space: nowrap; margin-right: 4px; }
+.dev .seg { display: flex; gap: 2px; padding: 2px; background: var(--hud-card); border: 1px solid var(--hud-border); border-radius: var(--radius-base); }
+.dev .seg button { border: 0; background: none; padding: 4px 10px; border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; color: var(--hud-muted); transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.dev .seg button[aria-pressed='true'] { background: var(--ph-mustard-yellow); color: var(--ph-pure-black); }
+.dev .seg button small { font-size: 10px; margin-left: 4px; opacity: .8; }
+.dev .sp { flex: 1; }
+.dev label { display: flex; align-items: center; gap: 6px; color: var(--hud-muted); white-space: nowrap; }
+
+/* ---------- Frame (width switcher target) ---------- */
+.frame { position: fixed; top: 44px; bottom: 0; left: 50%; width: min(var(--frame-w, 100vw), 100vw); translate: -50% 0; display: flex; flex-direction: column; container: frame / inline-size; border-inline: 1px solid var(--hud-border); background: var(--hud); }
+.viewport { position: relative; flex: 1; background: var(--hud); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.viewport::before { content: ''; position: absolute; inset: 0; background: var(--img-wall) repeat 0 0 / calc(256px * var(--s, 1)); opacity: .7; }
+.world { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+
+/* ---------- Scenery: same layers as tour/-scenery.tsx ---------- */
+.wall { position: absolute; inset: 0; background: var(--hud); }
+.wall::before { content: ''; position: absolute; inset: 0; background: var(--img-wall) repeat; opacity: .7; }
+.floor { position: absolute; left: 0; right: 0; }
+.floor::before, .floor::after { content: ''; position: absolute; inset: 0; }
+.floor::before { background: var(--img-wood) repeat; filter: brightness(.6) hue-rotate(120deg); }
+.floor::after { background: var(--img-dirt) repeat; opacity: .5; }
+.floor-beam { position: absolute; left: 0; right: 0; height: 64px; background: var(--img-beam) repeat-x 0 0 / auto 64px; opacity: .7; filter: hue-rotate(335deg); }
+.title { position: absolute; color: var(--ph-light-beige); pointer-events: none; }
+.title h1 { margin: 0; font-family: var(--font-display); font-size: 96px; line-height: 1; font-weight: 700; }
+.title p { margin: 18px 0 0; max-width: 760px; font-size: 30px; line-height: 1.35; }
+.zlabel { position: absolute; translate: -50% 0; font-family: var(--font-display); font-size: 44px; font-weight: 700; color: var(--ph-light-beige); white-space: nowrap; pointer-events: none; }
+
+.prop { position: absolute; display: block; pointer-events: none; }
+.prop img { display: block; width: 100%; height: auto; }
+.prop[data-hit] { pointer-events: auto; }
+.prop.behind { z-index: 1; } .prop.front { z-index: 6; }
+.prop .shadow { position: absolute; left: 50%; bottom: -18px; width: 80%; translate: -50% 0; opacity: .5; z-index: -1; }
+
+/* platforms */
+.plat { position: absolute; z-index: 2; }
+.plat.beam { height: 52px; background: var(--img-beam) repeat-x 0 0 / auto 52px; border-block: 3px solid #000; filter: hue-rotate(335deg) brightness(.95); }
+.plat.beam::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 26px; background: linear-gradient(#0008, #0000); }
+.plat.plank { height: 30px; background: var(--img-plank) 0 0 / 256px; border: 3px solid #000; border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
+.plat.box { background: var(--img-plank) 0 0 / 256px; border: 3px solid #000; border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; box-shadow: inset 0 14px 0 #0003; }
+.plat.box::before { content: ''; position: absolute; inset: 14px 0 auto; height: 3px; background: #000; }
+/* stairs: open treads on a stringer against the back wall; the hog walks in front, so ground passes under */
+.stringer { position: absolute; z-index: 1; height: 40px; transform-origin: 0 0; background: var(--img-plank) 0 0 / 256px; border: 3px solid #000; filter: brightness(.72); }
+.plat.tread { height: 26px; background: var(--img-plank) 0 0 / 256px; border: 3px solid #000; border-radius: var(--radius-sm); box-shadow: var(--shadow-xs); }
+.plat.tread::after { content: ''; position: absolute; left: 6px; right: 6px; top: 100%; height: 54px; border-inline: 3px solid #000; background: linear-gradient(90deg, #0000 8px, #0003 8px calc(100% - 8px), #0000 0); }
+.rail { position: absolute; z-index: 1; height: 12px; transform-origin: 0 50%; background: var(--ph-brown); border: 3px solid #000; border-radius: 6px; }
+.baluster { position: absolute; z-index: 1; width: 10px; background: var(--ph-brown); border-inline: 3px solid #000; }
+.stair-tag { position: absolute; z-index: 1; translate: -50% 0; padding: 4px 12px; background: var(--ph-mustard-yellow); color: #000; border: 3px solid #000; border-radius: var(--radius-base); font: 700 24px var(--font-display); box-shadow: var(--shadow-xs); white-space: nowrap; pointer-events: none; }
+.post { position: absolute; z-index: 1; width: 44px; background: var(--img-plank) 0 0 / 256px; border: 3px solid #000; filter: brightness(.75); }
+
+/* climb zones */
+.climb-wall { position: absolute; z-index: 1; background: var(--img-plank) 0 0 / 256px; border: 4px solid #000; border-radius: var(--radius-base) var(--radius-base) 0 0; box-shadow: var(--shadow-md); }
+.climb-wall::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0000 49.5%, #0004 49.5% 50.5%, #0000 50.5%) 0 0 / 100% 100%, linear-gradient(#0000 calc(100% - 2px), #0004 0) 0 0 / 100% 155px; }
+.climb-wall::after { content: ''; position: absolute; inset: 8px; background: var(--img-holds) repeat-y 0 0 / 100% auto; }
+.climb-wall .tag { position: absolute; left: 50%; bottom: 18px; translate: -50% 0; z-index: 1; padding: 4px 12px; background: var(--ph-mustard-yellow); color: #000; border: 3px solid #000; border-radius: var(--radius-base); font: 700 24px var(--font-display); box-shadow: var(--shadow-xs); white-space: nowrap; }
+.ladder { position: absolute; z-index: 1; border-inline: 12px solid var(--ph-brown); outline: 3px solid #000; outline-offset: -3px; background: repeating-linear-gradient(#0000 0 46px, #000 46px 49px, var(--ph-beige) 49px 63px, #000 63px 66px) 0 0 / 100% 66px; }
+.ladder::before { content: ''; position: absolute; inset: 0 -12px; border-inline: 3px solid #000; }
+
+/* stage bits drawn in CSS (ink outline, flat fills) */
+.amp { position: absolute; z-index: 1; background: var(--hud-card); border: 4px solid #000; border-radius: var(--radius-base); box-shadow: var(--shadow-sm); }
+.amp::before { content: ''; position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(circle, #000 0 18%, var(--hud) 19% 60%, #000 61% 66%, var(--hud) 67%); border: 3px solid #000; }
+.amp::after { content: ''; position: absolute; left: 10px; right: 10px; top: -22px; height: 18px; background: var(--ph-mustard-yellow); border: 3px solid #000; border-radius: var(--radius-sm); }
+.spot { position: absolute; z-index: 0; width: 360px; translate: -50% 0; background: linear-gradient(oklch(0.905 0.066 67.56 / .22), oklch(0.905 0.066 67.56 / 0)); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); pointer-events: none; }
+
+/* markers (tour style: small pill on the floor) */
+.marker { position: absolute; z-index: 3; width: 72px; height: 18px; translate: -50% -50%; border-radius: 50%; background: var(--notebook-bg); border: 4px solid #000; transition: scale var(--duration-normal) var(--ease-out), background-color var(--duration-normal) var(--ease-out); }
+.marker.near { scale: 1.25; background: var(--ph-mustard-yellow); }
+.pill { position: absolute; z-index: 7; translate: -50% -100%; padding: 6px 16px; background: var(--notebook-bg); color: #000; border: 3px solid #000; border-radius: 999px; box-shadow: var(--shadow-sm); font: 700 26px var(--font-display); white-space: nowrap; cursor: pointer; pointer-events: auto; }
+.glint { position: absolute; z-index: 7; width: 30px; height: 30px; translate: -50% -50%; pointer-events: none; opacity: 0; background: var(--ph-light-beige); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: glint 4.2s var(--ease-in-out) infinite; animation-delay: var(--d, 0s); }
+.glint.found { display: none; }
+@keyframes glint { 0%, 78%, 100% { opacity: 0; scale: .4; rotate: 0deg; } 86% { opacity: .95; scale: 1; rotate: 45deg; } }
+
+/* in-world TV screen glow (behind the transparent screen in the art) */
+.tv-glow { position: absolute; left: 24.5%; top: 38.5%; width: 38%; height: 34%; background: #111; z-index: -1; }
+.tv-glow::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(#fff1 0 2px, #0000 2px 5px), radial-gradient(oklch(0.662 0.13 256.35 / .9), oklch(0.481 0.096 252.15 / .7)); opacity: .35; transition: opacity var(--duration-slow) var(--ease-out); }
+.near-tv .tv-glow::after { opacity: 1; animation: flick 1.6s steps(3) infinite; }
+@keyframes flick { 50% { filter: brightness(1.25); } }
+
+/* the player (same sprite sheets as Player.tsx: 80px frames drawn at 300px) */
+.hog { position: absolute; z-index: 5; width: 300px; height: 300px; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
+.hog.flip { scale: -1 1; }
+
+/* drum kit (in-world, playable) */
+.kit { position: absolute; z-index: 6; }
+.kit svg { display: block; width: 100%; height: auto; overflow: visible; }
+.kit .pc { transform-box: fill-box; transform-origin: 50% 60%; cursor: pointer; }
+.kit .cap { position: absolute; translate: -50% -50%; display: grid; place-items: center; width: 64px; height: 60px; background: var(--notebook-bg); color: #000; border: 3px solid #000; border-radius: var(--radius-base); box-shadow: 0 6px 0 #000; font: 700 30px var(--font-display); opacity: 0; scale: .7; transition: opacity var(--duration-normal) var(--ease-out), scale var(--duration-normal) var(--ease-out), translate var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); pointer-events: none; }
+.jam .kit .cap { opacity: 1; scale: 1; }
+.kit .cap.hit { translate: -50% calc(-50% + 4px); box-shadow: 0 2px 0 #000; background: var(--ph-mustard-yellow); }
+.kit .cap:nth-child(2) { transition-delay: 20ms; } .kit .cap:nth-child(3) { transition-delay: 40ms; } .kit .cap:nth-child(4) { transition-delay: 60ms; } .kit .cap:nth-child(5) { transition-delay: 80ms; } .kit .cap:nth-child(6) { transition-delay: 100ms; } .kit .cap:nth-child(7) { transition-delay: 120ms; }
+
+/* ---------- Scenery popover (DESIGN.md: notebook + mustard ribbon + 3px ink) ---------- */
+.pop { position: absolute; z-index: var(--z-popover); width: 300px; max-width: calc(100% - 24px); translate: -50% calc(-100% - 14px); background: var(--notebook-bg); color: var(--paper-ink); border: 3px solid #000; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); opacity: 0; scale: .96; transform-origin: 50% 100%; pointer-events: none; transition: opacity 160ms var(--ease-out), scale 160ms var(--ease-out); }
+.pop.show { opacity: 1; scale: 1; pointer-events: auto; }
+.pop::after { content: ''; position: absolute; left: var(--tail, 50%); top: 100%; width: 16px; height: 16px; translate: -50% -9px; rotate: 45deg; background: var(--notebook-bg); border: solid #000; border-width: 0 3px 3px 0; }
+.pop h2 { margin: 0; padding: 8px 14px; background: var(--ph-mustard-yellow); border-bottom: 3px solid #000; border-radius: 7px 7px 0 0; font: 700 20px/1.2 var(--font-display); }
+.pop h2 .secret { float: right; font: 600 11px/22px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
+.pop p { margin: 10px 14px 0; font-size: 15px; line-height: 1.4; }
+.pop footer { display: flex; align-items: center; gap: 10px; padding: 12px 14px 14px; font: 600 15px var(--font-display); }
+.keycap { display: inline-grid; place-items: center; min-width: 36px; height: 32px; padding: 0 8px; background: var(--notebook-bg); color: #000; border: 2px solid #000; border-radius: var(--radius-base); box-shadow: 0 4px 0 #000; font: 700 15px var(--font-display); cursor: pointer; transition: translate var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.keycap:active, .keycap.down { translate: 0 3px; box-shadow: 0 1px 0 #000; }
+@media (hover: hover) and (pointer: fine) { .keycap:hover { background: var(--ph-light-beige); } }
+.keycap.lg { min-width: 48px; height: 48px; font-size: 20px; }
+
+/* ---------- Placard toast (scenery surface) ---------- */
+.toast { position: absolute; z-index: var(--z-popover); top: 14px; left: 50%; width: max-content; max-width: calc(100% - 24px); translate: -50% -12px; opacity: 0; background: var(--notebook-bg); color: var(--paper-ink); border: 3px solid #000; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); transition: opacity var(--duration-normal) var(--ease-out), translate var(--duration-normal) var(--ease-out); pointer-events: none; }
+.toast.show { opacity: 1; translate: -50% 0; }
+.toast b { display: block; padding: 6px 14px; background: var(--ph-mustard-yellow); border-bottom: 3px solid #000; border-radius: 7px 7px 0 0; font: 700 17px var(--font-display); }
+.toast span { display: block; padding: 8px 14px 10px; font-size: 14px; line-height: 1.4; max-width: 420px; }
+
+/* ---------- HUD bar (charcoal) ---------- */
+.hud { position: relative; z-index: var(--z-hud); display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 12px; background: var(--hud); border-top: 1px solid var(--hud-border); font-size: 13px; }
+.hud .hints { display: flex; align-items: center; gap: 6px; color: var(--hud-muted); white-space: nowrap; overflow: hidden; }
+.hud kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; background: var(--hud-card); border: 1px solid var(--hud-border); border-radius: var(--radius-sm); font: 600 11px var(--font-sans); color: var(--hud-ink); }
+.hud .sp { flex: 1; }
+.hud .secrets { display: flex; align-items: center; gap: 6px; color: var(--hud-muted); white-space: nowrap; }
+.hud .secrets i { display: block; width: 12px; height: 12px; background: currentColor; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.hud .secrets.got { color: var(--ph-mustard-yellow); }
+.hud select { height: 34px; max-width: 46cqi; padding: 0 8px; background: var(--hud-card); border: 1px solid var(--hud-border); border-radius: var(--radius-base); cursor: pointer; }
+.hud .jam-hint { display: none; color: var(--ph-mustard-yellow); font-weight: 600; white-space: nowrap; }
+.jamming .hud .jam-hint { display: block; } .jamming .hud .hints { display: none; }
+
+/* ---------- Touch pad (narrow or coarse pointer) ---------- */
+.pad { position: absolute; inset: auto 0 10px; z-index: var(--z-hud); display: none; justify-content: space-between; padding: 0 12px; pointer-events: none; }
+.pad > div { display: flex; gap: 10px; pointer-events: auto; }
+.pad .keycap { width: 56px; height: 56px; font-size: 22px; touch-action: none; }
+@container frame (max-width: 700px) { .pad { display: flex; } .hud .hints { display: none; } }
+@media (pointer: coarse) { .pad { display: flex; } }
+.jamming .pad { display: none; }
+
+/* ---------- Paper dialogs (StageDialog surface) ---------- */
+dialog { padding: 0; border: 0; background: none; color: var(--paper-ink); max-width: none; max-height: none; overflow: visible; }
+dialog::backdrop { background: oklch(0.16 0.01 285.49 / .55); }
+dialog[open] .sheet { animation: rise var(--duration-slow) var(--ease-out); }
+@keyframes rise { from { opacity: 0; translate: 0 16px; scale: .98; } }
+.sheet { width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--notebook-bg); border: 2px solid #000; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: auto; overscroll-behavior: contain; }
+.sheet header { display: flex; align-items: center; gap: 12px; }
+.sheet header .eyebrow { display: block; font: 600 12px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); }
+.sheet h2 { margin: 0; font: 700 28px/1.1 var(--font-display); }
+.sheet header .keycap { margin-left: auto; }
+.slots { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.slot { padding: 14px; background: var(--notebook-bg); border: 2px solid #000; border-radius: var(--radius-base); box-shadow: var(--shadow-xs); }
+.slot h3 { margin: 0 0 6px; font: 700 20px var(--font-display); }
+.slot p { margin: 0; font-size: 15px; line-height: 1.5; }
+.slot .ph { color: var(--muted-foreground); }
+.slot img { display: block; width: 100%; height: 120px; object-fit: contain; margin-bottom: 8px; }
+
+/* TV dialog */
+.tvsheet { width: min(980px, calc(100vw - 24px)); }
+.tvwrap { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@container tvd (max-width: 640px) { .tvwrap { grid-template-columns: 1fr; } }
+.tvsheet { container: tvd / inline-size; }
+.tvset { position: relative; }
+.tvset > img { position: relative; display: block; width: 100%; height: auto; pointer-events: none; }
+.screen { position: absolute; left: 24.4%; top: 38.4%; width: 37.8%; height: 33.4%; background: #000; overflow: hidden; }
+.screen canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.screen:fullscreen { display: grid; place-items: center; background: #000; }
+.screen:fullscreen canvas { width: auto; height: 100%; max-width: 100%; aspect-ratio: 4 / 3; }
+.slotflash { position: absolute; left: 26.2%; top: 79%; width: 33.6%; height: 6.4%; border-radius: 4px; background: var(--ph-mustard-yellow); opacity: 0; mix-blend-mode: multiply; pointer-events: none; }
+.slotflash.on { animation: slot 420ms var(--ease-out); }
+@keyframes slot { 30% { opacity: .9; } }
+.tvctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 12px; font: 600 14px var(--font-display); }
+.tvctl > span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.tapes { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+@container tvd (max-width: 640px) { .tapes { grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; } .tapes li { scroll-snap-align: start; } }
+.tape { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 6px 10px 6px 6px; background: var(--notebook-bg); border: 2px solid #000; border-radius: var(--radius-base); box-shadow: var(--shadow-xs); text-align: left; cursor: pointer; transition: translate var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+@container tvd (max-width: 640px) { .tape { grid-template-columns: 1fr; } .tape .keycap { display: none; } }
+@media (hover: hover) and (pointer: fine) { .tape:hover { background: var(--ph-light-beige); } }
+.tape:active { translate: 2px 2px; box-shadow: none; }
+.tape[aria-current='true'] { background: var(--ph-mustard-yellow); }
+.tape img { width: 100%; height: auto; display: block; }
+.tape b { display: block; font: 700 16px var(--font-display); }
+.tape small { display: block; font-size: 12px; color: var(--muted-foreground); }
+.tape[aria-current='true'] small { color: #000; }
+.flytape { position: fixed; z-index: 1000; pointer-events: none; }
+
+/* reduced motion: decorative + spatial motion off */
+.rm *, .rm *::before, .rm *::after { animation: none !important; transition-duration: 0ms !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0ms !important; } }
+</style>
+</head>
+<body>
+<div class="dev" role="toolbar" aria-label="Mockup controls">
+  <b>/personal</b>
+  <div class="seg" id="variants">
+    <button data-v="A">A · Climbing hall<small>pick</small></button>
+    <button data-v="B">B · Tour strip</button>
+    <button data-v="C">C · Backstage</button>
+  </div>
+  <div class="seg" id="widths">
+    <button data-w="desktop">Desktop</button>
+    <button data-w="600">600</button>
+    <button data-w="390">390</button>
+  </div>
+  <label><input type="checkbox" id="rm" /> Reduced motion</label>
+  <span class="sp"></span>
+  <div class="seg"><button id="reset">Reset</button></div>
+</div>
+
+<div class="frame" id="frame">
+  <div class="viewport" id="vp" aria-label="Personal scene. Use arrow keys to walk, Space to jump, Up to climb, E to interact." tabindex="0">
+    <div class="world" id="world"></div>
+    <div class="pop" id="pop" role="status" aria-live="polite">
+      <h2><span id="popT"></span><span class="secret" id="popS"></span></h2>
+      <p id="popD"></p>
+      <footer><button class="keycap" id="popK" type="button">E</button><span id="popC"></span></footer>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"><b id="toastT"></b><span id="toastD"></span></div>
+    <div class="pad" id="pad" aria-hidden="true">
+      <div><button class="keycap" data-k="left">◀</button><button class="keycap" data-k="right">▶</button></div>
+      <div><button class="keycap" data-k="down">▼</button><button class="keycap" data-k="up">▲</button><button class="keycap" data-k="e">E</button></div>
+    </div>
+  </div>
+  <div class="hud">
+    <div class="hints"><kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> climb <kbd>Space</kbd> jump <kbd>↓</kbd>+walk stay on floor <kbd>E</kbd> interact · or click anywhere</div>
+    <div class="jam-hint">Jam mode · keys on the drums · Esc to stand up</div>
+    <span class="sp"></span>
+    <div class="secrets" id="secrets" title="Secrets found"><i></i><span id="secN">0/7</span></div>
+    <select id="goto" aria-label="Walk to"></select>
+  </div>
+</div>
+
+<dialog id="note" aria-labelledby="noteT">
+  <div class="sheet" data-surface="paper">
+    <header><div><span class="eyebrow" id="noteE"></span><h2 id="noteT"></h2></div><button class="keycap" type="button" data-close aria-label="Close notebook">Esc</button></header>
+    <div class="slots" id="noteSlots"></div>
+  </div>
+</dialog>
+
+<dialog id="tvd" aria-labelledby="tvT">
+  <div class="sheet tvsheet" data-surface="paper">
+    <header><div><span class="eyebrow">Band, music &amp; drums</span><h2 id="tvT">The tape shelf</h2></div><button class="keycap" type="button" data-close aria-label="Close tapes">Esc</button></header>
+    <div class="tvwrap">
+      <div>
+        <div class="tvset">
+          <div class="screen" id="screen"><canvas id="cv" width="320" height="240" aria-label="Placeholder footage"></canvas></div>
+          <img id="tvimg" alt="Retro PostHog TV with a VCR slot" />
+          <div class="slotflash" id="slotflash"></div>
+        </div>
+        <div class="tvctl">
+          <span><button class="keycap" id="playB" type="button" aria-label="Play or pause">P</button>Play / pause</span>
+          <span><button class="keycap" id="ejectB" type="button" aria-label="Eject">X</button>Eject</span>
+          <span><button class="keycap" id="fsB" type="button" aria-label="Fullscreen">F</button>Fullscreen</span>
+          <span><button class="keycap" id="muteB" type="button" aria-label="Sound">M</button><span id="muteL">Sound on</span></span>
+        </div>
+      </div>
+      <ol class="tapes" id="tapes"></ol>
+    </div>
+  </div>
+</dialog>
+
+<script>
+const ASSETS = "__ASSETS__";
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+for (const [k, v] of Object.entries(ASSETS)) root.style.setProperty('--img-' + k, `url(${v})`);
+
+/* =====================================================================
+   LEVELS — three layouts of the same content. Coordinates are world px,
+   y grows downward, `y` of a platform is its walkable surface.
+   ===================================================================== */
+const COPY = {
+  education: {
+    title: 'Education & roots', cta: 'Open notebook',
+    desc: 'Where I studied, what I taught myself, and where I come from.',
+    eyebrow: 'Notebook',
+    slots: [
+      { title: 'University', img: 'teacher', prompt: '[Author copy] Add the school, program, and a detail worth sharing.' },
+      { title: 'Self-taught path', img: 'scientist', prompt: '[Author copy] Add what you learned on your own and how you got started.' },
+      { title: 'Languages & location', img: 'bookhead', prompt: '[Author copy] Add the languages and places you want to share.' },
+    ],
+  },
+  hobbies: {
+    title: 'Hobbies & off-screen', cta: 'Open notebook',
+    desc: 'What I do away from the keyboard. Psst: hold ↑ at the wall.',
+    eyebrow: 'Notebook',
+    slots: [
+      { title: 'Hobby 1', img: 'belayer', prompt: '[Author copy] Name a hobby and describe what keeps you coming back.' },
+      { title: 'Hobby 2', img: 'car', prompt: '[Author copy] Name another hobby and add a favorite moment or detail.' },
+      { title: 'Hobby 3', img: 'reader', prompt: '[Author copy] Optional third hobby. Delete this card if two is enough.' },
+    ],
+  },
+  drums: { title: 'Drum kit', cta: 'Sit down & play', desc: 'Grab the sticks. Keys F D S A J K L, or tap the drums.' },
+  tv: { title: 'Band tapes', cta: 'Watch tapes', desc: 'Five VHS tapes, one VCR. Band videos, tracks and drum footage.' },
+  door: { title: 'Main hall', cta: 'Go back', desc: 'Back to the main scene.' },
+  // secrets (subtle: no floor marker, faint glint, counted in the HUD)
+  reader: { title: 'Reading nook', cta: 'Peek', desc: 'Someone is very into this book.', secret: true, found: ['Reading nook', '[Author copy] What you are reading right now, or the book you push on everyone.'] },
+  swing: { title: 'Off the clock', cta: 'Swing', desc: 'A swing, inexplicably, in a loft.', secret: true, found: ['Wheee', '[Author copy] How you switch off after work.'] },
+  conspiracy: { title: 'The rabbit hole', cta: 'Investigate', desc: 'Red string. Many sticky notes.', secret: true, found: ['The rabbit hole', '[Author copy] The niche topic you can talk about for an hour.'] },
+  car: { title: 'Road trips', cta: 'Honk', desc: 'Keys are in the ignition.', secret: true, found: ['Beep beep', '[Author copy] A favourite road trip or place you keep going back to.'] },
+  hoops: { title: 'Desk hoops', cta: 'Shoot', desc: 'Two points if it goes in.', secret: true, found: ['Swish!', '[Author copy] A sport you play or follow.'] },
+  rocket: { title: 'Launch pad', cta: 'Launch', desc: 'Do not press the button.', secret: true, found: ['Liftoff', '[Author copy] A side project that launched (or spectacularly did not).'] },
+};
+const SECRET_IDS = ['reader', 'swing', 'conspiracy', 'car', 'hoops', 'rocket', 'konami'];
+
+/* shared left wing: door, education plinth, reading shelf, belayer + climbing wall base */
+function leftWing(GY) {
+  return {
+    props: [
+      { k: 'evo', x: 470, b: GY + 10, w: 1080, z: 'behind' },
+      { k: 'teacher', x: 530, b: GY - 34, w: 450 },
+      { k: 'scientist', x: 1040, b: GY - 38, w: 320 },
+      { k: 'reader', x: 1650, b: GY - 225, w: 190, hit: 'reader' },
+      { k: 'bookhead', x: 1700, b: GY + 4, w: 150 },
+      { k: 'belayer', x: 2050, b: GY + 6, w: 210 },
+    ],
+    things: [
+      { id: 'door', x: 120, y: GY, pill: 'Go back' },
+      { id: 'education', x: 820, y: GY },
+      { id: 'reader', x: 1745, y: GY - 230, r: 150 },
+      { id: 'hobbies', x: 2200, y: GY },
+    ],
+    shelf: { id: 'shelf', x: 1600, w: 290, y: GY - 230, look: 'plank' },
+  };
+}
+const TITLE = { h: 'About me', p: 'The bits that don’t fit on a CV. Roam around — a few things are hiding.' };
+
+function levelA() {
+  const W = 6450, H = 1300, GY = 1080, LY = 600, lw = leftWing(GY);
+  return {
+    W, H, GY, name: 'Climbing hall',
+    // open stair from the loft's right end down to the floor; descends to the right
+    stairs: [{ from: 'loft', x: 4650, top: LY, bottom: GY, n: 6, run: 115, dir: 1 }],
+    title: { x: 150, y: 300, ...TITLE },
+    labels: [{ x: 900, y: GY - 600, t: 'Education & roots' }, { x: 2170, y: GY - 470, t: 'Hobbies' }, { x: 3420, y: LY - 420, t: 'Music & band' }, { x: 5700, y: GY - 600, t: 'Off the clock' }],
+    platforms: [
+      { id: 'ground', x: 0, w: W, y: GY, solid: true }, lw.shelf,
+      { id: 'loft', x: 2300, w: 2350, y: LY, look: 'beam' },
+      { id: 'riser', x: 2950, w: 800, y: GY - 50, look: 'box' },
+    ],
+    climbs: [{ x: 2300, w: 300, top: LY, bottom: GY, look: 'wall' }, { x: 4550, w: 90, top: LY, bottom: GY, look: 'ladder' }],
+    posts: [{ x: 2870, top: LY + 52, bottom: GY }, { x: 3850, top: LY + 52, bottom: GY }],
+    spots: [{ x: 3150, top: LY + 60, h: GY - LY - 60 }, { x: 3550, top: LY + 60, h: GY - LY - 60 }],
+    amps: [{ x: 2990, y: GY - 50, w: 150, h: 170 }, { x: 3580, y: GY - 50, w: 130, h: 140 }],
+    props: [
+      ...lw.props,
+      { k: 'roper', x: 4500, b: 330, w: 140, z: 'behind' },
+      { k: 'popcorn', x: 2670, b: LY + 8, w: 330 },
+      { k: 'tv', x: 3080, b: LY + 6, w: 400, hit: 'tv', tv: 1 },
+      { k: 'swing', x: 3610, b: LY + 8, w: 500, hit: 'swing' },
+      { k: 'conspiracy', x: 4210, b: LY + 8, w: 290, hit: 'conspiracy' },
+      { k: 'car', x: 3870, b: GY + 12, w: 520, hit: 'car' },
+      { k: 'cactus', x: 4790, b: GY + 8, w: 300, z: 'behind' },
+      { k: 'hoops', x: 5470, b: GY + 8, w: 430, hit: 'hoops' },
+      { k: 'rocket', x: 6020, b: GY + 10, w: 300, hit: 'rocket' },
+    ],
+    kit: { x: 3130, b: GY - 50, w: 440 },
+    things: [
+      ...lw.things,
+      { id: 'drums', x: 3400, y: GY - 50 },
+      { id: 'tv', x: 3530, y: LY },
+      { id: 'swing', x: 3860, y: LY },
+      { id: 'conspiracy', x: 4360, y: LY },
+      { id: 'car', x: 4130, y: GY },
+      { id: 'hoops', x: 5680, y: GY },
+      { id: 'rocket', x: 6170, y: GY },
+    ],
+    start: { x: 320, y: GY },
+  };
+}
+
+function levelB() {
+  const W = 7050, H = 1080, GY = 860, lw = leftWing(GY);
+  return {
+    W, H, GY, name: 'Tour strip',
+    title: { x: 80, y: 40, ...TITLE },
+    labels: [{ x: 900, y: GY - 560, t: 'Education & roots' }, { x: 3850, y: GY - 600, t: 'Music & band' }, { x: 5850, y: GY - 600, t: 'Off the clock' }],
+    platforms: [
+      { id: 'ground', x: 0, w: W, y: GY, solid: true }, lw.shelf,
+      { id: 'ledge', x: 2300, w: 560, y: GY - 520, look: 'plank' },
+      { id: 'riser', x: 3150, w: 800, y: GY - 50, look: 'box' },
+    ],
+    climbs: [{ x: 2300, w: 300, top: GY - 520, bottom: GY, look: 'wall' }],
+    posts: [{ x: 2810, top: GY - 490, bottom: GY }],
+    spots: [],
+    amps: [{ x: 3190, y: GY - 50, w: 150, h: 170 }, { x: 3780, y: GY - 50, w: 130, h: 140 }],
+    props: [
+      ...lw.props,
+      { k: 'conspiracy', x: 2580, b: GY - 516, w: 260, hit: 'conspiracy' },
+      { k: 'tv', x: 4100, b: GY + 6, w: 400, hit: 'tv', tv: 1 },
+      { k: 'popcorn', x: 4540, b: GY + 8, w: 330 },
+      { k: 'swing', x: 4970, b: GY + 8, w: 500, hit: 'swing' },
+      { k: 'car', x: 5550, b: GY + 12, w: 520, hit: 'car' },
+      { k: 'hoops', x: 6150, b: GY + 8, w: 430, hit: 'hoops' },
+      { k: 'rocket', x: 6670, b: GY + 10, w: 300, hit: 'rocket' },
+    ],
+    kit: { x: 3330, b: GY - 50, w: 440 },
+    things: [
+      ...lw.things,
+      { id: 'conspiracy', x: 2710, y: GY - 520 },
+      { id: 'drums', x: 3600, y: GY - 50 },
+      { id: 'tv', x: 4550, y: GY },
+      { id: 'swing', x: 5220, y: GY },
+      { id: 'car', x: 5810, y: GY },
+      { id: 'hoops', x: 6360, y: GY },
+      { id: 'rocket', x: 6820, y: GY },
+    ],
+    start: { x: 320, y: GY },
+  };
+}
+
+function levelC() {
+  const W = 6450, H = 1400, GY = 1180, LY = 560, RY = 420, SY = GY - 240, lw = leftWing(GY);
+  return {
+    W, H, GY, name: 'Backstage',
+    title: { x: 150, y: 260, ...TITLE },
+    labels: [{ x: 900, y: GY - 600, t: 'Education & roots' }, { x: 2170, y: GY - 470, t: 'Hobbies' }, { x: 5500, y: RY - 380, t: 'Backstage' }],
+    platforms: [
+      { id: 'ground', x: 0, w: W, y: GY, solid: true }, lw.shelf,
+      { id: 'mezz', x: 2300, w: 960, y: LY, look: 'beam' },
+      { id: 'step1', x: 3630, w: 110, y: GY - 80, look: 'box' },
+      { id: 'step2', x: 3740, w: 110, y: GY - 160, look: 'box' },
+      { id: 'stage', x: 3850, w: W - 3850, y: SY, look: 'box' },
+      { id: 'rafters', x: 4150, w: W - 4150, y: RY, look: 'beam' },
+    ],
+    climbs: [{ x: 2300, w: 300, top: LY, bottom: GY, look: 'wall' }, { x: 4150, w: 90, top: RY, bottom: SY, look: 'ladder' }],
+    posts: [{ x: 3200, top: LY + 52, bottom: GY }],
+    spots: [{ x: 4750, top: RY + 60, h: SY - RY - 60 }, { x: 5350, top: RY + 60, h: SY - RY - 60 }],
+    amps: [{ x: 4430, y: SY, w: 150, h: 170 }, { x: 5670, y: SY, w: 130, h: 140 }],
+    props: [
+      ...lw.props,
+      { k: 'swing', x: 2390, b: LY + 8, w: 470, hit: 'swing' },
+      { k: 'conspiracy', x: 2940, b: LY + 8, w: 270, hit: 'conspiracy' },
+      { k: 'car', x: 2670, b: GY + 12, w: 520, hit: 'car' },
+      { k: 'rocket', x: 3300, b: GY + 10, w: 280, hit: 'rocket' },
+      { k: 'tv', x: 4650, b: RY + 6, w: 400, hit: 'tv', tv: 1 },
+      { k: 'popcorn', x: 5100, b: RY + 8, w: 330 },
+      { k: 'hoops', x: 5900, b: SY + 8, w: 430, hit: 'hoops' },
+    ],
+    kit: { x: 4810, b: SY, w: 440 },
+    things: [
+      ...lw.things,
+      { id: 'swing', x: 2630, y: LY },
+      { id: 'conspiracy', x: 3080, y: LY },
+      { id: 'car', x: 2930, y: GY },
+      { id: 'rocket', x: 3440, y: GY },
+      { id: 'drums', x: 5030, y: SY },
+      { id: 'tv', x: 5090, y: RY },
+      { id: 'hoops', x: 6110, y: SY },
+    ],
+    start: { x: 320, y: GY },
+  };
+}
+const LEVELS = { A: levelA, B: levelB, C: levelC };
+
+/* =====================================================================
+   STATE
+   ===================================================================== */
+const VIEW_H = 1080, FEET = 272;
+const SPEED = 820, CLIMB = 520, G = 3400, JUMP = 1400, STEP = 92, HALF = 50;
+const params = new URLSearchParams(location.search);
+let L, S = 1, viewW = 1920, cam = { x: 0, y: 0 };
+const P = { ey: 0, x: 0, y: 0, vx: 0, vy: 0, st: 'ground', plat: null, face: 1, t: 0, coyote: 0, buf: 0, ignore: null, ignoreT: 0, climb: null, skin: '' };
+const keys = new Set();
+const pad = new Set();
+let near = null, auto = null, jam = false, rm = false;
+let secrets = new Set();
+try { secrets = new Set(JSON.parse(localStorage.getItem('personal-secrets') || '[]')); } catch {}
+const spriteInfo = {};
+const world = $('world'), vp = $('vp');
+
+function loadSprites() {
+  return Promise.all(['walk', 'idle', 'jump', 'dwalk', 'didle', 'djump'].map((k) => new Promise((res) => {
+    const im = new Image(); im.onload = () => { spriteInfo[k] = { n: Math.round(im.naturalWidth / im.naturalHeight), img: im }; res(); }; im.onerror = res; im.src = ASSETS[k];
+  })));
+}
+
+/* =====================================================================
+   BUILD WORLD
+   ===================================================================== */
+function el(tag, cls, style, parent = world) {
+  const e = document.createElement(tag); if (cls) e.className = cls; if (style) Object.assign(e.style, style); parent.appendChild(e); return e;
+}
+const px = (n) => n + 'px';
+
+function build(v) {
+  L = LEVELS[v]();
+  // stairs become real tread platforms (n risers, n-1 treads) so physics + routing treat them like any floor
+  for (const st of L.stairs || []) {
+    const rise = (st.bottom - st.top) / st.n, top = L.platforms.find((p) => p.id === st.from);
+    st.treads = [];
+    for (let i = 1; i < st.n; i++) {
+      const x = st.dir > 0 ? st.x + (i - 1) * st.run : st.x - i * st.run;
+      const t = { id: 'tread' + i, x, w: st.run, y: st.top + i * rise, look: 'tread', stair: st };
+      st.treads.push(t); L.platforms.push(t);
+    }
+    st.chain = [top, ...st.treads, L.platforms[0]]; // high -> low
+    st.foot = st.dir > 0 ? st.x + (st.n - 1) * st.run : st.x - (st.n - 1) * st.run;
+  }
+  world.innerHTML = '';
+  world.style.width = px(L.W); world.style.height = px(L.H);
+  el('div', 'wall');
+  el('div', 'floor', { top: px(L.GY), height: px(L.H - L.GY) });
+  el('div', 'floor-beam', { top: px(L.GY - 6) });
+  const t = el('div', 'title', { left: px(L.title.x), top: px(L.title.y) });
+  t.innerHTML = `<h1>${L.title.h}</h1><p>${L.title.p}</p>`;
+  for (const l of L.labels) if (l.t) el('div', 'zlabel', { left: px(l.x), top: px(l.y) }).textContent = l.t;
+  for (const s of L.spots) el('div', 'spot', { left: px(s.x), top: px(s.top), height: px(s.h) });
+  for (const p of L.posts) el('div', 'post', { left: px(p.x), top: px(p.top), height: px(p.bottom - p.top) });
+  for (const c of L.climbs) {
+    const e = el('div', c.look === 'wall' ? 'climb-wall' : 'ladder', { left: px(c.x), top: px(c.top + (c.look === 'wall' ? 40 : 0)), width: px(c.w), height: px(c.bottom - c.top - (c.look === 'wall' ? 40 : 0)) });
+    if (c.look === 'wall') el('span', 'tag', null, e).textContent = 'Climb ↑';
+  }
+  for (const st of L.stairs || []) buildStair(st);
+  for (const p of L.platforms) {
+    if (p.solid) continue;
+    const h = p.look === 'box' ? L.GY - p.y : undefined;
+    el('div', 'plat ' + p.look, { left: px(p.x), top: px(p.y), width: px(p.w), height: h ? px(h) : undefined });
+  }
+  for (const a of L.amps) el('div', 'amp', { left: px(a.x), top: px(a.y - a.h), width: px(a.w), height: px(a.h) });
+  L.propEls = {};
+  for (const pr of L.props) {
+    const e = el('div', 'prop ' + (pr.z || ''), { left: px(pr.x), width: px(pr.w) });
+    const img = el('img', '', null, e); img.src = ASSETS[pr.k]; img.alt = ''; img.draggable = false;
+    if (pr.tv) { e.classList.add('tvprop'); el('div', 'tv-glow', null, e); }
+    if (pr.hit) { e.dataset.hit = pr.hit; L.propEls[pr.hit] = e; }
+    // anchor by bottom once the image knows its height
+    const place = () => { e.style.top = px(pr.b - img.naturalHeight * (pr.w / img.naturalWidth)); };
+    img.complete ? place() : img.addEventListener('load', place);
+  }
+  buildKit();
+  L.markers = {};
+  for (const th of L.things) {
+    const c = COPY[th.id];
+    if (th.pill) {
+      const b = el('button', 'pill', { left: px(th.x), top: px(th.y - 8) }); b.type = 'button'; b.dataset.hit = th.id; b.textContent = '← ' + th.pill; b.tabIndex = -1;
+    } else if (!c.secret) {
+      L.markers[th.id] = el('div', 'marker', { left: px(th.x), top: px(th.y + 12) });
+    } else {
+      const g = el('div', 'glint' + (secrets.has(th.id) ? ' found' : ''), { left: px(th.x + 40), top: px(th.y - 250), '--d': (th.x % 7) * 0.5 + 's' });
+      L.markers[th.id] = g;
+    }
+  }
+  P.el = el('div', 'hog');
+  L.platforms.forEach((p) => (p.cx = p.x + p.w / 2));
+  buildGraph();
+  fillGoto();
+  placePlayer(L.start.x, L.start.y);
+}
+
+function buildStair(st) {
+  const x0 = st.x, y0 = st.top, x1 = st.foot, y1 = st.bottom, len = Math.hypot(x1 - x0, y1 - y0), ang = Math.atan2(y1 - y0, x1 - x0);
+  // stringer runs under the nosings and lands on the floor just inside the foot
+  const sx = x0, sy = y0 + 26, ex = x1 - 70 * st.dir, ey = y1 - 20;
+  el('div', 'stringer', { left: px(sx), top: px(sy), width: px(Math.hypot(ex - sx, ey - sy)), rotate: Math.atan2(ey - sy, ex - sx) + 'rad' });
+  // handrail + balusters, 150px above the nosing line
+  const H = 150;
+  el('div', 'rail', { left: px(x0), top: px(y0 - H), width: px(len), rotate: ang + 'rad' });
+  for (const t of st.treads) {
+    const bx = t.x + t.w / 2, top = y0 - H + (bx - x0) * Math.tan(ang) + 6;
+    el('div', 'baluster', { left: px(bx - 5), top: px(top), height: px(t.y - top) });
+  }
+  el('div', 'stair-tag', { left: px(x1 + 40), top: px(y1 - 140) }).textContent = st.dir > 0 ? '↖ Loft' : 'Loft ↗';
+}
+
+/* ---------- drum kit: hand-inked SVG to sit with the PostHog art ---------- */
+const DRUMS = [
+  { id: 'crash', key: 'A', cx: 52, cy: 58 }, { id: 'hihat', key: 'S', cx: 38, cy: 150 }, { id: 'snare', key: 'D', cx: 110, cy: 196 },
+  { id: 'kick', key: 'F', cx: 210, cy: 250 }, { id: 'tom1', key: 'J', cx: 168, cy: 112 }, { id: 'tom2', key: 'K', cx: 252, cy: 112 }, { id: 'floor', key: 'L', cx: 352, cy: 210 },
+];
+function buildKit() {
+  const k = L.kit, h = k.w * 340 / 420;
+  const wrap = el('div', 'kit', { left: px(k.x), top: px(k.b - h), width: px(k.w) });
+  wrap.dataset.hit = 'drums';
+  const ink = 'stroke="#000" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"';
+  const shell = 'oklch(0.642 0.17 39.11)', head = 'oklch(0.979 0.0123 81.52)', brass = 'oklch(0.78 0.141 73.61)', metal = 'oklch(0.46 0 0)';
+  wrap.innerHTML = `<svg viewBox="0 0 420 340" aria-hidden="true">
+    <g ${ink} fill="none"><path d="M52 70 L60 330 M30 330 L60 300 L90 330"/><path d="M38 160 L38 330 M14 330 L38 306 L62 330"/><path d="M110 210 L104 330 M84 330 L104 312 L124 330"/><path d="M330 260 L320 330 M378 260 L388 330"/></g>
+    <g class="pc" data-d="crash"><ellipse cx="52" cy="58" rx="58" ry="14" fill="${brass}" ${ink} transform="rotate(-14 52 58)"/><ellipse cx="52" cy="54" rx="10" ry="4" fill="#000" transform="rotate(-14 52 58)"/></g>
+    <g class="pc" data-d="hihat"><ellipse cx="38" cy="156" rx="46" ry="10" fill="${brass}" ${ink}/><ellipse cx="38" cy="144" rx="46" ry="10" fill="${brass}" ${ink}/></g>
+    <g class="pc" data-d="floor"><rect x="312" y="176" width="84" height="86" rx="6" fill="${shell}" ${ink}/><ellipse cx="354" cy="176" rx="42" ry="12" fill="${head}" ${ink}/><path d="M318 230 H390" stroke="#000" stroke-width="4"/></g>
+    <g class="pc" data-d="kick"><circle cx="210" cy="246" r="88" fill="${shell}" ${ink}/><circle cx="210" cy="246" r="70" fill="${head}" ${ink}/>
+      <text x="210" y="240" text-anchor="middle" font-family="Grandstander, sans-serif" font-weight="700" font-size="30" fill="#000">[BAND</text>
+      <text x="210" y="272" text-anchor="middle" font-family="Grandstander, sans-serif" font-weight="700" font-size="30" fill="#000">NAME]</text></g>
+    <g class="pc" data-d="snare"><rect x="70" y="190" width="80" height="34" rx="5" fill="${metal}" ${ink}/><ellipse cx="110" cy="190" rx="40" ry="10" fill="${head}" ${ink}/></g>
+    <g class="pc" data-d="tom1"><rect x="134" y="104" width="68" height="54" rx="6" fill="${shell}" ${ink}/><ellipse cx="168" cy="104" rx="34" ry="10" fill="${head}" ${ink}/></g>
+    <g class="pc" data-d="tom2"><rect x="218" y="104" width="68" height="54" rx="6" fill="${shell}" ${ink}/><ellipse cx="252" cy="104" rx="34" ry="10" fill="${head}" ${ink}/></g>
+  </svg>`;
+  for (const d of DRUMS) {
+    const c = el('span', 'cap', { left: (d.cx / 420 * 100) + '%', top: ((d.cy - 70) / 340 * 100) + '%' }, wrap);
+    c.textContent = d.key; c.dataset.cap = d.id;
+  }
+  L.kitEl = wrap;
+}
+
+/* =====================================================================
+   PHYSICS
+   ===================================================================== */
+function platAt(x, y, tol = 2) { return L.platforms.find((p) => Math.abs(p.y - y) <= tol && x >= p.x && x <= p.x + p.w); }
+function placePlayer(x, y) {
+  P.x = x; P.y = y; P.ey = 0; P.vx = P.vy = 0; P.st = 'ground'; P.plat = platAt(x, y) || L.platforms[0]; P.climb = null;
+  snapCam();
+}
+function climbAt(x, y) { return L.climbs.find((c) => x > c.x - 10 && x < c.x + c.w + 10 && y >= c.top - 4 && y <= c.bottom + 4); }
+
+function input() {
+  const k = (...a) => a.some((x) => keys.has(x));
+  let l = k('ArrowLeft', 'a') || pad.has('left'), r = k('ArrowRight', 'd') || pad.has('right');
+  let u = k('ArrowUp', 'w') || pad.has('up'), d = k('ArrowDown', 's') || pad.has('down');
+  let j = k(' ');
+  let stay = d; // ↓ held while walking = stay on this floor (duck under stairs)
+  if (auto) { const a = auto.cmd || {}; l = a.l; r = a.r; u = a.u; d = a.d; j = a.j; stay = a.stay; }
+  return { l, r, u, d, j, stay };
+}
+let jumpLatch = false;
+
+function step(dt) {
+  if (jam) return;
+  const inp = input();
+  const jp = inp.j && !jumpLatch; jumpLatch = inp.j;
+  if (jp) P.buf = 0.12; else P.buf = Math.max(0, P.buf - dt);
+  P.ignoreT = Math.max(0, P.ignoreT - dt);
+  if (P.ignoreT === 0) P.ignore = null;
+
+  if (P.st === 'climb') {
+    const c = P.climb;
+    const dy = (inp.d ? 1 : 0) - (inp.u ? 1 : 0), dx = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+    P.y += dy * CLIMB * dt;
+    P.x = Math.min(c.x + c.w - 30, Math.max(c.x + 30, P.x + dx * CLIMB * 0.5 * dt));
+    if (dx) P.face = dx;
+    P.moving = !!(dy || dx);
+    if (P.y <= c.top) { P.y = c.top; P.st = 'ground'; P.plat = platAt(P.x, c.top, 4) || platAt(c.x + c.w / 2, c.top, 4); P.climb = null; P.climbCool = 0.25; }
+    else if (P.y >= c.bottom) { P.y = c.bottom; P.st = 'ground'; P.plat = platAt(P.x, c.bottom, 4) || L.platforms[0]; P.climb = null; P.climbCool = 0.25; }
+    if (P.buf > 0 && P.st === 'climb') { P.st = 'air'; P.vy = -JUMP * 0.6; P.climb = null; P.buf = 0; }
+    return;
+  }
+  P.climbCool = Math.max(0, (P.climbCool || 0) - dt);
+
+  const dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+  P.vx = dir * SPEED; if (dir) P.face = dir;
+  P.moving = !!dir;
+
+  if (P.st === 'ground') {
+    // start climbing: up from the bottom, or down from the top
+    const c = climbAt(P.x, P.y);
+    if (c && P.climbCool === 0) {
+      if (inp.u && P.y > c.top + 4) { P.st = 'climb'; P.climb = c; P.y -= 2; onClimbStart(); return; }
+      if (inp.d && P.y < c.bottom - 4) { P.st = 'climb'; P.climb = c; P.y += 4; return; }
+    }
+    if (inp.d && !P.plat.solid && !(c && P.y < c.bottom - 4)) { P.st = 'air'; P.ignore = P.plat; P.ignoreT = 0.25; P.vy = 0; }
+    else if (P.buf > 0 || (inp.u && !c && !auto && !keys.has('upheld'))) { if (P.buf > 0 || inp.u) { P.vy = -JUMP; P.st = 'air'; P.buf = 0; if (inp.u) keys.add('upheld'); } }
+  }
+  if (!inp.u) keys.delete('upheld');
+
+  let nx = Math.min(L.W - 60, Math.max(60, P.x + P.vx * dt));
+  if (P.st === 'ground') {
+    // auto step-up: boxes always; stair treads only when walking the stair's up direction (else you pass under)
+    const up = dir && L.platforms.find((q) => q !== P.plat && !q.solid && q.y < P.y && P.y - q.y <= STEP && nx >= q.x && nx <= q.x + q.w && canStepUp(q, dir, inp));
+    if (up) { P.ey += P.y - up.y; P.y = up.y; P.plat = up; }
+    P.x = nx;
+    if (!(P.x >= P.plat.x - 2 && P.x <= P.plat.x + P.plat.w + 2)) {
+      const same = platAt(P.x, P.y, 2);
+      // auto step-down onto anything within one step (stairs, riser edge) instead of a hop
+      const down = !same && L.platforms.filter((q) => q.y > P.y && q.y - P.y <= STEP && P.x >= q.x && P.x <= q.x + q.w).sort((a, b) => a.y - b.y)[0];
+      if (same) P.plat = same;
+      else if (down) { P.ey += P.y - down.y; P.y = down.y; P.plat = down; }
+      else { P.st = 'air'; P.vy = 0; P.coyote = 0.08; }
+    }
+  } else if (P.st === 'air') {
+    P.x = nx;
+    if (P.coyote > 0) { P.coyote -= dt; if (P.buf > 0) { P.vy = -JUMP; P.buf = 0; P.coyote = 0; } }
+    const prev = P.y;
+    P.vy = Math.min(P.vy + G * dt, 2600);
+    P.y += P.vy * dt;
+    // grab a climb zone mid-air when holding up
+    const c = climbAt(P.x, P.y);
+    if (c && inp.u && P.y > c.top + 10 && P.y < c.bottom) { P.st = 'climb'; P.climb = c; P.vy = 0; return; }
+    if (P.vy >= 0) {
+      let land = null;
+      for (const q of L.platforms) {
+        if (q === P.ignore) continue;
+        if (prev <= q.y + 1 && P.y >= q.y && P.x >= q.x && P.x <= q.x + q.w) { if (!land || q.y < land.y) land = q; }
+      }
+      if (land) { P.y = land.y; P.vy = 0; P.st = 'ground'; P.plat = land; P.landT = 0.12; }
+    }
+    if (P.y > L.H) placePlayer(L.start.x, L.start.y);
+  }
+}
+
+function canStepUp(q, dir, inp) {
+  if (q.look === 'box') return true;
+  const st = q.stair || P.plat.stair;
+  if (!st) return false;
+  if (P.plat.solid && inp.stay) return false; // ↓ held on the floor: walk under
+  // only move one link up the chain, in the stair's up direction
+  const i = st.chain.indexOf(P.plat), j = st.chain.indexOf(q);
+  return i >= 0 && j === i - 1 && dir === -st.dir;
+}
+
+/* =====================================================================
+   CLICK-TO-WALK: tiny route planner over platforms
+   ===================================================================== */
+let GRAPH = [];
+function below(x, y) { return L.platforms.filter((p) => p.y > y + 1 && x >= p.x && x <= p.x + p.w).sort((a, b) => a.y - b.y)[0]; }
+function buildGraph() {
+  GRAPH = [];
+  for (const c of L.climbs) {
+    const cx = c.x + c.w / 2, lo = platAt(cx, c.bottom, 4) || below(cx, c.bottom - 5), hi = platAt(cx, c.top, 4);
+    if (lo && hi) { GRAPH.push({ from: lo, to: hi, type: 'climbUp', x: cx, c }); GRAPH.push({ from: hi, to: lo, type: 'climbDown', x: cx, c }); }
+  }
+  for (const st of L.stairs || []) {
+    for (let i = 0; i < st.chain.length - 1; i++) {
+      const hi = st.chain[i], lo = st.chain[i + 1], b = i === 0 ? st.x : st.dir > 0 ? hi.x + hi.w : hi.x; // boundary x between hi and lo
+      GRAPH.push({ from: hi, to: lo, type: 'walk', stair: true, x: b - 24 * st.dir, ax: b + 10 * st.dir, dir: st.dir });
+      GRAPH.push({ from: lo, to: hi, type: 'walk', stair: true, x: b + 24 * st.dir, ax: b - 10 * st.dir, dir: -st.dir });
+    }
+  }
+  for (const q of L.platforms) {
+    if (q.solid || q.stair) continue;
+    for (const ex of [q.x - 30, q.x + q.w + 30]) {
+      const p = below(ex, q.y);
+      if (p && !p.stair && p.y - q.y <= STEP && q.look === 'box') { GRAPH.push({ from: p, to: q, type: 'walk', x: ex < q.x ? q.x + 40 : q.x + q.w - 40 }); GRAPH.push({ from: q, to: p, type: 'walk', x: ex }); }
+    }
+    const p = below(q.cx, q.y);
+    if (p && p.y - q.y > STEP && p.y - q.y <= 290 && !GRAPH.some((g) => g.from === p && g.to === q)) {
+      GRAPH.push({ from: p, to: q, type: 'jump', x: q.cx }); GRAPH.push({ from: q, to: p, type: 'drop', x: q.cx });
+    }
+  }
+}
+// cheapest route by travel time: walking px + climbing (slower) + a flat cost for jumps/drops.
+// So the planner takes the stairs when they're closer, the wall/ladder when those are.
+function edgeCost(e) { return e.c ? (e.c.bottom - e.c.top) * SPEED / CLIMB : e.type === 'jump' || e.type === 'drop' ? 160 : 0; }
+const arrX = (e) => e.ax ?? e.x;
+function route(from, to, x0 = P.x, x1 = x0) {
+  if (from === to) return [];
+  const done = new Set(), open = GRAPH.filter((e) => e.from === from).map((e) => ({ e, cost: Math.abs(e.x - x0) + edgeCost(e), prev: null }));
+  let best = null;
+  while (open.length) {
+    open.sort((a, b) => a.cost - b.cost);
+    const n = open.shift();
+    if (done.has(n.e)) continue; done.add(n.e);
+    if (n.e.to === to) { const c = n.cost + Math.abs(x1 - arrX(n.e)); if (!best || c < best.c) best = { n, c }; continue; }
+    for (const f of GRAPH) if (f.from === n.e.to && !done.has(f)) open.push({ e: f, cost: n.cost + Math.abs(f.x - arrX(n.e)) + edgeCost(f), prev: n });
+  }
+  if (!best) return null;
+  const out = []; for (let n = best.n; n; n = n.prev) out.unshift(n.e);
+  return out;
+}
+function goTo(x, plat, then) {
+  if (jam) return;
+  let start = P.plat;
+  const steps = [];
+  if (P.st === 'climb') { const up = Math.abs(plat.y - P.climb.top) < Math.abs(plat.y - P.climb.bottom); steps.push({ type: up ? 'finishUp' : 'finishDown' }); start = platAt(P.climb.x + P.climb.w / 2, up ? P.climb.top : P.climb.bottom, 4) || L.platforms[0]; }
+  const r = route(start, plat, P.st === 'climb' ? P.climb.x + P.climb.w / 2 : P.x, x);
+  if (!r) { toast('Hmm', 'No way up there from here.'); return; }
+  for (const e of r) { steps.push({ type: 'walkTo', x: e.x, stay: !e.stair }); steps.push(e); }
+  steps.push({ type: 'walkTo', x, stay: true });
+  auto = { steps, i: 0, then, t: 0 };
+}
+function runAuto(dt) {
+  if (!auto) return;
+  const s = auto.steps[auto.i];
+  auto.t += dt;
+  const next = () => { auto.i++; auto.t = 0; auto.cmd = {}; if (auto.i >= auto.steps.length) { const t = auto.then; auto = null; t && t(); } };
+  if (!s) return next();
+  if (auto.t > 6) { auto = null; return; } // safety
+  const c = auto.cmd = {};
+  switch (s.type) {
+    case 'walkTo': case 'walk': {
+      const dx = s.x - P.x;
+      if (P.st !== 'ground') return;
+      c.stay = s.stay;
+      if (s.stair) { if (P.plat === s.to) return next(); s.dir > 0 ? (c.r = 1) : (c.l = 1); return; }
+      if (Math.abs(dx) < 14) { if (s.type === 'walk' && P.plat !== s.to) { dx >= 0 ? (c.r = 1) : (c.l = 1); auto.t > 0.6 && next(); return; } return next(); }
+      dx > 0 ? (c.r = 1) : (c.l = 1); return;
+    }
+    case 'climbUp': if (P.st === 'ground' && P.plat === s.to) return next(); c.u = 1; return;
+    case 'climbDown': if (P.st === 'ground' && P.plat === s.to) return next(); c.d = 1; return;
+    case 'finishUp': if (P.st !== 'climb') return next(); c.u = 1; return;
+    case 'finishDown': if (P.st !== 'climb') return next(); c.d = 1; return;
+    case 'jump': if (P.st === 'ground' && P.plat === s.to) return next(); if (P.st === 'ground' && auto.t > 0.9) { auto.t = 0; } c.j = P.st === 'ground' && auto.t < 0.1 ? 1 : 0; return;
+    case 'drop': if (P.st === 'ground' && P.plat === s.to) return next(); c.d = 1; return;
+  }
+}
+
+/* =====================================================================
+   CAMERA + RENDER
+   ===================================================================== */
+function measure() {
+  const r = vp.getBoundingClientRect();
+  S = Math.min(r.height / VIEW_H, r.width / 900); viewW = r.width / S; P.viewH = r.height / S; vp.style.setProperty('--s', S);
+}
+function camTarget() {
+  const vh = P.viewH || VIEW_H;
+  let x = P.x - viewW / 2, y = P.y - vh * 0.7;
+  if (jam) { x = L.kit.x + L.kit.w / 2 - viewW / 2; y = L.kit.b - vh * 0.62; }
+  x = L.W <= viewW ? (L.W - viewW) / 2 : Math.max(0, Math.min(L.W - viewW, x));
+  y = L.H <= vh ? L.H - vh : Math.max(0, Math.min(L.H - vh, y));
+  return { x, y };
+}
+function snapCam() { measure(); const t = camTarget(); cam.x = t.x; cam.y = t.y; }
+
+let anim = 0;
+function render(dt) {
+  const t = camTarget(), k = rm ? 1 : 1 - Math.exp(-dt * 7);
+  cam.x += (t.x - cam.x) * k; cam.y += (t.y - cam.y) * k;
+  world.style.transform = `translate3d(${(-cam.x * S).toFixed(2)}px, ${(-cam.y * S).toFixed(2)}px, 0) scale(${S})`;
+  // sprite
+  anim += dt;
+  const pre = P.skin;
+  let sheet = 'idle', f = 0;
+  if (jam) { sheet = 'idle'; f = Math.floor(anim * 12) % (spriteInfo[pre + 'idle']?.n || 1); }
+  else if (P.st === 'air') { sheet = 'jump'; f = P.vy < -500 ? 2 : P.vy < 0 ? 3 : P.vy < 600 ? 4 : 5; }
+  else if (P.st === 'climb') { sheet = 'jump'; f = P.moving ? (Math.floor(anim * 8) % 2 ? 3 : 5) : 4; }
+  else if (P.moving) { sheet = 'walk'; f = Math.floor(anim * 14) % (spriteInfo[pre + 'walk']?.n || 11); }
+  else { sheet = 'idle'; f = rm ? 0 : Math.floor(anim * 12) % (spriteInfo[pre + 'idle']?.n || 1); }
+  const info = spriteInfo[pre + sheet] || spriteInfo[sheet];
+  const n = info ? info.n : 1;
+  P.el.style.backgroundImage = `url(${ASSETS[(info === spriteInfo[pre + sheet] ? pre : '') + sheet]})`;
+  P.el.style.backgroundSize = `${n * 300}px 300px`;
+  P.el.style.backgroundPosition = `${-f * 300}px 0`;
+  P.ey = rm ? 0 : P.ey * Math.exp(-dt * 22);
+  if (Math.abs(P.ey) < 0.5) P.ey = 0;
+  let x = P.x, y = P.y + P.ey;
+  if (jam) { x = L.kit.x + L.kit.w * 0.5 + 10; y = L.kit.b - 205 + (P.bob || 0); P.bob = (P.bob || 0) * 0.8; }
+  P.el.style.left = px(x - 150); P.el.style.top = px(y - FEET);
+  P.el.classList.toggle('flip', P.face < 0 && !jam);
+  P.el.style.zIndex = jam ? 5 : (P.st === 'climb' ? 6 : 5);
+}
+
+/* =====================================================================
+   PROXIMITY + POPOVER
+   ===================================================================== */
+function findNear() {
+  if (P.st === 'climb' || jam) return null;
+  let best = null, bd = 1e9;
+  for (const th of L.things) {
+    const r = th.r || 230, dx = Math.abs(th.x - P.x), dy = Math.abs(th.y - P.y);
+    if (dx < r && dy < (th.r ? 40 : 120) && dx < bd) { best = th; bd = dx; }
+  }
+  return best;
+}
+const pop = $('pop');
+function updatePop() {
+  const n = findNear();
+  if (n !== near) {
+    if (near && L.markers[near.id]) L.markers[near.id].classList.remove('near');
+    near = n;
+    document.querySelectorAll('.near-tv').forEach((e) => e.classList.remove('near-tv'));
+    if (n) {
+      const c = COPY[n.id];
+      $('popT').textContent = c.secret && !secrets.has(n.id) ? '???' : c.title;
+      $('popS').textContent = c.secret ? (secrets.has(n.id) ? 'found' : 'secret') : '';
+      $('popD').textContent = c.desc; $('popC').textContent = c.cta;
+      $('popK').setAttribute('aria-label', c.cta);
+      if (L.markers[n.id]) L.markers[n.id].classList.add('near');
+      if (n.id === 'tv') L.propEls.tv?.classList.add('near-tv');
+    }
+    pop.classList.toggle('show', !!n);
+  }
+  if (near) {
+    const sx = (near.x - cam.x) * S, sy = (near.y - 290 - cam.y) * S;
+    const vw = vp.clientWidth, w = pop.offsetWidth;
+    const cx = Math.max(w / 2 + 8, Math.min(vw - w / 2 - 8, sx));
+    pop.style.left = px(cx); pop.style.top = px(Math.max(pop.offsetHeight + 24, sy));
+    pop.style.setProperty('--tail', `${Math.max(20, Math.min(w - 20, w / 2 + sx - cx))}px`);
+  }
+}
+
+/* =====================================================================
+   ACTIONS
+   ===================================================================== */
+function activate(id) {
+  const c = COPY[id];
+  if (!c) return;
+  if (c.secret) { found(id); return EGG[id](); }
+  if (id === 'education' || id === 'hobbies') return openNote(id);
+  if (id === 'tv') return openTV();
+  if (id === 'drums') return startJam();
+  if (id === 'door') return toast('Main hall', 'In the app this pill leaves for /main.');
+}
+function found(id) {
+  if (!secrets.has(id)) {
+    secrets.add(id);
+    try { localStorage.setItem('personal-secrets', JSON.stringify([...secrets])); } catch {}
+    L.markers[id]?.classList.add('found');
+    updateSecrets(true);
+    near = null;
+  }
+}
+function updateSecrets(flash) {
+  $('secN').textContent = `${secrets.size}/${SECRET_IDS.length}`;
+  $('secrets').classList.toggle('got', secrets.size > 0);
+  if (flash && !rm) $('secrets').animate([{ scale: 1 }, { scale: 1.25 }, { scale: 1 }], { duration: 360, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  fillGoto();
+}
+let toastT;
+function toast(t, d) {
+  $('toastT').textContent = t; $('toastD').textContent = d;
+  $('toast').classList.add('show'); clearTimeout(toastT);
+  toastT = setTimeout(() => $('toast').classList.remove('show'), 3400);
+}
+const sfx = (fn) => { try { fn(audio()); } catch {} };
+const EGG = {
+  reader() { toast(...COPY.reader.found); sfx((a) => blip(a, 660, 0.08)); },
+  conspiracy() { toast(...COPY.conspiracy.found); sfx((a) => blip(a, 220, 0.2)); },
+  swing() {
+    toast(...COPY.swing.found);
+    const e = L.propEls.swing.querySelector('img');
+    e.style.transformOrigin = '50% 4%';
+    if (!rm) e.animate([{ rotate: '0deg' }, { rotate: '3deg' }, { rotate: '-3deg' }, { rotate: '2deg' }, { rotate: '-1.5deg' }, { rotate: '0deg' }], { duration: 2400, easing: 'ease-in-out' });
+  },
+  car() {
+    toast(...COPY.car.found);
+    sfx((a) => { blip(a, 440, 0.12, 'square', 0.12); setTimeout(() => blip(a, 440, 0.22, 'square', 0.12), 170); });
+    if (!rm) L.propEls.car.animate([{ translate: '0 0' }, { translate: '0 -6px', offset: .08 }, { translate: '1400px 0', offset: .45 }, { translate: '-1400px 0', offset: .46 }, { translate: '0 0' }], { duration: 3200, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' });
+  },
+  hoops() {
+    toast(...COPY.hoops.found);
+    const p = L.propEls.hoops, w = p.offsetWidth, h = p.offsetHeight;
+    const ball = el('div', '', { position: 'absolute', left: px(w * 0.36), top: px(h * 0.22), width: '34px', height: '34px', borderRadius: '50%', background: 'var(--ph-warm-red)', border: '4px solid #000', zIndex: 3 }, p);
+    if (rm) { setTimeout(() => ball.remove(), 600); return; }
+    const dx = w * 0.39, a = ball.animate([{ translate: '0 0' }, { translate: `${dx * 0.5}px -160px`, offset: .5 }, { translate: `${dx}px -40px` }, { translate: `${dx}px 120px` }], { duration: 1100, easing: 'linear' });
+    a.onfinish = () => { ball.remove(); sfx((a) => { blip(a, 523, 0.08); setTimeout(() => blip(a, 784, 0.14), 90); }); };
+  },
+  rocket() {
+    toast(...COPY.rocket.found);
+    sfx((a) => noise(a, 1.4, 600, 0.25, 'lowpass'));
+    if (!rm) L.propEls.rocket.animate([{ translate: '0 0' }, { translate: '-3px 0', offset: .05 }, { translate: '3px 0', offset: .1 }, { translate: '0 -1800px', offset: .5 }, { translate: '0 -1800px', offset: .7 }, { translate: '0 0' }], { duration: 4200, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' });
+  },
+  konami() {
+    P.skin = P.skin ? '' : 'd';
+    toast(P.skin ? 'Dyno mode' : 'Hog mode', P.skin ? 'Rawr. Press the code again to change back.' : 'Back to spines.');
+  },
+};
+
+/* ---------- notebook dialogs ---------- */
+function openNote(id) {
+  const c = COPY[id];
+  $('noteE').textContent = c.eyebrow; $('noteT').textContent = c.title;
+  $('noteSlots').innerHTML = c.slots.map((s) => `<section class="slot" data-surface="paper"><img src="${ASSETS[s.img]}" alt="" /><h3>${s.title}</h3><p class="ph">${s.prompt}</p></section>`).join('');
+  keys.clear(); auto = null;
+  $('note').showModal();
+}
+document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+document.querySelectorAll('dialog').forEach((d) => {
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  d.addEventListener('close', () => { keys.clear(); vp.focus({ preventScroll: true }); if (d.id === 'tvd') tvStop(); });
+});
+
+/* =====================================================================
+   AUDIO — tiny WebAudio synth (drums, blips). No files.
+   ===================================================================== */
+let AC, master;
+function audio() { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.6; master.connect(AC.destination); } if (AC.state === 'suspended') AC.resume(); return AC; }
+let NB;
+function noiseBuf(a) { if (!NB) { NB = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return NB; }
+function env(a, g, t, peak, dur) { g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); }
+function blip(a, f, dur, type = 'triangle', vol = 0.2, at = 0) { const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; env(a, g, t, vol, dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05); }
+function noise(a, dur, freq, vol, type = 'highpass', at = 0) { const t = a.currentTime + at, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = noiseBuf(a); f.type = type; f.frequency.value = freq; env(a, g, t, vol, dur); s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + dur + 0.05); }
+function tone(a, f0, f1, dur, vol, at = 0) { const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); env(a, g, t, vol, dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05); }
+const VOICE = {
+  kick: (a, at, v = 1) => tone(a, 150, 42, 0.45, 0.9 * v, at),
+  snare: (a, at, v = 1) => { noise(a, 0.18, 1500, 0.5 * v, 'bandpass', at); tone(a, 220, 160, 0.12, 0.3 * v, at); },
+  hihat: (a, at, v = 1) => noise(a, 0.05, 7000, 0.3 * v, 'highpass', at),
+  crash: (a, at, v = 1) => noise(a, 1.3, 4500, 0.35 * v, 'highpass', at),
+  tom1: (a, at, v = 1) => tone(a, 260, 180, 0.35, 0.6 * v, at),
+  tom2: (a, at, v = 1) => tone(a, 200, 130, 0.38, 0.6 * v, at),
+  floor: (a, at, v = 1) => tone(a, 130, 80, 0.5, 0.7 * v, at),
+};
+
+/* =====================================================================
+   DRUMS — jam mode in the world
+   ===================================================================== */
+let hits = 0, lastHit = 0;
+function startJam() {
+  jam = true; auto = null; keys.clear(); hits = 0;
+  document.body.classList.add('jamming'); world.classList.add('jam');
+  pop.classList.remove('show'); near = null;
+  audio();
+}
+function stopJam() { jam = false; document.body.classList.remove('jamming'); world.classList.remove('jam'); P.x = L.things.find((t) => t.id === 'drums').x; P.y = L.kit.b; P.plat = platAt(P.x, P.y, 4) || P.plat; P.st = 'ground'; }
+const KEY2DRUM = Object.fromEntries(DRUMS.map((d) => [d.key.toLowerCase(), d.id]));
+function hit(id) {
+  sfx((a) => VOICE[id](a, 0));
+  const g = L.kitEl.querySelector(`[data-d="${id}"]`), cap = L.kitEl.querySelector(`[data-cap="${id}"]`);
+  if (!rm) g.animate(id === 'crash' || id === 'hihat' ? [{ rotate: '0deg' }, { rotate: '-7deg' }, { rotate: '4deg' }, { rotate: '0deg' }] : [{ scale: 1 }, { scale: 1.06, offset: .25 }, { scale: 1 }], { duration: id === 'crash' ? 520 : 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  cap.classList.add('hit'); setTimeout(() => cap.classList.remove('hit'), 110);
+  P.bob = 8;
+  const now = performance.now();
+  hits = now - lastHit < 1500 ? hits + 1 : 1; lastHit = now;
+  if (hits === 24) toast('Encore!', 'Twenty-four hits without stopping. The neighbours have been notified.');
+}
+
+/* =====================================================================
+   TV + VHS
+   ===================================================================== */
+const TAPES = [
+  { t: 'Band video 01', s: '[Venue · year]', beat: true, draw: drawLive },
+  { t: 'Track 01', s: '[Track title · credits]', draw: drawStudio },
+  { t: 'Drum cam', s: '[Session · date]', beat: true, draw: drawDrumCam },
+  { t: 'Rehearsal tape', s: '[Room · year]', draw: drawRehearsal },
+  { t: 'Bloopers', s: '[Optional · keep it fun]', draw: drawBloopers },
+];
+$('tvimg').src = ASSETS.tv;
+$('tapes').innerHTML = TAPES.map((tp, i) => `<li><button class="tape" type="button" data-tape="${i}"><img src="${ASSETS['tape' + i]}" alt="" /><span><b>${tp.t}</b><small>${tp.s}</small></span><span class="keycap">${i + 1}</span></button></li>`).join('');
+const cv = $('cv'), cx = cv.getContext('2d');
+const tv = { tape: -1, playing: false, t: 0, raf: 0, muted: false, static: 0, nextBeat: 0, beatN: 0 };
+function openTV() { keys.clear(); auto = null; $('tvd').showModal(); tvLoop(); }
+function tvStop() { cancelAnimationFrame(tv.raf); tv.raf = 0; tv.playing = false; }
+function insertTape(i) {
+  const btn = document.querySelector(`[data-tape="${i}"]`), img = btn.querySelector('img');
+  document.querySelectorAll('.tape').forEach((b) => b.removeAttribute('aria-current'));
+  btn.setAttribute('aria-current', 'true');
+  const go = () => { tv.tape = i; tv.t = 0; tv.playing = true; tv.static = 0.45; tv.beatN = 0; tv.nextBeat = 0; $('slotflash').classList.remove('on'); void $('slotflash').offsetWidth; $('slotflash').classList.add('on'); sfx((a) => noise(a, 0.12, 900, 0.2, 'bandpass')); if (!tv.raf) tvLoop(); };
+  if (rm || matchMedia('(prefers-reduced-motion: reduce)').matches) return go();
+  const a = img.getBoundingClientRect(), b = $('slotflash').getBoundingClientRect();
+  const f = document.createElement('img'); f.src = img.src; f.className = 'flytape';
+  Object.assign(f.style, { left: px(a.left), top: px(a.top), width: px(a.width) });
+  $('tvd').appendChild(f);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2), s = b.width / a.width;
+  f.animate([{ translate: '0 0', scale: 1, opacity: 1 }, { translate: `${dx}px ${dy}px`, scale: s, opacity: 1, offset: .8 }, { translate: `${dx}px ${dy + 10}px`, scale: s * .96, opacity: 0 }], { duration: 420, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' }).onfinish = () => { f.remove(); go(); };
+}
+$('tapes').addEventListener('click', (e) => { const b = e.target.closest('[data-tape]'); if (b) insertTape(+b.dataset.tape); });
+$('playB').onclick = () => { if (tv.tape >= 0) tv.playing = !tv.playing; };
+$('ejectB').onclick = () => { tv.tape = -1; tv.playing = false; document.querySelectorAll('.tape').forEach((b) => b.removeAttribute('aria-current')); sfx((a) => noise(a, 0.1, 600, 0.2, 'bandpass')); };
+$('fsB').onclick = () => { const s = $('screen'); document.fullscreenElement ? document.exitFullscreen() : (s.requestFullscreen || s.webkitRequestFullscreen)?.call(s); };
+$('muteB').onclick = () => { tv.muted = !tv.muted; $('muteL').textContent = tv.muted ? 'Sound off' : 'Sound on'; };
+$('tvd').addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k >= '1' && k <= '5') insertTape(+k - 1);
+  else if (k === 'p') $('playB').click(); else if (k === 'x') $('ejectB').click(); else if (k === 'f') $('fsB').click(); else if (k === 'm') $('muteB').click();
+});
+
+let tvLast = 0;
+function tvLoop(now = performance.now()) {
+  const dt = Math.min(0.05, (now - (tvLast || now)) / 1000); tvLast = now;
+  if (tv.playing) tv.t += dt;
+  tv.static = Math.max(0, tv.static - dt);
+  drawTV(dt);
+  // tapes with a beat play a soft groove through the drum synth (120 bpm)
+  if (tv.playing && TAPES[tv.tape]?.beat && !tv.muted && AC) {
+    const step = 0.25 * 0.5; // 8ths @120
+    while (tv.nextBeat <= tv.t + 0.1) {
+      const n = tv.beatN++, at = Math.max(0, tv.nextBeat - tv.t);
+      if (n % 8 === 0 || n % 8 === 5) VOICE.kick(AC, at, 0.45);
+      if (n % 8 === 2 || n % 8 === 6) VOICE.snare(AC, at, 0.4);
+      VOICE.hihat(AC, at, 0.3);
+      tv.nextBeat += step;
+    }
+  }
+  tv.raf = $('tvd').open ? requestAnimationFrame(tvLoop) : 0;
+}
+const C = { ink: '#000', paper: 'oklch(0.979 0.0123 81.52)', mustard: 'oklch(0.78 0.141 73.61)', red: 'oklch(0.642 0.17 39.11)', blue: 'oklch(0.662 0.13 256.35)', dblue: 'oklch(0.481 0.096 252.15)', green: 'oklch(0.723 0.115 130.3)', beige: 'oklch(0.905 0.066 67.56)', hud: 'oklch(0.207 0.01 285.49)' };
+function beat(t, bpm = 120) { const p = (t * bpm / 60) % 1; return Math.exp(-p * 6); }
+function drawLive(t) {
+  cx.fillStyle = '#0b0b12'; cx.fillRect(0, 0, 320, 240);
+  for (let i = 0; i < 3; i++) { const a = Math.sin(t * 0.9 + i * 2) * 0.5; cx.save(); cx.translate(80 + i * 80, 0); cx.rotate(a); cx.fillStyle = [C.mustard, C.red, C.blue][i]; cx.globalAlpha = 0.28; cx.beginPath(); cx.moveTo(-6, 0); cx.lineTo(6, 0); cx.lineTo(60, 240); cx.lineTo(-60, 240); cx.fill(); cx.restore(); }
+  cx.globalAlpha = 1; const b = beat(t);
+  cx.fillStyle = C.hud; cx.fillRect(0, 170, 320, 70);
+  for (let i = 0; i < 3; i++) { const x = 90 + i * 70, y = 128 - (i === 1 ? b * 8 : b * 4); cx.fillStyle = '#000'; cx.beginPath(); cx.arc(x, y, 12, 0, 7); cx.fill(); cx.fillRect(x - 14, y + 10, 28, 44); }
+  for (let i = 0; i < 16; i++) { const x = i * 21 + 6, y = 216 - beat(t + i * 0.07) * 10; cx.fillStyle = '#000'; cx.beginPath(); cx.arc(x, y, 10, 0, 7); cx.fill(); }
+  label('[BAND VIDEO — EMBED HERE]');
+}
+function drawStudio(t) {
+  cx.fillStyle = C.dblue; cx.fillRect(0, 0, 320, 240);
+  for (let i = 0; i < 40; i++) { const h = 10 + Math.abs(Math.sin(t * 3 + i * 0.5) * Math.sin(t * 1.3 + i * 0.21)) * 90; cx.fillStyle = i / 40 < (t % 30) / 30 ? C.mustard : C.beige; cx.fillRect(10 + i * 7.5, 140 - h / 2, 5, h); }
+  cx.fillStyle = C.paper; cx.font = '700 22px Grandstander, sans-serif'; cx.textAlign = 'center'; cx.fillText('[TRACK TITLE]', 160, 60); cx.font = '500 12px "Space Grotesk", sans-serif'; cx.fillText('[artist · credits · year]', 160, 80); cx.textAlign = 'start';
+  label('[AUDIO EMBED HERE]');
+}
+function drawDrumCam(t) {
+  cx.fillStyle = '#2a2018'; cx.fillRect(0, 0, 320, 240);
+  const pat = [[160, 140, 50, 0], [100, 150, 26, 2], [200, 90, 22, 3], [130, 90, 22, 1], [240, 160, 30, 6], [70, 90, 28, 4]];
+  for (const [x, y, r, o] of pat) { const b = beat(t * 2 + o * 0.125, 120); cx.fillStyle = C.paper; cx.strokeStyle = '#000'; cx.lineWidth = 4; cx.beginPath(); cx.arc(x, y, r * (1 + b * 0.12), 0, 7); cx.fill(); cx.stroke(); cx.fillStyle = C.red; cx.globalAlpha = b * 0.6; cx.fill(); cx.globalAlpha = 1; }
+  label('[DRUM FOOTAGE — EMBED HERE]');
+}
+function drawRehearsal(t) {
+  const sx = Math.sin(t * 7) * 3, sy = Math.cos(t * 5) * 2;
+  cx.fillStyle = C.beige; cx.fillRect(0, 0, 320, 240); cx.save(); cx.translate(sx, sy);
+  cx.fillStyle = C.red; cx.fillRect(20, 60, 90, 120); cx.fillStyle = C.green; cx.fillRect(130, 90, 70, 90); cx.fillStyle = C.blue; cx.fillRect(220, 40, 80, 140);
+  cx.strokeStyle = '#000'; cx.lineWidth = 4; [[20, 60, 90, 120], [130, 90, 70, 90], [220, 40, 80, 140]].forEach((r) => cx.strokeRect(...r)); cx.restore();
+  if (Math.floor(t * 2) % 2) { cx.fillStyle = C.red; cx.beginPath(); cx.arc(290, 22, 6, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.font = '700 12px ui-monospace, monospace'; cx.fillText('REC', 252, 26); }
+  label('[REHEARSAL CLIP — EMBED HERE]');
+}
+let blo = { x: 40, y: 40, vx: 70, vy: 55, c: 0 };
+function drawBloopers(t, dt) {
+  cx.fillStyle = [C.dblue, C.red, C.green, C.mustard][blo.c % 4]; cx.fillRect(0, 0, 320, 240);
+  blo.x += blo.vx * dt; blo.y += blo.vy * dt;
+  if (blo.x < 0 || blo.x > 240) { blo.vx *= -1; blo.c++; blo.x = Math.max(0, Math.min(240, blo.x)); }
+  if (blo.y < 0 || blo.y > 150) { blo.vy *= -1; blo.c++; blo.y = Math.max(0, Math.min(150, blo.y)); }
+  const s = spriteInfo.idle; if (s) { cx.imageSmoothingEnabled = false; cx.drawImage(s.img, (Math.floor(t * 12) % s.n) * 80, 0, 80, 80, blo.x, blo.y, 80, 80); }
+  label('[BLOOPER REEL — EMBED HERE]');
+}
+function label(s) { cx.fillStyle = '#000a'; cx.fillRect(0, 222, 320, 18); cx.fillStyle = '#fff'; cx.font = '600 10px ui-monospace, monospace'; cx.fillText(s, 6, 234); }
+function drawTV(dt) {
+  if (tv.tape < 0) {
+    cx.fillStyle = '#1d39c4'; cx.fillStyle = C.dblue; cx.fillRect(0, 0, 320, 240);
+    cx.fillStyle = '#fff'; cx.font = '700 18px ui-monospace, monospace'; cx.fillText('VIDEO 1', 16, 30);
+    cx.font = '600 12px ui-monospace, monospace'; cx.fillText('NO TAPE — PICK ONE FROM THE SHELF', 16, 210);
+  } else {
+    TAPES[tv.tape].draw(tv.t, tv.playing ? dt : 0);
+    cx.fillStyle = '#fff'; cx.font = '700 14px ui-monospace, monospace';
+    if (tv.t < 2.5 || !tv.playing) cx.fillText(tv.playing ? 'PLAY ▶' : 'PAUSE ❚❚', 14, 24);
+    const s = Math.floor(tv.t); cx.font = '600 12px ui-monospace, monospace'; cx.fillText(`SP 0:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, 228, 24);
+  }
+  // VHS: scanlines + tracking band + static on insert
+  cx.fillStyle = '#0002'; for (let y = 0; y < 240; y += 3) cx.fillRect(0, y, 320, 1);
+  const band = (performance.now() / 18) % 300 - 30; cx.fillStyle = '#ffffff12'; cx.fillRect(0, band, 320, 10);
+  if (tv.static > 0) { const id = cx.getImageData(0, 0, 320, 240); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; } cx.putImageData(id, 0, 0); }
+}
+
+/* =====================================================================
+   INPUT
+   ===================================================================== */
+const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
+let kon = [];
+addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  if (e.target.closest && e.target.closest('.dev, select')) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  kon = [...kon, k.toLowerCase()].slice(-10);
+  if (kon.join() === KONAMI.join()) { found('konami'); EGG.konami(); kon = []; }
+  if (jam) {
+    if (k === 'Escape') { stopJam(); e.preventDefault(); }
+    else if (KEY2DRUM[k] && !e.repeat) { hit(KEY2DRUM[k]); e.preventDefault(); }
+    return;
+  }
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
+  if ((k === 'e' || k === 'Enter') && near && !e.repeat) { activate(near.id); e.preventDefault(); return; }
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w', 's'].includes(k)) auto = null;
+  keys.add(k);
+});
+addEventListener('keyup', (e) => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys.delete(k); });
+addEventListener('blur', () => { keys.clear(); pad.clear(); });
+
+$('popK').addEventListener('click', () => near && activate(near.id));
+// touch pad: hold to move
+$('pad').addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); auto = null;
+  const k = b.dataset.k; b.classList.add('down');
+  if (k === 'e') { near && activate(near.id); }
+  else { pad.add(k); if (k === 'up') keys.add(' '); }
+  const up = () => { pad.delete(k); if (k === 'up') keys.delete(' '); b.classList.remove('down'); };
+  b.addEventListener('pointerup', up, { once: true }); b.addEventListener('pointercancel', up, { once: true }); b.addEventListener('pointerleave', up, { once: true });
+});
+// click / tap in the world
+vp.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.pop, .pad, .toast')) return;
+  vp.focus({ preventScroll: true });
+  const r = vp.getBoundingClientRect(), wx = (e.clientX - r.left) / S + cam.x, wy = (e.clientY - r.top) / S + cam.y;
+  if (jam) { const g = e.target.closest('[data-d]'); if (g) hit(g.dataset.d); else if (!e.target.closest('.kit')) stopJam(); return; }
+  const h = e.target.closest('[data-hit]');
+  if (h) {
+    const th = L.things.find((t) => t.id === h.dataset.hit);
+    if (near && near.id === th.id) return activate(th.id);
+    return goTo(th.x, platAt(th.x, th.y, 4) || L.platforms[0]);
+  }
+  const cands = L.platforms.filter((p) => wx >= p.x && wx <= p.x + p.w && p.y >= wy - 80).sort((a, b) => a.y - b.y);
+  goTo(Math.max(80, Math.min(L.W - 80, wx)), cands[0] || L.platforms[0]);
+});
+
+/* =====================================================================
+   HUD select, dev bar, URL params
+   ===================================================================== */
+function fillGoto() {
+  if (!L) return;
+  const opts = L.things.filter((t) => t.id !== 'door' && (!COPY[t.id].secret || secrets.has(t.id)));
+  $('goto').innerHTML = '<option value="">Walk to…</option>' + opts.map((t) => `<option value="${t.id}">${COPY[t.id].title}</option>`).join('');
+}
+$('goto').addEventListener('change', (e) => {
+  const th = L.things.find((t) => t.id === e.target.value); e.target.value = '';
+  if (th) { vp.focus({ preventScroll: true }); goTo(th.x, platAt(th.x, th.y, 4) || L.platforms[0]); }
+});
+function onClimbStart() { /* belayer cheer once per visit */ if (!P.cheered) { P.cheered = true; toast('On belay!', 'Hold ↑ to climb, ↓ to come down, Space to let go.'); } }
+
+let V = params.get('v') || 'A';
+function setVariant(v) {
+  V = v; jam && stopJam(); auto = null; P.cheered = false;
+  document.querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
+  build(v); near = null; pop.classList.remove('show');
+  const u = new URL(location); u.searchParams.set('v', v); history.replaceState(null, '', u);
+}
+function setWidth(w) {
+  document.querySelectorAll('[data-w]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.w === w));
+  $('frame').style.setProperty('--frame-w', w === 'desktop' ? '100vw' : w + 'px');
+  requestAnimationFrame(snapCam);
+  const u = new URL(location); u.searchParams.set('w', w); history.replaceState(null, '', u);
+}
+document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => { setVariant(b.dataset.v); b.blur(); vp.focus(); }));
+document.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { setWidth(b.dataset.w); b.blur(); vp.focus(); }));
+$('rm').addEventListener('change', (e) => { rm = e.target.checked; root.classList.toggle('rm', rm); vp.focus(); });
+$('reset').addEventListener('click', () => { secrets.clear(); try { localStorage.removeItem('personal-secrets'); } catch {} P.skin = ''; updateSecrets(); setVariant(V); vp.focus(); });
+new ResizeObserver(() => { measure(); }).observe(vp);
+
+let last = 0;
+function frame(now) {
+  const dt = Math.min(0.033, (now - (last || now)) / 1000); last = now;
+  runAuto(dt); step(dt); render(dt); updatePop();
+  requestAnimationFrame(frame);
+}
+
+loadSprites().then(() => {
+  rm = params.get('rm') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches; $('rm').checked = rm; root.classList.toggle('rm', rm);
+  setWidth(params.get('w') || 'desktop');
+  setVariant(V);
+  updateSecrets();
+  const at = params.get('at'); if (at) { const th = L.things.find((t) => t.id === at); if (th) placePlayer(th.x - 60, th.y); }
+  requestAnimationFrame(frame);
+  vp.focus({ preventScroll: true });
+  const open = params.get('open'); if (open) setTimeout(() => { activate(open); const tp = params.get('tape'); if (tp) insertTape(+tp); }, 120);
+  window.__personal = { get auto() { return auto; }, P, get L() { return L; }, cam, keys, goTo, platAt, activate, get near() { return near; }, get jam() { return jam; }, secrets, tv };
+});
+</script>
+</body>
+</html>

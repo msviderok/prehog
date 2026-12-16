@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engine redesign mockup</title>
+<style>
+@font-face{font-family:"Geist Variable";src:url(FONTURL) format("woff2");font-weight:100 900}
+/*THEME*/
+:root{--ease-out:cubic-bezier(0.23,1,0.32,1)}
+*{box-sizing:border-box}
+html,body{margin:0;background:#050505;color:#ddd;font:500 12px/1.5 "Geist Variable",sans-serif}
+/* ---------- mockup chrome (not part of the spec) ---------- */
+.switcher{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:8px 16px;background:#000;border-bottom:1px solid #222}
+.switcher fieldset{border:0;margin:0;padding:0;display:flex;gap:3px;align-items:center}
+.switcher legend{float:left;margin-right:6px;color:#888}
+.switcher label{padding:3px 8px;border:1px solid #333;cursor:pointer}
+.switcher input{position:absolute;opacity:0}
+.switcher label:has(:checked){background:#e6e6e6;color:#000}
+.switcher label:has(:focus-visible){outline:2px solid var(--sidebar-primary)}
+.switcher small{color:#777}
+.stage{padding:16px;display:grid;justify-content:center}
+.screen{position:relative;overflow:hidden;border:1px solid #222}
+
+/* ================= TARGET STYLES (spec source) ================= */
+.ed{display:grid;grid-template-rows:36px minmax(0,1fr);width:100%;height:100%;background:var(--background);color:var(--foreground);font:500 .75rem/1.5 var(--font-sans);user-select:none}
+.ed svg{width:14px;height:14px;flex:none}
+.ed :focus-visible{outline:2px solid var(--sidebar-primary);outline-offset:-2px}
+
+/* toolbar */
+.tb{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 6px 0 12px;background:var(--card);border-bottom:1px solid var(--border)}
+.tb-path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-foreground)}
+.tb-path b{color:var(--foreground);font-weight:500}
+.tb-view{display:flex;align-items:center;gap:8px}
+.tb-dims{color:var(--muted-foreground);font-variant-numeric:tabular-nums;min-width:72px;white-space:nowrap}
+.tb-end{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.draft{display:flex;align-items:center;gap:6px;color:var(--muted-foreground);white-space:nowrap;padding:0 4px;height:28px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted-foreground)}
+.draft[data-state=differs] .dot{background:var(--sidebar-primary)}
+.draft[data-state=syncing] .dot{background:transparent;box-shadow:inset 0 0 0 2px var(--chart-1)}
+.draft[data-state=error] .dot{background:var(--destructive)}
+.sep{width:1px;height:16px;background:var(--border)}
+
+/* buttons (ui-sdk Button, Mira) */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;min-width:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--secondary);color:var(--foreground);font:inherit;white-space:nowrap;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease,transform 100ms var(--ease-out)}
+.btn[data-variant=primary]{background:var(--primary);border-color:transparent;color:var(--primary-foreground)}
+.btn[data-variant=warn]{background:transparent;border-color:color-mix(in oklch,var(--destructive),transparent 50%);color:var(--destructive)}
+.btn[data-variant=ghost]{background:transparent;border-color:transparent}
+.btn[data-size=icon]{width:28px;padding:0}
+.btn[data-size=icon-sm]{width:24px;height:24px;min-width:24px;padding:0}
+.btn:disabled{opacity:.4;cursor:default}
+@media (hover:hover) and (pointer:fine){
+  .btn:enabled:hover{background:color-mix(in oklch,var(--secondary),white 8%)}
+  .btn[data-variant=ghost]:enabled:hover{background:var(--muted)}
+  .btn[data-variant=primary]:enabled:hover{background:color-mix(in oklch,var(--primary),white 10%)}
+  .btn[data-variant=warn]:enabled:hover{background:color-mix(in oklch,var(--destructive),transparent 85%)}
+}
+.btn:enabled:active{transform:scale(.97)}
+
+/* segmented control (ui-sdk SegmentedControl) */
+.seg{display:flex;gap:2px;padding:2px;background:var(--background);border:1px solid var(--border)}
+.seg .btn{height:24px;background:transparent;border-color:transparent;padding:0 8px;color:var(--muted-foreground)}
+.seg .btn[aria-pressed=true]{background:var(--secondary);color:var(--foreground);border-color:var(--border)}
+@media (hover:hover) and (pointer:fine){.seg .btn[aria-pressed=false]:enabled:hover{background:transparent;color:var(--foreground)}}
+.seg.fill{flex:1}.seg.fill .btn{flex:1}
+
+/* select (ui-sdk Select) */
+.select{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;height:28px;padding:0 6px 0 8px;min-width:0;border:1px solid var(--input);background:var(--background);color:var(--foreground);font:inherit;cursor:pointer;transition:border-color 120ms ease}
+.select span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.select svg{color:var(--muted-foreground)}
+@media (hover:hover) and (pointer:fine){.select:hover{border-color:color-mix(in oklch,var(--foreground),transparent 70%)}}
+.menu{position:fixed;z-index:40;min-width:160px;padding:4px;background:color-mix(in oklch,var(--popover),transparent 8%);backdrop-filter:blur(12px);border:1px solid var(--border);box-shadow:0 8px 24px oklch(0 0 0/.4);transform-origin:top left;animation:pop 150ms var(--ease-out)}
+.menu button{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border:0;background:transparent;color:var(--foreground);font:inherit;text-align:left;cursor:pointer}
+.menu button[aria-selected=true]::after{content:"";margin-left:auto;width:6px;height:6px;background:var(--sidebar-primary)}
+.menu button:hover,.menu button:focus-visible{background:var(--accent);outline:0}
+@keyframes pop{from{opacity:0;transform:scale(.97)}}
+
+/* inputs (ui-sdk Input / NumberInput) */
+.input{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:1px solid var(--input);background:var(--background);color:var(--muted-foreground)}
+.input:focus-within{border-color:var(--sidebar-primary)}
+.input input:focus-visible,.num:focus-visible{outline:0}
+.input input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--foreground);font:inherit}
+.input input::placeholder{color:var(--muted-foreground)}
+kbd{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 3px;border:1px solid var(--border);background:var(--card);color:var(--muted-foreground);font:500 10px/1 var(--font-sans)}
+.num{width:52px;height:24px;padding:0 6px;border:1px solid var(--input);background:var(--background);color:var(--foreground);font:inherit;text-align:right;font-variant-numeric:tabular-nums}
+.num:focus{outline:0;border-color:var(--sidebar-primary)}
+
+/* body + rails */
+.body{display:flex;min-height:0;min-width:0}
+.rail{display:flex;flex-direction:column;flex:none;min-height:0;background:var(--card)}
+.rail.left{width:var(--lw);border-right:1px solid var(--border)}
+.rail.right{width:var(--rw);border-left:1px solid var(--border)}
+.rail[data-snapping]{opacity:.45}
+.handle{position:relative;flex:none;width:0;z-index:5}
+.handle::before{content:"";position:absolute;inset:0 -4px;cursor:col-resize}
+.handle::after{content:"";position:absolute;top:0;bottom:0;left:-1px;width:2px;background:transparent;transition:background-color 120ms ease}
+.handle:hover::after,.handle[data-active]::after{background:var(--sidebar-primary)}
+.strip{flex:none;width:12px;display:grid;place-items:center;padding:0;border:0;background:var(--card);color:var(--muted-foreground);cursor:pointer;transition:background-color 120ms ease,color 120ms ease}
+.strip.left{border-right:1px solid var(--border)}.strip.right{border-left:1px solid var(--border)}
+.strip:hover{background:var(--muted);color:var(--foreground)}
+.strip svg{width:12px;height:12px}
+
+/* left rail */
+.lhead{display:grid;gap:8px;padding:10px 10px 8px;border-bottom:1px solid var(--border)}
+.lrow{display:flex;gap:6px;min-width:0}
+.lrow .select{flex:1}
+.lscroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding:8px 6px 8px 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:4px}
+.sw{position:relative;aspect-ratio:1;padding:2px;border:1px solid transparent;background:var(--background);cursor:pointer}
+.sw img{display:block;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;pointer-events:none}
+.sw[aria-pressed=true]{background:var(--sidebar-primary);border-color:var(--sidebar-primary)}
+.sw[data-preview]{border-color:var(--foreground)}
+.sw:focus-visible{outline:2px solid var(--foreground);outline-offset:1px}
+@media (hover:hover) and (pointer:fine){.sw:hover{border-color:color-mix(in oklch,var(--foreground),transparent 40%)}}
+.fav{position:absolute;top:2px;right:2px;display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;background:oklch(0 0 0/.6);color:var(--foreground);opacity:0;cursor:pointer;transition:opacity 120ms ease}
+.fav svg{width:11px;height:11px}
+.fav[aria-pressed=true]{opacity:1;color:var(--chart-1)}
+.fav[aria-pressed=true] svg{fill:currentColor}
+@media (hover:hover) and (pointer:fine){.sw:hover .fav{opacity:1}}
+.empty{padding:16px 0;color:var(--muted-foreground);font-weight:400}
+.itch{margin-top:12px;border-top:1px solid var(--border)}
+.pack{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 0}
+.pack img{width:40px;height:40px;object-fit:cover;image-rendering:pixelated}
+.pack b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pack small{display:block;color:var(--muted-foreground);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lfoot{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-top:1px solid var(--border);color:var(--muted-foreground);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lfoot span:first-child{overflow:hidden;text-overflow:ellipsis}
+
+/* sections (ui-sdk Collapsible) */
+.sec{border-bottom:1px solid var(--border)}
+.sech{display:flex;align-items:center;gap:4px;height:36px;padding:0 6px 0 4px}
+.sect{display:flex;align-items:center;gap:4px;flex:1;height:28px;padding:0 4px;border:0;background:transparent;color:var(--foreground);font:600 .75rem var(--font-heading);cursor:pointer;text-align:left}
+.sect svg{color:var(--muted-foreground);transition:transform 150ms var(--ease-out)}
+.sec[data-open=false] .sect svg{transform:rotate(-90deg)}
+.secb{display:grid;grid-template-rows:1fr;transition:grid-template-rows 150ms var(--ease-out)}
+.sec[data-open=false] .secb{grid-template-rows:0fr}
+.secb > div{overflow:hidden;min-height:0}
+.secin{display:grid;gap:10px;padding:0 10px 12px}
+
+/* right rail */
+.rscroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.obj{display:flex;align-items:center;gap:2px;height:44px;padding:0 6px 0 10px;border-bottom:1px solid var(--border)}
+.obj .select{flex:1;margin-right:4px;font-weight:600}
+.tex{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;align-items:center}
+.tex img{width:40px;height:40px;object-fit:cover;image-rendering:pixelated;border:1px solid var(--border)}
+.tex b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tex small{display:block;color:var(--muted-foreground);font-size:11px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tex-actions{display:flex}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;background:var(--muted);color:var(--muted-foreground);font-size:11px;white-space:nowrap}
+.badge[data-tone=accent]{background:color-mix(in oklch,var(--primary),transparent 55%);color:var(--chart-1)}
+.badge[data-tone=warn]{background:color-mix(in oklch,var(--destructive),transparent 82%);color:var(--destructive)}
+.sheet{position:relative;justify-self:start;width:min(100%,192px);aspect-ratio:1;background:var(--background);border:1px solid var(--border);cursor:crosshair}
+.sheet img{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.sheet .cells{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.sheet .cells button{border:0;padding:0;background:transparent;box-shadow:inset 0 0 0 .5px oklch(1 0 0/.25);cursor:crosshair}
+.sheet .cells button:hover{box-shadow:inset 0 0 0 1px var(--foreground)}
+.sheet .cells button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--sidebar-primary)}
+.sl{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:8px;height:28px}
+.sl-label{color:var(--muted-foreground);cursor:ew-resize}
+.sl-label:hover{color:var(--foreground)}
+.track{position:relative;height:20px;cursor:pointer;touch-action:none}
+.track::before{content:"";position:absolute;left:0;right:0;top:8px;height:4px;background:var(--muted)}
+.track .fill{position:absolute;left:0;top:8px;height:4px;background:var(--sidebar-primary)}
+.track .thumb{position:absolute;top:4px;width:12px;height:12px;margin-left:-6px;background:var(--foreground);box-shadow:0 0 0 1px var(--sidebar-primary)}
+.track:focus-visible{outline-offset:2px}
+.status{display:flex;gap:6px;align-items:center;margin:0;color:var(--muted-foreground);font-weight:400}
+.status b{color:var(--foreground);font-weight:500}
+.credit{margin:0;color:var(--muted-foreground);font-weight:400;line-height:1.5}
+.credit b{color:var(--foreground);font-weight:500}
+.licfix{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;padding:8px;border:1px solid color-mix(in oklch,var(--destructive),transparent 60%);background:var(--background)}
+.licfix span{color:var(--destructive);display:flex;gap:6px;align-items:center}
+.revs{display:grid}
+.rev{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;height:32px;border-top:1px solid var(--border)}
+.rev:first-child{border-top:0}
+.rev b{font-weight:500;font-variant-numeric:tabular-nums}
+.rev span{color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rail.right .live{margin-top:auto;border-top:1px solid var(--border);border-bottom:0}
+.rail.right .live .revs{max-height:192px;overflow:auto;scrollbar-width:thin}
+
+/* game */
+.game{position:relative;flex:1;min-width:0;display:grid;place-items:center;padding:12px;background:var(--background)}
+.fit{position:relative;flex:none}
+.frame{position:absolute;top:0;left:0;transform-origin:0 0;overflow:hidden;outline:1px solid var(--border);background:url(SCENEURL) left bottom/cover no-repeat}
+.floor{position:absolute;left:0;right:0;bottom:0;height:16.5%;image-rendering:pixelated;cursor:crosshair}
+.fit[data-playing]{outline:2px solid var(--sidebar-primary);outline-offset:2px}
+.fit[data-playing] .floor{cursor:default}
+.btn[data-mode][aria-pressed=true]{background:var(--primary);border-color:transparent;color:var(--primary-foreground)}
+.floor[data-hover]{outline:2px dashed var(--sidebar-primary);outline-offset:-2px}
+.cmp{position:absolute;top:10px;left:50%;transform:translateX(-50%);padding:2px 8px;background:var(--foreground);color:var(--background);font-weight:600}
+
+/* tooltip (ui-sdk Tooltip) */
+.tip{position:fixed;z-index:60;display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--foreground);color:var(--background);font:500 11px/1.4 var(--font-sans);pointer-events:none;white-space:nowrap}
+.tip kbd{background:transparent;border-color:color-mix(in oklch,var(--background),transparent 70%);color:var(--background)}
+.tip[data-anim]{animation:tip 125ms var(--ease-out)}
+@keyframes tip{from{opacity:0;transform:scale(.97)}}
+@media (prefers-reduced-motion:reduce){
+  .btn,.secb,.sect svg{transition:none}.btn:enabled:active{transform:none}
+  .tip[data-anim],.menu{animation:none}
+}
+</style>
+</head>
+<body>
+<form class="switcher" aria-label="Mockup controls">
+  <fieldset><legend>Width</legend>
+    <label><input type="radio" name="w" value="1280">1280</label>
+    <label><input type="radio" name="w" value="1440" checked>1440</label>
+    <label><input type="radio" name="w" value="1920">1920</label>
+  </fieldset>
+  <fieldset><legend>Scenario</legend>
+    <label><input type="radio" name="scn" value="normal" checked>Normal</label>
+    <label><input type="radio" name="scn" value="sheet">Sprite sheet</label>
+    <label><input type="radio" name="scn" value="license">Unknown license</label>
+    <label><input type="radio" name="scn" value="search">itch search</label>
+  </fieldset>
+  <small>Hover swatches, click to keep, drag rail edges (snap closed), try the keys. itch.io data is mock.</small>
+</form>
+<div class="stage"><div class="screen" id="screen"></div></div>
+<div class="tip" id="tip" hidden></div>
+<script>
+/*DATA*/
+const I = k => ICONS[k]
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const ORIGINAL = { id: 'Wood_13-256x256', tile: 256, opacity: 100, hue: 120 }
+const RANGES = { tile: [32, 512, 16], opacity: [0, 100, 1], hue: [0, 360, 1] }
+const UNITS = { tile: 'px', opacity: '%', hue: '°' }
+const LABELS = { tile: 'Tile', opacity: 'Opacity', hue: 'Hue' }
+const label = n => n.replace('_', ' ').replace(/-(\d+)x\d+$/, ' · $1px')
+const PACKS = {
+  tiny2: { title: 'Tiny Texture Pack 2', creator: 'Screaming Brain Studios', license: 'CC0', url: 'https://screamingbrainstudios.itch.io/tiny-texture-pack-2', installed: true, tags: 'texture wood stone brick tile' },
+  tiny1: { title: 'Tiny Texture Pack 1', creator: 'Screaming Brain Studios', license: 'CC0', url: 'https://screamingbrainstudios.itch.io/tiny-texture-pack', tags: 'texture wood stone brick tile', thumb: 'Stone_08-128x128' },
+  horror: { title: 'Horror Texture Pack', creator: 'Screaming Brain Studios', license: null, url: 'https://screamingbrainstudios.itch.io/horror-texture-pack', tags: 'texture horror wood stone dirt', thumb: 'Dirt_05-128x128' },
+  foxtex: { title: 'Foxtex - Complete Edition', creator: 'foxh3ad', license: 'CC0', url: 'https://foxh3ad.itch.io/foxtexcom', tags: 'texture tile sheet stone wood', thumb: 'Tile_07-256x256', sheet: true },
+  psx: { title: 'PSX style urban stacked pack', creator: 'valsekamerplant', license: 'CC-BY 4.0', url: 'https://valsekamerplant.itch.io/psx-style-urban-stacked-pack', tags: 'texture psx urban brick', thumb: 'Brick_19-128x128' },
+}
+const SRC = Object.fromEntries(TEX.map(t => [t.name, t.src]))
+let assets = TEX.map(t => ({ id: t.name, name: label(t.name), src: t.src, pack: 'tiny2' }))
+function importPack(id) {
+  const p = PACKS[id]; if (p.installed) return
+  p.installed = true
+  const pool = TEX.filter((_, n) => (n + id.length) % 3 === 0).slice(0, 9)
+  pool.forEach((t, n) => assets.push({ id: id + '-' + n, name: p.title.split(' ')[0] + ' ' + String(n + 1).padStart(2, '0') + (p.sheet ? ' · sheet' : ''), src: t.src, pack: id, sheet: p.sheet }))
+}
+const asset = id => assets.find(a => a.id === id)
+
+const S = {
+  variant: 'a', w: 1440, scn: 'normal',
+  lw: 300, rw: 320, lOpen: true, rOpen: true, lLast: 300, rLast: 320,
+  q: '', filter: 'all', pack: 'all',
+  mat: { ...ORIGINAL }, preview: null, focus: null, comparing: false, crop: null,
+  undo: [], redo: [], favs: new Set(['Wood_13-256x256', 'Brick_18-128x128']), recent: ['Wood_13-256x256', 'Brick_18-128x128', 'Tile_06-128x128'],
+  mode: 'edit', view: 'fit', sync: 'saved', syncTimer: 0, publishing: false,
+  live: { rev: 7, mat: { ...ORIGINAL }, packs: ['tiny2'] },
+  revs: [{ rev: 7, date: '15 Dec', id: 'Wood_13-256x256' }, { rev: 6, date: '12 Dec', id: 'Brick_18-128x128' }, { rev: 5, date: '9 Dec', id: 'Tile_06-128x128', from: 2 }, { rev: 4, date: '9 Dec', id: 'Stone_07-128x128' }, { rev: 3, date: '8 Dec', id: 'Wood_04-256x256' }, { rev: 2, date: '8 Dec', id: 'Tile_06-128x128' }, { rev: 1, date: '6 Dec', id: 'Wood_13-256x256' }],
+  open: { appearance: true, live: true, itch: true }, importing: null, menu: null,
+}
+const same = (a, b) => a.id === b.id && a.tile === b.tile && a.opacity === b.opacity && a.hue === b.hue && JSON.stringify(a.crop) === JSON.stringify(b.crop)
+const differs = () => !same(S.mat, S.live.mat)
+const curAsset = () => asset(S.mat.id)
+const licenseMissing = () => !PACKS[curAsset().pack].license
+const draftState = () => S.sync === 'syncing' ? 'syncing' : differs() ? 'differs' : 'live'
+const draftText = () => ({ syncing: 'Syncing draft…', differs: 'Draft · not live', live: 'Live · rev ' + S.live.rev })[draftState()]
+
+/* ---------- material ops ---------- */
+function commit(next) {
+  if (same(next, S.mat)) { S.preview = null; return render() }
+  S.undo.push({ ...S.mat }); if (S.undo.length > 100) S.undo.shift(); S.redo = []
+  S.mat = { ...next }; S.preview = null
+  S.recent = [next.id, ...S.recent.filter(x => x !== next.id)].slice(0, 24)
+  sync(); render()
+}
+function sync() {
+  S.sync = 'syncing'; clearTimeout(S.syncTimer)
+  S.syncTimer = setTimeout(() => { S.sync = 'saved'; if (S.publishing) doPublish(); else render() }, 1500)
+}
+function undo() { const p = S.undo.pop(); if (!p) return; S.redo.push({ ...S.mat }); S.mat = p; S.preview = null; sync(); render() }
+function redo() { const n = S.redo.pop(); if (!n) return; S.undo.push({ ...S.mat }); S.mat = n; S.preview = null; sync(); render() }
+function publish() {
+  if (licenseMissing() || !differs()) return
+  S.publishing = true; if (S.sync === 'syncing') return render(); doPublish()
+}
+function doPublish() {
+  S.publishing = false
+  const rev = S.live.rev + 1
+  S.live = { rev, mat: { ...S.mat }, packs: [curAsset().pack] }
+  S.revs.unshift({ rev, date: '16 Dec', id: S.mat.id }); render()
+}
+function restore(r) {
+  const row = S.revs.find(x => x.rev === r), rev = S.live.rev + 1
+  const mat = { ...ORIGINAL, id: row.id }
+  S.undo.push({ ...S.mat }); S.mat = mat
+  S.live = { rev, mat: { ...mat }, packs: [asset(row.id).pack] }
+  S.revs.unshift({ rev, date: '16 Dec', id: row.id, from: r }); render()
+}
+const visibleMat = () => S.comparing ? S.mat : (S.preview ?? S.mat)
+function toggleFav(id) { S.favs.has(id) ? S.favs.delete(id) : S.favs.add(id); render() }
+
+function setMode(m) { S.mode = m; if (m === 'play') { S.preview = null; S.comparing = false } render() }
+/* ---------- filtering ---------- */
+function items() {
+  let list = assets.filter(a => PACKS[a.pack].installed)
+  if (S.filter === 'fav') list = list.filter(a => S.favs.has(a.id))
+  if (S.filter === 'recent') list = S.recent.map(asset).filter(Boolean)
+  if (S.pack !== 'all') list = list.filter(a => a.pack === S.pack)
+  const q = S.q.trim().toLowerCase()
+  if (q) list = list.filter(a => (a.name + ' ' + PACKS[a.pack].title).toLowerCase().includes(q))
+  return list
+}
+function itchResults() {
+  const q = S.q.trim().toLowerCase(); if (!q) return []
+  return Object.entries(PACKS).filter(([, p]) => (p.title + ' ' + p.tags + ' ' + p.creator).toLowerCase().includes(q))
+}
+
+/* ---------- render ---------- */
+const btn = (inner, a = '') => `<button type="button" class="btn" ${a}>${inner}</button>`
+const tip = (t, k) => `data-tip="${esc(t)}"${k ? ` data-kbd="${esc(k)}"` : ''}`
+function sliders() {
+  const m = visibleMat()
+  return Object.keys(RANGES).map(k => {
+    const [min, max] = RANGES[k], p = (m[k] - min) / (max - min) * 100
+    return `<div class="sl"><span class="sl-label" data-drag="${k}" ${tip('Drag to adjust ' + LABELS[k].toLowerCase())}>${LABELS[k]}</span>
+      <div class="track" role="slider" tabindex="0" aria-label="${LABELS[k]}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${m[k]}" data-slider="${k}" ${tip('Double-click to reset')}><div class="fill" style="width:${p}%"></div><div class="thumb" style="left:${p}%"></div></div>
+      <input class="num" data-num="${k}" value="${m[k]}${UNITS[k]}" aria-label="${LABELS[k]} value"></div>`
+  }).join('')
+}
+function sheetPicker(a) {
+  if (!a.sheet) return ''
+  return `<div class="sheet"><img src="${a.src}" alt="${esc(a.name)} sprite sheet"><div class="cells">${Array.from({ length: 16 }, (_, n) => `<button type="button" data-cell="${n}" aria-label="Tile ${n + 1}" aria-pressed="${S.mat.crop === n}"></button>`).join('')}</div></div>`
+}
+function appearance() {
+  const a = curAsset(), p = PACKS[a.pack]
+  return section('appearance', 'Appearance', '', `
+    <div class="tex"><img src="${a.src}" alt=""><div><b>${esc(a.name)}</b><small>${esc(p.title)} · ${p.license ? esc(p.license) : '<span style="color:var(--destructive)">license unknown</span>'}</small></div>
+      <div class="tex-actions">${btn(I('ExternalLink'), `data-variant="ghost" data-size="icon-sm" data-act="source" ${tip('Open source page')}`)}${btn(I('Copy'), `data-variant="ghost" data-size="icon-sm" data-act="copy" ${tip('Copy asset path')}`)}</div></div>
+    ${sheetPicker(a)}
+    <div>${sliders()}</div>`)
+}
+function publishBtn() {
+  if (licenseMissing()) return btn(I('TriangleAlert') + 'License?', `data-variant="warn" data-act="focus-license" ${tip('Pick a license before publishing')}`)
+  const label = S.publishing ? 'Publishing…' : 'Publish'
+  return btn(I('Upload') + label, `data-variant="primary" data-act="publish" ${!differs() || S.publishing ? 'disabled' : ''} ${tip(differs() ? 'Publish draft to the live hall' : 'Live already matches the draft', '⌘↵')}`)
+}
+function licenseFix() {
+  if (!licenseMissing()) return ''
+  return `<div class="licfix"><span>${I('TriangleAlert')}License</span>${selectHTML('license', 'Pick license…', [['CC0', 'CC0'], ['CC-BY 4.0', 'CC-BY 4.0'], ['CC-BY-SA 4.0', 'CC-BY-SA 4.0'], ['Custom', 'Custom (attribution text)']], '')}</div>`
+}
+function creditLine() {
+  const p = PACKS[curAsset().pack], adds = differs() && !S.live.packs.includes(curAsset().pack)
+  return `<p class="credit"><b>Credits</b> ${esc(p.title)} — ${esc(p.creator)}${p.license ? ' · ' + esc(p.license) : ''} ${adds ? '<span class="badge" data-tone="accent">+1 on publish</span>' : ''}</p>`
+}
+function revRows() {
+  return `<div class="revs">${S.revs.map(r => `<div class="rev"><b>rev ${r.rev}</b><span>${esc(asset(r.id).name)} · ${r.date}${r.from ? ' · from ' + r.from : ''}</span>${r.rev === S.live.rev ? '<span class="badge" data-tone="accent">Live</span>' : btn(I('History'), `data-variant="ghost" data-size="icon-sm" data-restore="${r.rev}" ${tip('Restore rev ' + r.rev + ' to live')}`)}</div>`).join('')}</div>`
+}
+function live() {
+  return section('live', 'Live', '', `${licenseFix()}${creditLine()}${revRows()}`)
+  return section('live', 'Live', publishBtn(), `<p class="status"><span class="dot" style="background:${draftState() === 'differs' ? 'var(--sidebar-primary)' : draftState() === 'syncing' ? 'transparent' : 'var(--muted-foreground)'};${draftState() === 'syncing' ? 'box-shadow:inset 0 0 0 2px var(--chart-1)' : ''}"></span>${draftState() === 'live' ? `<b>Live matches draft</b> · rev ${S.live.rev}` : draftState() === 'syncing' ? 'Syncing draft…' : `<b>Draft differs</b> from live rev ${S.live.rev}`}</p>${licenseFix()}${creditLine()}${revRows()}`)
+}
+function section(id, title, actions, body) {
+  return `<section class="sec ${id}" data-open="${S.open[id]}"><div class="sech"><button type="button" class="sect" data-toggle="${id}" aria-expanded="${S.open[id]}">${I('ChevronDown')}${title}</button>${actions}</div><div class="secb"><div><div class="secin">${body}</div></div></div></section>`
+}
+function selectHTML(key, value, options, extra = '') {
+  return `<button type="button" class="select" data-select="${key}" aria-haspopup="listbox" ${extra}><span>${esc(value)}</span>${I('ChevronDown')}</button>`
+}
+function leftRail() {
+  if (!S.lOpen) return `<button type="button" class="strip left" data-strip="l" ${tip('Show library', '[')}>${I('GripVertical')}</button>`
+  const list = items(), packs = Object.entries(PACKS).filter(([, p]) => p.installed)
+  const res = itchResults()
+  const itch = S.q.trim() ? `<section class="sec itch" data-open="${S.open.itch}"><div class="sech" style="padding-left:0"><button type="button" class="sect" data-toggle="itch" aria-expanded="${S.open.itch}">${I('ChevronDown')}itch.io packs <span class="badge">${res.length}</span></button></div><div class="secb"><div>${res.length ? res.map(([id, p]) => `<div class="pack"><img src="${SRC[p.thumb ?? 'Wood_13-256x256']}" alt=""><div><b>${esc(p.title)}</b><small>${esc(p.creator)} · ${p.license ? esc(p.license) : 'license unknown'}</small></div>${p.installed ? `<span class="badge">${I('Check')}Added</span>` : btn(S.importing === id ? 'Importing…' : I('Download') + 'Import', `data-import="${id}" ${S.importing ? 'disabled' : ''} ${tip('Download, index and add to the library')}`)}</div>`).join('') : `<p class="empty">No free packs match “${esc(S.q)}”.</p>`}</div></div></section>` : ''
+  return `<aside class="rail left" aria-label="Library">
+    <div class="lhead">
+      <label class="input">${I('Search')}<input data-key="search" placeholder="Search textures and itch.io" value="${esc(S.q)}" aria-label="Search textures and itch.io"><kbd>/</kbd></label>
+      <div class="lrow"><div class="seg" role="group" aria-label="Show">${[['all', 'All'], ['fav', 'Favorites'], ['recent', 'Recent']].map(([k, l]) => btn(l, `aria-pressed="${S.filter === k}" data-filter="${k}"`)).join('')}</div>
+      ${selectHTML('pack', S.pack === 'all' ? 'All packs' : PACKS[S.pack].title, [], `${tip('Filter by pack')}`)}</div>
+    </div>
+    <div class="lscroll" data-key="lscroll">
+      ${list.length ? `<div class="grid" role="grid" aria-label="Floor textures">${list.map(a => `<button type="button" class="sw" data-id="${a.id}" aria-label="${esc(a.name)}" aria-pressed="${S.mat.id === a.id}" ${S.preview?.id === a.id ? 'data-preview' : ''} tabindex="${(S.focus ?? S.mat.id) === a.id ? 0 : -1}"><img src="${a.src}" alt="" loading="lazy"><span class="fav" role="button" data-fav="${a.id}" aria-label="Favorite" aria-pressed="${S.favs.has(a.id)}">${I('Star')}</span></button>`).join('')}</div>` : `<p class="empty">${S.filter === 'fav' ? 'No favorites yet. Press F on a texture.' : S.q ? 'No local textures match.' : 'Nothing here yet.'}</p>`}
+      ${itch}
+    </div>
+    <div class="lfoot"><span id="hovered">${S.preview ? esc(asset(S.preview.id).name) : esc(curAsset().name)}</span><span>${list.length} textures</span></div>
+  </aside><div class="handle" data-handle="l" ${tip('Drag to resize · drag closed to snap', '[')}></div>`
+}
+function rightRail() {
+  if (!S.rOpen) return `<button type="button" class="strip right" data-strip="r" ${tip('Show inspector', ']')}>${I('GripVertical')}</button>`
+  const fav = S.favs.has(S.mat.id)
+  const objectBar = `<div class="obj">${selectHTML('object', 'Floor', [], tip('Selected object · click it in the game'))}
+    ${btn(I('Undo2'), `data-variant="ghost" data-size="icon" data-act="undo" ${S.undo.length ? '' : 'disabled'} ${tip('Undo', '⌘Z')}`)}
+    ${btn(I('Redo2'), `data-variant="ghost" data-size="icon" data-act="redo" ${S.redo.length ? '' : 'disabled'} ${tip('Redo', '⇧⌘Z')}`)}
+    ${btn(I('RotateCcw'), `data-variant="ghost" data-size="icon" data-act="reset" ${same(S.mat, ORIGINAL) ? 'disabled' : ''} ${tip('Reset to original floor')}`)}
+    ${btn(I('Star'), `data-variant="ghost" data-size="icon" data-act="fav" aria-pressed="${fav}" style="${fav ? 'color:var(--chart-1)' : ''}" ${tip(fav ? 'Remove from favorites' : 'Add to favorites', 'F')}`)}</div>`
+  const inner = true
+    ? `${objectBar}<div class="rscroll">${appearance()}</div>${live()}`
+    : `${objectBar}<div class="rscroll">${appearance()}${live()}</div>`
+  return `<div class="handle" data-handle="r" ${tip('Drag to resize · drag closed to snap', ']')}></div><aside class="rail right" aria-label="Inspector">${inner}</aside>`
+}
+function toolbar(frameW, frameH, k) {
+  const end = true
+    ? `<span class="draft" data-state="${draftState()}" ${tip(draftText())}><span class="dot"></span>${draftText()}</span>${publishBtn()}<span class="sep"></span>`
+    : `<span class="draft" data-state="${draftState()}" ${tip(draftText())}><span class="dot"></span>${draftState() === 'syncing' ? 'Syncing…' : draftState() === 'differs' ? 'Draft' : 'Live'}</span>`
+  return `<header class="tb"><div class="tb-path"><b>/personal</b> · Personal hall</div>
+    <div class="tb-view">${btn(I(S.mode === 'play' ? 'Pencil' : 'Play') + (S.mode === 'play' ? 'Playing' : 'Play'), `data-mode data-act="mode" aria-pressed="${S.mode === 'play'}" ${tip(S.mode === 'play' ? 'Back to edit' : 'Play the game', '`')}`)}<span class="sep"></span><div class="seg" role="group" aria-label="Preview width">${[['fit', 'Monitor', 'Fit', '1'], ['tablet', 'Tablet', 'Tablet', '2'], ['phone', 'Smartphone', 'Phone', '3']].map(([k, ic, l, key]) => btn(I(ic) + l, `aria-pressed="${S.view === k}" data-view="${k}" ${tip(l + ' width', key)}`)).join('')}</div><span class="tb-dims" ${k < 1 ? tip('Scaled to fit between the rails') : ''}>${frameW} × ${frameH}${k < 1 ? ' · ' + Math.round(k * 100) + '%' : ''}</span></div>
+    <div class="tb-end">${end}${btn(I('LogOut'), `data-variant="ghost" data-size="icon" data-act="exit" ${tip('Exit engine · draft is kept')}`)}</div></header>`
+}
+function frameStyle() {
+  const m = visibleMat(), useCrop = m.crop != null && asset(m.id).sheet && S.cropSrc
+  return { src: useCrop ? S.cropSrc : asset(m.id).src, m }
+}
+function paintFloor() {
+  const f = document.querySelector('.floor'); if (!f) return
+  const { src, m } = frameStyle(), k = f.parentElement.clientHeight / 880
+  f.style.backgroundImage = `url(${src})`; f.style.backgroundSize = (m.tile * k) + 'px'
+  f.style.opacity = m.opacity / 100; f.style.filter = `brightness(.6) hue-rotate(${m.hue}deg)`
+  const cmp = document.querySelector('.cmp'); if (cmp) cmp.hidden = !S.comparing
+  const h = document.getElementById('hovered'); if (h) h.textContent = asset((S.preview ?? S.mat).id).name
+  document.querySelectorAll('.sw').forEach(b => b.toggleAttribute('data-preview', S.preview?.id === b.dataset.id))
+  updateSliders()
+}
+function updateSliders() {
+  const m = visibleMat()
+  document.querySelectorAll('[data-slider]').forEach(t => { const k = t.dataset.slider, [min, max] = RANGES[k], p = (m[k] - min) / (max - min) * 100; t.querySelector('.fill').style.width = p + '%'; t.querySelector('.thumb').style.left = p + '%'; t.setAttribute('aria-valuenow', m[k]) })
+  document.querySelectorAll('[data-num]').forEach(n => { if (document.activeElement !== n) n.value = m[n.dataset.num] + UNITS[n.dataset.num] })
+}
+function render() {
+  const screen = document.getElementById('screen')
+  const H = S.w === 1920 ? 1080 : 900
+  screen.style.width = S.w + 'px'; screen.style.height = H + 'px'
+  screen.style.zoom = Math.min(1, (innerWidth - 32) / S.w)
+  const active = document.activeElement, key = active?.dataset?.key, pos = active?.selectionStart
+  const focusId = active?.classList?.contains('sw') ? active.dataset.id : null
+  const scroll = document.querySelector('[data-key=lscroll]')?.scrollTop ?? 0
+  const lw = S.lOpen ? S.lw : 12, rw = S.rOpen ? S.rw : 12
+  const gameW = S.w - lw - rw - 24, gameH = H - 36 - 24
+  const [fw, fh] = S.view === 'fit' ? [gameW, gameH] : S.view === 'tablet' ? [768, 1024] : [390, 844]
+  const k = Math.min(1, gameW / fw, gameH / fh)
+  screen.innerHTML = `<div class="ed" style="--lw:${S.lw}px;--rw:${S.rw}px">${toolbar(fw, fh, k)}
+    <div class="body">${leftRail()}<main class="game" aria-label="Game"><div class="fit" ${S.mode === 'play' ? 'data-playing' : ''} style="width:${Math.round(fw * k)}px;height:${Math.round(fh * k)}px"><div class="frame" style="width:${fw}px;height:${fh}px;transform:scale(${k})"><div class="floor" data-floor ${tip('Floor · click to select')}></div><span class="cmp" hidden>Comparing · kept texture</span></div></div></main>${rightRail()}</div></div>`
+  const ls = document.querySelector('[data-key=lscroll]'); if (ls) ls.scrollTop = scroll
+  if (key) { const el = document.querySelector(`[data-key=${key}]`); el?.focus(); try { el?.setSelectionRange(pos, pos) } catch {} }
+  if (focusId) document.querySelector(`.sw[data-id="${focusId}"]`)?.focus()
+  paintFloor()
+}
+
+/* ---------- tooltips: 300ms first, instant while moving between controls ---------- */
+const tipEl = document.getElementById('tip'); let tipTimer = 0, lastHide = 0, tipFor = null
+function showTip(el, animate) {
+  tipFor = el; tipEl.innerHTML = esc(el.dataset.tip) + (el.dataset.kbd ? `<kbd>${esc(el.dataset.kbd)}</kbd>` : '')
+  tipEl.hidden = false; tipEl.toggleAttribute('data-anim', animate)
+  const r = el.getBoundingClientRect(), z = parseFloat(document.getElementById('screen').style.zoom) || 1
+  const t = tipEl.getBoundingClientRect(), below = r.top * z < 80
+  const x = Math.max(4, Math.min(innerWidth - t.width - 4, (r.left + r.width / 2) * z - t.width / 2))
+  tipEl.style.left = x + 'px'; tipEl.style.top = (below ? r.bottom * z + 6 : r.top * z - t.height - 6) + 'px'
+  tipEl.style.transformOrigin = below ? 'top center' : 'bottom center'
+}
+function hideTip() { if (!tipEl.hidden) lastHide = performance.now(); tipEl.hidden = true; tipFor = null; clearTimeout(tipTimer) }
+document.addEventListener('pointerover', e => {
+  const el = e.target.closest('[data-tip]'); if (el === tipFor) return
+  hideTip(); if (!el || S.drag) return
+  if (performance.now() - lastHide < 400) showTip(el, false)
+  else tipTimer = setTimeout(() => showTip(el, true), 300)
+})
+document.addEventListener('pointerdown', hideTip, true)
+
+/* ---------- menus (Select) ---------- */
+let menuEl = null
+function closeMenu() { menuEl?.remove(); menuEl = null }
+function openMenu(trigger) {
+  closeMenu(); const k = trigger.dataset.select
+  const opts = k === 'pack' ? [['all', 'All packs'], ...Object.entries(PACKS).filter(([, p]) => p.installed).map(([id, p]) => [id, p.title])]
+    : k === 'object' ? [['floor', 'Floor']]
+    : [['CC0', 'CC0'], ['CC-BY 4.0', 'CC-BY 4.0'], ['CC-BY-SA 4.0', 'CC-BY-SA 4.0'], ['Custom', 'Custom (attribution text)']]
+  const cur = k === 'pack' ? S.pack : k === 'object' ? 'floor' : ''
+  menuEl = document.createElement('div'); menuEl.className = 'menu'; menuEl.setAttribute('role', 'listbox')
+  menuEl.innerHTML = opts.map(([v, l]) => `<button type="button" role="option" data-v="${esc(v)}" aria-selected="${v === cur}">${esc(l)}</button>`).join('')
+  const r = trigger.getBoundingClientRect(), z = parseFloat(document.getElementById('screen').style.zoom) || 1
+  menuEl.style.left = r.left * z + 'px'; menuEl.style.top = (r.bottom * z + 4) + 'px'; menuEl.style.minWidth = r.width * z + 'px'
+  document.body.append(menuEl); menuEl.querySelector('[aria-selected=true],button').focus()
+  menuEl.addEventListener('click', e => {
+    const v = e.target.closest('button')?.dataset.v; if (v == null) return
+    if (k === 'pack') S.pack = v
+    if (k === 'license') { PACKS[curAsset().pack].license = v; sync() }
+    closeMenu(); render()
+  })
+}
+
+/* ---------- events ---------- */
+const screen = document.getElementById('screen')
+screen.addEventListener('pointerover', e => {
+  const sw = e.target.closest('.sw')
+  if (sw && e.pointerType !== 'touch') { S.preview = { ...S.mat, id: sw.dataset.id, crop: null }; paintFloor() }
+  document.querySelector('.floor')?.toggleAttribute('data-hover', S.mode === 'edit' && !!e.target.closest('.floor'))
+})
+screen.addEventListener('pointerout', e => {
+  if (e.target.closest('.grid') && !e.relatedTarget?.closest?.('.grid') && S.preview) { S.preview = null; paintFloor() }
+})
+screen.addEventListener('click', e => {
+  const t = e.target
+  if (t.closest('[data-act=mode]')) return setMode(S.mode === 'play' ? 'edit' : 'play')
+  if (S.mode === 'play' && t.closest('.rail,.tb,.strip')) setMode('edit')
+  const fav = t.closest('[data-fav]'); if (fav) { e.stopPropagation(); return toggleFav(fav.dataset.fav) }
+  const sw = t.closest('.sw'); if (sw) { S.focus = sw.dataset.id; return commit({ ...S.mat, id: sw.dataset.id, crop: null }) }
+  const sel = t.closest('[data-select]'); if (sel) return openMenu(sel)
+  const f = t.closest('[data-filter]'); if (f) { S.filter = f.dataset.filter; return render() }
+  const v = t.closest('[data-view]'); if (v) { S.view = v.dataset.view; return render() }
+  const tg = t.closest('[data-toggle]'); if (tg) { S.open[tg.dataset.toggle] = !S.open[tg.dataset.toggle]; const sec = tg.closest('.sec'); sec.dataset.open = S.open[tg.dataset.toggle]; tg.setAttribute('aria-expanded', S.open[tg.dataset.toggle]); return }
+  const st = t.closest('[data-strip]'); if (st && !S.dragged) { st.dataset.strip === 'l' ? (S.lOpen = true, S.lw = S.lLast) : (S.rOpen = true, S.rw = S.rLast); return render() }
+  const im = t.closest('[data-import]'); if (im) { S.importing = im.dataset.import; render(); return setTimeout(() => { importPack(S.importing); S.importing = null; render() }, 900) }
+  const rs = t.closest('[data-restore]'); if (rs) return restore(+rs.dataset.restore)
+  const cell = t.closest('[data-cell]'); if (cell) return pickCell(+cell.dataset.cell)
+  const a = t.closest('[data-act]')?.dataset.act
+  if (a === 'undo') undo(); if (a === 'redo') redo(); if (a === 'reset') commit({ ...ORIGINAL })
+  if (a === 'fav') toggleFav(S.mat.id); if (a === 'publish') publish()
+  if (a === 'focus-license') { const l = document.querySelector('[data-select=license]'); if (l) { S.open.live = true; openMenu(l) } }
+  if (a === 'copy') navigator.clipboard?.writeText('/_authed/tour/-assets/' + S.mat.id + '.png')
+  if (a === 'source') window.open(PACKS[curAsset().pack].url, '_blank', 'noopener')
+})
+document.addEventListener('click', e => { if (menuEl && !e.target.closest('.menu,[data-select]')) closeMenu() })
+screen.addEventListener('input', e => { if (e.target.dataset.key === 'search') { S.q = e.target.value; render() } })
+screen.addEventListener('change', e => {
+  const k = e.target.dataset.num; if (!k) return
+  const [min, max] = RANGES[k], v = Math.round(Math.min(max, Math.max(min, parseFloat(e.target.value) || 0)))
+  commit({ ...S.mat, [k]: v })
+})
+screen.addEventListener('dblclick', e => {
+  const s = e.target.closest('[data-slider]'); if (s) return commit({ ...S.mat, [s.dataset.slider]: ORIGINAL[s.dataset.slider] })
+  const h = e.target.closest('[data-handle]'); if (h) { h.dataset.handle === 'l' ? S.lw = 300 : S.rw = 320; render() }
+})
+function pickCell(n) {
+  const a = curAsset(), img = new Image(); img.src = a.src
+  img.decode().then(() => {
+    const c = document.createElement('canvas'), s = img.width / 4; c.width = c.height = s
+    c.getContext('2d').drawImage(img, (n % 4) * s, Math.floor(n / 4) * s, s, s, 0, 0, s, s)
+    S.cropSrc = c.toDataURL(); commit({ ...S.mat, crop: n })
+  })
+}
+/* drag: sliders, label scrub, rail handles, strips */
+screen.addEventListener('pointerdown', e => {
+  const slider = e.target.closest('[data-slider]'), label = e.target.closest('[data-drag]'), handle = e.target.closest('[data-handle]'), strip = e.target.closest('[data-strip]')
+  if (!slider && !label && !handle && !strip) return
+  e.preventDefault(); const z = parseFloat(screen.style.zoom) || 1, x0 = e.clientX / z
+  S.drag = true; S.dragged = false
+  const start = { ...S.mat }
+  const move = ev => {
+    const x = ev.clientX / z, dx = x - x0; if (Math.abs(dx) > 3) S.dragged = true
+    if (slider || label) {
+      const k = (slider ?? label).dataset[slider ? 'slider' : 'drag'], [min, max, step] = RANGES[k]
+      let v
+      if (slider) { const r = slider.getBoundingClientRect(); v = min + Math.min(1, Math.max(0, (x - r.left) / r.width)) * (max - min) }
+      else v = start[k] + dx * (max - min) / 300
+      v = Math.round(Math.min(max, Math.max(min, v)) / step) * step
+      S.preview = { ...S.mat, [k]: v }; paintFloor(); updateSliders()
+    } else {
+      const side = (handle ?? strip).dataset[handle ? 'handle' : 'strip']
+      const [min, max] = side === 'l' ? [240, 480] : [280, 480]
+      if (strip) { if (Math.abs(dx) < 24) return; if (side === 'l') { S.lOpen = true; S.lw = Math.max(min, Math.min(max, dx)) } else { S.rOpen = true; S.rw = Math.max(min, Math.min(max, -dx)) } S.reopened = true; render(); return }
+      const base = side === 'l' ? S.lStart ??= S.lw : S.rStart ??= S.rw
+      const raw = base + (side === 'l' ? dx : -dx)
+      const snapping = raw < min / 2
+      side === 'l' ? S.lw = Math.max(min, Math.min(max, raw)) : S.rw = Math.max(min, Math.min(max, raw))
+      S.snapping = snapping; render()
+      document.querySelector(side === 'l' ? '.rail.left' : '.rail.right')?.toggleAttribute('data-snapping', snapping)
+      document.querySelector(`[data-handle=${side}]`)?.setAttribute('data-active', '')
+    }
+  }
+  const up = ev => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up)
+    S.drag = false
+    if (slider || label) { const p = S.preview; S.preview = null; if (p) commit(p); else paintFloor() }
+    if (handle) {
+      const side = handle.dataset.handle
+      if (S.snapping) { side === 'l' ? (S.lOpen = false, S.lLast = 300) : (S.rOpen = false, S.rLast = 320) }
+      else side === 'l' ? S.lLast = S.lw : S.rLast = S.rw
+      S.lStart = S.rStart = undefined; S.snapping = false; render()
+    }
+    setTimeout(() => { S.dragged = false }, 0)
+  }
+  addEventListener('pointermove', move); addEventListener('pointerup', up)
+  if (slider) move(e)
+})
+/* keyboard map */
+addEventListener('keydown', e => {
+  if (menuEl) { if (e.key === 'Escape') { closeMenu(); return } if (/Arrow(Up|Down)/.test(e.key)) { const b = [...menuEl.querySelectorAll('button')], i = b.indexOf(document.activeElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); e.preventDefault() } return }
+  if (e.key === '`') { e.preventDefault(); return setMode(S.mode === 'play' ? 'edit' : 'play') }
+  if (S.mode === 'play') return
+  const typing = e.target.matches?.('input')
+  const mod = e.metaKey || e.ctrlKey
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo() }
+  if (mod && e.key === 'Enter') { e.preventDefault(); return publish() }
+  if (e.key === 'Escape') { if (typing) e.target.blur(); if (S.preview) { S.preview = null; paintFloor() } return }
+  if (typing) return
+  if (e.key === '/') { e.preventDefault(); return document.querySelector('[data-key=search]')?.focus() }
+  if (e.key === '[') { S.lOpen = !S.lOpen; if (S.lOpen) S.lw = S.lLast; return render() }
+  if (e.key === ']') { S.rOpen = !S.rOpen; if (S.rOpen) S.rw = S.rLast; return render() }
+  if (['1', '2', '3'].includes(e.key)) { S.view = ['fit', 'tablet', 'phone'][+e.key - 1]; return render() }
+  if (e.key.toLowerCase() === 'f' && !mod) return toggleFav(document.activeElement?.classList.contains('sw') ? document.activeElement.dataset.id : S.mat.id)
+  if (e.code === 'KeyC' && !e.repeat && !mod && S.preview) { S.comparing = true; return paintFloor() }
+  const sw = document.activeElement?.closest?.('.sw')
+  if (sw && /^Arrow/.test(e.key)) {
+    e.preventDefault(); const all = [...document.querySelectorAll('.sw')], i = all.indexOf(sw)
+    const cols = Math.max(1, Math.round(sw.parentElement.clientWidth / 60))
+    const n = all[Math.min(all.length - 1, Math.max(0, i + ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols })[e.key]))]
+    all.forEach(b => b.tabIndex = -1); n.tabIndex = 0; n.focus(); S.focus = n.dataset.id
+    S.preview = { ...S.mat, id: n.dataset.id, crop: null }; paintFloor(); return
+  }
+  if (sw && e.key === 'Enter') { e.preventDefault(); return commit({ ...S.mat, id: sw.dataset.id, crop: null }) }
+  const tr = document.activeElement?.closest?.('[data-slider]')
+  if (tr && /Arrow(Left|Right)/.test(e.key)) { e.preventDefault(); const k = tr.dataset.slider, [min, max, step] = RANGES[k]; commit({ ...S.mat, [k]: Math.min(max, Math.max(min, S.mat[k] + (e.key === 'ArrowRight' ? step : -step) * (e.shiftKey ? 10 : 1))) }) }
+})
+addEventListener('keyup', e => { if (e.code === 'KeyC' && S.comparing) { S.comparing = false; paintFloor() } })
+addEventListener('blur', () => { if (S.comparing) { S.comparing = false; paintFloor() } })
+addEventListener('resize', render)
+
+/* ---------- switcher ---------- */
+function scenario(s) {
+  S.scn = s; S.q = ''
+  if (s === 'sheet') { importPack('foxtex'); S.mat = { ...ORIGINAL, id: 'foxtex-0', tile: 128 }; S.open.appearance = true }
+  if (s === 'license') { importPack('horror'); S.mat = { ...ORIGINAL, id: 'horror-0' }; PACKS.horror.license = null; S.open.live = true }
+  if (s === 'search') { S.q = 'stone'; S.open.itch = true; S.mat = { ...ORIGINAL } }
+  if (s === 'normal') { S.mat = { ...ORIGINAL } }
+  render()
+}
+document.querySelector('.switcher').addEventListener('change', e => {
+  const f = new FormData(e.currentTarget)
+  S.w = +f.get('w')
+  if (e.target.name === 'scn') return scenario(f.get('scn'))
+  render()
+})
+render()
+</script>
+</body>
+</html>

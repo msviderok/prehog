@@ -1,52 +1,30 @@
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import { isBundledFloor } from "../../engine-bridge/bundled-floor";
+import { createSignal, onCleanup } from "solid-js";
+import { original, validMaterial, type Material } from "../../engine-bridge";
+import type { HallApi } from "../../engine-bridge/hall";
 import {
-  historyPageSize,
   maxFloorBytes,
-  sameDraft,
   type DraftInput,
   type HistoryRow,
-  type PublishingMethod,
-  type PublishingOperations,
   type PublishingState,
-  type Draft,
 } from "../../engine-bridge/publishing";
-import { deriveCredit, inheritedReview, publishingEligible, readReview, reviewKey, reviewPrefix, type Evidence } from "./credits";
+import { isBundledFloor } from "../../engine-bridge/bundled-floor";
+import {
+  deriveCredit,
+  inheritedReview,
+  publishingEligible,
+  readReview,
+  reviewKey,
+  completeReview,
+  type Evidence,
+} from "./credits";
 import { type Asset, request } from "./library-data";
-import type { Material } from "../../engine-bridge";
-import { Button } from "./components/ui/Button";
-import { visibleItems } from "./library-geometry";
-
-export function publishingBridge(send: (request: object) => void) {
-  let counter = 0;
-  const pending = new Map<number, (result: { error?: string; result?: unknown }) => void>();
-  function call<M extends PublishingMethod>(method: M, args: PublishingOperations[M]["args"]) {
-    return new Promise<PublishingOperations[M]["result"]>((resolve, reject) => {
-      const id = ++counter;
-      const timeout = setTimeout(() => {
-        pending.delete(id);
-        reject(new Error("Publishing request timed out. Reopen Publishing to check its status."));
-      }, method === "save" ? 10 * 60_000 : 30_000);
-      pending.set(id, ({ error, result }) => {
-        clearTimeout(timeout);
-        pending.delete(id);
-        if (error) reject(new Error(error));
-        else resolve(result as PublishingOperations[M]["result"]);
-      });
-      send({ type: "publishing.request", id, method, args });
-    });
-  }
-  function receive(data: { type?: string; id: number; error?: string; result?: unknown }) {
-    if (data?.type === "publishing.response") pending.get(data.id)?.(data);
-  }
-  function reset() {
-    for (const done of pending.values()) done({ error: "Publishing unavailable." });
-  }
-  onCleanup(reset);
-  return { call, receive, reset };
-}
-
-async function reviewedInput(material: Material, asset: Asset | undefined, signal: AbortSignal): Promise<DraftInput> {
+import * as sync from "./logic/draft-sync";
+import { attributionFor, pickableLicenses } from "./logic/attribution";
+async function reviewedInput(
+  material: Material,
+  asset: Asset | undefined,
+  signal: AbortSignal,
+): Promise<DraftInput> {
   if (isBundledFloor(material.name)) return { material };
   if (!asset?.pack || !asset.image) throw new Error("Review credits before publishing.");
   const { pack, image } = asset;
@@ -62,10 +40,19 @@ async function reviewedInput(material: Material, asset: Asset | undefined, signa
   return {
     material,
     credit: {
-      packId: pack.id, pack: credit.pack, image: credit.image, originalHash: image.sha256,
-      width: image.width, height: image.height, source: credit.source, creator: credit.creator,
-      license: credit.license, ...(credit.licenseLink && { licenseLink: credit.licenseLink }),
-      attribution: credit.attribution, evidence: evidence.revision, confirmed: true,
+      packId: pack.id,
+      pack: credit.pack,
+      image: credit.image,
+      originalHash: image.sha256,
+      width: image.width,
+      height: image.height,
+      source: credit.source,
+      creator: credit.creator,
+      license: credit.license,
+      ...(credit.licenseLink && { licenseLink: credit.licenseLink }),
+      attribution: credit.attribution,
+      evidence: evidence.revision,
+      confirmed: true,
       ...(asset.crop && { crop: asset.crop }),
     },
   };
@@ -96,262 +83,233 @@ async function selectedBytes(asset: Asset, signal: AbortSignal) {
   return bytes.buffer;
 }
 
-const rowHeight = 38;
-const historyHeight = 190;
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const date = (value: number) => dateFormat.format(value);
-type Confirmation = { method: "publish"; version: number; head: number } |
-  { method: "rollback"; revision: number; head: number };
-
-export function PublishingPanel(props: {
-  bridge: ReturnType<typeof publishingBridge>;
-  material: Material;
-  asset?: Asset;
-  label: string;
-  failed: boolean;
-  load: (draft: Draft) => void;
-}) {
+const localKey = "prehog.engine.draft.v1",
+  revisionKey = "prehog.engine.revisions.v1";
+function readLocal() {
+  try {
+    const value = JSON.parse(localStorage.getItem(localKey) ?? "null");
+    if (validMaterial(value?.material) && Number.isFinite(value.savedAt))
+      return value as { material: Material; savedAt: number };
+  } catch {}
+  return null;
+}
+export function publishing(
+  hall: HallApi | null,
+  lookup: (name: string) => Asset | undefined,
+  show: (m: Material) => void,
+  catalog: Promise<void>,
+) {
+  const api = hall?.publishing;
   const [state, setState] = createSignal<PublishingState>();
-  const [review, setReview] = createSignal<DraftInput>();
-  const [status, setStatus] = createSignal("");
-  const [access, setAccess] = createSignal("");
-  const [pending, setPending] = createSignal("");
-  const [proofError, setProofError] = createSignal("");
-  const [confirmation, setConfirmation] = createSignal<Confirmation>();
   const [rows, setRows] = createSignal<HistoryRow[]>([]);
-  const [scroll, setScroll] = createSignal(0);
-  const [hasMore, setHasMore] = createSignal(false);
-  const [reviewTick, refreshReview] = createSignal(0);
+  const [map, setMap] = createSignal(sync.readRevisionMap(localStorage.getItem(revisionKey)));
+  const [draft, setDraft] = createSignal(sync.initialSync(original, null));
+  const [busy, setBusy] = createSignal(false);
+  const [tick, setTick] = createSignal(0);
+  const [missing, setMissing] = createSignal("");
+  const kept = () => draft().kept;
+  const asset = () => lookup(kept().name);
+  const head = () => state()?.head;
+  const live = () => (head() === 0 ? original : (map()[String(head())]?.material ?? null));
+  function review() {
+    tick();
+    const a = asset();
+    return a?.pack && a.image
+      ? inheritedReview(
+          readReview(localStorage.getItem(reviewKey(a.pack.id, a.image.sha256))),
+          readReview(localStorage.getItem(reviewKey(a.pack.id))),
+        )
+      : undefined;
+  }
+  function needs() {
+    const r = review();
+    return !isBundledFloor(kept().name) && (!r || !completeReview(r) || missing() === kept().name);
+  }
+  const status = () => (!api || needs() ? "differs" : sync.draftStatus(draft(), live()));
+  const label = () =>
+    !api
+      ? "Local draft"
+      : needs()
+        ? "Draft · needs license"
+        : {
+            syncing: "Syncing draft…",
+            differs: "Draft · not live",
+            live: "Live · rev " + head(),
+            error: "Draft not saved · " + draft().error,
+          }[status()];
   const abort = new AbortController();
-  let readingHistory = false;
-  let historyGeneration = 0;
-  let historyHead: number | undefined;
-  let historyView: HTMLDivElement | undefined;
-  let confirmTrigger: HTMLElement | undefined;
-
-  const active = () => !abort.signal.aborted;
-  const message = (error: unknown) => error instanceof Error ? error.message : "Publishing unavailable.";
-  const draft = () => state()?.draft;
-  const busy = () => !!pending() || !!confirmation();
-  const currentDraft = () => {
-    const input = review(), saved = draft();
-    return !!input && !!saved && sameDraft(input, saved);
-  };
-  const saveReason = () => props.failed ? "Selected image unavailable." :
-    !review() ? proofError() || "Checking credits…" :
-    review()?.credit && !state()?.uploadConfigured ? "UploadThing is not configured." : "";
-  const publishReason = () => !draft() ? "Save a draft to publish." :
-    !review() ? proofError() || "Checking credits…" :
-    !currentDraft() ? "Save the current material and credits before publishing." : "";
-  const view = () => visibleItems(rows().length, 1, rowHeight, scroll(), historyHeight);
-
-  async function refresh() {
-    try {
-      const next = await props.bridge.call("state", {});
-      if (!active()) return;
-      const reloadHistory = historyHead !== next.head;
-      setAccess("");
-      setState(next);
-      if (reloadHistory) {
-        const generation = ++historyGeneration;
-        const history = await props.bridge.call("history", {});
-        if (!active() || generation !== historyGeneration) return;
-        historyHead = next.head;
-        setRows(history);
-        setHasMore(history.length === historyPageSize);
-        if (historyView) historyView.scrollTop = 0;
-        setScroll(0);
-      }
-    } catch (error) {
-      if (active()) setAccess(message(error));
-    }
-  }
-
-  async function loadMore() {
-    const before = rows().at(-1)?.revision;
-    if (!before || !hasMore() || readingHistory) return;
-    readingHistory = true;
-    const generation = historyGeneration;
-    try {
-      const page = await props.bridge.call("history", { before });
-      if (!active() || generation !== historyGeneration) return;
-      setRows((items) => [...items, ...page]);
-      setHasMore(page.length === historyPageSize);
-    } catch (error) {
-      if (active()) setStatus(message(error));
-    } finally {
-      readingHistory = false;
-    }
-  }
-
-  function readCurrent(signal: AbortSignal) {
-    return reviewedInput(props.material, props.asset, signal);
-  }
-
-  async function verifyCurrent() {
-    try {
-      const input = await readCurrent(abort.signal);
-      if (active()) setReview(input);
-      return input;
-    } catch (error) {
-      if (active()) {
-        setReview(undefined);
-        setProofError(message(error));
-      }
-      throw error;
-    }
-  }
-
-  createEffect(() => [reviewTick(), props.material, props.asset] as const, () => {
-    const controller = new AbortController();
-    onCleanup(() => controller.abort());
-    setReview(undefined);
-    setProofError("");
-    void readCurrent(controller.signal).then((input) => {
-      if (!controller.signal.aborted) setReview(input);
-    }, (error) => {
-      if (!controller.signal.aborted) setProofError(message(error));
-    });
-  });
-
-  function storageChanged(event: StorageEvent) {
-    if (!event.key || event.key.startsWith(reviewPrefix)) refreshReview((tick) => tick + 1);
-  }
-  window.addEventListener("storage", storageChanged);
+  const { signal } = abort;
+  let timer: ReturnType<typeof setTimeout> | undefined,
+    running: Promise<void> | undefined,
+    changed = false;
   onCleanup(() => {
+    clearTimeout(timer);
     abort.abort();
-    window.removeEventListener("storage", storageChanged);
   });
-  void refresh();
-
-  async function run(label: string, task: () => Promise<string>) {
-    if (pending()) return;
-    setPending(label);
-    setStatus("");
-    try {
-      setStatus(await task());
-    } catch (error) {
-      if (active()) setStatus(message(error));
-    } finally {
-      if (active()) {
-        await refresh();
-        setPending("");
-      }
+  function fail(error: unknown) {
+    if (signal.aborted) return;
+    const message = error instanceof Error ? error.message : String(error);
+    if (message === "Review credits before publishing.") setMissing(kept().name);
+    else setDraft((s) => sync.syncFailed(s, message));
+  }
+  async function load() {
+    const remote = await api?.state({});
+    if (signal.aborted) return;
+    setState(remote);
+    if (api)
+      void api
+        .history({})
+        .then((data) => setRows(data))
+        .catch(fail);
+    if (changed) return;
+    const local = readLocal();
+    if (local && local.savedAt > (remote?.draft?.updatedAt ?? 0)) {
+      // Local imports need the catalog and any saved tile registration first.
+      if (!isBundledFloor(local.material.name)) await catalog;
+      if (changed || signal.aborted) return;
+      setDraft(sync.initialSync(local.material, null));
+      show(local.material);
+      queueMicrotask(schedule);
+      return;
+    }
+    const material =
+      remote?.draft && api
+        ? (await api.load({ version: remote.draft.version })).material
+        : original;
+    if (!changed && !signal.aborted) {
+      setDraft(sync.initialSync(material, material));
+      show(material);
     }
   }
-
-  function save() {
-    const expectedDraft = draft()?.version ?? 0;
-    const asset = props.asset;
-    void run("Saving draft…", async () => {
-      const input = await verifyCurrent();
-      const bytes = input.credit && asset ? await selectedBytes(asset, abort.signal) : undefined;
-      abort.signal.throwIfAborted();
-      await props.bridge.call("save", { input, expectedDraft, ...(bytes && { bytes }) });
-      return "Draft saved.";
-    });
+  const ready = load().catch(fail);
+  function schedule() {
+    clearTimeout(timer);
+    if (!api || signal.aborted || needs()) return;
+    setDraft((s) => sync.keep(s, s.kept));
+    timer = setTimeout(() => void flush(), sync.syncDelay);
   }
-
-  function load() {
-    const version = draft()?.version;
-    if (!version) return;
-    void run("Loading draft…", async () => {
-      const loaded = await props.bridge.call("load", { version });
-      if (active()) props.load(loaded);
-      return "Draft loaded.";
-    });
+  function keep(material: Material) {
+    changed = true;
+    setDraft((s) => sync.keep(s, material));
+    try {
+      localStorage.setItem(localKey, JSON.stringify({ material, savedAt: Date.now() }));
+    } catch (e) {
+      fail(e);
+      return;
+    }
+    queueMicrotask(schedule);
   }
-
-  function ask(value: Confirmation, trigger: HTMLElement) {
-    confirmTrigger = trigger;
-    setConfirmation(value);
-    queueMicrotask(() => document.querySelector<HTMLButtonElement>(".pub [data-cancel]")?.focus());
-  }
-
-  function cancel() {
-    setConfirmation(undefined);
-    queueMicrotask(() => confirmTrigger?.focus());
-  }
-
-  function confirmationText(value: Confirmation) {
-    return value.method === "publish" ? "Publish saved draft?" : `Roll back to revision ${value.revision}?`;
-  }
-
-  function confirm(value: Confirmation) {
-    const label = value.method === "publish" ? "Publishing…" : "Rolling back…";
-    void run(label, async () => {
-      if (value.method === "publish") {
-        const input = await verifyCurrent();
-        abort.signal.throwIfAborted();
-        const revision = await props.bridge.call("publish", {
-          input, expectedDraft: value.version, expectedHead: value.head, confirmed: true,
-        });
-        return "Published as revision " + revision + ".";
-      }
-      const revision = await props.bridge.call("rollback", {
-        revision: value.revision, expectedHead: value.head, confirmed: true,
+  async function save() {
+    if (!api || needs() || signal.aborted) return;
+    const sent = kept(),
+      a = asset();
+    setDraft(sync.startSync);
+    try {
+      const input = await reviewedInput(sent, a, signal);
+      const bytes = input.credit && a ? await selectedBytes(a, signal) : undefined;
+      signal.throwIfAborted();
+      const saved = await api.save({
+        input,
+        expectedDraft: state()?.draft?.version ?? 0,
+        ...(bytes && { bytes }),
       });
-      return "Restored as revision " + revision + ".";
-    });
-    setConfirmation(undefined);
-    queueMicrotask(() => document.querySelector<HTMLElement>(".pub [role=status]")?.focus());
+      setState((s) => s && { ...s, draft: saved });
+      setDraft((s) => sync.syncDone(s, sent));
+    } catch (e) {
+      if (sync.sameMaterial(sent, kept())) fail(e);
+    }
   }
-
-  return (
-    <div class="pub">
-      <div class="pub-row">
-        <strong>Personal hall</strong>
-        <small>{state() ? (state()!.head ? "Revision " + state()!.head : "Original") : ""}</small>
-      </div>
-      <p>{props.label} · {props.material.tile} px · {props.material.opacity}% · {props.material.hue}°</p>
-      <Show when={review()?.credit}>
-        {(credit) => <p><small>{credit().pack} · {credit().creator} · {credit().license}<br />{credit().attribution}</small></p>}
-      </Show>
-      <div class="pub-row">
-        <Button disabled={!state() || !!access() || busy() || !!saveReason()} onClick={save}>Save draft</Button>
-        <Button disabled={!draft() || !!access() || busy()} onClick={load}>Load draft</Button>
-        <Button disabled={!state() || !!access() || busy() || !!publishReason()}
-          onClick={(event) => ask({ method: "publish", version: draft()!.version, head: state()!.head }, event.currentTarget)}>
-          Publish
-        </Button>
-      </div>
-      <Show when={confirmation()}>
-        {(choice) => <div class="pub-row" onKeyDown={(event) => {
-          if (event.key === "Escape") { event.stopPropagation(); cancel(); }
-        }}>
-          <strong>{confirmationText(choice())}</strong>
-          <Button data-cancel onClick={cancel}>Cancel</Button>
-          <Button onClick={() => confirm(choice())}>Confirm</Button>
-        </div>}
-      </Show>
-      <p role="status" tabindex={-1}>{pending() || access() || status() ||
-        (state() ? saveReason() || publishReason() || `Draft saved ${date(draft()!.updatedAt)}.` : "Loading publishing…")}</p>
-      <strong>Revision history</strong>
-      <Show when={rows().length > 0} fallback={<p>{state() && !access() ? "No published revisions." : ""}</p>}>
-        <div class="pub-history" role="region" aria-label="Revision history" tabindex={0}
-          ref={historyView} style={{ "max-height": historyHeight + "px" }}
-          onScroll={(event) => {
-            const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
-            setScroll(scrollTop);
-            if (scrollHeight - scrollTop - clientHeight <= 2 * rowHeight) void loadMore();
-          }}>
-          <div style={{ height: rows().length * rowHeight + "px", position: "relative" }}>
-            <For each={rows().slice(view().start, view().end)}>
-              {(row, index) => (
-                <div class="pub-row" style={{ position: "absolute", inset: `${(view().start + index()) * rowHeight}px 2px auto`, height: rowHeight + "px" }}>
-                  <strong>Revision {row.revision}</strong>
-                  <small title={row.restoredFrom ? "Restored from revision " + row.restoredFrom : undefined}>{date(row.date)}</small>
-                  <Button disabled={row.revision === state()?.head || busy() || !!access()}
-                    aria-label={"Roll back to revision " + row.revision}
-                    onClick={(event) => ask({ method: "rollback", revision: row.revision, head: state()!.head }, event.currentTarget)}>
-                    Roll back
-                  </Button>
-                </div>
-              )}
-            </For>
-          </div>
-        </div>
-      </Show>
-    </div>
-  );
+  async function flush() {
+    clearTimeout(timer);
+    await ready;
+    if (running) await running;
+    if (draft().phase === "waiting" && !running) {
+      running = save().finally(() => {
+        running = undefined;
+      });
+      await running;
+    }
+  }
+  async function license(value: string) {
+    const a = asset(),
+      pack = a?.pack,
+      l = pickableLicenses.find((x) => x === value);
+    if (!pack || !a.image || !l) return;
+    try {
+      const evidence = await request<Evidence>("evidence", { pack: pack.id }, signal);
+      if (!pack.creator) throw new Error("Creator unavailable.");
+      localStorage.setItem(
+        reviewKey(pack.id),
+        JSON.stringify({
+          creator: pack.creator,
+          license: l,
+          attribution: attributionFor(l, a.image.file.split("/").pop()!, pack.creator),
+          evidence: evidence.revision,
+        }),
+      );
+      setMissing("");
+      setTick((n) => n + 1);
+      if (a === asset()) {
+        await Promise.resolve();
+        schedule();
+        await flush();
+      }
+    } catch (e) {
+      fail(e);
+    }
+  }
+  async function publish(revision?: number) {
+    if (!api || busy() || (revision === undefined && (needs() || status() === "live"))) return;
+    setBusy(true);
+    try {
+      await ready;
+      if (revision === undefined) {
+        if (!state()?.draft || draft().phase === "error") schedule();
+        do {
+          await flush();
+        } while (draft().phase === "waiting" && !needs() && !signal.aborted);
+        if (needs() || draft().phase !== "idle") return;
+      }
+      const fresh = await api.state({});
+      const material = kept(),
+        a = asset();
+      const entry = revision === undefined ? { material, pack: a?.pack?.id } : map()[revision];
+      signal.throwIfAborted();
+      const next =
+        revision === undefined
+          ? await api.publish({
+              input: await reviewedInput(material, a, signal),
+              expectedDraft: fresh.draft?.version ?? 0,
+              expectedHead: fresh.head,
+              confirmed: true,
+            })
+          : await api.rollback({ revision, expectedHead: fresh.head, confirmed: true });
+      if (entry) {
+        const updated = sync.recordRevision(map(), next, entry);
+        setMap(updated);
+        localStorage.setItem(revisionKey, JSON.stringify(updated));
+      }
+      setState({ ...fresh, head: next });
+      setRows(await api.history({}));
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return {
+    kept,
+    keep,
+    status,
+    label,
+    needs,
+    license,
+    review,
+    rows,
+    head,
+    busy,
+    publish,
+    lookupRevision: (n: number) => map()[n],
+    plus: () => !!live() && !!asset()?.pack && map()[String(head())]?.pack !== asset()?.pack?.id,
+  };
 }

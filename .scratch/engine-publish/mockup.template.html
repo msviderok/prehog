@@ -1,0 +1,28 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prehog · Library</title>
+<style>
+THEME
+@font-face{font-family:"Geist Variable";src:url(FONTURL)}
+*{box-sizing:border-box}body{background:var(--background);color:var(--foreground);font:500 12px var(--font-sans);margin:0}
+nav,header,footer{display:flex;align-items:center;gap:6px;padding:8px;background:var(--card)}nav{justify-content:center;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+button,select,input{font:inherit;color:inherit;background:var(--secondary);border:1px solid var(--border);height:28px;padding:0 9px;cursor:pointer}
+button:is(:hover,[aria-pressed=true]){background:var(--primary)}button:active{opacity:.8}:focus-visible{outline:2px solid var(--chart-1);outline-offset:1px}
+main{margin:auto;position:relative;overflow:hidden;container-type:inline-size;height:calc(100dvh - 48px);--t:130ms;--ease:cubic-bezier(.23,1,.32,1)}
+main.on{--t:160ms}
+section{position:absolute;inset:0;overflow:hidden;transition:inset var(--t) var(--ease),border-radius var(--t) var(--ease)}
+.on section{inset:10px calc(var(--w) + 10px) 10px 10px;border-radius:10px;outline:1px solid var(--border)}
+article{position:absolute;inset:0;overflow:hidden;container-type:size}
+article img{position:absolute;width:max(130cqw,206.46cqh);top:50%;transform:translateY(-49%);pointer-events:none}
+aside{position:absolute;right:0;height:100%;width:var(--w);display:flex;flex-direction:column;gap:10px;padding:0 12px;background:var(--background);transition:width var(--t) var(--ease);overflow:hidden}
+aside>*{min-width:296px}header,footer{margin:0 -12px;padding:10px 12px;justify-content:space-between}
+.pub{display:grid;gap:10px;padding:12px;overflow:auto}.pub-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pub-row strong{margin-right:auto}.pub small{color:var(--muted-foreground);font-size:12px}.pub button:disabled{opacity:.45}.pub p{line-height:1.5;overflow-wrap:anywhere;margin:0}
+</style>
+<main class="on" style="--w:420px"><section><article><img src="SCENE" alt="Personal hall"></article></section><aside><header><strong>Floor</strong><button id="toggle">Publishing</button></header>
+<div class="pub"><div class="pub-row"><strong>Personal hall</strong><small id="live">Original</small></div>
+<p>Brick_01 · 256 px · 100% · 120°</p><small>Tiny Texture Pack 2 · Screaming Brain Studios · CC0</small>
+<div class="pub-row"><button id="save">Save draft</button><button id="load" disabled>Load draft</button><button id="publish" disabled>Publish</button></div>
+<p id="statusText" role="status">Local changes</p><strong>Revision history</strong><div id="historyList">No published revisions.</div></div></aside></main>
+<script>
+let n=0;save.onclick=()=>{publish.disabled=load.disabled=false;statusText.textContent='Draft saved'};load.onclick=()=>statusText.textContent='Draft loaded'
+function commit(title){live.textContent='Revision '+ ++n;statusText.textContent=title;let row=document.createElement('div');row.className='pub-row';row.innerHTML='<strong>'+live.textContent+'</strong><button>Roll back</button>';row.lastChild.onclick=()=>commit('Restored as a new revision');if(n===1)historyList.replaceChildren();historyList.prepend(row)}
+publish.onclick=()=>{commit('Published');publish.disabled=true};toggle.onclick=()=>{let el=document.querySelector('.pub');el.style.display=el.style.display==='none'?'grid':'none'}
+</script>

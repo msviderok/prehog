@@ -50,12 +50,10 @@ export type PublishingOperations = {
 };
 export type PublishingMethod = keyof PublishingOperations;
 export type PublishingTransport = {
-  [M in PublishingMethod]: (args: PublishingOperations[M]["args"]) => Promise<PublishingOperations[M]["result"]>;
+  [M in PublishingMethod]: (
+    args: PublishingOperations[M]["args"],
+  ) => Promise<PublishingOperations[M]["result"]>;
 };
-export type PublishingRequest = {
-  [M in PublishingMethod]: { type: "publishing.request"; id: number; method: M; args: PublishingOperations[M]["args"] };
-}[PublishingMethod];
-
 export const maxFloorBytes = 3 * 1024 * 1024;
 export const historyPageSize = 30;
 
@@ -64,8 +62,10 @@ export function sameDraft(left: DraftInput, right: DraftInput) {
     if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
     return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
   }
-  return JSON.stringify({ material: left.material, credit: left.credit }, sortKeys) ===
-    JSON.stringify({ material: right.material, credit: right.credit }, sortKeys);
+  return (
+    JSON.stringify({ material: left.material, credit: left.credit }, sortKeys) ===
+    JSON.stringify({ material: right.material, credit: right.credit }, sortKeys)
+  );
 }
 
 export function isUploadUrl(value: string) {
@@ -73,7 +73,8 @@ export function isUploadUrl(value: string) {
 }
 
 const unknownTerms = /^(?:unknown|unconfirmed|uncertain|pending|tbd|n\/?a|none|\?+)(?:\b|$)/i;
-const restrictive = /\b(?:all rights reserved|no derivatives|non[- ]commercial|cc[ -]by[ -](?:nc|nd)\b)/i;
+const restrictive =
+  /\b(?:all rights reserved|no derivatives|non[- ]commercial|cc[ -]by[ -](?:nc|nd)\b)/i;
 
 export function completeReview(review: { creator: string; license: string; attribution: string }) {
   return (
