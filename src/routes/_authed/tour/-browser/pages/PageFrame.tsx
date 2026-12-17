@@ -1,22 +1,15 @@
 import { For, Show } from 'solid-js'
 import { HogLink, useBrowserActions } from '../HogLink'
-import type { PageRef } from '../types'
+import type { BrowserPost, BrowserSite, PageRef } from '../types'
 import { ArticlePage } from './ArticlePage'
 import { HomePage, postRef } from './HomePage'
 import { NewTabPage } from './NewTabPage'
 import { NotFoundPage } from './NotFoundPage'
 import { SiteMasthead } from './SiteMasthead'
 
-function SitePage(props: { page: Extract<PageRef, { siteId: string }>; sidebar: boolean }) {
-  const { sites } = useBrowserActions()
-  const ref = props.page
-  const site = sites.find((item) => item.id === ref.siteId)!
-  const body = () =>
-    ref.kind === 'home' ? (
-      <HomePage site={site} />
-    ) : (
-      <ArticlePage site={site} post={site.posts.find((post) => post.slug === ref.slug)!} />
-    )
+function SitePage(props: { site: BrowserSite; post?: BrowserPost; sidebar: boolean }) {
+  const site = props.site
+  const body = () => (props.post ? <ArticlePage site={site} post={props.post} /> : <HomePage site={site} />)
 
   return (
     <div class="hb-page" classList={{ 'hb-sb': props.sidebar }}>
@@ -26,7 +19,7 @@ function SitePage(props: { page: Extract<PageRef, { siteId: string }>; sidebar: 
           <nav class="hb-sidebar" aria-label="All posts">
             <For each={site.posts}>
               {(post) => (
-                <HogLink to={postRef(post)} class={ref.kind === 'post' && ref.slug === post.slug ? 'hb-on' : undefined}>
+                <HogLink to={postRef(post)} class={props.post?.slug === post.slug ? 'hb-on' : undefined}>
                   {post.title}
                   <small>{post.period}</small>
                 </HogLink>
@@ -41,6 +34,7 @@ function SitePage(props: { page: Extract<PageRef, { siteId: string }>; sidebar: 
 }
 
 export function PageFrame(props: { page: PageRef; sidebar: boolean }) {
+  const { sites } = useBrowserActions()
   return (
     <Show when={props.page} keyed>
       {(page) => {
@@ -49,8 +43,18 @@ export function PageFrame(props: { page: PageRef; sidebar: boolean }) {
             return <NewTabPage />
           case 'not-found':
             return <NotFoundPage url={page.url} />
-          default:
-            return <SitePage page={page} sidebar={props.sidebar} />
+          default: {
+            const site = sites.find((item) => item.id === page.siteId)
+            const post = page.kind === 'post' ? site?.posts.find((item) => item.slug === page.slug) : undefined
+            if (!site || (page.kind === 'post' && !post)) {
+              return (
+                <NotFoundPage
+                  url={page.kind === 'post' ? `${site?.domain ?? page.siteId}/${page.slug}` : page.siteId}
+                />
+              )
+            }
+            return <SitePage site={site} post={post} sidebar={props.sidebar} />
+          }
         }
       }}
     </Show>

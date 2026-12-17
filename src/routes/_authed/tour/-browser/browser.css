@@ -379,6 +379,11 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.hb-tab .hb-pin {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
 .hb-tab .hb-x {
   flex-shrink: 0;
   width: 20px;
@@ -449,12 +454,12 @@
 }
 
 .hb-tabpill {
-  display: none;
+  display: flex;
   align-self: center;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1;
+  flex-shrink: 0;
   height: 30px;
   padding: 0 10px;
   border: 2px solid var(--border);
@@ -463,6 +468,13 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+.hb-tabpill-page {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
 }
 .hb-tabpill .hb-t {
   flex: 1;
@@ -516,7 +528,16 @@
   font-weight: 600;
   cursor: pointer;
 }
-.hb-menu .hb-row:hover,
+.hb-menu button.hb-row {
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.hb-menu button.hb-row:disabled {
+  color: var(--muted-foreground);
+  cursor: default;
+}
+.hb-menu .hb-row:hover:not(:disabled),
 .hb-menu .hb-row.hb-on {
   background: var(--ph-light-beige);
 }
@@ -928,6 +949,9 @@
     display: none;
   }
   .hb-tabpill {
+    flex: 1;
+  }
+  .hb-tabpill-page {
     display: flex;
   }
 }

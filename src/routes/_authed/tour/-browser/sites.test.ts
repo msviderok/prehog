@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import draft from '../-stageOneContent.json'
 import stageTwoDraft from '../-stageTwoContent.json'
-import { allRefs, excerpt, parseUrl, readingMinutes, slugify, suggestRefs, urlOf } from './sites'
+import { allRefs, excerpt, parseUrl, readingMinutes, slugify, suggestRefs, titleOf, urlOf } from './sites'
 import { createStageOneSites, createStageTwoSites } from './stageOneSites'
 
 const sites = createStageOneSites()
@@ -71,4 +71,32 @@ describe('Hog Browser sites', () => {
       display: 'definitely-had-charts.com',
     })
   })
+})
+
+it('strips the query and fragment before trimming path slashes', () => {
+  expect(parseUrl('https://hoglet.dev/ukrainer/?ref=nav#top', sites)).toEqual({
+    kind: 'post',
+    siteId: 'yedynka',
+    slug: 'ukrainer',
+  })
+  expect(parseUrl('https://hoglet.dev/?utm=1#intro', sites)).toEqual({
+    kind: 'home',
+    siteId: 'yedynka',
+  })
+  expect(parseUrl('https://hoglet.dev/#intro?utm=1', sites)).toEqual({
+    kind: 'home',
+    siteId: 'yedynka',
+  })
+})
+
+it('uses fallbacks for references to a removed site or post', () => {
+  const refs = [
+    { kind: 'home', siteId: 'removed' },
+    { kind: 'post', siteId: 'removed', slug: 'ukrainer' },
+    { kind: 'post', siteId: 'yedynka', slug: 'removed' },
+  ] as const
+  for (const ref of refs) {
+    expect(urlOf(ref, sites)).toBe('')
+    expect(titleOf(ref, sites)).toBe('Unknown page')
+  }
 })

@@ -6,6 +6,8 @@ const paths = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
   ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  pin: '<path d="M16 3 21 8M18 5l-5 5 1 4-2 2-4-4-4-4 2-2 4 1 5-5M8 12l-5 5"/>',
+  unpin: '<path d="m3 3 18 18M16 3l5 5m-3-3-5 5 1 4m-4-7 5-5M4 8l8 8 2-2M8 12l-5 5"/>',
   settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
 }
 
