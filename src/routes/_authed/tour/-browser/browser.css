@@ -501,7 +501,22 @@
     translate: 0 -4px;
   }
 }
+.hb-tablist .hb-pin {
+  width: auto;
+  padding: 0 6px;
+}
+@container hb-win (width > 639px) {
+  .hb-tabpill {
+    display: flex;
+    flex: none;
+  }
+  .hb-tabpill > :not(.hb-n) {
+    display: none;
+  }
+}
 .hb-tablist {
+  max-height: 80cqh;
+  overflow-y: auto;
   top: 42px;
   left: 8px;
   right: 8px;

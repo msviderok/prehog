@@ -10,13 +10,11 @@ import { SiteMasthead } from './SiteMasthead'
 function SitePage(props: { page: Extract<PageRef, { siteId: string }>; sidebar: boolean }) {
   const { sites } = useBrowserActions()
   const ref = props.page
-  const site = sites.find((item) => item.id === ref.siteId)!
-  const body = () =>
-    ref.kind === 'home' ? (
-      <HomePage site={site} />
-    ) : (
-      <ArticlePage site={site} post={site.posts.find((post) => post.slug === ref.slug)!} />
-    )
+  const site = sites.find((item) => item.id === ref.siteId)
+  const currentPost = ref.kind === 'post' ? site?.posts.find((item) => item.slug === ref.slug) : undefined
+  if (!site || (ref.kind === 'post' && !currentPost))
+    return <NotFoundPage url={ref.kind === 'post' ? ref.slug : ref.siteId} />
+  const body = () => (!currentPost ? <HomePage site={site} /> : <ArticlePage site={site} post={currentPost} />)
 
   return (
     <div class="hb-page" classList={{ 'hb-sb': props.sidebar }}>
