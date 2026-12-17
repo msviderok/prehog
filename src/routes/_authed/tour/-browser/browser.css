@@ -449,12 +449,12 @@
 }
 
 .hb-tabpill {
-  display: none;
+  display: flex;
   align-self: center;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1;
+  flex: none;
   height: 30px;
   padding: 0 10px;
   border: 2px solid var(--border);
@@ -463,6 +463,9 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+.hb-tabmenu-chevron {
+  font-size: 16px;
 }
 .hb-tabpill .hb-t {
   flex: 1;
@@ -922,13 +925,23 @@
   height: 44px;
 }
 
+@container hb-win (width > 639px) {
+  .hb-tabpill .hb-fav,
+  .hb-tabpill .hb-t,
+  .hb-tabpill .hb-n {
+    display: none;
+  }
+}
 @container hb-win (max-width: 639px) {
   .hb-tabs,
   .hb-newtab-btn {
     display: none;
   }
   .hb-tabpill {
-    display: flex;
+    flex: 1;
+  }
+  .hb-tabmenu-chevron {
+    display: none;
   }
 }
 
@@ -1012,6 +1025,13 @@ a.hb-lnk {
   font-size: 12px;
   font-weight: 500;
   color: var(--muted-foreground);
+}
+@container hb-win (width > 639px) {
+  .hb-tabpill .hb-fav,
+  .hb-tabpill .hb-t,
+  .hb-tabpill .hb-n {
+    display: none;
+  }
 }
 @container hb-win (max-width: 639px) {
   .hb-navlayout {
@@ -1265,6 +1285,13 @@ figure.hb-media {
     border-bottom: 2px solid var(--border);
   }
 }
+@container hb-win (width > 639px) {
+  .hb-tabpill .hb-fav,
+  .hb-tabpill .hb-t,
+  .hb-tabpill .hb-n {
+    display: none;
+  }
+}
 @container hb-win (max-width: 639px) {
   .hb-hero h1 {
     font-size: 34px;
@@ -1295,6 +1322,13 @@ figure.hb-media {
   font-weight: 800;
   letter-spacing: -0.01em;
   text-wrap: balance;
+}
+@container hb-win (width > 639px) {
+  .hb-tabpill .hb-fav,
+  .hb-tabpill .hb-t,
+  .hb-tabpill .hb-n {
+    display: none;
+  }
 }
 @container hb-win (max-width: 639px) {
   .hb-atitle {
@@ -1461,6 +1495,13 @@ figure.hb-media {
   font-weight: 800;
   line-height: 1.2;
 }
+@container hb-win (width > 639px) {
+  .hb-tabpill .hb-fav,
+  .hb-tabpill .hb-t,
+  .hb-tabpill .hb-n {
+    display: none;
+  }
+}
 @container hb-win (max-width: 639px) {
   .hb-pager {
     grid-template-columns: minmax(0, 1fr);
@@ -1574,4 +1615,19 @@ figure.hb-media {
   line-height: 1.5;
   text-align: left;
   animation: hb-menu-in var(--duration-fast) var(--ease-out);
+}
+
+.hb-pin {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+}
+
+.hb-menu .hb-reopen {
+  width: 100%;
+}
+
+.hb-menu .hb-reopen:disabled {
+  cursor: default;
+  opacity: 0.5;
 }

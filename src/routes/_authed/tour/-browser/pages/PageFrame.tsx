@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js'
 import { HogLink, useBrowserActions } from '../HogLink'
+import { urlOf } from '../sites'
 import type { PageRef } from '../types'
 import { ArticlePage } from './ArticlePage'
 import { HomePage, postRef } from './HomePage'
@@ -41,6 +42,7 @@ function SitePage(props: { page: Extract<PageRef, { siteId: string }>; sidebar: 
 }
 
 export function PageFrame(props: { page: PageRef; sidebar: boolean }) {
+  const { sites } = useBrowserActions()
   return (
     <Show when={props.page} keyed>
       {(page) => {
@@ -48,9 +50,16 @@ export function PageFrame(props: { page: PageRef; sidebar: boolean }) {
           case 'new-tab':
             return <NewTabPage />
           case 'not-found':
-            return <NotFoundPage url={page.url} />
+            return <NotFoundPage url={urlOf(page, sites)} />
+          case 'home':
+          case 'post':
+            return urlOf(page, sites) ? (
+              <SitePage page={page} sidebar={props.sidebar} />
+            ) : (
+              <NotFoundPage url="Unknown page" />
+            )
           default:
-            return <SitePage page={page} sidebar={props.sidebar} />
+            return <NotFoundPage url="Unknown page" />
         }
       }}
     </Show>

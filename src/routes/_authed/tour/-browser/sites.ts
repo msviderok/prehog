@@ -47,16 +47,20 @@ export function excerpt(value: string, count = 30) {
 
 export function urlOf(ref: PageRef, sites: BrowserSite[]): string {
   if (ref.kind === 'new-tab') return ''
-  if (ref.kind === 'not-found') return ref.url
-  const site = sites.find((candidate) => candidate.id === ref.siteId)!
+  if (ref.kind === 'not-found') return typeof ref.url === 'string' ? ref.url : ''
+  if (ref.kind !== 'home' && ref.kind !== 'post') return ''
+  const site = sites.find((candidate) => candidate.id === ref.siteId)
+  if (!site || (ref.kind === 'post' && !site.posts.some((post) => post.slug === ref.slug))) return ''
   return `${site.domain}/${ref.kind === 'post' ? ref.slug : ''}`
 }
 
 export function titleOf(ref: PageRef, sites: BrowserSite[]): string {
   if (ref.kind === 'new-tab') return 'New tab'
   if (ref.kind === 'not-found') return 'Page not found'
-  const site = sites.find((candidate) => candidate.id === ref.siteId)!
-  return ref.kind === 'home' ? site.name : site.posts.find((post) => post.slug === ref.slug)!.title
+  const site = sites.find((candidate) => candidate.id === ref.siteId)
+  return (
+    (ref.kind === 'home' ? site?.name : site?.posts.find((post) => post.slug === ref.slug)?.title) ?? 'Unknown page'
+  )
 }
 
 export function allRefs(sites: BrowserSite[]): PageRef[] {
@@ -93,6 +97,7 @@ export function normalizeUrl(url: string) {
     .toLowerCase()
     .replace(/^https?:\/\//, '')
     .replace(/^www\./, '')
+    .replace(/[?#].*$/s, '')
     .replace(/\/+$/, '')
 }
 
@@ -115,5 +120,7 @@ export function refKey(ref: PageRef): string {
       return `${ref.kind}:${ref.siteId}`
     case 'post':
       return `${ref.kind}:${ref.siteId}/${ref.slug}`
+    default:
+      return 'unknown'
   }
 }

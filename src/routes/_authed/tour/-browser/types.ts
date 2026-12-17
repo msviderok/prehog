@@ -57,12 +57,19 @@ export interface HistoryEntry {
 }
 
 export interface BrowserTab {
+  pinned?: boolean
   id: string
   entries: HistoryEntry[]
   index: number
 }
 
+export interface ClosedTab {
+  tab: BrowserTab
+  originalIndex: number
+}
+
 export interface BrowserState {
+  closedTabs: ClosedTab[]
   tabs: BrowserTab[]
   activeId: string
   nextId: number
