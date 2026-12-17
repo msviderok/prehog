@@ -7,10 +7,15 @@ import {
   currentEntry,
   goBack,
   goForward,
+  MAX_CLOSED_TABS,
   MAX_TABS,
   navigate,
   openTab,
+  reopenClosedTab,
+  reorderTab,
+  sanitizeBrowserState,
   saveScroll,
+  togglePinTab,
 } from './state'
 import type { PageRef } from './types'
 
@@ -129,7 +134,200 @@ describe('browser history', () => {
       saveScroll(state, 80)
       activeTab(state)
       currentEntry(state)
+      togglePinTab(state, 't1')
+      reorderTab(state, 't2', 0)
+      const closed = freeze(closeTab(state, 't1', home))
+      reopenClosedTab(closed)
+      sanitizeBrowserState(state, home)
     }).not.toThrow()
     expect(state).toEqual(snapshot)
+  })
+
+  it('initializes closedTabs as empty array and omits pinned on new tabs', () => {
+    const state = createInitialState(home)
+    expect(state.closedTabs).toEqual([])
+    expect('pinned' in state.tabs[0]!).toBe(false)
+  })
+
+  it('does not push duplicate history entry when navigating to the same PageRef', () => {
+    const visited = goBack(navigate(saveScroll(createInitialState(home), 150), post))
+    const same = navigate(visited, { kind: 'home', siteId: 'yedynka' })
+    expect(same).toBe(visited)
+    expect(currentEntry(same).scrollTop).toBe(150)
+    expect(activeTab(same).entries).toHaveLength(2)
+  })
+
+  it('pins and unpins tabs while preserving the pinned-left invariant', () => {
+    const s2 = openTab(createInitialState(home), post, { foreground: true }).state
+    const s3 = openTab(s2, other, { foreground: false }).state
+    expect(togglePinTab(s3, 'unknown')).toBe(s3)
+
+    // Pin t3 -> moves to index 0
+    const p1 = togglePinTab(s3, 't3')
+    expect(p1.tabs.map((t) => [t.id, !!t.pinned])).toEqual([
+      ['t3', true],
+      ['t1', false],
+      ['t2', false],
+    ])
+
+    // Pin t2 -> moves to end of pinned group (index 1)
+    const p2 = togglePinTab(p1, 't2')
+    expect(p2.tabs.map((t) => [t.id, !!t.pinned])).toEqual([
+      ['t3', true],
+      ['t2', true],
+      ['t1', false],
+    ])
+
+    // Unpin t3 -> removes pinned property and moves to start of unpinned group (index 1)
+    const u1 = togglePinTab(p2, 't3')
+    expect(u1.tabs.map((t) => [t.id, !!t.pinned])).toEqual([
+      ['t2', true],
+      ['t3', false],
+      ['t1', false],
+    ])
+    expect('pinned' in u1.tabs[1]!).toBe(false)
+  })
+
+  it('inserts new tab at start of unpinned group when active tab is pinned', () => {
+    const s2 = openTab(createInitialState(home), post, { foreground: false }).state
+    const s3 = openTab(s2, other, { foreground: false }).state
+    const pinned = togglePinTab(togglePinTab(s3, 't1'), 't2')
+    // Tabs: [t1(p), t2(p), t3], active is t1 (pinned)
+    const { state, opened } = openTab(pinned, post, { foreground: false })
+    expect(state.tabs.map((t) => t.id)).toEqual(['t1', 't2', opened, 't3'])
+    expect('pinned' in state.tabs[2]!).toBe(false)
+  })
+
+  it('refuses to close pinned tabs unless force is true, and records closedTabs LIFO', () => {
+    const s2 = openTab(createInitialState(home), post, { foreground: true }).state
+    const pinned = togglePinTab(s2, 't1')
+    expect(closeTab(pinned, 't1', home)).toBe(pinned)
+
+    // Closing last unpinned tab while pinned tab remains activates rightmost pinned tab
+    const afterUnpinnedClose = closeTab(pinned, 't2', home)
+    expect(afterUnpinnedClose.tabs.map((t) => t.id)).toEqual(['t1'])
+    expect(afterUnpinnedClose.activeId).toBe('t1')
+    expect(afterUnpinnedClose.closedTabs).toHaveLength(1)
+    expect(afterUnpinnedClose.closedTabs[0]).toEqual({
+      tab: { id: 't2', entries: [{ ref: post, scrollTop: 0 }], index: 0 },
+      originalIndex: 1,
+    })
+
+    // Force-closing sole pinned tab spawns fresh home tab and keeps closedTabs
+    const afterForce = closeTab(afterUnpinnedClose, 't1', home, { force: true })
+    expect(afterForce.tabs).toHaveLength(1)
+    expect(afterForce.activeId).toBe('t3')
+    expect(afterForce.nextId).toBe(4)
+    expect(afterForce.closedTabs.map((c) => c.tab.id)).toEqual(['t1', 't2'])
+    expect('pinned' in afterForce.closedTabs[0]!.tab).toBe(false)
+  })
+
+  it('caps closedTabs at MAX_CLOSED_TABS', () => {
+    let state = createInitialState(home)
+    for (let i = 0; i < MAX_CLOSED_TABS + 3; i++) {
+      state = openTab(state, post, { foreground: true }).state
+      state = closeTab(state, state.activeId, home)
+    }
+    expect(state.closedTabs).toHaveLength(MAX_CLOSED_TABS)
+  })
+
+  it('reopens closed tabs LIFO, preserves history/scroll, clamps index past pinned, and handles ID collisions', () => {
+    const initial = createInitialState(home)
+    expect(reopenClosedTab(initial)).toEqual({ state: initial, reopened: null })
+
+    const nav = saveScroll(navigate(openTab(initial, post, { foreground: true }).state, other), 320)
+    const closed = closeTab(nav, 't2', home)
+    const pinned = togglePinTab(closed, 't1')
+    // Pinning t1 means pinnedCount=1; originalIndex of t2 was 1, clamped into [1, 1]
+    const { state: reopenedState, reopened } = reopenClosedTab(pinned)
+    expect(reopened).toBe('t2')
+    expect(reopenedState.activeId).toBe('t2')
+    expect(reopenedState.closedTabs).toHaveLength(0)
+    expect(reopenedState.tabs.map((t) => t.id)).toEqual(['t1', 't2'])
+    expect(currentEntry(reopenedState)).toEqual({ ref: other, scrollTop: 320 })
+    expect('pinned' in reopenedState.tabs[1]!).toBe(false)
+
+    // When originalIndex < pinnedCount, clamp to pinnedCount
+    const withTwoPinned = togglePinTab(
+      togglePinTab(openTab(openTab(createInitialState(home), post, { foreground: false }).state, other, { foreground: false }).state, 't2'),
+      't3',
+    )
+    // Tabs: [t2(p), t3(p), t1]; close t1 (index 2), reopen with originalIndex 0 injected
+    const syntheticClosed = {
+      ...closeTab(withTwoPinned, 't1', home),
+      closedTabs: [{ tab: { id: 't1', entries: [{ ref: home, scrollTop: 0 }], index: 0 }, originalIndex: 0 }],
+    }
+    const clamped = reopenClosedTab(syntheticClosed)
+    expect(clamped.state.tabs.map((t) => t.id)).toEqual(['t2', 't3', 't1'])
+
+    // ID collision assigns fresh t<nextId> and increments nextId
+    const collision = {
+      ...createInitialState(home),
+      closedTabs: [{ tab: { id: 't1', entries: [{ ref: post, scrollTop: 10 }], index: 0 }, originalIndex: 1 }],
+    }
+    const resolved = reopenClosedTab(collision)
+    expect(resolved.reopened).toBe('t2')
+    expect(resolved.state.nextId).toBe(3)
+    expect(resolved.state.tabs.map((t) => t.id)).toEqual(['t1', 't2'])
+
+    // At MAX_TABS, reopenClosedTab returns state unchanged
+    let full = closed
+    while (full.tabs.length < MAX_TABS) full = openTab(full, post, { foreground: false }).state
+    const atLimit = reopenClosedTab(full)
+    expect(atLimit.reopened).toBeNull()
+    expect(atLimit.state).toBe(full)
+  })
+
+  it('reorders tabs only within their pinned/unpinned partition', () => {
+    const s2 = openTab(createInitialState(home), post, { foreground: false }).state
+    const s3 = openTab(s2, other, { foreground: false }).state
+    const s4 = openTab(s3, home, { foreground: false }).state
+    const pinned = togglePinTab(togglePinTab(s4, 't1'), 't2')
+    // [t1(p), t2(p), t4, t3]
+    expect(reorderTab(pinned, 'unknown', 0)).toBe(pinned)
+    expect(reorderTab(pinned, 't1', 0)).toBe(pinned)
+
+    // Pinned tab clamped to [0, 1]
+    const r1 = reorderTab(pinned, 't1', 99)
+    expect(r1.tabs.map((t) => t.id)).toEqual(['t2', 't1', 't4', 't3'])
+
+    // Unpinned tab clamped to [2, 3]
+    const r2 = reorderTab(r1, 't3', 0)
+    expect(r2.tabs.map((t) => t.id)).toEqual(['t2', 't1', 't3', 't4'])
+  })
+
+  it('sanitizes legacy and corrupted browser states safely', () => {
+    expect(sanitizeBrowserState(null, home)).toEqual(createInitialState(home))
+    expect(sanitizeBrowserState({ tabs: [] }, home)).toEqual(createInitialState(home))
+    expect(sanitizeBrowserState({ tabs: [{ id: 't1', entries: [] }] }, home)).toEqual(createInitialState(home))
+
+    const repaired = sanitizeBrowserState(
+      {
+        tabs: [
+          { id: 't2', entries: [{ ref: post, scrollTop: 'bad' }], index: 99, pinned: false },
+          { id: 't5', entries: [{ ref: home, scrollTop: 40 }], index: -3, pinned: true },
+          { id: 'bad', entries: [{ ref: null }] },
+        ],
+        activeId: 'missing',
+        nextId: 1,
+        closedTabs: [
+          { tab: { id: 't9', entries: [{ ref: other, scrollTop: 12 }], index: 5, pinned: true }, originalIndex: 2 },
+          { tab: { id: '', entries: [] }, originalIndex: 0 },
+        ],
+      },
+      home,
+    )
+
+    expect(repaired.tabs).toEqual([
+      { id: 't5', entries: [{ ref: home, scrollTop: 40 }], index: 0, pinned: true },
+      { id: 't2', entries: [{ ref: post, scrollTop: 0 }], index: 0 },
+    ])
+    expect('pinned' in repaired.tabs[1]!).toBe(false)
+    expect(repaired.activeId).toBe('t5')
+    expect(repaired.nextId).toBe(10)
+    expect(repaired.closedTabs).toEqual([
+      { tab: { id: 't9', entries: [{ ref: other, scrollTop: 12 }], index: 0 }, originalIndex: 2 },
+    ])
+    expect('pinned' in repaired.closedTabs[0]!.tab).toBe(false)
   })
 })

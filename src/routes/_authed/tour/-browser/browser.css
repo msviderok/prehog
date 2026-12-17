@@ -358,6 +358,16 @@
   height: 36px;
   z-index: 1;
 }
+.hb-tab.hb-pinned {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding-right: 10px;
+}
+.hb-tab.hb-pinned .hb-pin-dot {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1;
+}
 .hb-tab:not(.hb-active):not(:first-child)::before {
   content: '';
   position: absolute;

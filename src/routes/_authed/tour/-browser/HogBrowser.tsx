@@ -160,6 +160,44 @@ export function HogBrowser(props: HogBrowserProps) {
     if (id === tab().id) changePage((state) => history.closeTab(state, id, homeRef(props.sites)), false)
     else session.update(history.closeTab(session.state(), id, homeRef(props.sites)))
   }
+  const togglePin = (id: string) => {
+    props.actionTooltip.dismissAll()
+    session.update(history.togglePinTab(session.state(), id))
+  }
+  const reopenClosed = () => {
+    if (session.state().closedTabs.length === 0) return
+    if (session.state().tabs.length >= history.MAX_TABS) {
+      const strip = win.querySelector<HTMLElement>('.hb-tabs')
+      if (strip) {
+        strip.classList.remove('hb-shake')
+        void strip.offsetWidth
+        strip.classList.add('hb-shake')
+      }
+      return
+    }
+    setTabMenu(false)
+    let reopenedId: string | null = null
+    batch(() => {
+      saveCurrentScroll()
+      const result = history.reopenClosedTab(session.state())
+      reopenedId = result.reopened
+      if (reopenedId && win.querySelector<HTMLElement>('.hb-tabs')?.offsetWidth) {
+        setEntering((previous) => ({ ...previous, [reopenedId!]: 'foreground' }))
+      }
+      session.update(result.state)
+      setStatus('')
+      hideTooltip()
+      props.actionTooltip.dismissAll()
+      hideTerm()
+    })
+    if (reopenedId) {
+      queueMicrotask(() =>
+        win.querySelector('.hb-tab.hb-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      )
+      playLoad()
+      restoreScroll()
+    }
+  }
   const add = () => {
     setTabMenu(false)
     if (openTab({ kind: 'new-tab' }, true)) focusOmnibox?.()
@@ -188,8 +226,25 @@ export function HogBrowser(props: HogBrowserProps) {
       if (!event.target.closest('.hb-term, .hb-termpop')) hideTerm()
       hideTooltip()
     }
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !win.isConnected) return
+    const isEditableTarget = (target: EventTarget | null) =>
+      target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT')
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (!win.isConnected) return
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.shiftKey &&
+        event.key.toLowerCase() === 't' &&
+        !isEditableTarget(event.target)
+      ) {
+        event.preventDefault()
+        reopenClosed()
+        return
+      }
+      if (event.key !== 'Escape') return
       const dismissedAction = props.actionTooltip.dismissAction()
       const term = openTerm()
       if (settingsMenu() || tabMenu()) {
@@ -205,10 +260,10 @@ export function HogBrowser(props: HogBrowserProps) {
       event.preventDefault()
     }
     document.addEventListener('pointerdown', outsidePress)
-    window.addEventListener('keydown', handleEscape, true)
+    window.addEventListener('keydown', handleKeydown, true)
     onCleanup(() => {
       document.removeEventListener('pointerdown', outsidePress)
-      window.removeEventListener('keydown', handleEscape, true)
+      window.removeEventListener('keydown', handleKeydown, true)
     })
   })
   onCleanup(() => {
@@ -266,6 +321,8 @@ export function HogBrowser(props: HogBrowserProps) {
           clearEnter={clearEnter}
           activate={activate}
           close={close}
+          togglePin={togglePin}
+          reopenClosed={reopenClosed}
           add={add}
           menu={tabMenu()}
           setMenu={setTabMenu}
