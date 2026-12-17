@@ -401,6 +401,29 @@
 .hb-tab .hb-x:hover {
   background: var(--ph-light-beige);
 }
+.hb-tab.hb-pinned {
+  flex: 0 0 auto;
+}
+.hb-tab.hb-pinned .hb-t {
+  max-width: 96px;
+}
+.hb-tab .hb-pin {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+}
+.hb-tab .hb-pin svg,
+.hb-menu .hb-row .hb-nb svg {
+  width: 14px;
+  height: 14px;
+}
+.hb-menu .hb-row .hb-nb[aria-pressed='true'] {
+  color: var(--foreground);
+  background: var(--ph-light-beige);
+}
 .hb-tab.hb-enter {
   animation: hb-tab-in var(--duration-normal) var(--ease-out);
 }

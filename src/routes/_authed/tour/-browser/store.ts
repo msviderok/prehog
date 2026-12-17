@@ -1,6 +1,6 @@
 import { createSignal } from 'solid-js'
 import { homeRef } from './sites'
-import { createInitialState } from './state'
+import { sanitizeBrowserState } from './state'
 import type { BrowserSite, BrowserState } from './types'
 
 const sessions = new Map<string, BrowserState>()
@@ -30,7 +30,10 @@ function writeSettings(settings: BrowserSettings) {
 }
 
 export function useBrowserSession(stageId: string, sites: BrowserSite[]) {
-  const [state, setState] = createSignal(sessions.get(stageId) ?? createInitialState(homeRef(sites)))
+  const home = homeRef(sites)
+  const restored = sanitizeBrowserState(sessions.get(stageId), home)
+  sessions.set(stageId, restored)
+  const [state, setState] = createSignal(restored)
   const initial = readSettings()
   const [sidebar, setSidebar] = createSignal(initial.sidebar)
   const [dark, setDark] = createSignal(initial.dark)
@@ -40,8 +43,9 @@ export function useBrowserSession(stageId: string, sites: BrowserSite[]) {
     sidebar,
     dark,
     update(next: BrowserState) {
-      sessions.set(stageId, next)
-      setState(next)
+      const safe = next.tabs.length > 0 && Array.isArray(next.closedTabs) ? next : sanitizeBrowserState(next, home)
+      sessions.set(stageId, safe)
+      setState(safe)
     },
     toggleSidebar() {
       const next = !sidebar()
