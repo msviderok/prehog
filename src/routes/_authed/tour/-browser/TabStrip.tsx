@@ -20,6 +20,8 @@ export function TabStrip(props: {
   clearEnter: (id: string) => void
   activate: (id: string) => void
   close: (id: string) => void
+  togglePin: (id: string) => void
+  reopenClosed: () => void
   add: () => void
   menu: boolean
   setMenu: (open: boolean) => void
@@ -41,14 +43,17 @@ export function TabStrip(props: {
     const tab = getTab(id)
     return tab.entries[tab.index]!.ref
   }
+  const isPinned = (id: string) => !!getTab(id).pinned
   const label = (id: string) => titleOf(tabPage(id), browser.sites)
   const close = (event: MouseEvent, id: string) => {
     event.stopPropagation()
+    if (isPinned(id)) return
     props.close(id)
   }
   const middleClose = (event: MouseEvent, id: string) => {
     if (event.button !== 1) return
     event.preventDefault()
+    if (isPinned(id)) return
     props.close(id)
   }
 
@@ -108,11 +113,13 @@ export function TabStrip(props: {
               class="hb-tab"
               classList={{
                 'hb-active': active(id),
+                'hb-pinned': isPinned(id),
                 'hb-enter': !!props.entering[id],
                 'hb-bg': props.entering[id] === 'background',
               }}
               role="tab"
               data-tip={label(id)}
+              aria-label={isPinned(id) ? `${label(id)} (pinned)` : undefined}
               aria-selected={active(id)}
               tabIndex={active(id) ? 0 : -1}
               onClick={() => props.activate(id)}
@@ -138,15 +145,17 @@ export function TabStrip(props: {
             >
               <Favicon {...{ ref: tabPage(id) }} />
               <span class="hb-t">{label(id)}</span>
-              <button
-                type="button"
-                class="hb-x"
-                aria-label="Close tab"
-                data-tip="Close tab"
-                onClick={(event) => close(event, id)}
-              >
-                ×
-              </button>
+              <Show when={!isPinned(id)}>
+                <button
+                  type="button"
+                  class="hb-x"
+                  aria-label="Close tab"
+                  data-tip="Close tab"
+                  onClick={(event) => close(event, id)}
+                >
+                  ×
+                </button>
+              </Show>
             </div>
           )}
         </For>
@@ -182,12 +191,30 @@ export function TabStrip(props: {
               >
                 <Favicon {...{ ref: tabPage(id) }} />
                 <span class="hb-t">{label(id)}</span>
-                <button type="button" class="hb-nb" aria-label="Close tab" onClick={(event) => close(event, id)}>
-                  ×
+                <button
+                  type="button"
+                  class="hb-nb"
+                  aria-label={isPinned(id) ? 'Unpin tab' : 'Pin tab'}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    props.togglePin(id)
+                  }}
+                >
+                  {isPinned(id) ? 'Unpin' : 'Pin'}
                 </button>
+                <Show when={!isPinned(id)}>
+                  <button type="button" class="hb-nb" aria-label="Close tab" onClick={(event) => close(event, id)}>
+                    ×
+                  </button>
+                </Show>
               </div>
             )}
           </For>
+          <Show when={props.state.closedTabs.length > 0}>
+            <div class="hb-row" role="menuitem" onClick={props.reopenClosed}>
+              Reopen closed tab
+            </div>
+          </Show>
           <div class="hb-row" role="menuitem" onClick={props.add}>
             + New tab
           </div>

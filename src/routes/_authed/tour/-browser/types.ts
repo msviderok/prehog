@@ -60,10 +60,17 @@ export interface BrowserTab {
   id: string
   entries: HistoryEntry[]
   index: number
+  pinned?: boolean
+}
+
+export interface ClosedTab {
+  tab: BrowserTab
+  originalIndex: number
 }
 
 export interface BrowserState {
   tabs: BrowserTab[]
   activeId: string
   nextId: number
+  closedTabs: ClosedTab[]
 }

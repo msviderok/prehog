@@ -160,6 +160,23 @@ export function HogBrowser(props: HogBrowserProps) {
     if (id === tab().id) changePage((state) => history.closeTab(state, id, homeRef(props.sites)), false)
     else session.update(history.closeTab(session.state(), id, homeRef(props.sites)))
   }
+  const togglePin = (id: string) => {
+    session.update(history.togglePinTab(session.state(), id))
+  }
+  const reopenClosed = () => {
+    setTabMenu(false)
+    const result = history.reopenClosedTab(session.state())
+    if (!result.reopened) return
+    batch(() => {
+      saveCurrentScroll()
+      session.update(result.state)
+      setStatus('')
+      hideTooltip()
+      props.actionTooltip.dismissAll()
+      hideTerm()
+    })
+    restoreScroll()
+  }
   const add = () => {
     setTabMenu(false)
     if (openTab({ kind: 'new-tab' }, true)) focusOmnibox?.()
@@ -204,11 +221,27 @@ export function HogBrowser(props: HogBrowserProps) {
       escapedAt = performance.now()
       event.preventDefault()
     }
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (!win.isConnected) return
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 't') {
+        const target = event.target
+        if (
+          target instanceof HTMLElement &&
+          (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+        ) {
+          return
+        }
+        event.preventDefault()
+        reopenClosed()
+      }
+    }
     document.addEventListener('pointerdown', outsidePress)
     window.addEventListener('keydown', handleEscape, true)
+    window.addEventListener('keydown', handleShortcut)
     onCleanup(() => {
       document.removeEventListener('pointerdown', outsidePress)
       window.removeEventListener('keydown', handleEscape, true)
+      window.removeEventListener('keydown', handleShortcut)
     })
   })
   onCleanup(() => {
@@ -266,6 +299,8 @@ export function HogBrowser(props: HogBrowserProps) {
           clearEnter={clearEnter}
           activate={activate}
           close={close}
+          togglePin={togglePin}
+          reopenClosed={reopenClosed}
           add={add}
           menu={tabMenu()}
           setMenu={setTabMenu}
