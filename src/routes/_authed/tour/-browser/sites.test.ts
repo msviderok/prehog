@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import draft from '../-stageOneContent.json'
 import stageTwoDraft from '../-stageTwoContent.json'
-import { allRefs, excerpt, parseUrl, readingMinutes, slugify, suggestRefs, urlOf } from './sites'
+import { allRefs, excerpt, parseUrl, readingMinutes, slugify, suggestRefs, titleOf, urlOf } from './sites'
 import { createStageOneSites, createStageTwoSites } from './stageOneSites'
 
 const sites = createStageOneSites()
@@ -36,6 +36,25 @@ describe('Hog Browser sites', () => {
 
   it('returns null for an unknown address', () => {
     expect(parseUrl('hoglet.dev/nope', sites)).toBeNull()
+  })
+
+  it('strips query strings and hash fragments when parsing URLs', () => {
+    expect(parseUrl('https://hoglet.dev/ukrainer?ref=nav#top', sites)).toEqual({
+      kind: 'post',
+      siteId: 'yedynka',
+      slug: 'ukrainer',
+    })
+    expect(parseUrl('https://hoglet.dev/?utm=1#intro', sites)).toEqual({
+      kind: 'home',
+      siteId: 'yedynka',
+    })
+  })
+
+  it('handles unknown siteId and slug safely in urlOf and titleOf', () => {
+    expect(urlOf({ kind: 'home', siteId: 'missing' }, sites)).toBe('')
+    expect(urlOf({ kind: 'post', siteId: 'missing', slug: 'nope' }, sites)).toBe('')
+    expect(titleOf({ kind: 'home', siteId: 'missing' }, sites)).toBe('Unknown page')
+    expect(titleOf({ kind: 'post', siteId: 'yedynka', slug: 'nope' }, sites)).toBe('Unknown page')
   })
 
   it('ranks TuneView first for tune', () => {
