@@ -1,6 +1,5 @@
-import { libraryEndpoint } from "../../engine-bridge/tiles.ts";
-import type { Texture } from "../../engine-bridge";
-import type { Crop } from "../../engine-bridge/tiles.ts";
+import { libraryEndpoint } from "../library-tiles.ts";
+import type { Crop } from "../library-tiles.ts";
 
 export type ImageEntry = { file: string; sha256: string; width: number; height: number };
 export type Pack = {
@@ -13,7 +12,9 @@ export type Pack = {
   images: ImageEntry[];
 };
 
-export type Asset = Texture & {
+export type Asset = {
+  name: string;
+  src: string;
   label: string;
   path: string;
   original: string;

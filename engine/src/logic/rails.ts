@@ -1,7 +1,7 @@
 export type Side = "left" | "right";
 export type RailState = { readonly open: boolean; readonly width: number; readonly last: number };
 export const railLimits = {
-  left: { min: 240, max: 480, initial: 300 },
+  left: { min: 240, max: 480, initial: 280 },
   right: { min: 280, max: 480, initial: 320 },
 } as const;
 export function clampRail(side: Side, width: number) {

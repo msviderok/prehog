@@ -512,11 +512,6 @@
   }
 }
 
-.aw-hog-flip::after {
-  scale: -1 1;
-  transform-origin: center;
-  filter: hue-rotate(28deg) saturate(1.1);
-}
 .aw-solo > div > .aw-speclabel:first-child {
   color: var(--foreground);
 }

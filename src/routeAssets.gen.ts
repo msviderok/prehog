@@ -23,11 +23,6 @@ const globPaths = {
     query: '?url',
     import: 'default',
   }),
-  '/_authed/personal/': import.meta.glob<string>('/src/routes/_authed/personal/-assets/*', {
-    eager: true,
-    query: '?url',
-    import: 'default',
-  }),
   '/_authed/pet/': import.meta.glob<string>('/src/routes/_authed/pet/-assets/*', {
     eager: true,
     query: '?url',
@@ -342,108 +337,6 @@ export const assets = {
       name: 'temp2.png',
       size: { width: 318 as number, height: 353 as number },
       src: globPaths['/_authed/main/']['/src/routes/_authed/main/-assets/temp2.png']!,
-    },
-  },
-  '/_authed/personal/': {
-    'belayer.webp': {
-      name: 'belayer.webp',
-      size: { width: 300 as number, height: 330 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/belayer.webp']!,
-    },
-    'bookhead.webp': {
-      name: 'bookhead.webp',
-      size: { width: 240 as number, height: 292 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/bookhead.webp']!,
-    },
-    'cactus.webp': {
-      name: 'cactus.webp',
-      size: { width: 420 as number, height: 205 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/cactus.webp']!,
-    },
-    'car.webp': {
-      name: 'car.webp',
-      size: { width: 620 as number, height: 294 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/car.webp']!,
-    },
-    'conspiracy.webp': {
-      name: 'conspiracy.webp',
-      size: { width: 440 as number, height: 332 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/conspiracy.webp']!,
-    },
-    'holds.webp': {
-      name: 'holds.webp',
-      size: { width: 320 as number, height: 528 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/holds.webp']!,
-    },
-    'hoops.webp': {
-      name: 'hoops.webp',
-      size: { width: 460 as number, height: 452 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/hoops.webp']!,
-    },
-    'popcorn.webp': {
-      name: 'popcorn.webp',
-      size: { width: 440 as number, height: 240 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/popcorn.webp']!,
-    },
-    'reader.webp': {
-      name: 'reader.webp',
-      size: { width: 300 as number, height: 425 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/reader.webp']!,
-    },
-    'rocket.webp': {
-      name: 'rocket.webp',
-      size: { width: 420 as number, height: 259 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/rocket.webp']!,
-    },
-    'roper.webp': {
-      name: 'roper.webp',
-      size: { width: 160 as number, height: 392 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/roper.webp']!,
-    },
-    'scientist.webp': {
-      name: 'scientist.webp',
-      size: { width: 460 as number, height: 294 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/scientist.webp']!,
-    },
-    'swing.webp': {
-      name: 'swing.webp',
-      size: { width: 620 as number, height: 376 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/swing.webp']!,
-    },
-    'tape0.webp': {
-      name: 'tape0.webp',
-      size: { width: 420 as number, height: 251 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/tape0.webp']!,
-    },
-    'tape1.webp': {
-      name: 'tape1.webp',
-      size: { width: 420 as number, height: 251 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/tape1.webp']!,
-    },
-    'tape2.webp': {
-      name: 'tape2.webp',
-      size: { width: 420 as number, height: 251 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/tape2.webp']!,
-    },
-    'tape3.webp': {
-      name: 'tape3.webp',
-      size: { width: 420 as number, height: 251 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/tape3.webp']!,
-    },
-    'tape4.webp': {
-      name: 'tape4.webp',
-      size: { width: 420 as number, height: 251 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/tape4.webp']!,
-    },
-    'teacher.webp': {
-      name: 'teacher.webp',
-      size: { width: 560 as number, height: 323 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/teacher.webp']!,
-    },
-    'tv.webp': {
-      name: 'tv.webp',
-      size: { width: 900 as number, height: 751 as number },
-      src: globPaths['/_authed/personal/']['/src/routes/_authed/personal/-assets/tv.webp']!,
     },
   },
   '/_authed/pet/': {

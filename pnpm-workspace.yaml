@@ -30,6 +30,7 @@ catalog:
   '@t3-oss/env-core': ^0.13.10
   '@tailwindcss/typography': ^0.5.20
   '@tailwindcss/vite': ^4.3.5
+  '@tanstack/hotkeys': 0.30.0
   '@tanstack/solid-hotkeys': ^0.24.1
   '@tanstack/solid-router': ^1.170.43
   '@tanstack/solid-router-devtools': ^1.167.4

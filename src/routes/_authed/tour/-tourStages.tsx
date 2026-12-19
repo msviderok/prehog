@@ -17,14 +17,11 @@ export interface TourStageConfig {
   asset: {
     name: TourStageAssetName
     alt: string
-    x: number
-    y: number
     shadowY: number
     shadowTxClass: string
   }
-  markerX: number
   popover: {
-    anchorX: number
+    offsetX: number
     title: string
     titleItalic?: boolean
     description: () => JSX.Element
@@ -34,7 +31,7 @@ export interface TourStageConfig {
     from: string | number
     to?: string | number
     label?: string
-    class: string
+    offsetX: number
   }
   sites: () => BrowserSite[]
 }
@@ -74,9 +71,9 @@ function draftingSites(
   }))
 }
 
-const stageTwoPeriod = { from: 2019, to: 2020, label: '2019–2020', class: 'top-[70%] left-[34.1%]' }
-const stageThreePeriod = { from: 2021, class: 'top-[70%] left-[49.55%]' }
-const stageFourPeriod = { from: 2024, class: 'top-[70%] left-[64.9%]' }
+const stageTwoPeriod = { from: 2019, to: 2020, label: '2019–2020', offsetX: -0.4 }
+const stageThreePeriod = { from: 2021, offsetX: -0.45 }
+const stageFourPeriod = { from: 2024, offsetX: -0.5 }
 
 export const TOUR_STAGES: TourStageConfig[] = [
   {
@@ -84,14 +81,11 @@ export const TOUR_STAGES: TourStageConfig[] = [
     asset: {
       name: 'stage1.png',
       alt: 'Stage 1 — Early PHP and web foundations (2016)',
-      x: 18,
-      y: 30,
       shadowY: 30,
       shadowTxClass: '[--tx:0]',
     },
-    markerX: 20,
     popover: {
-      anchorX: 22,
+      offsetX: 2.0,
       title: 'The Journey Begins',
       titleItalic: true,
       description: () => (
@@ -110,7 +104,7 @@ export const TOUR_STAGES: TourStageConfig[] = [
     period: {
       from: 2016,
       label: '2016–2019',
-      class: 'top-[70%] left-[19.6%]',
+      offsetX: -0.4,
     },
     sites: createStageOneSites,
   },
@@ -119,14 +113,11 @@ export const TOUR_STAGES: TourStageConfig[] = [
     asset: {
       name: 'stage2.png',
       alt: 'Stage 2 — Embracing the Front End (2019–2020)',
-      x: 31.5,
-      y: 25,
       shadowY: 35,
       shadowTxClass: '[--tx:0]',
     },
-    markerX: 34.5,
     popover: {
-      anchorX: 34.5,
+      offsetX: 0.0,
       title: 'Embracing the Front End',
       description: () => (
         <p>
@@ -148,14 +139,11 @@ export const TOUR_STAGES: TourStageConfig[] = [
     asset: {
       name: 'stage3.png',
       alt: 'Stage 3 — OverlayAnalytics era (2021)',
-      x: 46,
-      y: 20,
       shadowY: 40,
       shadowTxClass: '[--tx:60px]',
     },
-    markerX: 50,
     popover: {
-      anchorX: 50,
+      offsetX: 0.0,
       title: 'OverlayAnalytics',
       description: () => <p>Drafting slot: one-line framing for the 2021 OverlayAnalytics chapter.</p>,
       positionerProps: {
@@ -207,14 +195,11 @@ export const TOUR_STAGES: TourStageConfig[] = [
     asset: {
       name: 'stage4.png',
       alt: 'Stage 4 — Valora and open-source UI primitives (2024)',
-      x: 61.5,
-      y: 20,
       shadowY: 40,
       shadowTxClass: '[--tx:60px]',
     },
-    markerX: 65.4,
     popover: {
-      anchorX: 65.4,
+      offsetX: 0.0,
       title: 'Valora & Open Source',
       description: () => <p>Drafting slot: one-line framing for the 2024 Valora &amp; OSS chapter.</p>,
       positionerProps: {

@@ -1,5 +1,4 @@
 import { api } from '@/convex/api'
-import { SCENE } from '@/lib/constants'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
 import { useNavigate } from '@tanstack/solid-router'
 import { useGlobalState } from '../GlobalStateContext'
@@ -16,7 +15,7 @@ export function useSceneChange(): (opts: {
 
   return async ({ nodeId, goTo, dramatic, fromScene }) => {
     const newScene = goTo
-    const lastKnownX = goTo === 'main' ? SCENE[fromScene].playerInitialX : player.x
+    const lastKnownX = goTo === 'main' ? gameState.scene(fromScene).static.geometry.spawn().x : player.x
 
     gameState.initiateSceneChange(newScene)
     await animations.enterMarker(nodeId, dramatic, { keepClosedOnFinish: true })

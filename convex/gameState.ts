@@ -1,14 +1,16 @@
 import { v } from 'convex/values'
-import { BATCHING_INTERVAL_MS, HAT_INDEX, SCENE } from '../src/lib/constants'
+import { BATCHING_INTERVAL_MS, HAT_INDEX } from '../src/lib/constants'
 import { env, mutation, query } from './_generated/server'
 import { sceneSchema } from './fields'
+import { liveSpawn } from './model/layouts'
 import * as Users from './model/users'
 import { badData } from './errors'
 import type { Doc } from './_generated/dataModel'
 
 function pickInitialData(pos: Doc<'game_user_positions'> | null, state: Doc<'game_user_state'> | null) {
   return {
-    x: pos?.x ?? SCENE.main.playerInitialX,
+    x: pos?.x ?? null,
+    y: pos?.y ?? null,
     isWalking: state?.isWalking ?? false,
     direction: state?.movementDir ?? ('right' as const),
     hat: state?.hat ?? 0,
@@ -21,7 +23,7 @@ export const getMyPosition = query({
   handler: async (ctx) => {
     const user = await Users.getCurrentUser(ctx)
     const pos = await ctx.db.get('game_user_positions', user.gameUserPositionId)
-    return { x: pos?.x ?? SCENE.main.playerInitialX }
+    return { x: pos?.x ?? null, y: pos?.y ?? null }
   },
 })
 
@@ -59,6 +61,7 @@ export const sendMyBatch = mutation({
       v.object({
         type: v.literal('move'),
         x: v.number(),
+        y: v.optional(v.number()),
         t: v.number(),
       }),
     ),
@@ -69,10 +72,10 @@ export const sendMyBatch = mutation({
     const existingBatch = await ctx.db.get('game_event_batches', user.gameEventBatchesId)
     const batch = args.batch.map((i) => ({ ...i, t: now + i.t }))
 
-    const lastX = batch[batch.length - 1]?.x ?? 0
+    const last = batch[batch.length - 1]
     const existingPos = await ctx.db.get('game_user_positions', user.gameUserPositionId)
-    if (existingPos) {
-      await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: lastX })
+    if (existingPos && last) {
+      await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: last.x, y: last.y })
     }
 
     if (existingBatch) {
@@ -155,7 +158,7 @@ export const setScene = mutation({
   },
   handler: async (ctx, args) => {
     const user = await Users.getCurrentUser(ctx)
-    const sceneInitialData = SCENE[args.scene]
+    const spawn = await liveSpawn(ctx, args.scene)
     const currentState = (await ctx.db.get('game_user_state', user.gameUserStateId))!
     const currentPosition = (await ctx.db.get('game_user_positions', user.gameUserPositionId))!
 
@@ -164,7 +167,7 @@ export const setScene = mutation({
       isRunning: false,
       isWalking: false,
       movementDir: 'right',
-      y: sceneInitialData.playerInitialY,
+      y: spawn.y,
       lastKnownXPosition: {
         ...currentState.lastKnownXPosition,
         [currentState.scene]: args.x ?? currentPosition.x,
@@ -173,7 +176,8 @@ export const setScene = mutation({
 
     await ctx.db.patch('game_event_batches', user.gameEventBatchesId, { batch: [] })
     await ctx.db.patch('game_user_positions', user.gameUserPositionId, {
-      x: currentState.lastKnownXPosition?.[args.scene] ?? sceneInitialData.playerInitialX,
+      x: currentState.lastKnownXPosition?.[args.scene] ?? spawn.x,
+      y: undefined,
     })
 
     const existingLastKnownX = await ctx.db
@@ -235,18 +239,19 @@ export const getMySkin = query({
 export const updateMyPosition = mutation({
   args: {
     x: v.number(),
+    y: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const user = await Users.getCurrentUser(ctx)
     if (Number.isNaN(args.x)) {
       const state = (await ctx.db.get('game_user_state', user.gameUserStateId))!
-      const initialX = SCENE[state.scene].playerInitialX
-      await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: initialX })
+      const initialX = (await liveSpawn(ctx, state.scene)).x
+      await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: initialX, y: undefined })
       await ctx.db.patch('game_user_state', user.gameUserStateId, {
         lastKnownXPosition: { ...state.lastKnownXPosition, [state.scene]: initialX },
       })
     } else {
-      await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: args.x })
+      await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: args.x, y: args.y })
     }
   },
 })

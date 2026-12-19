@@ -1,15 +1,9 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
 import { createMemo, createSignal, For, Show, onCleanup } from "solid-js";
-import {
-  filterAssets,
-  toggleFavorite,
-  pushRecent,
-  matchPacks,
-  type Show as Filter,
-} from "./logic/library-filter";
+import { matchPacks } from "./logic/library-filter";
 import { Button } from "./components/ui/Button";
-import { Input, Select, Section, ScrollArea, Segments, icon } from "./components/ui/Controls";
-import { Search, Star, Download, Check } from "lucide";
+import { Section, icon } from "./components/ui/Controls";
+import { Download, Check } from "lucide";
 import { request, type Asset, type Pack } from "./library-data";
 import {
   fitsCrop,
@@ -18,8 +12,7 @@ import {
   tileId,
   tileUrl,
   type Crop,
-} from "../../engine-bridge/tiles.ts";
-import type { Material, Texture } from "../../engine-bridge";
+} from "../library-tiles.ts";
 
 type Listing = { url: string; title: string; cover: string; creator?: string; license?: string };
 type Upload = { id: number; filename: string; size: number };
@@ -41,7 +34,7 @@ function savedTiles() {
   return [] as string[];
 }
 
-function preference(key: string) {
+export function preference(key: string) {
   const storageKey = "prehog.library." + key;
   let initial: string[] = [];
   try {
@@ -69,23 +62,11 @@ function category(path: string) {
   );
 }
 
-export function createLibrary(options: {
-  textures: () => readonly Texture[];
-  material: () => Material;
-  keep: (name: string) => void;
-  preview: (name: string) => void;
-  restore: () => void;
-  previewed: () => string | undefined;
-  error: () => string;
-}) {
+export function createLibrary() {
   const [packs, setPacks] = createSignal<Pack[]>([]);
   const [search, setSearch] = createSignal("");
-  const [filter, setFilter] = createSignal("all");
-  const [tab, setTab] = createSignal<Filter>("all");
-  const [favorites, setFavorites] = preference("favorites");
-  const [recent, setRecent] = preference("recent");
   const [tileIds, setTileIds] = createSignal<string[]>([]);
-  const committed = () => options.material().name;
+  const [selected, select] = createSignal<string>();
   const [loading, setLoading] = createSignal("");
   const [error, setError] = createSignal("");
   const [listings, setListings] = createSignal<Listing[]>([]);
@@ -123,16 +104,6 @@ export function createLibrary(options: {
   }
   const assets = createMemo(() => {
     const result = new Map<string, Asset>();
-    for (const texture of options.textures()) {
-      const label = texture.name.replace("_", " ").replace(/-(\d+)x\d+\.png$/, " · $1px");
-      result.set(texture.name, {
-        ...texture,
-        original: texture.src,
-        label,
-        path: texture.name,
-        category: category(texture.name),
-      });
-    }
     for (const pack of packs())
       for (const img of pack.images) {
         const name = "local:" + pack.id + ":" + img.sha256;
@@ -174,11 +145,11 @@ export function createLibrary(options: {
     return result;
   });
 
-  const selectedAsset = () => assets().get(committed());
+  const selectedAsset = () => assets().get(selected() ?? "");
+  const parentAsset = (asset: Asset) =>
+    asset.crop ? assets().get("local:" + asset.pack!.id + ":" + asset.image!.sha256) : asset;
   async function useTile(parent: Asset, crop: Crop, signal: AbortSignal) {
     const id = tileId(parent.pack!.id, parent.image!.sha256, crop);
-    const assignment = committed();
-    const material = options.material();
     const ids = [...new Set([...tileIds(), ...savedTiles()])];
     if (!ids.includes(id) && ids.length >= tileLimit) throw new Error("Local tile library is full");
     const rendered = new Image();
@@ -189,8 +160,7 @@ export function createLibrary(options: {
     } catch {
       throw new Error("Image unavailable");
     }
-    if (signal.aborted || assignment !== committed() || material !== options.material())
-      return true;
+    if (signal.aborted) return true;
     const next = [...new Set([...ids, id])];
     let saved = true;
     try {
@@ -200,7 +170,7 @@ export function createLibrary(options: {
     }
     setTileIds((before) => [...new Set([...before, id])]);
     const name = "tile:" + id;
-    options.keep(name);
+    select(name);
     return saved;
   }
   async function install(item: Listing, upload: Upload) {
@@ -211,9 +181,7 @@ export function createLibrary(options: {
       (await request<Pack>("import", { url: item.url, tag: tag(), upload: String(upload.id) }));
     setPacks((previous) => [pack, ...previous.filter((p) => p.id !== pack.id)]);
     setListing(undefined);
-    setFilter(pack.id);
-    setTab("all");
-    setSearch("");
+    query(pack.title);
   }
   function importPack(item: Listing) {
     void task("Checking available files…", async () => {
@@ -226,226 +194,103 @@ export function createLibrary(options: {
       }
     });
   }
-  const items = createMemo(() =>
-    filterAssets(
-      [...assets().values()],
-      { text: search(), show: tab(), pack: filter() },
-      favorites(),
-      recent(),
-    ),
+  // Free itch.io packs are browsable before any search; typing only filters them.
+  const results = createMemo(() =>
+    search().trim() ? matchPacks(listings(), search()) : listings(),
   );
-  const results = createMemo(() => matchPacks(listings(), search()));
-  let timer: ReturnType<typeof setTimeout>, controller: AbortController | undefined;
-  onCleanup(() => {
-    clearTimeout(timer);
-    controller?.abort();
-  });
+  const [discovering, setDiscovering] = createSignal(false);
+  let controller: AbortController | undefined;
+  onCleanup(() => controller?.abort());
+  function discover() {
+    if (discovering() || listings().length) return;
+    controller = new AbortController();
+    const { signal } = controller;
+    setDiscovering(true);
+    void request<Listing[]>("discover", { tag: tag() }, signal)
+      .then((data) => setListings(data))
+      .catch((e) => {
+        if (!signal.aborted) setError(String(e));
+      })
+      .finally(() => setDiscovering(false));
+  }
   function query(text: string) {
     setSearch(text);
-    clearTimeout(timer);
-    controller?.abort();
-    setListings([]);
     setListing(undefined);
-    if (text.trim())
-      timer = setTimeout(() => {
-        controller = new AbortController();
-        const { signal } = controller;
-        void request<Listing[]>("discover", { tag: tag() }, signal)
-          .then((data) => setListings(data))
-          .catch((e) => {
-            if (!signal.aborted) setError(String(e));
-          });
-      }, 250);
   }
-  const favorite = (name = options.previewed() ?? committed()) =>
-    setFavorites(toggleFavorite(favorites(), name));
-  const [index, setIndex] = createSignal(0);
-  function Library() {
+  function Packs() {
     return (
       <>
-        <div class="lhead">
-          <label class="input">
-            {icon(Search)}
-            <Input
-              value={search()}
-              placeholder="Search textures and itch.io"
-              onValueChange={query}
-            />
-            <kbd>/</kbd>
-          </label>
-          <div class="lrow">
-            <Segments label="Show" value={tab()}>
-              <For each={["all", "favorites", "recent"] as const}>
-                {(v) => (
-                  <Button aria-pressed={tab() === v ? "true" : "false"} onClick={() => setTab(v)}>
-                    {v.charAt(0).toUpperCase() + v.slice(1)}
-                  </Button>
-                )}
-              </For>
-            </Segments>
-            <Select
-              label="Filter by pack"
-              value={filter()}
-              items={["all", ...packs().map((p) => p.id)]}
-              name={(v) => packs().find((p) => p.id === v)?.title ?? "All packs"}
-              change={setFilter}
-            />
-          </div>
-        </div>
-        <ScrollArea class="lscroll">
-          <div
-            class="grid"
-            role="grid"
-            aria-label="Floor textures"
-            onPointerLeave={options.restore}
+        <Show when={error()}>
+          <div role="alert">{error()}</div>
+        </Show>
+        <Section title="itch.io packs" id="itch" count={results().length}>
+          <For
+            each={results()}
+            fallback={
+              <p class="empty">
+                {discovering()
+                  ? "Loading free itch.io packs…"
+                  : search().trim()
+                    ? `No free packs match “${search()}”.`
+                    : "No free itch.io packs found."}
+              </p>
+            }
           >
-            <For each={items()}>
-              {(a, i) => (
-                <Button
-                  class="sw"
-                  aria-label={a.label}
-                  aria-pressed={committed() === a.name ? "true" : "false"}
-                  data-preview={options.previewed() === a.name ? "" : undefined}
-                  tabindex={i() === Math.min(index(), items().length - 1) ? 0 : -1}
-                  onPointerEnter={() => options.preview(a.name)}
-                  onClick={() => options.keep(a.name)}
-                  onKeyDown={(e) => {
-                    const grid = e.currentTarget.parentElement!,
-                      cols = Math.round(grid.clientWidth / 60);
-                    const delta: Record<string, number> = {
-                      ArrowLeft: -1,
-                      ArrowRight: 1,
-                      ArrowUp: -cols,
-                      ArrowDown: cols,
-                    };
-                    const d = delta[e.key];
-                    if (!d) return;
-                    e.preventDefault();
-                    const n = i() + d,
-                      target = items()[n];
-                    if (target) {
-                      setIndex(n);
-                      (grid.children[n] as HTMLElement).focus();
-                      options.preview(target.name);
-                    }
-                  }}
-                >
-                  <img
-                    src={a.src}
-                    alt=""
-                    loading="lazy"
-                    style={
-                      a.pack
-                        ? undefined
-                        : {
-                            "background-size": "0 0",
-                            "background-image": "url(" + JSON.stringify(a.src) + ")",
-                          }
-                    }
-                    onLoad={(e) => {
-                      if (!a.pack) return;
-                      // Chrome caches CSS backgrounds separately from image elements. Warm the
-                      // floor's CSS resource when its thumbnail loads, without painting it twice.
-                      e.currentTarget.style.backgroundSize = "0 0";
-                      e.currentTarget.style.backgroundImage =
-                        "url(" + JSON.stringify(a.original) + ")";
-                    }}
-                  />
-                  <span
-                    class="fav"
-                    role="button"
-                    aria-label="Favorite"
-                    aria-pressed={favorites().includes(a.name) ? "true" : "false"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      favorite(a.name);
-                    }}
+            {(item) => (
+              <>
+                <div class="pack">
+                  <img src={item.cover} alt="" />
+                  <div>
+                    <b>{item.title}</b>
+                    <small>
+                      {[item.creator, item.license ?? "license unknown"]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  </div>
+                  <Show
+                    when={!packs().some((p) => p.source === item.url)}
+                    fallback={<span class="badge">{icon(Check)}Added</span>}
                   >
-                    {icon(Star)}
-                  </span>
-                </Button>
-              )}
-            </For>
-          </div>
-          <Show when={!items().length}>
-            <p class="empty">
-              {search()
-                ? "No local textures match."
-                : tab() === "favorites"
-                  ? "No favorites yet. Press F on a texture."
-                  : "Nothing here yet."}
-            </p>
-          </Show>
-          <Show when={search().trim()}>
-            <Section title="itch.io packs" id="itch" count={results().length}>
-              <For
-                each={results()}
-                fallback={<p class="empty">No free packs match “{search()}”.</p>}
-              >
-                {(item) => (
-                  <>
-                    <div class="pack">
-                      <img src={item.cover} alt="" />
-                      <div>
-                        <b>{item.title}</b>
-                        <small>
-                          {[item.creator, item.license ?? "license unknown"]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                      </div>
-                      <Show
-                        when={!packs().some((p) => p.source === item.url)}
-                        fallback={<span class="badge">{icon(Check)}Added</span>}
-                      >
-                        <Button disabled={!!loading()} onClick={() => importPack(item)}>
-                          {icon(Download)}
-                          {loading() ? "Importing…" : "Import"}
+                    <Button disabled={!!loading()} onClick={() => importPack(item)}>
+                      {icon(Download)}
+                      {loading() ? "Importing…" : "Import"}
+                    </Button>
+                  </Show>
+                </div>
+                <Show when={listing() === item}>
+                  <For each={uploads()}>
+                    {(file) => (
+                      <div class="pack">
+                        <span />
+                        <b>{file.filename}</b>
+                        <Button onClick={() => void task("Importing…", () => install(item, file))}>
+                          Import
                         </Button>
-                      </Show>
-                    </div>
-                    <Show when={listing() === item}>
-                      <For each={uploads()}>
-                        {(file) => (
-                          <div class="pack">
-                            <span />
-                            <b>{file.filename}</b>
-                            <Button
-                              onClick={() => void task("Importing…", () => install(item, file))}
-                            >
-                              Import
-                            </Button>
-                          </div>
-                        )}
-                      </For>
-                    </Show>
-                  </>
-                )}
-              </For>
-            </Section>
-          </Show>
-        </ScrollArea>
-        <div class="lfoot">
-          <span style={{ color: options.error() ? "var(--destructive)" : undefined }}>
-            {options.error() ||
-              error() ||
-              assets().get(options.previewed() ?? committed())?.label ||
-              committed()}
-          </span>
-          <span>{items().length} textures</span>
-        </div>
+                      </div>
+                    )}
+                  </For>
+                </Show>
+              </>
+            )}
+          </For>
+        </Section>
       </>
     );
   }
-  const ready = options.textures().length ? Promise.resolve().then(load) : Promise.resolve();
+  queueMicrotask(() => {
+    void load();
+    discover();
+  });
   return {
-    Library,
-    ready,
+    Packs,
     assets,
+    query,
+    search,
+    select,
     selectedAsset,
-    favorite,
-    favorites,
-    remember: (n: string) => setRecent(pushRecent(recent(), n)),
+    parentAsset,
     useTile,
+    clear: () => select(undefined),
   };
 }

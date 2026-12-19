@@ -1,26 +1,26 @@
 import { createPolygonClipPath } from '@/lib/utils'
-import type { Assets } from '@/routeAssets.gen'
-import { useMatches } from '@tanstack/solid-router'
+import { api } from '@/convex/api'
+import { assets, type Assets, type RouteAsset } from '@/routeAssets.gen'
 import { cn } from 'cn'
-import { For, splitProps, type ComponentProps, type JSX } from 'solid-js'
-import { Asset, type AssetProps } from './Asset'
+import { createEffect, createMemo, For, Show, untrack, type JSX } from 'solid-js'
+import { Dynamic } from 'solid-js/web'
+import { useQuery } from 'convex-solidjs'
+import { Asset } from './Asset'
 import { useGlobalState } from './GlobalStateContext'
 import { Player } from './Player'
 import { SceneContext, useSceneContext } from './Scene.context'
-import { sceneSettings } from '../application/-walkthrough/scene-settings'
 import { DialogLayer } from './interactive-layer/Dialog.layer'
 import { MarkersLayer } from './interactive-layer/Markers.layer'
-import { PopoverLayer } from './interactive-layer/Popover.layer'
+import { PopoverBackdrop, PopoverLayer } from './interactive-layer/Popover.layer'
+import { zFor, type AssetElement, type EncounterElement } from './scene-geometry'
+import type { SceneRevisions } from './liveScene'
+import { warnMissingEncounter, type BehaviourRegistry, type EncounterRegistry } from './sceneRegistry'
 import { SlotLayer } from './interactive-layer/Slot.layer'
 
-export function Root(props: { children: JSX.Element }) {
+export function Root(props: { scene: CurrentScene; children: JSX.Element }) {
   const { scene, interaction } = useGlobalState()
-  const sceneName = useMatches({
-    select: (matches) => [...matches].reverse().find((m) => m.staticData.scene)!.staticData.scene,
-  })
-
   return (
-    <SceneContext.Provider value={sceneName() as any}>
+    <SceneContext.Provider value={props.scene}>
       <div
         data-viewport
         class="relative box-content h-(--real-scene-height) w-min overflow-hidden [view-transition-name:scene]"
@@ -59,67 +59,173 @@ export function Elements(props: { children: JSX.Element }) {
   )
 }
 
-export function Background<K extends keyof Assets, A extends keyof Assets[K]>(props: AssetProps<K, A>) {
-  const { scene } = useGlobalState()
-  const [local, rest] = splitProps(props, ['ref', 'class'])
-  return (
-    <>
-      <Asset
-        ref={(el) => {
-          scene.backgroundRef = el
-          typeof local.ref === 'function' ? local.ref(el) : (local.ref = el)
-        }}
-        class={cn('relative size-[inherit] bg-background', local.class)}
-        {...rest}
-      />
-      <BackdropLayers />
-    </>
+export function Layout(props: {
+  revisions: SceneRevisions
+  encounters: EncounterRegistry
+  behaviours?: BehaviourRegistry
+  children?: JSX.Element
+  backdropContent?: JSX.Element
+  showPopovers?: boolean
+}) {
+  const { gameState, scene } = useGlobalState()
+  const sceneName = useSceneContext()
+  const liveLayout = useQuery(api.layoutPublishing.live, { key: sceneName }, { initialData: props.revisions.layout })
+  const livePerspective = useQuery(
+    api.layoutPublishing.live,
+    { key: 'perspective' },
+    { initialData: props.revisions.perspective },
   )
-}
+  const revisions = createMemo((): SceneRevisions => {
+    const layout = liveLayout.data()
+    const perspective = livePerspective.data()
+    return gameState.withLayoutPreview({
+      layout:
+        layout && 'scene' in layout.snapshot
+          ? { revision: layout.revision, snapshot: layout.snapshot }
+          : props.revisions.layout,
+      perspective:
+        perspective && 'far' in perspective.snapshot
+          ? { revision: perspective.revision, snapshot: perspective.snapshot }
+          : props.revisions.perspective,
+    })
+  })
+  gameState.setRevisions(untrack(revisions))
+  gameState.registerLayout(sceneName, {
+    encounters: Object.keys(props.encounters),
+    behaviours: Object.keys(props.behaviours ?? {}),
+  })
+  createEffect(() => {
+    const next = revisions()
+    untrack(() => gameState.setRevisions(next))
+  })
 
-export function BareBackground(props: ComponentProps<'div'>) {
-  const { scene } = useGlobalState()
-  const [local, rest] = splitProps(props, ['ref', 'class'])
-  return (
-    <>
-      <div
-        ref={(el) => {
-          scene.backgroundRef = el
-          typeof local.ref === 'function' ? local.ref(el) : (local.ref = el)
-        }}
-        class={cn('absolute inset-0 z-0 size-[inherit] bg-background', local.class)}
-        {...rest}
-      />
-      <BackdropLayers />
-    </>
+  const elements = createMemo(
+    () => new Map(revisions().layout.snapshot.elements.map((element) => [element.id, element])),
   )
-}
+  const encounterIds = createMemo(() =>
+    [...elements().values()].filter((element) => element.kind === 'encounter').map(({ id }) => id),
+  )
+  const assetIds = createMemo(() =>
+    [...elements().values()].filter((element) => element.kind === 'asset' && !element.disabled).map(({ id }) => id),
+  )
+  const indices = createMemo(() => new Map(revisions().layout.snapshot.elements.map(({ id }, index) => [id, index])))
 
-Background.Bare = BareBackground
-
-function BackdropLayers() {
-  const scene = useSceneContext()
-  // Slots outlive their registration component when Debug switches marker styles.
-  const popovers = () => scene !== 'application' || sceneSettings().markerStyle === 'classic'
   return (
     <>
-      {popovers() && <PopoverLayer />}
+      <div class="absolute inset-0 bg-background" data-layout-backdrop ref={(el) => (scene.backgroundRef = el)} />
+      <Elements>
+        <For each={encounterIds()}>
+          {(id) => {
+            const element = () => elements().get(id) as EncounterElement
+            const component = () => {
+              const key = element().encounter
+              const registered = Object.hasOwn(props.encounters, key) ? props.encounters[key] : undefined
+              if (!registered) warnMissingEncounter(sceneName, key)
+              return registered
+            }
+            return <Dynamic component={component()} {...element()} />
+          }}
+        </For>
+        <For each={assetIds()}>
+          {(id) => (
+            <LayoutAsset
+              element={elements().get(id) as AssetElement}
+              index={indices().get(id)!}
+              behaviours={props.behaviours}
+            />
+          )}
+        </For>
+        {props.backdropContent}
+        {props.children}
+        <Show when={props.showPopovers ?? true}>
+          <PopoverBackdrop />
+        </Show>
+        <Players />
+      </Elements>
+      <Show when={props.showPopovers ?? true}>
+        <PopoverLayer />
+        <SlotLayer type="popoverAnchor" />
+      </Show>
       <DialogLayer />
-      {popovers() && <SlotLayer type="popoverAnchor" />}
-      <SlotLayer type="asset" />
     </>
+  )
+}
+
+const catalog: Record<string, Record<string, RouteAsset>> = assets
+
+function LayoutAsset(props: { element: AssetElement; index: number; behaviours?: BehaviourRegistry }) {
+  const { gameState } = useGlobalState()
+  const sceneName = useSceneContext()
+  const cache = gameState.scene(sceneName)
+  const meta = (): RouteAsset | undefined => {
+    const { upload, asset, routeId } = props.element
+    return upload
+      ? { name: asset, src: upload.url, size: { width: upload.width, height: upload.height } }
+      : catalog[routeId]?.[asset]
+  }
+  const behaviour = () =>
+    props.behaviours && Object.hasOwn(props.behaviours, props.element.id)
+      ? props.behaviours[props.element.id]
+      : undefined
+  const active = () => {
+    const key = behaviour()?.encounter
+    if (!key) return false
+    return gameState
+      .encounters(sceneName)
+      .some(({ encounter, id }) => encounter === key && cache.nodes.slots[id] && cache.nodes.get(id)?.collided())
+  }
+
+  return (
+    <Show when={meta()}>
+      {(image) => (
+        <Asset
+          routeId={props.element.routeId as keyof Assets}
+          asset={props.element.asset as never}
+          image={props.element.upload ? image() : undefined}
+          data-layout-id={props.element.id}
+          data-layout-element={props.element.id}
+          data-layout-plane={props.element.plane}
+          x={props.element.x}
+          y={props.element.y}
+          width={props.element.width}
+          height={props.element.height}
+          scale={props.element.scale}
+          repeat={props.element.repeat}
+          look={props.element}
+          highlight={behaviour()?.highlight !== false && active()}
+          class={behaviour()?.class?.(props.element, active())}
+          style={behaviour()?.style}
+          depth={
+            props.element.plane === 'floor'
+              ? zFor({
+                  footY: props.element.depthY ?? cache.static.geometry.assetFootY(props.element, image().size),
+                  worldUnitY: cache.static.worldUnitY,
+                })
+              : zFor({ index: props.index, active: active() })
+          }
+        >
+          <Dynamic component={behaviour()?.parts} element={props.element} active={active()} />
+        </Asset>
+      )}
+    </Show>
   )
 }
 
 const EXIT_VOID_CLIP_PATH = createPolygonClipPath(14)
 
 export function Players() {
-  const { player, otherPlayersIds } = useGlobalState()
+  const { gameState, player, otherPlayersIds } = useGlobalState()
+  const scene = useSceneContext()
+  const depth = () => zFor({ footY: player.floorPosition().y, worldUnitY: gameState.scene(scene).static.worldUnitY })
   return (
     <>
       <For each={otherPlayersIds()}>{(userId) => <Player.Other id={userId} />}</For>
-      <div class="marker-exit-void" style={{ '--bottom-clip-path': EXIT_VOID_CLIP_PATH }} aria-hidden="true" />
-      <div ref={player.setRenderedSlotRef}>
+      <div
+        class="marker-exit-void"
+        style={{ '--bottom-clip-path': EXIT_VOID_CLIP_PATH, '--depth-z': `${depth()}px` }}
+        aria-hidden="true"
+      />
+      <div class="transform-3d" data-player-slot ref={player.setRenderedSlotRef}>
         <Player.Me />
       </div>
       <MarkersLayer />

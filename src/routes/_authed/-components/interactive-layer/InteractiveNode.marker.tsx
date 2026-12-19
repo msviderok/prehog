@@ -3,47 +3,85 @@ import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { createPolygonClipPath, isMarkerAction, random } from '@/lib/utils'
 import type { Hotkey } from '@tanstack/solid-hotkeys'
 import { cn } from 'cn'
-import { createEffect, createMemo, createSignal, Index, on, Show, type JSX, type ParentProps } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  Index,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+  type ParentProps,
+} from 'solid-js'
 import { useGlobalState } from '../GlobalStateContext'
 import { useSceneContext } from '../Scene.context'
 import { useInteractiveNode } from './context'
+import { zFor, type Rect } from '../scene-geometry'
 import { useSceneChange } from './useSceneChange'
 
 const POLYGON_SIDES = 14
 const POLYGON_ARR = Array.from({ length: POLYGON_SIDES }, (_, i) => i)
 const POLYGON_BOTTOM_PLANE_CLIP_PATH = createPolygonClipPath(POLYGON_SIDES)
 
-export function Root(props: ParentProps<{ x: number; y: number; pip?: boolean }>) {
+export function Root(props: ParentProps<{ x: number; y: number; trigger: Rect; id: string; pip?: boolean }>) {
   const { id, node } = useInteractiveNode<'popover'>()
   const { gameState } = useGlobalState()
   const sceneName = useSceneContext()
   const [size, setSize] = createSignal<Size>({ width: 0, height: 0 })
   const [hitbox, setHitbox] = createSignal<Hitbox>({ x1: 0, x2: 0, y1: 0, y2: 0 })
 
-  node.data.marker = { x: props.x, y: props.y, reactive: { size, setSize, hitbox, setHitbox } }
-  node.hitbox.x1 = node.data.marker.x - gameState.scene(sceneName).static.eventMarkerRadius
-  node.hitbox.x2 = node.data.marker.x + gameState.scene(sceneName).static.eventMarkerRadius
-  node.hitbox.y1 = node.data.marker.y - gameState.scene(sceneName).static.eventMarkerHeight
-  node.hitbox.y2 = node.data.marker.y + gameState.scene(sceneName).static.eventMarkerHeight
-  node.size.width = node.hitbox.x2 - node.hitbox.x1
-  node.size.height = node.hitbox.y2 - node.hitbox.y1
-  node.data.marker.reactive.setSize(node.size)
-  node.data.marker.reactive.setHitbox(node.hitbox)
+  const { eventMarkerRadius: radius, eventMarkerHeight: height } = gameState.scene(sceneName).static
+  node.data.marker = {
+    get x() {
+      return props.x
+    },
+    get y() {
+      return props.y
+    },
+    reactive: { size, setSize, hitbox, setHitbox },
+  }
+  createEffect(() => {
+    Object.assign(node.hitbox, props.trigger)
+    node.size.width = radius * 2
+    node.size.height = height * 2
+    setSize({ ...node.size })
+    setHitbox({ x1: props.x - radius, x2: props.x + radius, y1: props.y - height, y2: props.y + height })
+  })
 
   gameState.scene(sceneName).nodes.registerSlot(id, 'marker', () => (
-    <Show when={props.pip} fallback={<EventMarker {...props} />}>
+    <Show
+      when={props.pip}
+      fallback={<EventMarker {...props} worldUnitY={gameState.scene(sceneName).static.worldUnitY} />}
+    >
       {props.children}
     </Show>
   ))
   return null
 }
 
-function EventMarker(props: ParentProps<{ x: number; y: number }>) {
+function EventMarker(props: ParentProps<{ id: string; worldUnitY: number }>) {
   const { interaction, player } = useGlobalState()
   const { id, node } = useInteractiveNode<'popover'>()
   const delay = random(1, 10)
+  const [offscreen, setOffscreen] = createSignal(false)
+  let rootRef: HTMLDivElement | undefined
 
   useMarkerSounds(node)
+
+  onMount(() => {
+    if (!rootRef || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (entry) setOffscreen(!entry.isIntersecting)
+      },
+      { rootMargin: '200px' },
+    )
+    observer.observe(rootRef)
+    onCleanup(() => observer.disconnect())
+  })
 
   const action = createMemo(() => {
     const data = interaction.data()
@@ -53,9 +91,13 @@ function EventMarker(props: ParentProps<{ x: number; y: number }>) {
 
   return (
     <div
+      ref={rootRef}
       class="marker"
+      style={{ '--depth-z': `${zFor({ footY: node.data.marker.y, worldUnitY: props.worldUnitY })}px` }}
+      data-layout-id={props.id}
       data-delay={delay}
       data-collided={+node.collided()}
+      data-offscreen={+offscreen()}
       data-locked={+player.isLocked()}
       data-node-tx={node.data.marker.reactive.hitbox().x1}
       data-node-ty={node.data.marker.reactive.hitbox().y1}
@@ -84,6 +126,7 @@ function useMarkerSounds(node: InteractiveNode) {
 }
 
 export function Pip(props: {
+  id: string
   x: number
   y: number
   label: string
@@ -110,6 +153,7 @@ export function Pip(props: {
   return (
     <div
       data-marker-pip
+      data-layout-id={props.id}
       data-anchor-node-id={id}
       data-surface="scenery"
       data-state={near() ? 'near' : props.visited ? 'visited' : 'idle'}
@@ -117,6 +161,7 @@ export function Pip(props: {
       style={{
         '--pip-x': String(props.x),
         '--pip-y': String(props.y),
+        translate: `0 0 ${zFor({ footY: props.y, worldUnitY: scene.static.worldUnitY })}px`,
         '--chip-lift': String(scene.static.playerHeight),
       }}
     >

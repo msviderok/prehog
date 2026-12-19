@@ -1,37 +1,26 @@
 import { Prose } from '@/components/Prose'
 import { PopoverDescription, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
-import {
-  Tooltip,
-  TooltipArrow,
-  TooltipPopup,
-  TooltipPortal,
-  TooltipPositioner,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
-import { assets } from '@/routeAssets.gen'
-import { Asset } from '@/routes/_authed/-components/Asset'
-import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
-import { InfoIcon } from 'lucide-solid'
 import { useGlobalState } from '../-components/GlobalStateContext'
 import { DancePartyController, isDancePartyActive, toggleDanceParty } from './-DanceParty'
 import { DrawboardDialog, DrawboardWallOverlay } from './-DrawboardDialog'
 import { WardrobeDialog } from './-WardrobeDialog'
 
-const SCALE = 1.475
-const MARKER_Y = 94
+import type { BehaviourRegistry, EncounterRegistry } from '../-components/sceneRegistry'
 
-export function Scenery() {
-  const { interaction } = useGlobalState()
-  return (
-    <Scene.Elements>
-      <InteractiveNode.Root id="intro">
-        <InteractiveNode.Asset routeId="/_authed/main/" asset="experience.png" x={8} y={51.8} scale={SCALE} />
-        <InteractiveNode.Marker.Root x={6} y={MARKER_Y} />
+export const encounters = {
+  intro: (point) => {
+    return (
+      <InteractiveNode.Root id={point.id}>
+        <InteractiveNode.Marker.Root {...point} />
 
-        <InteractiveNode.Popover anchorX={10} anchorY={50} positionerProps={{ side: 'top', align: 'end' }}>
+        <InteractiveNode.Popover
+          anchorX={point.x + 4}
+          anchorY={point.y - 44}
+          positionerProps={{ side: 'top', align: 'end' }}
+        >
           <PopoverHeader>
             <PopoverTitle>Hawg</PopoverTitle>
             <Separator />
@@ -44,50 +33,22 @@ export function Scenery() {
           </PopoverDescription>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
-      <InteractiveNode.Root id="experience">
+    )
+  },
+  experience: (point) => {
+    return (
+      <InteractiveNode.Root id={point.id}>
         <InteractiveNode.Preload.Route route="tour" />
-        <InteractiveNode.Asset
-          routeId="/_authed/main/"
-          asset="intro.png"
-          x={12.48}
-          y={-0.1}
-          scale={SCALE}
-          class="group"
-        >
-          <Asset
-            routeId="/_authed/main/"
-            asset="sign.png"
-            x={0}
-            y={15}
-            scale={SCALE}
-            width={assets['/_authed/main/']['intro.png'].size.width * 0.5}
-            class={cn(`
-              z-1 origin-bottom transition-transform
-              [--pp:500px] [--rx:30deg] [--tz:100px] [--dtx:calc(var(--scene-tx)*-1+50%)]
-              group-data-open:[--sy:1.3]
-              group-data-open:[--rx:0deg]
-              group-data-open:after:bg-black
-            `)}
-          >
-            <span
-              class={cn(`
-              game-transform transition-transform overlay z-1 comic text-[70px] flex items-center justify-center tracking-[0.15em]
-              group-data-open:[--sy:0.8]
-              group-data-open:text-ph-mustard-yellow
-              group-data-open:comic-shadow-black
-              group-data-open:animate-blink-neon-sign
-            `)}
-            >
-              Experience
-            </span>
-          </Asset>
-        </InteractiveNode.Asset>
 
-        <InteractiveNode.Marker.Root x={15.9} y={MARKER_Y}>
+        <InteractiveNode.Marker.Root {...point}>
           <InteractiveNode.Marker.Pill goTo="tour" label="Explore" offsetX={0.1} offsetY={-43} />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={21.5} anchorY={80} positionerProps={{ side: 'bottom', align: 'center' }}>
+        <InteractiveNode.Popover
+          anchorX={point.x + 5.6}
+          anchorY={point.y - 14}
+          positionerProps={{ side: 'bottom', align: 'center' }}
+        >
           <PopoverHeader>
             <PopoverTitle>Experience</PopoverTitle>
           </PopoverHeader>
@@ -95,50 +56,49 @@ export function Scenery() {
             <span>Here you can take a </span>
             <InteractiveNode.InfoTooltip trigger="walkthrour">
               <p>
-                It's <span class="italic underline">walkthrough</span> + <span class="italic underline">tour</span>,
-                get it? You get it, right?..
+                It's <span class="italic underline">walkthrough</span> + <span class="italic underline">tour</span>, get
+                it? You get it, right?..
               </p>
             </InteractiveNode.InfoTooltip>{' '}
             <span>of my professional experience.</span>
           </PopoverDescription>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
-      *
-      <InteractiveNode.Root id="wardrobe">
+    )
+  },
+  wardrobe: (point) => {
+    const { interaction } = useGlobalState()
+    return (
+      <InteractiveNode.Root id={point.id}>
         <InteractiveNode.Preload.Asset routeId="/_authed/" asset="skin_dyno_idle.png" />
         <InteractiveNode.Preload.Asset routeId="/_authed/" asset="skin_dyno_walk.png" />
 
-        <InteractiveNode.Asset
-          routeId="/_authed/main/"
-          asset="building_3.png"
-          x={24.73}
-          y={-0.1}
-          scale={SCALE}
-          class="z-[-2]"
-        />
-
-        <InteractiveNode.Marker.Root x={29.5} y={MARKER_Y}>
+        <InteractiveNode.Marker.Root {...point}>
           <InteractiveNode.Marker.Pill
             offsetY={-30}
             offsetX={-1.5}
             label="Explore"
             hotkey="E"
-            onInteract={() => interaction.start({ type: 'marker-enter', nodeId: 'wardrobe', isDrama: false })}
+            onInteract={() => interaction.start({ type: 'marker-enter', nodeId: point.id, isDrama: false })}
           />
           <InteractiveNode.Marker.Pill
             offsetY={-30}
             offsetX={1.5}
             label={
               <p>
-                Explore <span class="italic font-light">Dramatically</span>
+                Explore <span class="font-light italic">Dramatically</span>
               </p>
             }
             hotkey="Shift+[KeyE]"
-            onInteract={() => interaction.start({ type: 'marker-enter', nodeId: 'wardrobe', isDrama: true })}
+            onInteract={() => interaction.start({ type: 'marker-enter', nodeId: point.id, isDrama: true })}
           />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={30} anchorY={34} positionerProps={{ side: 'top', align: 'center' }}>
+        <InteractiveNode.Popover
+          anchorX={point.x + 0.5}
+          anchorY={point.y - 60}
+          positionerProps={{ side: 'top', align: 'center' }}
+        >
           <PopoverHeader>
             <PopoverTitle>Wardrobe</PopoverTitle>
           </PopoverHeader>
@@ -149,18 +109,18 @@ export function Scenery() {
           <WardrobeDialog />
         </InteractiveNode.Dialog>
       </InteractiveNode.Root>
-      <InteractiveNode.Root id="pet">
-        <InteractiveNode.Asset
-          routeId="/_authed/main/"
-          asset="pet.png"
-          x={40}
-          y={51.5}
-          scale={SCALE}
-          class="[--ry:180deg]"
-        />
-        <InteractiveNode.Marker.Root x={38} y={MARKER_Y} />
+    )
+  },
+  pet: (point) => {
+    return (
+      <InteractiveNode.Root id={point.id}>
+        <InteractiveNode.Marker.Root {...point} />
 
-        <InteractiveNode.Popover anchorX={40.6} anchorY={53} positionerProps={{ side: 'top', align: 'end' }}>
+        <InteractiveNode.Popover
+          anchorX={point.x + 2.6}
+          anchorY={point.y - 41}
+          positionerProps={{ side: 'top', align: 'end' }}
+        >
           <PopoverHeader>
             <PopoverTitle>Personal Projects</PopoverTitle>
           </PopoverHeader>
@@ -169,51 +129,56 @@ export function Scenery() {
           </PopoverDescription>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
-      <InteractiveNode.Root id="application">
+    )
+  },
+  application: (point) => {
+    return (
+      <InteractiveNode.Root id={point.id}>
         <InteractiveNode.Preload.Route route="application" />
-        <InteractiveNode.Asset routeId="/_authed/main/" asset="application.png" x={43.1} y={-0.1} scale={SCALE} />
 
-        <InteractiveNode.Marker.Root x={47} y={MARKER_Y}>
+        <InteractiveNode.Marker.Root {...point}>
           <InteractiveNode.Marker.Pill offsetX={5.5} offsetY={-22.2} label="Explore" goTo="application" />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={54} anchorY={80} positionerProps={{ side: 'bottom', align: 'end' }}>
+        <InteractiveNode.Popover
+          anchorX={point.x + 7}
+          anchorY={point.y - 14}
+          positionerProps={{ side: 'bottom', align: 'end' }}
+        >
           <PopoverHeader>
             <PopoverTitle>My Job Application for PostHog</PopoverTitle>
           </PopoverHeader>
           <PopoverDescription>This is my job application for the Posthog Product engineer position.</PopoverDescription>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
-      <InteractiveNode.Root id="wardrobe2">
-        <InteractiveNode.Asset
-          routeId="/_authed/main/"
-          asset="building_5.png"
-          x={54.12}
-          y={0.1}
-          scale={SCALE}
-          class="z-[-2]"
-        />
-        <InteractiveNode.Marker.Root x={60} y={MARKER_Y} />
+    )
+  },
+  wardrobe2: (point) => {
+    return (
+      <InteractiveNode.Root id={point.id}>
+        <InteractiveNode.Marker.Root {...point} />
 
-        <InteractiveNode.Popover anchorX={55} anchorY={46} positionerProps={{}}>
+        <InteractiveNode.Popover anchorX={point.x - 5} anchorY={point.y - 48} positionerProps={{}}>
           <PopoverHeader>
             <PopoverTitle>Wardrobe</PopoverTitle>
           </PopoverHeader>
           <PopoverDescription>You can change your clothes here – free of charge!</PopoverDescription>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
-      <InteractiveNode.Root id="drawboard">
-        <InteractiveNode.Asset routeId="/_authed/main/" asset="building_1.png" x={63.35} y={-0.1} scale={SCALE}>
-          <DrawboardWallOverlay />
-        </InteractiveNode.Asset>
-        <InteractiveNode.Marker.Root x={65} y={MARKER_Y}>
+    )
+  },
+  drawboard: (point) => {
+    const { interaction } = useGlobalState()
+    return (
+      <InteractiveNode.Root id={point.id}>
+        <InteractiveNode.Marker.Root {...point}>
           <InteractiveNode.Marker.Pill
             label="Draw"
-            onInteract={() => interaction.start({ type: 'marker-enter', nodeId: 'drawboard', isDrama: false })}
+            onInteract={() => interaction.start({ type: 'marker-enter', nodeId: point.id, isDrama: false })}
           />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={65} anchorY={46} positionerProps={{}}>
+        <InteractiveNode.Popover anchorX={point.x} anchorY={point.y - 48} positionerProps={{}}>
           <PopoverHeader>
             <PopoverTitle>Drawboard</PopoverTitle>
           </PopoverHeader>
@@ -226,39 +191,60 @@ export function Scenery() {
           <DrawboardDialog />
         </InteractiveNode.Dialog>
       </InteractiveNode.Root>
-      <InteractiveNode.Root id="personal">
+    )
+  },
+  personal: (point) => {
+    return (
+      <InteractiveNode.Root id={point.id}>
         <InteractiveNode.Preload.Route route="personal" />
-        <InteractiveNode.Asset x={74.46} y={-0.3} scale={SCALE} routeId="/_authed/main/" asset="personal.png" />
 
-        <InteractiveNode.Marker.Root x={77.8} y={MARKER_Y}>
+        <InteractiveNode.Marker.Root {...point}>
           <InteractiveNode.Marker.Pill goTo="personal" label="Explore" />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={83} anchorY={48} positionerProps={{ side: 'right', align: 'end' }}>
+        <InteractiveNode.Popover
+          anchorX={point.x + 5.2}
+          anchorY={point.y - 46}
+          positionerProps={{ side: 'right', align: 'end' }}
+        >
           <PopoverHeader>
             <PopoverTitle>Personal Stuff</PopoverTitle>
           </PopoverHeader>
           <PopoverDescription>Here you can get to know me better.</PopoverDescription>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
-      <InteractiveNode.Root id="temp1">
-        <InteractiveNode.Asset x={82} y={46} scale={SCALE} routeId="/_authed/main/" asset="temp1_with_table.png" />
-        <InteractiveNode.Marker.Root x={82} y={MARKER_Y} />
+    )
+  },
+  temp1: (point) => {
+    return (
+      <InteractiveNode.Root id={point.id}>
+        <InteractiveNode.Marker.Root {...point} />
 
-        <InteractiveNode.Popover anchorX={82.4} anchorY={58.58} positionerProps={{ side: 'left', align: 'end' }}>
+        <InteractiveNode.Popover
+          anchorX={point.x + 0.4}
+          anchorY={point.y - 35.42}
+          positionerProps={{ side: 'left', align: 'end' }}
+        >
           <span>hey, yo</span>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
-      <InteractiveNode.Root id="temp2">
-        <InteractiveNode.Asset x={86.44} y={43.2} scale={SCALE} routeId="/_authed/main/" asset="temp2.png" />
-        <InteractiveNode.Marker.Root x={86} y={MARKER_Y}>
+    )
+  },
+  temp2: (point) => {
+    return (
+      <InteractiveNode.Root id={point.id}>
+        <InteractiveNode.Marker.Root {...point}>
           <InteractiveNode.Marker.Pill
             label={isDancePartyActive() ? 'Stop Party' : 'Start Party'}
             onInteract={toggleDanceParty}
           />
         </InteractiveNode.Marker.Root>
 
-        <InteractiveNode.Popover anchorX={87.3} anchorY={46} positionerProps={{ side: 'left', align: 'end' }}>
+        <InteractiveNode.Popover
+          anchorX={point.x + 1.3}
+          anchorY={point.y - 48}
+          positionerProps={{ side: 'left', align: 'end' }}
+        >
           <PopoverHeader>
             <PopoverTitle>DJ Hog — Dance Party</PopoverTitle>
           </PopoverHeader>
@@ -269,17 +255,55 @@ export function Scenery() {
 
         <DancePartyController />
       </InteractiveNode.Root>
-      <InteractiveNode.Root id="last-door">
-        <InteractiveNode.Marker.Root x={95} y={MARKER_Y} />
+    )
+  },
+  'last-door': (point) => {
+    return (
+      <InteractiveNode.Root id={point.id}>
+        <InteractiveNode.Marker.Root {...point} />
 
-        <InteractiveNode.Popover anchorX={95} anchorY={46} positionerProps={{}}>
+        <InteractiveNode.Popover anchorX={point.x} anchorY={point.y - 48} positionerProps={{}}>
           <PopoverHeader>
             <PopoverTitle>This is the end, my friend.</PopoverTitle>
           </PopoverHeader>
           <PopoverDescription>You can proceed with your life</PopoverDescription>
         </InteractiveNode.Popover>
       </InteractiveNode.Root>
-      <Scene.Players />
-    </Scene.Elements>
-  )
-}
+    )
+  },
+} satisfies EncounterRegistry
+
+export const behaviours = {
+  experience: { encounter: 'intro' },
+  intro: { encounter: 'experience' },
+  sign: {
+    encounter: 'experience',
+    highlight: false,
+    class: (_element, active) =>
+      cn(
+        // Transition only the tilt and stretch: transform also carries the camera X and depth Z,
+        // which must never animate (the sign would trail the camera and pass behind the backdrop).
+        'group origin-bottom transition-[--rx,--sy] [--pp:500px] [--tz:100px]',
+        active ? '[--sy:1.3] after:bg-black' : '[--rx:30deg]',
+      ),
+    parts: (props) => (
+      <span
+        class={cn(
+          'overlay z-1 flex game-transform items-center justify-center text-[70px] tracking-[0.15em] comic transition-[--sy]',
+          props.active &&
+            'animate-blink-neon-sign text-ph-mustard-yellow drop-shadow-[0_0_12px_var(--ph-mustard-yellow)] [--sy:0.8] comic-shadow-black',
+        )}
+      >
+        Experience
+      </span>
+    ),
+  },
+  building_3: { encounter: 'wardrobe' },
+  pet: { encounter: 'pet' },
+  application: { encounter: 'application' },
+  building_5: { encounter: 'wardrobe2' },
+  building_1: { encounter: 'drawboard', parts: DrawboardWallOverlay },
+  personal: { encounter: 'personal' },
+  temp1_with_table: { encounter: 'temp1' },
+  temp2: { encounter: 'temp2' },
+} satisfies BehaviourRegistry

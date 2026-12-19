@@ -1,4 +1,3 @@
-export { Asset } from './InteractiveNode.asset'
 export { Dialog } from './InteractiveNode.dialog'
 export * as Marker from './InteractiveNode.marker'
 export { InfoTooltip, Popover } from './InteractiveNode.popover'

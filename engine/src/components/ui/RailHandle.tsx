@@ -1,4 +1,5 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
+import { resizeHandle } from "./gesture";
 import { createSignal } from "solid-js";
 import { dragRail, releaseRail, resetRail, type Side, type RailState } from "../../logic/rails";
 export function RailHandle(p: {
@@ -7,6 +8,7 @@ export function RailHandle(p: {
   update: (s: RailState, snap?: boolean) => void;
 }) {
   const [active, setActive] = createSignal(false);
+  const resize = resizeHandle();
   const raw = (e: PointerEvent) => (p.side === "left" ? e.clientX : innerWidth - e.clientX);
   return (
     <div
@@ -16,22 +18,24 @@ export function RailHandle(p: {
       aria-label="Drag to resize · drag closed to snap"
       data-active={active() ? "" : undefined}
       onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
+        if (e.button !== 0) return;
+        const initial = p.state;
         setActive(true);
-      }}
-      onPointerMove={(e) => {
-        if (active()) {
-          const { width, snapping } = dragRail(p.side, raw(e));
-          p.update({ ...p.state, width }, snapping);
-        }
-      }}
-      onPointerCancel={() => {
-        setActive(false);
-        p.update({ ...p.state, width: p.state.last });
-      }}
-      onPointerUp={(e) => {
-        setActive(false);
-        p.update(releaseRail(p.side, p.state, raw(e)));
+        resize(
+          e,
+          (ev) => {
+            const { width, snapping } = dragRail(p.side, raw(ev));
+            p.update({ ...initial, width }, snapping);
+          },
+          (ev) => {
+            setActive(false);
+            p.update(releaseRail(p.side, initial, raw(ev)));
+          },
+          () => {
+            setActive(false);
+            p.update(initial, false);
+          },
+        );
       }}
       onDblClick={() => p.update(resetRail(p.side))}
     />

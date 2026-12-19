@@ -7,6 +7,7 @@ import {
   chipsCopy,
   dockFor,
   liveText,
+  normalizeVisited,
   scoreEvidenceSegments,
   splitTodo,
   stepsFor,
@@ -155,4 +156,9 @@ it('keeps all four Me intro lines unpaired, including the quote at step two', ()
   const steps = stepsFor(lines)
   expect(steps).toEqual(lines.map((line) => ({ pair: false, line })))
   expect(steps[1]).toMatchObject({ pair: false, line: { kind: 'quote' } })
+})
+
+it('merges legacy progress and keeps the tour at four stops', () => {
+  expect(normalizeVisited(['who', 'do', 'values'])).toEqual(['role', 'values'])
+  expect(order).toEqual(['values', 'role', 'requirements', 'nice'])
 })

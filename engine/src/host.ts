@@ -1,3 +1,6 @@
+import type { LayoutBackend, LayoutHost } from "../../engine-bridge/layout";
+import type { Point, Rect } from "../../engine-bridge/layout-types";
+
 export type FrameLayout = {
   /** Gap reserved around the game frame, in CSS px of the viewport. */
   readonly insets: {
@@ -16,8 +19,13 @@ export type FrameLayout = {
 };
 
 export type EngineHost = {
-  scenePath(): string;
-  onScene(listener: (path: string) => void): () => void;
+  host: LayoutHost;
+  backend: LayoutBackend;
+  clip(): DOMRect;
+  bounds(id: string): DOMRect | null;
+  /** Every Player's collision foot box in Scene percent; `me` marks the local Player. */
+  players(): readonly { me: boolean; foot: Point; rect: Rect }[];
+  ghost(): { src: string; width: number; height: number };
   /** Applies the layout to [data-game-frame] via CSS custom properties on <html>. */
   layout(next: FrameLayout): void;
   /** Leaves engine mode. Never discards the draft. */

@@ -1,8 +1,9 @@
-import { enginePlugin } from './engine.plugin.ts'
+import { engineBuildPlugin, enginePlugin } from './engine.plugin.ts'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/solid-start/plugin/vite'
 import { nitro } from 'nitro/vite'
 import { defineConfig, loadEnv } from 'vite-plus'
+import { fmt } from './fmt.config'
 import solidPlugin from 'vite-plugin-solid'
 import { routeAssetsPlugin } from './assets.plugin.ts'
 import { debugDefaultsPlugin } from './debug-defaults.plugin.ts'
@@ -14,6 +15,7 @@ export default defineConfig(({ mode }) => {
       // '*': 'vp check --fix',
       '*': '',
     },
+    fmt,
     lint: {
       plugins: ['import', 'typescript'],
       categories: {
@@ -153,7 +155,16 @@ export default defineConfig(({ mode }) => {
     resolve: {
       tsconfigPaths: true,
     },
-    plugins: [enginePlugin(), nitro(), tanstackStart(), solidPlugin({ ssr: true }), tailwindcss(), routeAssetsPlugin(), debugDefaultsPlugin()],
+    plugins: [
+      enginePlugin(),
+      engineBuildPlugin(),
+      nitro(),
+      tanstackStart(),
+      solidPlugin({ ssr: true }),
+      tailwindcss(),
+      routeAssetsPlugin(),
+      debugDefaultsPlugin(),
+    ],
     environments: {
       ssr: {
         define: {

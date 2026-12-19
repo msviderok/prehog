@@ -142,65 +142,50 @@
   }
 }
 
+/* Compositor-only neon flicker (static drop-shadow applied on element; avoids per-frame blur re-raster) */
 @keyframes blinkNeonSign {
-  0% {
-    filter: drop-shadow(0 0 5px var(--ph-mustard-yellow));
-  }
-
-  7% {
-    filter: drop-shadow(1px -1px 11px var(--ph-mustard-yellow));
-  }
-
-  13% {
-    filter: drop-shadow(-2px 1px 6px var(--ph-mustard-yellow));
-  }
-
-  21% {
-    filter: drop-shadow(2px 0 16px var(--ph-mustard-yellow));
-  }
-
-  29% {
-    filter: drop-shadow(-1px -2px 8px var(--ph-mustard-yellow));
-  }
-
-  38% {
-    filter: drop-shadow(2px 1px 13px var(--ph-mustard-yellow));
-  }
-
-  46% {
-    filter: drop-shadow(-2px 0 1px var(--ph-mustard-yellow));
-  }
-
-  48% {
-    filter: drop-shadow(3px -1px 14px var(--ph-mustard-yellow));
-  }
-
-  54% {
-    filter: drop-shadow(1px 2px 18px var(--ph-mustard-yellow));
-  }
-
-  63% {
-    filter: drop-shadow(-1px -1px 9px var(--ph-mustard-yellow));
-  }
-
-  71% {
-    filter: drop-shadow(2px -1px 14px var(--ph-mustard-yellow));
-  }
-
-  79% {
-    filter: drop-shadow(-2px 1px 6px var(--ph-mustard-yellow));
-  }
-
-  88% {
-    filter: drop-shadow(1px 0 12px var(--ph-mustard-yellow));
-  }
-
-  94% {
-    filter: drop-shadow(-1px -2px 7px var(--ph-mustard-yellow));
-  }
-
+  0%,
   100% {
-    filter: drop-shadow(0 0 5px var(--ph-mustard-yellow));
+    opacity: 0.92;
+  }
+  7% {
+    opacity: 1;
+  }
+  13% {
+    opacity: 0.78;
+  }
+  21% {
+    opacity: 1;
+  }
+  29% {
+    opacity: 0.85;
+  }
+  38% {
+    opacity: 0.98;
+  }
+  46% {
+    opacity: 0.45;
+  }
+  48% {
+    opacity: 1;
+  }
+  54% {
+    opacity: 1;
+  }
+  63% {
+    opacity: 0.82;
+  }
+  71% {
+    opacity: 0.98;
+  }
+  79% {
+    opacity: 0.76;
+  }
+  88% {
+    opacity: 0.96;
+  }
+  94% {
+    opacity: 0.82;
   }
 }
 

@@ -209,6 +209,9 @@ catalogs:
     '@tailwindcss/vite':
       specifier: ^4.3.5
       version: 4.3.5
+    '@tanstack/hotkeys':
+      specifier: 0.30.0
+      version: 0.30.0
     '@tanstack/solid-hotkeys':
       specifier: ^0.24.1
       version: 0.24.1
@@ -537,6 +540,12 @@ importers:
       '@solidjs/web':
         specifier: catalog:engine
         version: 2.0.5(solid-js@2.0.5)
+      '@tanstack/hotkeys':
+        specifier: 'catalog:'
+        version: 0.30.0
+      '@tanstack/solid-hotkeys':
+        specifier: 'catalog:'
+        version: 0.24.1(solid-js@2.0.5)
       '@ui-sdk/core':
         specifier: catalog:engine
         version: 0.1.0-beta.25
@@ -6760,6 +6769,11 @@ snapshots:
     dependencies:
       '@tanstack/hotkeys': 0.30.0
       solid-js: 1.9.19
+
+  '@tanstack/solid-hotkeys@0.24.1(solid-js@2.0.5)':
+    dependencies:
+      '@tanstack/hotkeys': 0.30.0
+      solid-js: 2.0.5
 
   '@tanstack/solid-query@5.102.8(solid-js@1.9.19)':
     dependencies:

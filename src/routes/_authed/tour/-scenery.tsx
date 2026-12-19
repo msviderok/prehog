@@ -1,10 +1,9 @@
 import { SOUNDS } from '@/audio'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { PopoverDescription, PopoverFooter, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
-import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
-import { createEffect, For, on, onCleanup } from 'solid-js'
+import { createEffect, on, onCleanup } from 'solid-js'
 import { Asset } from '../-components/Asset'
 import { useGlobalState } from '../-components/GlobalStateContext'
 import { PostHogImaginationDialog } from './-PostHogImaginationDialog'
@@ -12,20 +11,22 @@ import { StageDialog } from './-StageDialog'
 import { TOUR_STAGES, type TourStageConfig } from './-tourStages'
 import { isStageSceneAssetTransitioning, isStageTransitionPending, openStageWithTransition } from './-viewTransition'
 
-const MARKER_Y = 90
-const POPOVER_Y = MARKER_Y - 18
+import type { EncounterElement } from '../-components/scene-geometry'
+import type { Behaviour, BehaviourRegistry, EncounterRegistry } from '../-components/sceneRegistry'
 
-const STAGE_NODE_IDS = new Set<string>([...TOUR_STAGES.map((s) => s.id), 'stage5'])
+const STAGE_KEYS = new Set<string>([...TOUR_STAGES.map((s) => s.id), 'stage5'])
 
-export function Scenery() {
-  const { popover, interaction } = useGlobalState()
+export function StageAudio() {
+  const { popover, interaction, gameState } = useGlobalState()
+
+  const isStageNode = (id: string) => STAGE_KEYS.has(gameState.encounterKey(id) ?? '')
 
   createEffect(
     on(
       () => ({ activeId: popover.activeNodeId(), interacting: interaction.isActive() }),
       ({ activeId, interacting }, prev) => {
-        const isFloating = Boolean(activeId && STAGE_NODE_IDS.has(activeId) && !interacting)
-        const wasFloating = Boolean(prev?.activeId && STAGE_NODE_IDS.has(prev.activeId) && !prev.interacting)
+        const isFloating = Boolean(activeId && isStageNode(activeId) && !interacting)
+        const wasFloating = Boolean(prev?.activeId && isStageNode(prev.activeId) && !prev.interacting)
 
         if (isFloating) {
           if (!wasFloating || activeId !== prev?.activeId) {
@@ -46,35 +47,11 @@ export function Scenery() {
     SOUNDS.effects.tourAssetHover.stop(0.1)
   })
 
+  return null
+}
+
+export function Introduction() {
   return (
-    <>
-      <Scene.Background.Bare class="-z-1">
-        <Asset routeId="/_authed/tour/" asset="Plaster_08-256x256.png" repeat class="size-full opacity-70" />
-        <Asset
-          routeId="/_authed/tour/"
-          asset="Wood_13-256x256.png"
-          repeat
-          class="top-[unset] bottom-0 h-60 w-full brightness-60 hue-rotate-120"
-        />
-        <Asset
-          routeId="/_authed/tour/"
-          asset="Dirt_05-128x128.png"
-          repeat
-          class="top-[unset] bottom-0 h-60 w-full opacity-50"
-        />
-        <Asset
-          routeId="/_authed/application/"
-          asset="pilar.png"
-          class="top-[unset] bottom-55 -left-10 w-250 opacity-70 hue-rotate-335"
-        />
-        <Asset
-          routeId="/_authed/application/"
-          asset="pilar.png"
-          class="top-[unset] -right-10 bottom-55 left-[unset] w-250 opacity-70 hue-rotate-335"
-        />
-
-        <Asset routeId="/_authed/tour/" asset="evolution.png" class="absolute-center-x brightness-70" />
-
         <div class="absolute top-10 left-20 translate-x-(--scene-tx)">
           <div class="flex max-w-200 flex-col gap-4 text-3xl leading-snug text-ph-light-beige">
             <p class="text-[6rem] leading-none comic">Experience</p>
@@ -84,27 +61,45 @@ export function Scenery() {
             </p>
           </div>
         </div>
-      </Scene.Background.Bare>
-
-      <Scene.Elements>
-        <Scene.Players />
-
-        <InteractiveNode.Root id="door">
-          <InteractiveNode.Preload.Route route="main" />
-          <InteractiveNode.Marker.Root x={3} y={MARKER_Y}>
-            <InteractiveNode.Marker.Pill label="Go back" goTo="main" />
-          </InteractiveNode.Marker.Root>
-        </InteractiveNode.Root>
-
-        <For each={TOUR_STAGES}>{(stage, idx) => <TourStage stage={stage} index={idx()} />}</For>
-
-        <Stage5 />
-      </Scene.Elements>
-    </>
   )
 }
 
-function TourStage(props: { stage: TourStageConfig; index: number }) {
+export const encounters = {
+  door: (point) => (
+    <InteractiveNode.Root id={point.id}>
+      <InteractiveNode.Preload.Route route="main" />
+      <InteractiveNode.Marker.Root {...point}>
+        <InteractiveNode.Marker.Pill label="Go back" goTo="main" />
+      </InteractiveNode.Marker.Root>
+    </InteractiveNode.Root>
+  ),
+  ...Object.fromEntries(TOUR_STAGES.map((stage, index) => [
+    stage.id, (point: EncounterElement) => <TourStage stage={stage} index={index} point={point} />,
+  ])),
+  stage5: Stage5,
+} satisfies EncounterRegistry
+
+function stageBehaviour(id: string, shadowY: number, shadowTxClass: string): Behaviour {
+  return {
+    encounter: id,
+    class: () => cn(isStageSceneAssetTransitioning(id) && '[view-transition-name:tour-stage-asset]'),
+    parts: () => <Asset
+      data-asset-shadow=""
+      routeId="/_authed/tour/"
+      asset="shadow.png"
+      y={shadowY}
+      class={shadowTxClass}
+      highlight={false}
+    />,
+  }
+}
+
+export const behaviours: BehaviourRegistry = {
+  ...Object.fromEntries(TOUR_STAGES.map(({ id, asset }) => [id, stageBehaviour(id, asset.shadowY, asset.shadowTxClass)])),
+  stage5: stageBehaviour('stage5', 40, '[--tx:60px]'),
+}
+
+function TourStage(props: { stage: TourStageConfig; index: number; point: EncounterElement }) {
   const { interaction, popover } = useGlobalState()
 
   const periodLabel = () =>
@@ -115,7 +110,7 @@ function TourStage(props: { stage: TourStageConfig; index: number }) {
     openStageWithTransition(props.stage.id, () => {
       interaction.start({
         type: 'dialog',
-        nodeId: props.stage.id,
+        nodeId: props.point.id,
         onStart: () => {},
         onFinish: () => {},
       })
@@ -123,31 +118,13 @@ function TourStage(props: { stage: TourStageConfig; index: number }) {
   }
 
   return (
-    <InteractiveNode.Root id={props.stage.id}>
-      <Period class={props.stage.period.class} from={props.stage.period.from} to={props.stage.period.to} />
-      <InteractiveNode.Marker.Root x={props.stage.markerX} y={MARKER_Y} />
-
-      <InteractiveNode.Asset
-        routeId="/_authed/tour/"
-        asset={props.stage.asset.name}
-        x={props.stage.asset.x}
-        y={props.stage.asset.y}
-        class={cn(isStageSceneAssetTransitioning(props.stage.id) && '[view-transition-name:tour-stage-asset]')}
-      >
-        <Asset
-          data-asset-shadow=""
-          routeId="/_authed/tour/"
-          asset="shadow.png"
-          x={0}
-          y={props.stage.asset.shadowY}
-          class={cn(props.stage.asset.shadowTxClass)}
-          highlight={false}
-        />
-      </InteractiveNode.Asset>
+    <InteractiveNode.Root id={props.point.id}>
+      <Period x={props.point.x + props.stage.period.offsetX} y={props.point.y - 20} from={props.stage.period.from} to={props.stage.period.to} />
+      <InteractiveNode.Marker.Root {...props.point} />
 
       <InteractiveNode.Popover
-        anchorX={props.stage.popover.anchorX}
-        anchorY={POPOVER_Y}
+        anchorX={props.point.x + (props.stage.popover.offsetX ?? 0)}
+        anchorY={props.point.y - 18}
         positionerProps={props.stage.popover.positionerProps}
       >
         <PopoverHeader>
@@ -164,7 +141,7 @@ function TourStage(props: { stage: TourStageConfig; index: number }) {
               disabled={
                 interaction.isActive() ||
                 isStageTransitionPending(props.stage.id) ||
-                popover.activeNodeId() !== props.stage.id
+                popover.activeNodeId() !== props.point.id
               }
               onPress={handleOpen}
             />
@@ -186,7 +163,7 @@ function TourStage(props: { stage: TourStageConfig; index: number }) {
   )
 }
 
-function Stage5() {
+function Stage5(point: EncounterElement) {
   const { interaction, popover } = useGlobalState()
   const stageId = 'stage5'
 
@@ -194,7 +171,7 @@ function Stage5() {
     openStageWithTransition(stageId, () => {
       interaction.start({
         type: 'dialog',
-        nodeId: stageId,
+        nodeId: point.id,
         onStart: () => {},
         onFinish: () => {},
       })
@@ -202,31 +179,13 @@ function Stage5() {
   }
 
   return (
-    <InteractiveNode.Root id={stageId}>
-      <Period class="top-[70%] left-[79.9%]" from={2025} to="- ..." />
-      <InteractiveNode.Marker.Root x={80.8} y={MARKER_Y} />
-
-      <InteractiveNode.Asset
-        routeId="/_authed/tour/"
-        asset="stage4.png"
-        x={75}
-        y={20}
-        class={cn(isStageSceneAssetTransitioning(stageId) && '[view-transition-name:tour-stage-asset]')}
-      >
-        <Asset
-          data-asset-shadow=""
-          routeId="/_authed/tour/"
-          asset="shadow.png"
-          x={0}
-          y={40}
-          class="[--tx:60px]"
-          highlight={false}
-        />
-      </InteractiveNode.Asset>
+    <InteractiveNode.Root id={point.id}>
+      <Period x={point.x - 0.9} y={point.y - 20} from={2025} to="- ..." />
+      <InteractiveNode.Marker.Root {...point} />
 
       <InteractiveNode.Popover
-        anchorX={80.8}
-        anchorY={POPOVER_Y}
+        anchorX={point.x}
+        anchorY={point.y - 18}
         positionerProps={{ side: 'top', align: 'center', class: 'max-w-100' }}
       >
         <PopoverHeader>
@@ -241,7 +200,7 @@ function Stage5() {
               size="sm"
               hotkey="E"
               disabled={
-                interaction.isActive() || isStageTransitionPending(stageId) || popover.activeNodeId() !== stageId
+                interaction.isActive() || isStageTransitionPending(stageId) || popover.activeNodeId() !== point.id
               }
               onPress={handleOpen}
             />
@@ -259,13 +218,11 @@ function Stage5() {
   )
 }
 
-function Period(props: { from: string | number; to?: string | number; class?: string }) {
+function Period(props: { from: string | number; to?: string | number; x: number; y: number }) {
   return (
     <div
-      class={cn(
-        'absolute flex translate-x-(--scene-tx) game-transform items-center gap-1 text-2xl font-bold tracking-wider text-black select-none',
-        props.class,
-      )}
+      class="absolute z-2 flex translate-x-(--scene-tx) game-transform items-center gap-1 text-2xl font-bold tracking-wider text-black select-none"
+      style={{ left: `${props.x}%`, top: `${props.y}%` }}
     >
       <span>{props.from}</span>
       {props.to && <span>{props.to}</span>}

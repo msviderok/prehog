@@ -1,34 +1,35 @@
 import { defineSchema, defineTable } from 'convex/server'
 import type { Validator } from 'convex/values'
 import { v } from 'convex/values'
-import { floorSnapshot, floorView } from './hallPublishingFields'
+import { layoutKey, snapshot, uploadFields } from './layoutPublishingFields'
 import { sceneSchema, touchPhysicsSettings, walkthroughStopId } from './fields'
 
 export default defineSchema({
-  hall_drafts: defineTable({
+  layout_uploads: defineTable(uploadFields.extend({ uploadedAt: v.number() })).index('by_sha256', ['sha256']),
+  layout_upload_leases: defineTable({ sha256: v.string(), lease: v.string(), expires: v.number() }).index('by_sha256', [
+    'sha256',
+  ]),
+  layout_drafts: defineTable({
     owner: v.id('users'),
+    key: layoutKey,
     version: v.number(),
     updatedAt: v.number(),
-    snapshot: floorSnapshot,
-  }).index('by_owner', ['owner']),
-  hall_uploads: defineTable({
-    digest: v.string(),
-    state: v.union(
-      v.object({ kind: v.literal('pending'), expires: v.number(), lease: v.string() }),
-      v.object({ kind: v.literal('ready'), key: v.string(), url: v.string() }),
-    ),
-  }).index('by_digest', ['digest']),
-  hall_revisions: defineTable({
+    snapshot,
+  }).index('by_owner_key', ['owner', 'key']),
+  layout_revisions: defineTable({
+    key: layoutKey,
     revision: v.number(),
     date: v.number(),
+    description: v.optional(v.string()),
+    changes: v.optional(v.string()),
     restoredFrom: v.optional(v.number()),
-    snapshot: floorSnapshot,
-  }).index('by_revision', ['revision']),
-  hall_live: defineTable({
-    scene: v.literal('personal'),
+    snapshot,
+  }).index('by_key_revision', ['key', 'revision']),
+  layout_live: defineTable({
+    key: layoutKey,
     revision: v.number(),
-    floor: floorView,
-  }).index('by_scene', ['scene']),
+    snapshot,
+  }).index('by_key', ['key']),
   touch_physics_settings: defineTable({ settings: touchPhysicsSettings, updatedAt: v.number() }),
   application_walkthrough: defineTable({
     userId: v.id('users'),
@@ -55,6 +56,7 @@ export default defineSchema({
   }),
   game_user_positions: defineTable({
     x: v.number(),
+    y: v.optional(v.number()),
   }),
   game_user_state: defineTable({
     scene: sceneSchema,
@@ -87,6 +89,7 @@ export default defineSchema({
         v.object({
           type: v.literal('move'),
           x: v.number(),
+          y: v.optional(v.number()),
           t: v.number(),
         }),
       ),

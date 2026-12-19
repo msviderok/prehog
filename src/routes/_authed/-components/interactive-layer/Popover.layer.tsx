@@ -10,7 +10,6 @@ import { useSceneContext } from '../Scene.context'
 
 type Side = 'top' | 'bottom' | 'left' | 'right'
 
-const GLIDE_DURATION_MS = 180
 const CONTENT_CROSSFADE_MS = 100
 
 function normalizeSide(side: PopoverPrimitive.Positioner.Props['side']): Side {
@@ -36,12 +35,6 @@ export function PopoverLayer() {
     return id ? gameState.scene(sceneName).nodes.slots[id]?.popoverContent?.component : undefined
   })
 
-  const backdropVariant = createMemo(() => {
-    const el = currentlyRenderedElement()
-    if (!el?.collided()) return undefined
-    return el.status() === 'interacting' ? 'engaged' : 'collided'
-  })
-
   const activeSide = createMemo<Side>(() => normalizeSide(currentlyRenderedElement()?.data.popover.positioner.side))
 
   const sceneryStyles = popoverVariants({ variant: 'scenery' })
@@ -51,31 +44,17 @@ export function PopoverLayer() {
   let arrowEl: HTMLDivElement | undefined
   let contentWrapperEl: HTMLDivElement | undefined
 
-  let hasRenderedPosition = false
-  let lastRenderedX = 0
-  let lastRenderedY = 0
-
-  let isGliding = false
-  let glideStartTime = 0
-  let glideOffsetX = 0
-  let glideOffsetY = 0
   let crossfadeAnim: Animation | undefined
 
   function computeTarget(el: NonNullable<ReturnType<typeof currentlyRenderedElement>>) {
     const popup = popupEl()
-    if (!scene.ref || !popup) return null
-    const sceneCache = gameState.scene(sceneName)
+    const anchor = el.data.popover.anchorRef()
+    if (!scene.ref || !popup || !anchor?.isConnected) return null
     const popupW = popup.offsetWidth
     const popupH = popup.offsetHeight
     if (popupW === 0 || popupH === 0) return null
 
-    const sceneRect = scene.ref.getBoundingClientRect()
-    const scale = scene.ref.offsetWidth > 0 ? sceneRect.width / scene.ref.offsetWidth : 1
-
-    const anchorSceneX = (el.data.popover.anchorX ?? 0) * sceneCache.static.worldUnitX - Math.round(scene.tx)
-    const anchorSceneY = (el.data.popover.anchorY ?? 0) * sceneCache.static.worldUnitY
-    const anchorX = sceneRect.left + anchorSceneX * scale
-    const anchorY = sceneRect.top + anchorSceneY * scale
+    const { left: anchorX, top: anchorY } = anchor.getBoundingClientRect()
 
     const pos = el.data.popover.positioner
     const side = normalizeSide(pos.side)
@@ -85,18 +64,21 @@ export function PopoverLayer() {
     const collisionPadding = typeof pos.collisionPadding === 'number' ? pos.collisionPadding : 24
     const arrowPadding = typeof pos.arrowPadding === 'number' ? pos.arrowPadding : 52
 
+    const insetX = Math.min(popupW / 2, Math.max(popup.clientLeft, arrowPadding))
+    const insetY = Math.min(popupH / 2, Math.max(popup.clientTop, arrowPadding))
+
     let idealX = 0
     let idealY = 0
 
     if (side === 'top' || side === 'bottom') {
       idealY = side === 'top' ? anchorY - popupH - sideOffset : anchorY + sideOffset
-      if (align === 'start') idealX = anchorX + alignOffset
-      else if (align === 'end') idealX = anchorX - popupW + alignOffset
+      if (align === 'start') idealX = anchorX - insetX + alignOffset
+      else if (align === 'end') idealX = anchorX - popupW + insetX + alignOffset
       else idealX = anchorX - popupW / 2 + alignOffset
     } else {
       idealX = side === 'left' ? anchorX - popupW - sideOffset : anchorX + sideOffset
-      if (align === 'start') idealY = anchorY + alignOffset
-      else if (align === 'end') idealY = anchorY - popupH + alignOffset
+      if (align === 'start') idealY = anchorY - insetY + alignOffset
+      else if (align === 'end') idealY = anchorY - popupH + insetY + alignOffset
       else idealY = anchorY - popupH / 2 + alignOffset
     }
 
@@ -134,10 +116,10 @@ export function PopoverLayer() {
       }
     }
 
-    return { x, y, anchorX, anchorY, side, popupW, popupH, arrowPadding }
+    return { x, y, anchorX, anchorY, side, popup }
   }
 
-  function applyPosition(now = performance.now()) {
+  function applyPosition() {
     if (!popover.isOpen()) return
     const el = currentlyRenderedElement()
     if (!el || !positionerEl || !popupEl()) return
@@ -145,40 +127,22 @@ export function PopoverLayer() {
     const target = computeTarget(el)
     if (!target) return
 
-    let renderX = target.x
-    let renderY = target.y
-
-    if (isGliding) {
-      const t = Math.min(1, Math.max(0, (now - glideStartTime) / GLIDE_DURATION_MS))
-      if (t >= 1) {
-        isGliding = false
-        glideOffsetX = 0
-        glideOffsetY = 0
-      } else {
-        const easeOut = 1 - (1 - t) * (1 - t) * (1 - t)
-        const remaining = 1 - easeOut
-        renderX += glideOffsetX * remaining
-        renderY += glideOffsetY * remaining
-      }
-    }
-
-    lastRenderedX = renderX
-    lastRenderedY = renderY
-    hasRenderedPosition = true
-
-    positionerEl.style.transform = `translate3d(${Math.round(renderX)}px, ${Math.round(renderY)}px, 0)`
+    const renderX = Math.round(target.x)
+    const renderY = Math.round(target.y)
+    positionerEl.style.transform = `translate3d(${renderX}px, ${renderY}px, 0)`
 
     if (arrowEl) {
+      const { popup } = target
+      // Use the popup's padding box, the containing block for the arrow.
+      const halfArrow = arrowEl.offsetWidth / 2
       if (target.side === 'top' || target.side === 'bottom') {
-        const effPad = Math.min(target.arrowPadding, target.popupW / 2)
-        const arrowX = clamp(effPad, target.anchorX - renderX, target.popupW - effPad)
-        arrowEl.style.left = `${Math.round(arrowX)}px`
+        const arrowX = clamp(halfArrow, target.anchorX - renderX - popup.clientLeft, popup.clientWidth - halfArrow)
+        arrowEl.style.left = `${arrowX}px`
         arrowEl.style.top = ''
         arrowEl.style.translate = '-50% 0'
       } else {
-        const effPad = Math.min(target.arrowPadding, target.popupH / 2)
-        const arrowY = clamp(effPad, target.anchorY - renderY, target.popupH - effPad)
-        arrowEl.style.top = `${Math.round(arrowY)}px`
+        const arrowY = clamp(halfArrow, target.anchorY - renderY - popup.clientTop, popup.clientHeight - halfArrow)
+        arrowEl.style.top = `${arrowY}px`
         arrowEl.style.left = ''
         arrowEl.style.translate = '0 -50%'
       }
@@ -198,33 +162,15 @@ export function PopoverLayer() {
     on(
       () => popover.activeNodeId(),
       (nextId, prevId) => {
-        if (nextId == null) {
-          isGliding = false
-          return
-        }
-
-        const el = currentlyRenderedElement()
-        if (!el) return
-
-        if (prevId != null && prevId !== nextId && hasRenderedPosition) {
-          const target = computeTarget(el)
-          if (target) {
-            glideOffsetX = lastRenderedX - target.x
-            glideOffsetY = lastRenderedY - target.y
-            glideStartTime = performance.now()
-            isGliding = true
-          }
-          if (contentWrapperEl) {
-            crossfadeAnim?.cancel()
+        if (nextId == null) return
+        if (prevId != null && prevId !== nextId && contentWrapperEl) {
+          crossfadeAnim?.cancel()
+          if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             crossfadeAnim = contentWrapperEl.animate([{ opacity: 0 }, { opacity: 1 }], {
               duration: CONTENT_CROSSFADE_MS,
               easing: 'ease-out',
             })
           }
-        } else {
-          isGliding = false
-          glideOffsetX = 0
-          glideOffsetY = 0
         }
 
         applyPosition()
@@ -249,12 +195,6 @@ export function PopoverLayer() {
 
   return (
     <>
-      <PopoverPrimitive.Backdrop
-        data-slot="popover-backdrop"
-        data-variant={backdropVariant()}
-        class="fixed -inset-100 z-1 bg-black opacity-0 transition-opacity ease-in-out data-starting-style:opacity-0 data-closed:opacity-0 data-[variant=collided]:opacity-30 data-[variant=engaged]:opacity-50"
-      />
-
       <PopoverPrimitive.Portal keepMounted>
         <div class="pointer-events-none fixed inset-0 z-(--z-popover)">
           <div class="absolute top-0 left-0 size-full">
@@ -277,7 +217,8 @@ export function PopoverLayer() {
                     data-closed={!popover.isOpen() ? '' : undefined}
                     class={cn(
                       sceneryStyles.popup(),
-                      !popover.isOpen() && 'pointer-events-none scale-95 opacity-0',
+                      'animate-none! transition-opacity',
+                      !popover.isOpen() && 'pointer-events-none opacity-0',
                       interaction.isActive() && 'quick-hide',
                       content() == null && 'hidden',
                     )}
@@ -301,5 +242,24 @@ export function PopoverLayer() {
         </div>
       </PopoverPrimitive.Portal>
     </>
+  )
+}
+
+export function PopoverBackdrop() {
+  const { gameState, popover } = useGlobalState()
+  const sceneName = useSceneContext()
+  const variant = () => {
+    const id = popover.activeNodeId()
+    const node = id ? gameState.scene(sceneName).nodes.get(id) : undefined
+    if (node?.collided()) return node.status() === 'interacting' ? 'engaged' : 'collided'
+  }
+
+  return (
+    <PopoverPrimitive.Backdrop
+      data-slot="popover-backdrop"
+      data-variant={variant()}
+      class="absolute -inset-100 bg-black opacity-0 transition-opacity ease-in-out data-starting-style:opacity-0 data-[variant=collided]:opacity-30 data-[variant=engaged]:opacity-50 data-closed:opacity-0"
+      style={{ translate: '0 0 -75000px' }}
+    />
   )
 }

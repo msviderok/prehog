@@ -1,3 +1,5 @@
+/* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
+import type { JSX } from "@solidjs/web";
 import { Input } from "@ui-sdk/solid/input";
 
 export function Field(props: {
@@ -12,7 +14,7 @@ export function Field(props: {
     <Input
       class="field"
       aria-label={props.label}
-      placeholder={props.placeholder === false ? undefined : props.placeholder ?? props.label}
+      placeholder={props.placeholder === false ? undefined : (props.placeholder ?? props.label)}
       required={props.required}
       maxlength={props.maxlength}
       value={props.value}
@@ -40,4 +42,8 @@ export function Filter(props: {
       ))}
     </select>
   );
+}
+
+export function EditorInput(props: JSX.IntrinsicElements["input"]) {
+  return <input {...props} />;
 }

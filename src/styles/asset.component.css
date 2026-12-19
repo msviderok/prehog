@@ -11,12 +11,10 @@
 @keyframes asset-shadow-float {
   0%,
   100% {
-    filter: brightness(var(--asset-shadow-low-brightness, 0.22)) blur(0.5px);
     opacity: var(--asset-shadow-low-opacity, 0.75);
     transform: scale(var(--asset-shadow-low-scale, 0.94));
   }
   50% {
-    filter: brightness(var(--asset-shadow-peak-brightness, 0.32)) blur(var(--asset-shadow-peak-blur, 3px));
     opacity: var(--asset-shadow-peak-opacity, 0.3);
     transform: scale(var(--asset-shadow-peak-scale, 0.8));
   }
@@ -24,7 +22,7 @@
 
 @layer components {
   .asset {
-    @apply game-transform absolute top-0 left-0 origin-center;
+    @apply absolute top-0 left-0 origin-center game-transform;
     --attr-w: attr(data-width type(<number>), var(--w));
     --attr-h: attr(data-height type(<number>), var(--h));
     --attr-x: attr(data-x type(<number>), var(--x, 0));
@@ -34,7 +32,19 @@
     --ty: calc(var(--dty, 0) + var(--attr-y) * var(--wuy));
     width: calc(var(--dw, var(--attr-w)) * 1px);
     height: calc(var(--dh, var(--attr-h)) * 1px);
-    z-index: -1;
+    &:where(:not([data-layout-element])) {
+      z-index: -1;
+
+      &[data-highlight='true'],
+      :root[data-debug-float-all='true'] &:has(> [data-asset-shadow]) {
+        z-index: 1 !important;
+      }
+    }
+    --asset-filter: ;
+    --asset-extra-filter: ;
+    --asset-size: 100% 100%;
+    --asset-flip-x: 1;
+    filter: var(--asset-filter) var(--asset-extra-filter);
 
     &:before {
       --mask: var(--asset-url) center / 100% 100% no-repeat;
@@ -44,9 +54,10 @@
       inset: -5px;
       mask: var(--mask);
       -webkit-mask: var(--mask);
-      will-change: filter, transform, translate, scale, opacity;
       image-rendering: pixelated;
-      transform-origin: top left;
+      /* Mirror the outline with the image so it follows a flipped silhouette. */
+      scale: var(--asset-flip-x, 1) 1;
+      transform-origin: center;
       opacity: 0;
       translate: 0 0;
       transition:
@@ -59,17 +70,20 @@
       position: absolute;
       inset: 0;
       background-image: var(--asset-url);
-      background-size: 100% 100%;
-      background-repeat: no-repeat;
+      background-size: var(--asset-size, 100% 100%);
+      background-repeat: var(--asset-repeat, no-repeat);
       background-position: top left;
       image-rendering: pixelated;
-      will-change: transform, translate, scale;
       transform-origin: top left;
       translate: 0 0;
+      /* Interpolate the glow from transparent mustard in the same color space. */
+      filter: drop-shadow(0px 0px 0px oklch(from var(--ph-mustard-yellow) l c h / 0));
       transition:
         filter 200ms ease-out,
         translate 300ms cubic-bezier(0.23, 1, 0.32, 1);
       isolation: isolate;
+      scale: var(--asset-flip-x, 1) 1;
+      transform-origin: center;
       transform: rotateZ(calc(var(--attr-rotate) * 1deg));
     }
 
@@ -86,8 +100,6 @@
 
     &[data-highlight='true'],
     :root[data-debug-float-all='true'] &:has(> [data-asset-shadow]) {
-      z-index: 1 !important;
-
       &:before {
         opacity: 1;
       }
@@ -100,11 +112,16 @@
       &:has(> [data-asset-shadow]) {
         &:before,
         &:after {
+          will-change: transform, opacity;
           translate: 0 var(--asset-float-lift, -14px);
           animation: asset-float var(--asset-float-duration, 2.2s) ease-in-out infinite;
         }
 
         > [data-asset-shadow]:after {
+          will-change: transform, opacity;
+          /* Fixed blur rasterized once and cached on GPU; float animates compositor-only scale + opacity */
+          filter: brightness(var(--asset-shadow-low-brightness, 0.22))
+            blur(calc(var(--asset-shadow-peak-blur, 3px) * 0.5));
           animation: asset-shadow-float var(--asset-float-duration, 2.2s) ease-in-out infinite;
         }
       }

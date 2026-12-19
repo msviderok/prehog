@@ -1,20 +1,21 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
-import { createEffect, createSignal, For, Show, onCleanup, flush } from "solid-js";
+import { createHeldKeys } from "@tanstack/solid-hotkeys";
+import { createEffect, createRoot, createSignal, For, Show, onCleanup } from "solid-js";
+import { escapeStep, focusShortcut, label as keyLabel, trackKeys } from "./logic/shortcuts";
+import { railKey } from "./logic/workspace";
+import { ShortcutHelp } from "./shortcut-help";
 import { render } from "@solidjs/web";
-import {
-  Monitor,
-  Tablet,
-  Smartphone,
-  Play,
-  Pencil,
-  Upload,
-  TriangleAlert,
-  LogOut,
-  GripVertical,
-} from "lucide";
-import { onHall, type HallApi } from "../../engine-bridge/hall";
+import { Monitor, Tablet, Smartphone, LogOut, GripVertical } from "lucide";
 import type { EngineHost } from "./host";
-import { floorEditor } from "./floor";
+import { createCamera } from "./camera";
+import { createLayoutEditor } from "./layout-editor";
+import { SnapTools } from "./placement";
+import { Outline, titleCase } from "./layout-outline";
+import { AdjustmentExample, Inspector } from "./layout-inspector";
+import { Overlays } from "./layout-overlays";
+import { Button } from "./components/ui/Button";
+import { Publish, Revisions } from "./revisions";
+import { draftLabels } from "./logic/draft-status";
 import { Layer, Action, Segments, icon } from "./components/ui/Controls";
 import { RailHandle } from "./components/ui/RailHandle";
 import { readRail, toggleRail, type Side, type RailState } from "./logic/rails";
@@ -25,7 +26,7 @@ import css from "./styles/editor.css?inline";
 export function mount(
   host: HTMLElement,
   engine: EngineHost,
-  _options: { readonly playground: boolean },
+  options: { readonly playground: boolean },
 ) {
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
@@ -44,54 +45,48 @@ export function mount(
   const ring = "--sidebar-primary";
   const previous = frameNode?.style.getPropertyValue(ring);
   frameNode?.style.setProperty(ring, getComputedStyle(root).getPropertyValue(ring));
-  let dispose: (() => void) | undefined;
-  const off = onHall((hall) => {
-    dispose?.();
-    dispose = render(
-      () => (
-        <Layer value={layer}>
-          <Shell hall={hall} />
-        </Layer>
-      ),
-      root,
-    );
-  });
+  let releaseCamera: (() => void) | undefined;
+  const dispose = render(
+    () => (
+      <Layer value={layer}>
+        <Shell />
+      </Layer>
+    ),
+    root,
+  );
   return () => {
-    off();
-    dispose?.();
+    releaseCamera?.();
+    dispose();
     if (previous) frameNode?.style.setProperty(ring, previous);
     else frameNode?.style.removeProperty(ring);
     fonts.remove();
     shadow.replaceChildren();
   };
-  function Shell(p: { hall: HallApi | null }) {
-    const hall = p.hall;
-    const editor = floorEditor(hall),
-      remote = editor.remote;
+  function Shell() {
+    const editor = options.playground ? undefined : createLayoutEditor(engine);
+    const camera = editor ? createCamera(engine, editor, root) : undefined;
+    releaseCamera = camera?.dispose;
     const [playing, setPlaying] = createSignal(false);
     const [view, setView] = createSignal<View>("fit");
-    const [scene, setScene] = createSignal(engine.scenePath());
-    onCleanup(engine.onScene(setScene));
-    const listen = new AbortController(),
-      { signal } = listen;
-    const shield = document.createElement("div"),
-      cmp = document.createElement("span");
-    shield.className = "shield";
-    cmp.className = "cmp";
-    cmp.textContent = "Comparing · kept texture";
-    onCleanup(() => {
-      listen.abort();
-      shield.remove();
-      cmp.remove();
-    });
+    const listen = new AbortController();
+    const { signal } = listen;
+    onCleanup(() => listen.abort());
+    const [focused, setFocused] = createSignal(false);
+    let help: HTMLDialogElement | undefined;
     function rail(side: Side) {
-      const railKey = "prehog.engine.rail." + side + ".v1";
-      const [state, setState] = createSignal(readRail(side, localStorage.getItem(railKey)));
+      const storageKey = railKey(side);
+      function initialRail() {
+        const stored = localStorage.getItem(storageKey);
+        if (stored || innerWidth > 1280) return readRail(side, stored);
+        const width = side === "left" ? 248 : 296;
+        return { open: true, width, last: width };
+      }
+      const [state, setState] = createSignal(initialRail());
       const [snap, setSnap] = createSignal(false);
       function update(s: RailState, snapping?: boolean) {
         setState(s);
         setSnap(!!snapping);
-        if (snapping === undefined) localStorage.setItem(railKey, JSON.stringify(s));
+        if (snapping === undefined) localStorage.setItem(storageKey, JSON.stringify(s));
         queueMicrotask(layout);
       }
       const toggle = () => update(toggleRail(side, state()));
@@ -99,7 +94,7 @@ export function mount(
       const Strip = () => (
         <Action
           class={"strip " + side}
-          tip={side === "left" ? "Show library" : "Show inspector"}
+          tip={side === "left" ? "Show layers" : "Show inspector"}
           hint={side === "left" ? "[" : "]"}
           onClick={toggle}
         >
@@ -112,7 +107,10 @@ export function mount(
         toggle,
         Handle,
         Strip,
-        width: () => (state().open ? state().width : 12),
+        width: () => (focused() ? 0 : state().open ? state().width : 12),
+        resize() {
+          if (!localStorage.getItem(storageKey)) setState(initialRail());
+        },
       };
     }
     const left = rail("left"),
@@ -123,49 +121,28 @@ export function mount(
       const insets = { top: 36, left: left.width(), right: right.width(), bottom: 0 };
       root.style.setProperty("--lw", insets.left + "px");
       root.style.setProperty("--rw", insets.right + "px");
-      const frame = fitFrame(view(), {
+      const available = {
         width: innerWidth - insets.left - insets.right - 24,
         height: innerHeight - 60,
-      });
-      setLabel(frameLabel(frame));
-      engine.layout({ insets, preview: view() === "fit" ? null : frame, playing: playing() });
-      const r = document.querySelector("[data-game-frame]")?.getBoundingClientRect();
-      if (!r) return;
-      Object.assign(shield.style, {
-        left: r.left + "px",
-        top: r.top + "px",
-        width: r.width + "px",
-        height: r.height + "px",
-      });
-      Object.assign(cmp.style, { left: r.left + r.width / 2 + "px", top: r.top + 10 + "px" });
-      if (playing()) shield.remove();
-      else shadow.insertBefore(shield, layer);
-      if (editor.comparing()) shadow.insertBefore(cmp, layer);
-      else cmp.remove();
-    }
-    createEffect(editor.comparing, (active) => {
-      if (!active) cmp.remove();
-    });
-    function over(e?: PointerEvent) {
-      const r = hall?.rectOf("floor");
-      const inside = !!(
-        e &&
-        r &&
-        e.clientX >= r.left &&
-        e.clientX <= r.right &&
-        e.clientY >= r.top &&
-        e.clientY <= r.bottom
+      };
+      const width = Math.min(available.width, Math.floor((available.height * 16) / 9));
+      const frame = fitFrame(
+        view(),
+        view() === "fit" ? { width, height: Math.floor((width * 9) / 16) } : available,
       );
-      shield.toggleAttribute("data-over", inside);
-      hall?.highlight(inside ? "floor" : null);
+      setLabel(frameLabel(frame));
+      const editing = !!camera && !playing();
+      engine.layout({ insets, preview: editing ? null : frame, playing: playing() });
+      camera?.layout(editing, frame);
     }
-    shield.onpointermove = over;
-    shield.onpointerleave = () => over();
     function mode(play: boolean) {
+      keys.reset();
       if (play) {
-        editor.restore();
-        over();
-        hall?.focusGame();
+        editor?.placement.cancel();
+        editor?.interaction.cancel();
+        (shadow.activeElement as HTMLElement | null)?.blur();
+        editor?.clearPeek();
+        editor?.setCollision(false);
       }
       setPlaying(play);
       queueMicrotask(layout);
@@ -174,47 +151,144 @@ export function mount(
       setView(v);
       queueMicrotask(layout);
     }
-    function reveal(side: Side, selector: string) {
-      const targetRail = side === "left" ? left : right;
-      if (!targetRail.state().open) targetRail.toggle();
-      flush();
-      if (side === "right") {
-        root.querySelector<HTMLElement>(".live[data-open=false] .sect")?.click();
-        flush();
-      }
-      const el = root.querySelector<HTMLElement>(selector);
-      el?.scrollIntoView({ block: "nearest" });
-      if (side === "left") el?.focus();
-      else el?.click();
+    const [held, setHeld] = createSignal("");
+    function resetWorkspace() {
+      editor?.resetWorkspace();
+      camera?.resetWorkspace();
+      setFocused(false);
+      left.resize();
+      right.resize();
+      queueMicrotask(layout);
+    }
+    function typing(active: Element | null) {
+      return !!active?.closest(
+        "input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=slider],[role=combobox],[role=separator],[role=textbox]",
+      );
+    }
+    function escape(field: HTMLElement | null) {
+      escapeStep({
+        cancel: () =>
+          !shadow.dispatchEvent(new Event("cancelgesture", { cancelable: true })) ||
+          !!editor?.placement.cancel() ||
+          !!editor?.interaction.cancel() ||
+          !!camera?.cancel(),
+        dismiss: () => {
+          const popup = root.querySelector(".lo-popover:popover-open,.lo-layer-menu");
+          if (popup) popup.dispatchEvent(new Event("dismiss"));
+          else if (field) field.blur();
+          else return false;
+          return true;
+        },
+        leaveMode: () => {
+          if (playing()) mode(false);
+          else if (editor?.peek()) editor.clearPeek();
+          else if (editor?.collision()) editor.setCollision(false);
+          else return false;
+          return true;
+        },
+        deselect: () => {
+          if (!editor?.selection()) return false;
+          editor.select(null);
+          return true;
+        },
+        exit: engine.exit,
+      });
     }
     function key(e: KeyboardEvent) {
       const inside = e.composedPath().includes(host);
+      const active = shadow.activeElement;
+      const field = typing(active ?? document.activeElement);
       if (inside) e.stopPropagation();
-      else if (!playing() || e.key === "`") e.stopImmediatePropagation();
+      else if (!playing() || e.key === "`" || e.key === "Escape") e.stopImmediatePropagation();
       else return;
-      if (e.key === "`") e.preventDefault();
-      if (e.type === "keyup") {
-        if (e.key.toLowerCase() === "c" && editor.comparing()) {
-          editor.compare(false);
-          queueMicrotask(layout);
-        }
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.key === "Escape" && e.repeat) {
+        e.preventDefault();
         return;
       }
-      if (e.key === "Escape" && layer.querySelector(".menu:not([hidden]),.tip:not([hidden])"))
+      // Native modal and SDK select own dismissal and keyboard navigation.
+      if (help?.open || layer.querySelector(".menu:not([hidden])")) return;
+      const popup = root.querySelector(".lo-popover:popover-open,.lo-layer-menu,.lo-picker");
+      if (e.key === "Escape") {
+        e.preventDefault();
+        escape(field && active instanceof HTMLElement ? active : null);
         return;
-      const action = resolveKey(
-        e,
-        playing() ? "play" : "edit",
-        inside && shadow.activeElement instanceof HTMLInputElement,
-      );
+      }
+      if (popup) return;
+      editor?.placement.modifiers(e);
+      if (!field && (editor?.gesture() || camera?.busy())) {
+        e.preventDefault();
+        return;
+      }
+      if (active?.matches("button,a[href]") && e.code === "Space") return;
+      if (!field && !playing() && camera?.keydown(e)) {
+        e.preventDefault();
+        return;
+      }
+      if (editor && !field && !playing() && !e.altKey) {
+        const command = e.key.toLowerCase();
+        if ((e.metaKey || e.ctrlKey) && ["c", "x", "v", "d"].includes(command)) {
+          e.preventDefault();
+          if (!e.repeat) editor.transfer(command, e.shiftKey, camera?.gutter() ?? 0);
+          return;
+        }
+        if (!e.metaKey && !e.ctrlKey && command === "h" && !e.repeat) {
+          e.preventDefault();
+          editor.toggleCollision();
+          return;
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+          e.preventDefault();
+          editor.layers.choose(editor.layers.assets().map((a) => a.id));
+          return;
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          editor.travel(e.shiftKey ? "redo" : "undo");
+          return;
+        }
+        if (!e.metaKey && !e.ctrlKey && ["Backspace", "Delete"].includes(e.key)) {
+          e.preventDefault();
+          editor.remove();
+          return;
+        }
+        const step = e.shiftKey ? 1 : 0.1;
+        const delta = {
+          ArrowLeft: { x: -step, y: 0 },
+          ArrowRight: { x: step, y: 0 },
+          ArrowUp: { x: 0, y: -step },
+          ArrowDown: { x: 0, y: step },
+        }[e.key];
+        if (!e.metaKey && !e.ctrlKey && delta) {
+          const item = editor.selected();
+          const spawn = editor.layout()?.spawn;
+          if (item) editor.nudge(delta);
+          else if (editor.selection() === "spawn" && spawn) {
+            editor.edit({ type: "spawn", point: { x: spawn.x + delta.x, y: spawn.y + delta.y } });
+          }
+          e.preventDefault();
+          return;
+        }
+      }
+      const action = resolveKey(e, playing() ? "play" : "edit", field);
       if (!action) return;
+      if (
+        action === "focus" &&
+        (!editor || !focusShortcut(e, !!active || document.activeElement !== document.body))
+      )
+        return;
+      if (focused() && (action === "toggle-left" || action === "toggle-right")) return;
       e.preventDefault();
       switch (action) {
+        case "focus":
+          setFocused((v) => !v);
+          queueMicrotask(layout);
+          break;
+        case "help":
+          help?.showModal();
+          break;
         case "toggle-mode":
           mode(!playing());
-          break;
-        case "search":
-          reveal("left", ".input input");
           break;
         case "toggle-left":
           left.toggle();
@@ -232,67 +306,69 @@ export function mount(
           size("phone");
           break;
         case "cancel":
-          (shadow.activeElement as HTMLElement | null)?.blur();
-          editor.restore();
-          queueMicrotask(layout);
+          (active as HTMLElement | null)?.blur();
           break;
-        case "compare-start":
-          editor.compare(true);
-          queueMicrotask(layout);
-          break;
-        case "favorite":
-          if (hall) editor.library.favorite();
-          break;
-        case "undo":
-        case "redo":
-          editor.travel(action === "undo");
-          break;
-        case "publish":
-          void remote.publish();
       }
     }
-    for (const type of ["keydown", "keyup"] as const) {
-      host.addEventListener(type, key, { signal });
-      window.addEventListener(
-        type,
-        (e) => {
-          if (!e.composedPath().includes(host)) key(e);
-        },
-        { capture: true, signal },
-      );
-    }
+    host.addEventListener("keydown", key, { signal });
+    const keys = trackKeys(
+      () =>
+        createRoot((disposeKeys) => {
+          const heldKeys = createHeldKeys();
+          createEffect(heldKeys, (names) => {
+            setHeld(
+              editor && !playing() && !typing(shadow.activeElement) && !help?.open
+                ? names.map(keyLabel).join(" ")
+                : "",
+            );
+          });
+          return disposeKeys;
+        }),
+      (event) => {
+        if (!event.composedPath().includes(host)) key(event);
+      },
+    );
+    onCleanup(keys.dispose);
     root.addEventListener(
       "pointerdown",
       (e) => {
-        if (playing() && !(e.target as Element).closest("[data-mode]")) mode(false);
+        const target = e.target as Element;
+        // Canvas and scrub gestures prevent the usual pointer focus transfer.
+        if (target.closest(".lo-canvas,.sl-label"))
+          (shadow.activeElement as HTMLElement | null)?.blur();
+        if (playing() && !target.closest("[data-mode]")) mode(false);
       },
       { capture: true, signal },
     );
-    window.addEventListener("resize", layout, { signal });
+    window.addEventListener(
+      "resize",
+      () => {
+        left.resize();
+        right.resize();
+        queueMicrotask(layout);
+      },
+      { signal },
+    );
     queueMicrotask(layout);
     const views = [
       { id: "fit", name: "Fit", svg: Monitor },
       { id: "tablet", name: "Tablet", svg: Tablet },
       { id: "phone", name: "Phone", svg: Smartphone },
     ] as const;
+    const overlays = [
+      ["Obstacles", "lo-obst"],
+      ["Triggers", "lo-enc"],
+      ["Floor", "lo-world"],
+      ["Perspective", "lo-world"],
+    ] as const;
+    const sceneName = () => editor?.scene() ?? engine.host.scene();
     return (
       <>
         <header class="tb">
           <div class="tb-path">
-            <b>{scene()}</b> · Personal hall
+            <b>/{sceneName()}</b> · {titleCase(sceneName())} · {editor ? "Layout" : "Components"}
           </div>
           <div class="tb-view">
-            <Action
-              data-mode=""
-              aria-pressed={playing() ? "true" : "false"}
-              tip={playing() ? "Back to edit" : "Play the game"}
-              hint="`"
-              onClick={() => mode(!playing())}
-            >
-              {icon(playing() ? Pencil : Play)}
-              {playing() ? "Playing" : "Play"}
-            </Action>
-            <span class="sep" />
             <Segments label="Preview width" value={view()}>
               <For each={views}>
                 {(v) => (
@@ -312,57 +388,70 @@ export function mount(
             <span class="tb-dims" title="Scaled to fit between the rails">
               {label()}
             </span>
+            {editor && (
+              <span class="seg lo-overlays" role="group" aria-label="Overlays">
+                <For each={overlays}>
+                  {([name, glyph]) => (
+                    <Button
+                      class="button ghost"
+                      data-variant="ghost"
+                      aria-pressed={editor.overlays()[name] ? "true" : "false"}
+                      onClick={() => editor.toggle(name)}
+                    >
+                      <span class={`lo-glyph ${glyph}`} />
+                      {name}
+                    </Button>
+                  )}
+                </For>
+              </span>
+            )}
+            {editor && <SnapTools editor={editor} />}
           </div>
           <div class="tb-end">
-            <span
-              class="draft"
-              data-state={remote.status()}
-              title={hall?.publishing ? undefined : "Publishing needs an admin session"}
-            >
-              <span class="dot" />
-              {remote.label()}
-            </span>
-            <Show when={hall?.publishing}>
-              <Action
-                data-variant={remote.needs() ? "warn" : "primary"}
-                disabled={remote.busy() || remote.status() === "live"}
-                tip={
-                  remote.needs()
-                    ? "Pick a license before publishing"
-                    : remote.status() === "live"
-                      ? "Live already matches the draft"
-                      : "Publish draft to the live hall"
-                }
-                hint="⌘↵"
-                onClick={() =>
-                  remote.needs() ? reveal("right", ".licfix .select") : void remote.publish()
-                }
+            {editor && (
+              <span class="lo-draft" data-state={editor.status()} role="status">
+                <span class="lo-dot" />
+                {draftLabels[editor.status()]}
+              </span>
+            )}
+            {editor && <Publish editor={editor} />}
+            <span class="sep" />
+            <Segments label="Mode" value={playing() ? "play" : "edit"}>
+              <Button
+                data-mode=""
+                aria-pressed={!playing() ? "true" : "false"}
+                onClick={() => mode(false)}
               >
-                {icon(remote.needs() ? TriangleAlert : Upload)}
-                {remote.needs() ? "License?" : remote.busy() ? "Publishing…" : "Publish"}
-              </Action>
-              <span class="sep" />
-            </Show>
-            <Action
-              tip="Exit engine · draft is kept"
-              data-variant="ghost"
-              data-size="icon"
-              onClick={engine.exit}
-            >
+                Edit
+              </Button>
+              <Button
+                data-mode=""
+                aria-pressed={playing() ? "true" : "false"}
+                onClick={() => mode(true)}
+              >
+                Play
+              </Button>
+            </Segments>
+            <Action tip="Exit engine" data-variant="ghost" data-size="icon" onClick={engine.exit}>
               {icon(LogOut)}
             </Action>
           </div>
         </header>
-        <div class="body">
+        <div class="body" data-focus={focused() ? "" : undefined}>
           <Show when={left.state().open} fallback={<left.Strip />}>
             <aside
-              style={{ "box-sizing": "border-box" }}
               class="rail left"
-              aria-label="Library"
-              inert={!hall}
+              aria-label="Layers"
               data-snapping={left.snap() ? "" : undefined}
             >
-              <editor.library.Library />
+              {editor && (
+                <>
+                  <Outline editor={editor} />
+                  <Show when={!editor.revisionsRight()}>
+                    <Revisions editor={editor} />
+                  </Show>
+                </>
+              )}
             </aside>
             <left.Handle />
           </Show>
@@ -370,15 +459,36 @@ export function mount(
           <Show when={right.state().open} fallback={<right.Strip />}>
             <right.Handle />
             <aside
-              style={{ "box-sizing": "border-box" }}
               class="rail right"
               aria-label="Inspector"
               data-snapping={right.snap() ? "" : undefined}
             >
-              <editor.Inspector />
+              {editor ? (
+                <>
+                  <Inspector editor={editor} />
+                  <Show when={editor.revisionsRight()}>
+                    <Revisions editor={editor} />
+                  </Show>
+                </>
+              ) : (
+                <AdjustmentExample />
+              )}
             </aside>
           </Show>
         </div>
+        {editor && (
+          <>
+            <ShortcutHelp ref={(node) => (help = node)} reset={resetWorkspace} />
+            <Overlays
+              held={held()}
+              help={() => help?.showModal()}
+              camera={camera!}
+              engine={engine}
+              editor={editor}
+              playing={playing()}
+            />
+          </>
+        )}
       </>
     );
   }

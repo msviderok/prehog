@@ -5,7 +5,7 @@ import { batch, createContext, createEffect, createMemo, createSignal, onCleanup
 import { createStore } from 'solid-js/store'
 import { createTypewriter } from './typewriter'
 import type { ChipTarget, Line, SceneKind, Step, StopId } from './types'
-import { SCRIPT, STOP_POS, normalizeVisited, chipTargets, stepsFor } from './walkthroughState'
+import { SCRIPT, normalizeVisited, chipTargets, stepsFor } from './walkthroughState'
 
 type Mode = 'idle' | 'walking' | 'narrate' | 'chips'
 interface WalkthroughState {
@@ -18,12 +18,6 @@ interface WalkthroughState {
   lastStopId: StopId | null
 }
 
-const dossierNodes: Record<StopId, string> = {
-  values: 'hog-values',
-  role: 'hog-role',
-  requirements: 'hog-requirements',
-  nice: 'hog-nice-to-have',
-}
 const order = SCRIPT.stops.map((stop) => stop.id)
 export const stopsById = Object.fromEntries(SCRIPT.stops.map((stop) => [stop.id, stop])) as Record<
   StopId,
@@ -134,12 +128,13 @@ export function createWalkthrough() {
     return true
   }
 
-  async function openStop(id: StopId) {
-    if (await walkTo(STOP_POS[id])) startScene('stop', stopsById[id].lines, id)
+  async function openStop(id: StopId, target = gameState.encounter(id)) {
+    if (target && await walkTo(target)) startScene('stop', stopsById[id].lines, id)
   }
 
   async function wrapUp() {
-    if (await walkTo(STOP_POS.door))
+    const target = gameState.encounter('door')
+    if (target && await walkTo(target))
       startScene(
         'outro',
         SCRIPT.outro.lines.map((line) => ({ ...line, speaker: 'me' })),
@@ -195,12 +190,14 @@ export function createWalkthrough() {
     const id = state.lastStopId
     const mode = state.mode
     if (!id || saving || (mode !== 'narrate' && mode !== 'chips')) return
+    const target = gameState.encounter(id)
+    if (!target) return
     batch(() => {
       typer?.finish()
       setState('mode', 'idle')
       interaction.start({
         type: 'dialog',
-        nodeId: dossierNodes[id],
+        nodeId: target.id,
         onStart() {},
         onFinish() {
           if (disposed) return
@@ -227,7 +224,7 @@ export function createWalkthrough() {
     const active = interaction.data()
     const walkthroughDialog =
       active.type === 'dialog' &&
-      (active.nodeId === 'walkthrough-scorecard' || Object.values(dossierNodes).includes(active.nodeId))
+      (active.nodeId === 'walkthrough-scorecard' || order.some((id) => gameState.encounter(id)?.id === active.nodeId))
     if (active.type === 'narration' || walkthroughDialog) interaction.finish()
   })
 

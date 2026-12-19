@@ -1,4 +1,11 @@
-import { Tooltip, TooltipArrow, TooltipPopup, TooltipPortal, TooltipPositioner, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipPopup,
+  TooltipPortal,
+  TooltipPositioner,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { Popover as PopoverPrimitive } from '@msviderok/base-ui-solid/popover'
 import { createHotkey, type Hotkey } from '@tanstack/solid-hotkeys'
 import { cn } from 'cn'
@@ -20,8 +27,6 @@ export function Popover(
   const sceneName = useSceneContext()
 
   node.data.popover.positioner = props.positionerProps
-  node.data.popover.anchorX = props.anchorX
-  node.data.popover.anchorY = props.anchorY
 
   gameState.scene(sceneName).nodes.registerSlot(id, 'popoverContent', () => <>{props.children}</>)
   gameState.scene(sceneName).nodes.registerSlot(id, 'popoverAnchor', () => (
@@ -33,11 +38,9 @@ export function Popover(
         '--node-anchor-x': `${props.anchorX}`,
         '--node-anchor-y': `${props.anchorY}`,
       }}
-      class={cn(`
-        absolute top-0 left-0 game-transform
-        [--tx:calc(var(--scene-tx)+var(--node-anchor-x)*var(--wux))]
-        [--ty:calc(var(--node-anchor-y)*var(--wuy))]
-      `)}
+      class={cn(
+        `absolute top-0 left-0 game-transform [--tx:calc(var(--scene-tx)+var(--node-anchor-x)*var(--wux))] [--ty:calc(var(--node-anchor-y)*var(--wuy))]`,
+      )}
     />
   ))
 
@@ -87,7 +90,7 @@ export function InfoTooltip(
         type="button"
         aria-label={props.trigger ? undefined : 'More info'}
         onClick={() => setOpen((previous) => !previous)}
-        class={cn('text-ph-dark-cornflower-blue inline-flex items-baseline gap-1.5', props.class)}
+        class={cn('inline-flex items-baseline gap-1.5 text-ph-dark-cornflower-blue', props.class)}
       >
         <span>{props.trigger}</span>
         <Show when={hotkey()} fallback={<InfoIcon class="size-3.5 self-center" />}>
@@ -95,8 +98,9 @@ export function InfoTooltip(
             <kbd
               aria-label={`Press ${String(key())} for info`}
               class={cn(
-                'relative -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-ph-dark-cornflower-blue/55 border-b-[3px] bg-white/90 px-1.5 font-mono text-[11px] leading-none font-extrabold uppercase text-ph-very-dark-cornflower-blue shadow-[0_1px_0_rgba(0,0,0,0.2)] transition-transform duration-100 select-none',
-                open() && 'translate-y-[1.5px] border-b border-ph-mustard-yellow bg-ph-mustard-yellow text-ph-very-dark-cornflower-blue shadow-none',
+                'relative -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-b-[3px] border-ph-dark-cornflower-blue/55 bg-white/90 px-1.5 font-mono text-[11px] leading-none font-extrabold text-ph-very-dark-cornflower-blue uppercase shadow-[0_1px_0_rgba(0,0,0,0.2)] transition-transform duration-100 select-none',
+                open() &&
+                  'translate-y-[1.5px] border-b border-ph-mustard-yellow bg-ph-mustard-yellow text-ph-very-dark-cornflower-blue shadow-none',
               )}
             >
               {String(key())}

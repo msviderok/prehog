@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cropAt, fitsCrop, parseTileId, tileGrid, tileId } from "../../engine-bridge/tiles.ts";
+import { cropAt, fitsCrop, parseTileId, tileGrid, tileId } from "../library-tiles.ts";
 import {
   deriveCredit,
   inheritedReview,
@@ -40,7 +40,6 @@ test("inherited credits, overrides, incomplete or stale evidence fail closed", (
   const effective = (proof = evidence) =>
     deriveCredit(
       asset,
-      undefined,
       proof,
       inheritedReview(
         readReview(records.get(reviewKey(pack.id, hash)) ?? null),
@@ -74,7 +73,7 @@ test("inherited credits, overrides, incomplete or stale evidence fail closed", (
   assert.equal(publishingEligible(effective(), { ...evidence, truncated: true }), false);
   assert.equal(publishingEligible(effective(), { ...evidence, notices: [] }), false);
   assert.equal(
-    publishingEligible(deriveCredit(asset, undefined, evidence, undefined), evidence),
+    publishingEligible(deriveCredit(asset, evidence, undefined), evidence),
     false,
   );
   assert.equal(readReview(null), undefined);
@@ -111,15 +110,9 @@ test("crop bounds, rectangular sheets, deterministic IDs and provenance", () => 
     assert.equal(parseTileId(invalid), undefined);
   }
   const tile = { ...asset, crop, name: "tile:" + id };
-  const material = { name: tile.name, tile: 256, opacity: 90, hue: 120 };
-  const credit = deriveCredit(tile, material, evidence, inherited);
+  const credit = deriveCredit(tile, evidence, inherited);
   assert.deepEqual(credit.crop, crop);
   assert.equal(credit.pack, pack.title);
   assert.equal(credit.image, asset.image.file);
   assert.equal(credit.source, pack.source);
-  assert.deepEqual(credit.edits, { tile: 256, opacity: 90, hue: 120 });
-  assert.equal(
-    deriveCredit(tile, { ...material, name: "preview" }, evidence, inherited).edits,
-    undefined,
-  );
 });

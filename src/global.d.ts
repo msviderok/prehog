@@ -72,6 +72,8 @@ declare global {
           type: 'player'
           data: CommonPlayerProps<OtherPlayerAction> & {
             batchQueue: GameEventBatch
+            y: number
+            slot: HTMLElement | undefined
           }
         }
       | {
@@ -111,7 +113,7 @@ declare global {
     containerRef: Accessor<HTMLElement | undefined>
     setContainerRef: Setter<HTMLElement | undefined>
   }
-  type NodeSlots = Record<'asset' | 'marker' | 'popoverAnchor' | 'popoverContent' | 'dialogContent', Slot | undefined>
+  type NodeSlots = Record<'marker' | 'popoverAnchor' | 'popoverContent' | 'dialogContent', Slot | undefined>
 
   type CurrentScene = Doc<'game_user_state'>['scene']
   type LoadingStatus = 'not-initiated' | 'signed-out' | 'loading-clerk' | 'loading-game-state' | UserData
@@ -181,15 +183,13 @@ declare global {
       } | null
     }
     updatePosition: (newPlayerX: number, sceneCache: SceneCache, y?: number) => void
-    updateForNewScene: (sceneCache: SceneCache, lastKnownX: number | undefined) => void
-    updateTx: (sceneCache: SceneCache) => void
+    updateForNewScene: (sceneCache: SceneCache, lastKnownX: number | undefined, savedY?: number) => void
   }
 
   interface Scene {
     /** Ref to the scene container element */
     ref: HTMLElement
     /** Ref to the scene background element */
-    backgroundRef: HTMLElement | undefined
     /** Ref to the scene popup container element */
     popupContainerRef: HTMLElement | undefined
     /** Ref to the scene elements container element */

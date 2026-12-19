@@ -2,13 +2,15 @@ import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { Tooltip, TooltipPopup, TooltipPortal, TooltipPositioner } from '@/components/ui/tooltip'
 import { api } from '@/convex/api'
 import type { Id } from '@/convex/dataModel'
-import { DEFAULT_HAT_INDEX, DEFAULT_SKIN_INDEX, SKINS_BY_INDEX } from '@/lib/constants'
+import { DEFAULT_HAT_INDEX, DEFAULT_SKIN_INDEX, INTERPOLATION_DELAY_MS, SKINS_BY_INDEX } from '@/lib/constants'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex-solidjs'
 import { createEffect, createMemo, on, onMount, type ComponentProps, type ParentProps } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { useGlobalState } from './GlobalStateContext'
+import { paintPlayer } from './paintPlayer'
+import { useSceneContext } from './Scene.context'
 import { createInteractiveNode } from './interactive-layer/createInteractiveNode'
 
 interface Props<MyPlayer extends boolean | undefined> extends Pick<ComponentProps<'div'>, 'ref' | 'class'> {
@@ -40,7 +42,7 @@ export const Player = {
   Me() {
     const { player, interaction } = useGlobalState()
     return (
-      <Portal mount={interaction.hostRef() ?? player.renderedSlotRef()}>
+      <Portal mount={interaction.hostRef() ?? player.renderedSlotRef()} ref={(el) => el.classList.add('transform-3d')}>
         <PlayerDiv myPlayer ref={player.ref} player={player}>
           <div class="player-hop-shadow" aria-hidden="true" />
         </PlayerDiv>
@@ -50,6 +52,7 @@ export const Player = {
 
   Other(props: { id: Id<'users'> }) {
     const { gameState } = useGlobalState()
+    const scene = useSceneContext()
 
     const { data: userProfile } = useQuery(api.users.getProfile, { userId: props.id })
     const { data: actionsBatch } = useQuery(api.gameState.getPlayerBatch, { userId: props.id })
@@ -62,6 +65,8 @@ export const Player = {
 
     const otherPlayer = createInteractiveNode(props.id, 'player', {
       x: 0,
+      y: 0,
+      slot: undefined,
       ref: undefined as any,
       batchQueue: [],
       facingDirection: createMemo(() => state()?.movementDir ?? 'right'),
@@ -79,15 +84,16 @@ export const Player = {
     createEffect(on(actionsBatch, (b) => b && otherPlayer.data.batchQueue.push(...b.batch)))
 
     onMount(() => {
-      const staticCache = gameState.scene().static
+      const staticCache = gameState.scene(scene).static
       void getInitialState.mutate({ userId: props.id }).then((s) => {
-        otherPlayer.data.x = s.x
-        otherPlayer.hitbox.x1 = s.x - staticCache.playerWidth
-        otherPlayer.hitbox.x2 = s.x + staticCache.playerWidth
-        otherPlayer.hitbox.y1 = staticCache.playerHitboxY1
-        otherPlayer.hitbox.y2 = staticCache.playerHitboxY2
-        const paintX = Math.round(otherPlayer.data.x * staticCache.worldUnitX)
-        otherPlayer.data.ref?.style.setProperty('--tx', `calc(${paintX}px + var(--scene-tx, 0px))`)
+        const { data, hitbox } = otherPlayer
+        if (data.batchQueue[0] && data.batchQueue[0].t <= Date.now() - INTERPOLATION_DELAY_MS) return
+        const { geometry, worldUnitX } = staticCache
+        const point = geometry.move({ x: s.x ?? geometry.spawn().x, y: s.y ?? geometry.spawn().y }, { x: 0, y: 0 })
+        Object.assign(data, point)
+        Object.assign(hitbox, geometry.footBox(point))
+        const paintX = Math.round(point.x * worldUnitX)
+        paintPlayer(data.ref, data.slot, point, `calc(${paintX}px + var(--scene-tx, 0px))`, staticCache)
       })
     })
 
@@ -107,7 +113,9 @@ export const Player = {
           </TooltipPortal>
         </Tooltip>
 
-        <PlayerDiv ref={(el) => (otherPlayer.data.ref = el)} player={otherPlayer.data} />
+        <div class="transform-3d" data-player-slot ref={(el) => (otherPlayer.data.slot = el)}>
+          <PlayerDiv ref={(el) => (otherPlayer.data.ref = el)} player={otherPlayer.data} />
+        </div>
       </>
     )
   },

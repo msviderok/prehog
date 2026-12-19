@@ -7,6 +7,7 @@ export async function bundle() {
     configFile: false,
     envDir: false,
     base: "/engine/",
+    resolve: { alias: { "solid-js/web": "@solidjs/web" } },
     plugins: [solid()],
     build: {
       rollupOptions: { output: { chunkFileNames: "assets/[name]-[hash].js" } },

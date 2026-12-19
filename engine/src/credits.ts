@@ -1,6 +1,5 @@
 import { completeReview, licenseLink, publishableLicense, sourceLink } from "../../engine-bridge/publishing.ts";
 export { completeReview, sourceLink };
-import type { Material } from "../../engine-bridge/index.ts";
 import type { Asset } from "./library-data.ts";
 
 export type Review = { creator: string; license: string; attribution: string };
@@ -20,7 +19,6 @@ export type Credit = {
   licenseLink?: string;
   attribution: string;
   crop?: Asset["crop"];
-  edits?: Omit<Material, "name">;
   confirmed: boolean;
 };
 
@@ -56,7 +54,6 @@ export function inheritedReview(
 
 export function deriveCredit(
   asset: Asset | undefined,
-  material: Material | undefined,
   evidence: Evidence | undefined,
   review: Reviewed | null | undefined,
 ): Credit | undefined {
@@ -71,10 +68,6 @@ export function deriveCredit(
     licenseLink: licenseLink(current?.license ?? ""),
     attribution: current?.attribution ?? "",
     crop: asset.crop,
-    edits:
-      material?.name === asset.name
-        ? { tile: material.tile, opacity: material.opacity, hue: material.hue }
-        : undefined,
     confirmed: !!current,
   };
 }

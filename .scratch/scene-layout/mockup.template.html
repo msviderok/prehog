@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Prehog engine · Scene layout</title>
+<style>
+/*THEME*/
+@font-face{font-family:"Geist Variable";src:url(FONTURL) format("woff2");font-weight:100 900}
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--obst:oklch(0.704 0.191 22.216);--trig:var(--chart-1);--edge:var(--sidebar-primary)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;color:var(--foreground);font:500 12px/1.5 var(--font-sans)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sidebar-primary);outline-offset:-2px}
+svg{width:14px;height:14px;flex:none}
+
+/* dev bar: outside the editor, for screenshots only */
+#devbar{height:40px;display:flex;align-items:center;gap:8px;padding:0 10px;background:oklch(0.3 0.05 260);border-bottom:1px solid var(--border);font-size:11px;white-space:nowrap;overflow-x:auto}
+#devbar b{font-weight:600;margin-right:2px}
+#devbar .grp{display:flex;gap:2px;align-items:center;margin-right:10px}
+#devbar button{height:24px;padding:0 8px;background:transparent;border:1px solid var(--border);cursor:pointer}
+#devbar button[aria-pressed=true]{background:var(--primary)}
+#stage{height:calc(100dvh - 40px);margin:auto;width:min(100%,var(--vw,1920px));position:relative;overflow:hidden;background:var(--background)}
+
+/* editor shell (matches engine/src/styles/editor.css) */
+.ed{display:grid;grid-template-rows:36px minmax(0,1fr);height:100%;user-select:none}
+.tb{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 6px 0 12px;background:var(--card);border-bottom:1px solid var(--border)}
+.tb-path{min-width:0;display:flex;align-items:center;gap:6px;color:var(--muted-foreground);overflow:hidden;white-space:nowrap}
+.tb-path b{color:var(--foreground);font-weight:500}
+.tb-mid{display:flex;align-items:center;gap:6px}
+.tb-end{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.draft{display:flex;align-items:center;gap:6px;color:var(--muted-foreground);height:28px;padding:0 4px;white-space:nowrap}
+.dot{width:8px;height:8px;background:var(--muted-foreground)}
+.draft[data-state=differs] .dot{background:var(--sidebar-primary)}
+.draft[data-state=syncing] .dot{background:transparent;outline:2px solid var(--chart-1);outline-offset:-2px}
+.draft[data-state=error] .dot{background:var(--destructive)}
+.sep{width:1px;height:16px;background:var(--border)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;min-width:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--secondary);cursor:pointer;white-space:nowrap;transition:background-color 120ms ease,border-color 120ms ease}
+.btn:hover{background:oklch(0.32 0.006 286)}
+.btn:active{opacity:.8}
+.btn.icon{padding:0;width:28px}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{background:var(--accent)}
+.btn.primary{background:var(--primary);border-color:transparent;color:var(--primary-foreground)}
+.btn.primary:hover{background:oklch(0.48 0.08 188)}
+.btn.danger{color:var(--destructive)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn[aria-pressed=true]{background:var(--primary);border-color:transparent}
+.seg{display:inline-flex;border:1px solid var(--border)}
+.seg .btn{border:0;background:transparent;height:26px}
+.seg .btn[aria-pressed=true]{background:var(--primary)}
+.body{display:grid;grid-template-columns:var(--lw,280px) minmax(0,1fr) var(--rw,320px);min-height:0}
+.rail{background:var(--background);min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.rail.left{border-right:1px solid var(--border)}
+.rail.right{border-left:1px solid var(--border)}
+.center{position:relative;display:grid;place-items:center;min-width:0;min-height:0;padding:12px;background:oklch(0.17 0 0)}
+
+/* left rail */
+.tabs{display:flex;gap:2px;padding:10px 10px 6px}
+.tabs .btn{flex:1}
+.outline{overflow:auto;padding:0 6px 10px;flex:1}
+.ogroup{margin-top:8px}
+.ogroup h3{margin:0;padding:4px 6px;font-size:11px;font-weight:500;color:var(--muted-foreground);display:flex;justify-content:space-between}
+.orow{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 6px;border:0;background:transparent;cursor:pointer;text-align:left}
+.orow:hover{background:var(--accent)}
+.orow[aria-selected=true]{background:var(--secondary);box-shadow:inset 2px 0 var(--sidebar-primary)}
+.orow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow .meta{color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.orow .warn{color:var(--destructive)}
+.glyph{width:10px;height:10px;flex:none;border:1px solid var(--muted-foreground)}
+.glyph.obst{background:color-mix(in oklch,var(--obst) 60%,transparent);border-color:var(--obst)}
+.glyph.enc{border-style:dashed;border-color:var(--trig);border-radius:50%}
+.glyph.world{border-color:var(--edge)}
+.empty{padding:10px 6px;color:var(--muted-foreground)}
+.assets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 10px 10px;overflow:auto}
+.asset{aspect-ratio:1;border:1px solid var(--border);background:oklch(0.2 0 0) center/contain no-repeat;cursor:pointer;position:relative}
+.asset:hover{border-color:var(--sidebar-primary)}
+.asset span{position:absolute;inset:auto 0 0;padding:2px 4px;font-size:10px;background:color-mix(in oklch,var(--background) 80%,transparent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.railfoot{display:flex;justify-content:space-between;padding:8px 10px;border-top:1px solid var(--border);color:var(--muted-foreground)}
+
+/* right rail */
+.insp{overflow:auto;flex:1}
+.ihead{display:flex;align-items:center;gap:6px;padding:10px;border-bottom:1px solid var(--border)}
+.ihead .ttl{flex:1;min-width:0}
+.ihead .ttl b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ihead .ttl small{color:var(--muted-foreground)}
+.sect{border-bottom:1px solid var(--border);padding:8px 10px 10px}
+.sect h4{margin:0 0 6px;font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:space-between}
+.row{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;gap:8px;height:28px}
+.row label{color:var(--muted-foreground)}
+.row input[type=range]{width:100%;accent-color:var(--chart-2)}
+.row input[type=number]{width:64px;height:24px;background:var(--input);border:1px solid var(--border);padding:0 6px;text-align:right;font-variant-numeric:tabular-nums}
+.row2{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:8px;min-height:28px}
+.row2 label{color:var(--muted-foreground)}
+.hint{color:var(--muted-foreground);margin:6px 0 0}
+.alert{border:1px solid color-mix(in oklch,var(--destructive) 50%,transparent);background:color-mix(in oklch,var(--destructive) 10%,transparent);padding:8px;margin-top:6px;display:grid;gap:6px}
+.code{display:flex;gap:6px;align-items:center;padding:6px 8px;background:var(--card);border:1px solid var(--border);color:var(--muted-foreground)}
+.live .status{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.confirm{display:grid;gap:6px;padding:8px;background:var(--card);border:1px solid var(--border);margin-bottom:8px}
+.confirm .acts{display:flex;gap:6px;justify-content:flex-end}
+.hist{display:grid}
+.hrow{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;height:32px;border-bottom:1px solid var(--border)}
+.hrow b{font-weight:500}
+.hrow small{color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{padding:2px 6px;background:var(--primary);color:var(--primary-foreground)}
+
+/* game frame + scene */
+.frame{position:relative;isolation:isolate;width:var(--fw);height:var(--fh);outline:1px solid var(--border);overflow:hidden;background:#c6dcff}
+.scene{position:absolute;inset:0;container-type:size}
+.el{position:absolute;background:center/100% 100% no-repeat;transform-origin:center bottom;cursor:grab}
+.el.rep{background-size:auto 100%;background-repeat:repeat-x}
+.el.rep-y{background-size:100% auto;background-repeat:repeat-y}
+.el.rep-both{background-size:auto;background-repeat:repeat}
+.el.locked{cursor:default;pointer-events:none}
+.el[aria-selected=true]{outline:1px solid var(--sidebar-primary);outline-offset:0}
+.el:not([aria-selected=true]):hover{outline:1px dashed color-mix(in oklch,var(--sidebar-primary) 70%,transparent)}
+.ov{position:absolute;pointer-events:none}
+.ov.box{background:color-mix(in oklch,var(--obst) 28%,transparent);border:1px solid var(--obst)}
+.ov.box.drawn{border-style:solid;border-width:2px}
+.ov.trig{border:1px dashed var(--trig);background:color-mix(in oklch,var(--trig) 10%,transparent);border-radius:999px}
+.ov.trig.bad{border-color:var(--destructive);background:color-mix(in oklch,var(--destructive) 12%,transparent)}
+.pin{position:absolute;translate:-50% -100%;pointer-events:auto;cursor:grab;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pin i{display:block;width:12px;height:12px;background:var(--background);border:2px solid var(--trig);rotate:45deg;margin-bottom:-6px}
+.pin span{font-size:10px;padding:1px 5px;background:var(--background);border:1px solid var(--trig);white-space:nowrap}
+.pin.bad i{border-color:var(--destructive)}.pin.bad span{border-color:var(--destructive);color:var(--destructive)}
+.pin[aria-selected=true] span{background:var(--trig);color:var(--background)}.pin.bad[aria-selected=true] span{background:var(--destructive);color:var(--background)}
+.floorbox{position:absolute;border:1px solid var(--edge);background:color-mix(in oklch,var(--edge) 7%,transparent);pointer-events:none}
+.floorbox[data-flat=true]{border-width:2px 1px}
+.hdl{position:absolute;width:12px;height:12px;background:var(--background);border:2px solid var(--edge);translate:-50% -50%;pointer-events:auto}
+.hdl.x{cursor:ew-resize}.hdl.y{cursor:ns-resize}
+.spawn{position:absolute;width:18px;height:18px;translate:-50% -50%;pointer-events:auto;cursor:grab}
+.spawn:before,.spawn:after{content:"";position:absolute;background:var(--edge)}
+.spawn:before{left:8px;top:0;width:2px;height:18px}.spawn:after{top:8px;left:0;height:2px;width:18px}
+.hog{position:absolute;translate:-50% -100%;background-repeat:no-repeat;image-rendering:pixelated;pointer-events:none;opacity:.95}
+.hog.ghost{opacity:.55;filter:grayscale(1) brightness(1.6)}
+.pline{position:absolute;left:0;right:0;height:0;border-top:2px dashed var(--chart-2);pointer-events:auto;cursor:ns-resize}
+.pline:after{content:"";position:absolute;inset:-8px 0}
+.pline span{position:absolute;left:8px;top:-22px;font-size:10px;padding:1px 6px;background:var(--background);border:1px solid var(--chart-2);white-space:nowrap}
+.pline.near{border-top-color:var(--chart-4)}.pline.near span{border-color:var(--chart-4)}
+.cmp{position:absolute;top:8px;left:50%;translate:-50%;padding:2px 8px;background:var(--background);border:1px solid var(--border);pointer-events:none;color:var(--muted-foreground)}
+.canvas-empty{position:absolute;inset:auto 0 18% 0;text-align:center;pointer-events:none}
+.canvas-empty span{background:var(--background);border:1px solid var(--border);padding:4px 10px}
+
+/* variant C: floating editor near the selection */
+.hud{position:absolute;z-index:5;display:none;grid-template-columns:auto auto auto;gap:6px;padding:6px;background:var(--popover);border:1px solid var(--border);box-shadow:0 8px 24px rgb(0 0 0/.4)}
+.hud .mini{display:flex;align-items:center;gap:4px;color:var(--muted-foreground)}
+.hud .mini input{width:56px;height:24px;background:var(--input);border:1px solid var(--border);padding:0 6px;text-align:right;color:var(--foreground)}
+.hud .wide{grid-column:1/-1;display:flex;gap:6px;align-items:center;justify-content:space-between}
+.pop{position:absolute;z-index:6;right:8px;top:40px;width:340px;max-height:70%;overflow:auto;background:var(--popover);border:1px solid var(--border);box-shadow:0 12px 32px rgb(0 0 0/.5);display:none}
+.find{height:28px;background:var(--secondary);border:1px solid var(--border);padding:0 8px;min-width:200px}
+
+/* variant switches */
+.ed[data-v=c] .body{grid-template-columns:minmax(0,1fr)}
+.ed[data-v=c] .rail.left,.ed[data-v=c]:not([data-more=true]) .rail.right{display:none}
+.ed[data-v=c][data-more=true] .body{grid-template-columns:minmax(0,1fr) var(--rw,320px)}
+.ed[data-v=c] .hud.on{display:grid}
+.ed:not([data-v=c]) .only-c,.ed:not([data-v=b]) .only-b,.ed[data-v=b] .not-b,.ed[data-v=c] .not-c{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.rm *{transition:none!important}
+</style>
+
+<div id="devbar">
+  <span class="grp"><b>Variant</b><button data-v="a">A · Rails (approved)</button></span>
+  <span class="grp"><b>Width</b><button data-w="1920">1920</button><button data-w="1440">1440</button><button data-w="1280">1280</button></span>
+  <span class="grp"><b>Scene</b><button data-s="application">Application</button><button data-s="personal">Personal (empty)</button></span>
+  <span class="grp"><b>States</b><button id="stale" aria-pressed="false">Other tab published</button><button id="savefail" aria-pressed="false">Draft save fails</button><button id="rm" aria-pressed="false">Reduced motion</button></span>
+</div>
+<div id="stage"><div class="ed" id="ed" data-v="a">
+  <div class="tb">
+    <div class="tb-path"><span id="path"></span></div>
+    <div class="tb-mid">
+      <span class="not-b" id="overlays"></span>
+      <span class="only-b seg" id="modes"></span>
+    </div>
+    <div class="tb-end">
+      <select class="find only-c" id="find" aria-label="Find element"></select>
+      <span class="draft" id="draft" data-state="live" role="status"><span class="dot"></span><span id="drafttxt">Live matches draft</span></span>
+      <button class="btn only-c" id="cpub" aria-expanded="false">Publish…</button>
+      <span class="sep"></span>
+      <span class="seg"><button class="btn" id="mEdit" aria-pressed="true">Edit</button><button class="btn" id="mPlay" aria-pressed="false">Play</button></span>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="rail left">
+      <div class="tabs"><button class="btn" id="tOutline" aria-pressed="true">Outline</button><button class="btn" id="tAssets" aria-pressed="false">Assets</button></div>
+      <div class="outline" id="outline"></div>
+      <div class="assets" id="assets" hidden></div>
+      <div class="railfoot"><span id="footl"></span><span id="footr"></span></div>
+    </aside>
+    <section class="center" id="center">
+      <div class="frame" id="frame"><div class="scene" id="scene"></div></div>
+      <div class="hud" id="hud"></div>
+      <div class="pop" id="pop"></div>
+    </section>
+    <aside class="rail right"><div class="insp" id="insp"></div></aside>
+  </div>
+</div></div>
+
+<script>
+const IMG = /*IMAGES*/{};
+const SIZE = {"BG.png":[2043,1144],"bg_town.png":[576,324],"boxes.png":[1463,1563],"c_asset_ladder.png":[67,335],"c_asset_normal.png":[221,336],"c_asset_slim.png":[125,335],"c_asset_wide.png":[304,335],"hog_donotcross.png":[855,944],"hog_drill.png":[1168,617],"hog_noting.png":[909,1066],"hog_truck.png":[1476,949],"pilar.png":[320,64],"truck_wheel.png":[196,197]};
+const SW = 1920, SH = 1080, HOG = 300; // scene px, player sprite px
+const REGISTRY = ["door","values","role","requirements","nice","go-back","wardrobe"];
+const $ = (id) => document.getElementById(id);
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith("on")) e[k] = v; else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, v); } for (const c of kids.flat()) if (c != null) e.append(c); return e; };
+const r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100;
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+let n = 0;
+const A = (name, img, x, y, scale, o = {}) => ({ id: "a" + ++n, kind: "asset", name, img, x, y, scale, rotate: 0, skew: 0, stretchY: 1, opacity: 1, tile: 0, flipX: false, brightness: 1, repeat: "none", plane: "floor", obstacle: null, blur: 0, hue: 0, sepia: 0, ...o });
+const E = (name, key, x, y) => ({ id: "e" + ++n, kind: "encounter", name, key, x, y, tw: 6, th: 8 });
+const SCENES = {
+  application: { title: "Application", floor: { left: 5.2, right: 94.8, top: 58, bottom: 92 }, spawn: { x: 6, y: 70 }, elements: [
+    A("Sky and ground", "BG.png", 0, 0, SW / 2043, { plane: "backdrop", locked: true }),
+    A("Town", "bg_town.png", 0, 1, 1, { plane: "backdrop", repeat: "x", tile: 40, opacity: .8, blur: .7, hue: 230, wfull: true, hpx: 420 }),
+    ...[-4, 10, 24, 38, 52, 66, 80, 94].map((x, i) => A("Scaffold " + (i + 1), "c_asset_wide.png", x, 0, 1, { plane: "backdrop", opacity: .8, stretchY: 1.3 })),
+    A("Truck", "hog_truck.png", 50, 21, .3, { plane: "backdrop", behaviour: "Wheels and driving motion come from code (truck)." }),
+    A("Boxes", "boxes.png", 60, 3.6, .3, { plane: "backdrop" }),
+    A("Scaffold (truck)", "c_asset_normal.png", 65, 28, .8, { plane: "backdrop" }),
+    A("Ladder (far)", "c_asset_ladder.png", 85, 18, .9, { plane: "backdrop", skew: 2 }),
+    A("Do-not-cross hog", "hog_donotcross.png", 0, 20, .5, { obstacle: { box: "drawn", x1: 0.8, y1: 58, x2: 21, y2: 63.7 } }),
+    A("Scaffold left", "c_asset_normal.png", 30, 30, .9, { obstacle: { box: "sprite" } }),
+    A("Scaffold right", "c_asset_normal.png", 37.5, 30, .9, { obstacle: { box: "sprite" } }),
+    A("Ladder", "c_asset_ladder.png", 33, 32, .9, { skew: -6, obstacle: { box: "sprite" } }),
+    A("Drilling hog", "hog_drill.png", 31, 13, .3, { flipX: true }),
+    A("Noting hog", "hog_noting.png", 74, 25, .55, { obstacle: { box: "sprite" } }),
+    E("Door", "door", 10, 68), E("Things we care about", "values", 22, 68), E("Who we're looking for", "role", 34, 68),
+    E("Requirements", "requirements", 58, 68), E("Nice to have", "nice", 71, 82), E("Piano", "piano", 86, 74),
+  ] },
+  personal: { title: "Personal", floor: { left: 5.2, right: 94.8, top: 83, bottom: 83 }, spawn: { x: 8, y: 83 }, elements: [
+    A("Sky and ground", "BG.png", 0, 0, SW / 2043, { plane: "backdrop", locked: true }),
+    E("Go back", "go-back", 5, 83),
+  ] },
+};
+const P0 = { far: { y: 58, scale: .85 }, near: { y: 92, scale: 1 } };
+
+const st = {
+  v: "a", scene: "application", sel: null, tab: "outline", mode: "arrange", play: false, more: false, pop: false,
+  ov: { obstacles: true, triggers: true, floor: true, perspective: false },
+  persp: clone(P0), draft: "live", confirm: null, error: null, stale: false, savefail: false,
+  rev: 7, history: [], undo: [], redo: [],
+};
+const live = { scenes: clone(SCENES), persp: clone(P0) };
+st.history = [
+  { rev: 7, date: "15 Dec", note: "31 elements" }, { rev: 6, date: "12 Dec", note: "30 elements" },
+  { rev: 5, date: "9 Dec", note: "from 2" }, { rev: 4, date: "9 Dec", note: "29 elements" },
+  { rev: 3, date: "8 Dec", note: "29 elements" }, { rev: 2, date: "8 Dec", note: "27 elements" }, { rev: 1, date: "6 Dec", note: "Seeded from code" },
+];
+const HIST = { personal: { rev: 1, history: [{ rev: 1, date: "16 Dec", note: "Seeded from code" }] } };
+function swapScene(next) { HIST[st.scene] = { rev: st.rev, history: st.history }; st.scene = next; ({ rev: st.rev, history: st.history } = HIST[next]); }
+const sc = () => SCENES[st.scene];
+const els = () => sc().elements;
+const byId = (id) => els().find((e) => e.id === id);
+const dims = (e) => { const [w, hh] = SIZE[e.img]; return { w: e.wfull ? 100 : (w * e.scale / SW) * 100, h: (e.hpx ? e.hpx / SH * 100 : (hh * e.scale / SH) * 100) * (e.stretchY ?? 1) }; };
+const scaleAt = (y) => { const { far, near } = st.persp; const t = (y - far.y) / (near.y - far.y || 1); return Math.max(.5, Math.min(1.5, far.scale + t * (near.scale - far.scale))); };
+const box = (e) => { if (!e.obstacle) return null; if (e.obstacle.box === "drawn") return e.obstacle; const d = dims(e); return { x1: e.x + d.w * .12, x2: e.x + d.w * .88, y1: e.y + d.h * .8, y2: e.y + d.h }; };
+const unknown = (e) => e.kind === "encounter" && !REGISTRY.includes(e.key);
+const modeShows = (what) => st.v !== "b" || ({ arrange: ["asset", "encounter"], obstacles: ["obstacle"], floor: ["floor", "spawn"], perspective: ["perspective"] })[st.mode].includes(what);
+const ovOn = (k) => st.v === "b" ? ({ obstacles: "obstacles", triggers: "arrange", floor: "floor", perspective: "perspective" })[k] === st.mode || (k === "triggers" && st.mode === "arrange") : st.ov[k];
+
+/* ---------- edits, undo, draft autosave ---------- */
+let saveTimer;
+function snapshot() { return JSON.stringify({ s: SCENES[st.scene], p: st.persp }); }
+function begin() { st.undo.push(snapshot()); if (st.undo.length > 100) st.undo.shift(); st.redo = []; }
+function restore(json) { const o = JSON.parse(json); SCENES[st.scene] = o.s; st.persp = o.p; }
+function changed() {
+  st.confirm = null; st.error = null;
+  st.draft = "syncing"; clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { st.draft = st.savefail ? "error" : differs() ? "differs" : "live"; renderStatus(); renderInspector(); }, 600);
+  render();
+}
+function differs() { return JSON.stringify(SCENES[st.scene]) !== JSON.stringify(live.scenes[st.scene]) || JSON.stringify(st.persp) !== JSON.stringify(live.persp); }
+function undo() { if (!st.undo.length) return; st.redo.push(snapshot()); restore(st.undo.pop()); changed(); }
+function redo() { if (!st.redo.length) return; st.undo.push(snapshot()); restore(st.redo.pop()); changed(); }
+
+/* ---------- rendering ---------- */
+function render() { renderShell(); renderScene(); renderOutline(); renderInspector(); renderStatus(); renderHud(); renderPop(); }
+
+function renderShell() {
+  const ed = $("ed"); ed.dataset.v = st.v; ed.dataset.more = String(st.more);
+  $("path").replaceChildren(h("b", {}, "/" + st.scene), " · ", sc().title, " · ", h("span", {}, "Layout"));
+  const tog = (k, label, glyph) => h("button", { class: "btn ghost", "aria-pressed": String(st.ov[k]), title: "Show " + label.toLowerCase(), onclick: () => { st.ov[k] = !st.ov[k]; render(); } }, h("span", { class: "glyph " + glyph }), label);
+  $("overlays").replaceChildren(h("span", { class: "seg" }, tog("obstacles", "Obstacles", "obst"), tog("triggers", "Triggers", "enc"), tog("floor", "Floor", "world"), tog("perspective", "Perspective", "world")));
+  const mb = (m, label) => h("button", { class: "btn", "aria-pressed": String(st.mode === m), onclick: () => { st.mode = m; st.sel = m === "floor" ? "floor" : m === "perspective" ? "perspective" : st.sel && byId(st.sel) ? st.sel : null; render(); } }, label);
+  $("modes").replaceChildren(mb("arrange", "Arrange"), mb("obstacles", "Obstacles"), mb("floor", "Floor"), mb("perspective", "Perspective"));
+  $("find").replaceChildren(h("option", { value: "" }, "Find element…"), ...worldRows().map(([id, nm]) => h("option", { value: id, selected: st.sel === id }, nm)), ...els().filter((e) => !e.locked).map((e) => h("option", { value: e.id, selected: st.sel === e.id }, e.name)));
+  $("mEdit").setAttribute("aria-pressed", String(!st.play)); $("mPlay").setAttribute("aria-pressed", String(st.play));
+  $("cpub").setAttribute("aria-expanded", String(st.pop));
+  for (const b of document.querySelectorAll("#devbar [data-v]")) b.setAttribute("aria-pressed", String(b.dataset.v === st.v));
+  for (const b of document.querySelectorAll("#devbar [data-s]")) b.setAttribute("aria-pressed", String(b.dataset.s === st.scene));
+  for (const b of document.querySelectorAll("#devbar [data-w]")) b.setAttribute("aria-pressed", String(b.dataset.w === String(st.w)));
+  fit();
+}
+
+function fit() {
+  const c = $("center").getBoundingClientRect();
+  const w = Math.max(100, c.width - 24), hh = Math.max(60, c.height - 24);
+  const fw = Math.min(w, hh * SW / SH);
+  $("frame").style.setProperty("--fw", fw + "px"); $("frame").style.setProperty("--fh", fw * SH / SW + "px");
+}
+
+function renderScene() {
+  const s = $("scene"), kids = [];
+  const style = (e) => { const d = dims(e); return `left:${e.x}%;top:${e.y}%;width:${d.w}%;height:${d.h}%;background-image:url(${IMG[e.img]});opacity:${e.opacity};transform:rotate(${e.rotate}deg) skewX(${e.skew}deg)${e.flipX ? ' scaleX(-1)' : ''};filter:blur(${e.blur}px) hue-rotate(${e.hue}deg) sepia(${e.sepia}) brightness(${e.brightness})${e.repeat !== 'none' && e.tile ? `;background-size:${e.tile}% auto` : ''}`; };
+  const rep = (e) => e.repeat === 'x' ? ' rep' : e.repeat === 'y' ? ' rep-y' : e.repeat === 'both' ? ' rep-both' : '';
+  const back = els().filter((e) => e.kind === "asset" && e.plane === "backdrop");
+  const floor = els().filter((e) => e.kind === "asset" && e.plane === "floor");
+  for (const e of back) kids.push(h("div", { class: "el" + rep(e) + (e.locked || st.play || !modeShows("asset") ? " locked" : ""), style: style(e) + ";z-index:1", "aria-selected": String(st.sel === e.id), "data-id": e.id, title: e.name }));
+  for (const e of floor) { const d = dims(e); kids.push(h("div", { class: "el" + rep(e) + (st.play || !modeShows("asset") ? " locked" : ""), style: style(e) + `;z-index:${100 + Math.round((e.y + d.h) * 10)}`, "aria-selected": String(st.sel === e.id), "data-id": e.id, title: e.name })); }
+  // player at spawn, scaled by the Perspective
+  const sp = sc().spawn, hw = HOG / SW * 100, hh = HOG / SH * 100, k = scaleAt(sp.y);
+  kids.push(hog(sp.x, sp.y, k, false, 100 + Math.round(sp.y * 10)));
+  if (!st.play) {
+    if (ovOn("obstacles")) for (const e of els()) { const b = box(e); if (b) kids.push(h("div", { class: "ov box" + (e.obstacle.box === "drawn" ? " drawn" : ""), style: `left:${b.x1}%;top:${b.y1}%;width:${b.x2 - b.x1}%;height:${b.y2 - b.y1}%;z-index:2000` })); }
+    if (ovOn("floor")) {
+      const f = sc().floor, flat = f.top === f.bottom;
+      kids.push(h("div", { class: "floorbox", "data-flat": String(flat), style: `left:${f.left}%;top:${f.top}%;width:${f.right - f.left}%;height:${Math.max(0, f.bottom - f.top)}%;z-index:2001` }));
+      const my = (f.top + f.bottom) / 2, mx = (f.left + f.right) / 2;
+      kids.push(h("div", { class: "hdl x", "data-drag": "left", style: `left:${f.left}%;top:${my}%;z-index:2002`, title: "Left edge" }), h("div", { class: "hdl x", "data-drag": "right", style: `left:${f.right}%;top:${my}%;z-index:2002`, title: "Right edge" }), h("div", { class: "hdl y", "data-drag": "top", style: `left:${mx}%;top:${f.top}%;z-index:2002`, title: "Top edge" }));
+      if (!flat) kids.push(h("div", { class: "hdl y", "data-drag": "bottom", style: `left:${mx}%;top:${f.bottom}%;z-index:2002`, title: "Bottom edge" }));
+      kids.push(h("div", { class: "spawn", "data-drag": "spawn", style: `left:${sp.x}%;top:${sp.y}%;z-index:2003`, title: "Spawn" }));
+    }
+    if (ovOn("perspective")) {
+      const { far, near } = st.persp;
+      kids.push(h("div", { class: "pline far", "data-drag": "far", style: `top:${far.y}%;z-index:2004` }, h("span", {}, `Far · y ${r1(far.y)} · ${far.scale.toFixed(2)}×`)));
+      kids.push(h("div", { class: "pline near", "data-drag": "near", style: `top:${near.y}%;z-index:2004` }, h("span", {}, `Near · y ${r1(near.y)} · ${near.scale.toFixed(2)}×`)));
+      for (const x of [22, 50, 78]) { kids.push(hog(x, far.y, far.scale, true, 2003), hog(x + 6, near.y, near.scale, true, 2003)); }
+    }
+    if (ovOn("triggers")) for (const e of els().filter((e) => e.kind === "encounter")) {
+      const bad = unknown(e);
+      kids.push(h("div", { class: "ov trig" + (bad ? " bad" : ""), style: `left:${e.x - e.tw / 2}%;top:${e.y - e.th / 2}%;width:${e.tw}%;height:${e.th}%;z-index:2005` }));
+      kids.push(h("div", { class: "pin" + (bad ? " bad" : ""), "data-id": e.id, "aria-selected": String(st.sel === e.id), style: `left:${e.x}%;top:${e.y}%;z-index:2006`, title: e.name }, h("span", {}, bad ? "⚠ " + e.key : e.name), h("i")));
+    }
+  }
+  if (!st.play && !els().some((e) => e.kind === "asset" && !e.locked)) kids.push(h("div", { class: "canvas-empty", style: "z-index:2010" }, h("span", {}, "No assets yet. Add one from Assets.")));
+  if (st.play) kids.push(h("div", { class: "cmp", style: "z-index:2010" }, "Playing the draft · Esc to edit"));
+  s.replaceChildren(...kids);
+}
+function hog(x, y, k, ghost, z) { const w = HOG / SW * 100 * k, hh = HOG / SH * 100 * k; return h("div", { class: "hog" + (ghost ? " ghost" : ""), style: `left:${x}%;top:${y}%;width:${w}%;height:${hh}%;background-image:url(${IMG.hog});background-size:${6880 / 80 * 100}% 100%;z-index:${z}` }); }
+
+function worldRows() { return [["floor", "Floor edges"], ["spawn", "Spawn"], ["perspective", "Perspective"]]; }
+function renderOutline() {
+  const row = (id, name, glyph, meta, warn) => h("button", { class: "orow", role: "option", "aria-selected": String(st.sel === id), onclick: () => select(id) }, h("span", { class: "glyph " + glyph }), h("span", { class: "nm" }, name), warn ? h("span", { class: "warn", title: "No code registered" }, "⚠") : null, meta ? h("span", { class: "meta" }, meta) : null);
+  const groups = [];
+  const want = (w) => modeShows(w);
+  if (want("floor") || want("perspective")) groups.push(group("World", null, worldRows().filter(([id]) => st.v !== "b" || (st.mode === "floor" ? id !== "perspective" : id === "perspective")).map(([id, nm]) => row(id, nm, "world", id === "perspective" ? "all scenes" : null))));
+  if (want("encounter")) { const list = els().filter((e) => e.kind === "encounter"); groups.push(group("Encounters", list.length, list.map((e) => row(e.id, e.name, "enc", e.key, unknown(e))))); }
+  if (want("asset") || want("obstacle")) {
+    const a = els().filter((e) => e.kind === "asset" && !e.locked);
+    const fl = a.filter((e) => e.plane === "floor").sort((p, q) => (p.y + dims(p).h) - (q.y + dims(q).h));
+    const bk = a.filter((e) => e.plane === "backdrop");
+    if (st.v === "b" && st.mode === "obstacles") {
+      groups.push(group("Blocking", a.filter((e) => e.obstacle).length, a.filter((e) => e.obstacle).map((e) => row(e.id, e.name, "obst", e.obstacle.box))));
+      groups.push(group("Not blocking", a.filter((e) => !e.obstacle).length, a.filter((e) => !e.obstacle).map((e) => row(e.id, e.name, "", null))));
+    } else {
+      groups.push(group("Floor plane", fl.length, fl.length ? fl.map((e) => row(e.id, e.name, e.obstacle ? "obst" : "", "y " + r1(e.y + dims(e).h))) : [h("div", { class: "empty" }, "No assets yet. Add one from Assets.")]));
+      groups.push(group("Backdrop", bk.length, bk.map((e) => row(e.id, e.name, "", null))));
+    }
+  }
+  $("outline").replaceChildren(...groups);
+  $("outline").hidden = st.tab !== "outline"; $("assets").hidden = st.tab !== "assets";
+  $("tOutline").setAttribute("aria-pressed", String(st.tab === "outline")); $("tAssets").setAttribute("aria-pressed", String(st.tab === "assets"));
+  $("assets").replaceChildren(...Object.keys(SIZE).filter((k) => k !== "BG.png").map((k) => h("button", { class: "asset", style: `background-image:url(${IMG[k]})`, title: "Add " + k, onclick: () => addAsset(k) }, h("span", {}, k.replace(".png", "")))));
+  const count = els().filter((e) => e.kind === "asset" && !e.locked).length;
+  $("footl").textContent = st.tab === "assets" ? "/_authed/application/" : count + " assets";
+  $("footr").textContent = st.tab === "assets" ? Object.keys(SIZE).length - 1 + " images" : els().filter((e) => e.kind === "encounter").length + " encounters";
+}
+function group(title, count, rows) { return h("div", { class: "ogroup" }, h("h3", {}, h("span", {}, title), count != null ? h("span", {}, String(count)) : null), ...rows); }
+
+function field(label, val, min, max, step, set, unit = "") {
+  const num = h("input", { type: "number", value: String(val), min: String(min), max: String(max), step: String(step), "aria-label": label });
+  const rng = h("input", { type: "range", value: String(val), min: String(min), max: String(max), step: String(step), "aria-label": label + " slider" });
+  let started = false;
+  const apply = (v) => { if (!started) { begin(); started = true; } set(Math.max(min, Math.min(max, +v))); changed(); };
+  rng.oninput = () => apply(rng.value); rng.onchange = () => { started = false; };
+  num.onchange = () => { started = false; apply(num.value); started = false; };
+  return h("div", { class: "row" }, h("label", {}, label), rng, num);
+}
+function segm(label, options, cur, set) { return h("div", { class: "row2" }, h("label", {}, label), h("span", { class: "seg" }, ...options.map(([v, t]) => h("button", { class: "btn", "aria-pressed": String(cur === v), onclick: () => { begin(); set(v); changed(); } }, t)))); }
+function sect(title, ...kids) { return h("div", { class: "sect" }, h("h4", {}, title), ...kids); }
+
+function inspectorBody() {
+  const out = [];
+  const id = st.sel, e = id && byId(id), f = sc().floor;
+  if (!id) {
+    out.push(h("div", { class: "ihead" }, h("div", { class: "ttl" }, h("b", {}, sc().title), h("small", {}, "Select an element in the scene or the outline"))));
+  } else if (id === "floor") {
+    out.push(head("Floor edges", "Where the player's feet can go"));
+    out.push(sect("Edges", field("Left", f.left, 0, 50, .1, (v) => (f.left = v)), field("Right", f.right, 50, 100, .1, (v) => (f.right = v)), field("Top", f.top, 0, 100, .1, (v) => { f.top = v; if (f.bottom < v) f.bottom = v; }), field("Bottom", f.bottom, 0, 100, .1, (v) => (f.bottom = Math.max(v, f.top))),
+      h("div", { class: "row2" }, h("label", {}, "Depth"), h("label", { style: "display:flex;gap:6px;align-items:center;color:var(--foreground)" }, h("input", { type: "checkbox", checked: f.top === f.bottom, onchange: (ev) => { begin(); f.bottom = ev.target.checked ? f.top : Math.min(100, f.top + 10); changed(); } }), "Walk on X only")),
+      h("p", { class: "hint" }, "Obstacles carve out any other shape.")));
+  } else if (id === "spawn") {
+    out.push(head("Spawn", "Where players appear when they enter"));
+    out.push(sect("Position", field("X", sc().spawn.x, 0, 100, .1, (v) => (sc().spawn.x = v)), field("Y", sc().spawn.y, 0, 100, .1, (v) => (sc().spawn.y = v)), h("p", { class: "hint" }, "Players are moved inside the Floor edges if this point is outside them.")));
+  } else if (id === "perspective") {
+    const p = st.persp;
+    out.push(head("Perspective", "Shared by every scene"));
+    out.push(sect("Far line", field("Y", p.far.y, 0, 100, .1, (v) => (p.far.y = Math.min(v, p.near.y - 1))), field("Scale", p.far.scale, .5, 1.5, .01, (v) => (p.far.scale = v), "×")));
+    out.push(sect("Near line", field("Y", p.near.y, 0, 100, .1, (v) => (p.near.y = Math.max(v, p.far.y + 1))), field("Scale", p.near.scale, .5, 1.5, .01, (v) => (p.near.scale = v), "×"),
+      h("p", { class: "hint" }, "Players get bigger toward the near line. Assets keep the scale you give them."), h("button", { class: "btn", style: "margin-top:6px", onclick: () => { begin(); st.persp = clone(P0); changed(); } }, "Reset to application values")));
+  } else if (e && e.kind === "encounter") {
+    out.push(head(e.name, "Encounter · " + e.key, true));
+    if (unknown(e)) out.push(h("div", { class: "sect" }, h("div", { class: "alert", role: "alert" }, h("span", {}, `No code is registered for “${e.key}”. Players won't see it.`), h("span", { style: "display:flex;gap:6px" }, h("button", { class: "btn", onclick: () => { begin(); e.key = "requirements"; changed(); } }, "Use an existing encounter"), h("button", { class: "btn danger", onclick: () => removeSel() }, "Delete")))));
+    out.push(sect("Encounter", h("div", { class: "row2" }, h("label", {}, "Code"), h("select", { class: "find", style: "min-width:0;width:100%", onchange: (ev) => { begin(); e.key = ev.target.value; changed(); } }, ...[...new Set([...REGISTRY, e.key])].map((k) => h("option", { value: k, selected: e.key === k }, REGISTRY.includes(k) ? k : k + " (missing)"))))));
+    out.push(sect("Marker", field("X", e.x, 0, 100, .1, (v) => (e.x = v)), field("Y", e.y, 0, 100, .1, (v) => (e.y = v))));
+    out.push(sect("Trigger area", field("Width", e.tw, 1, 30, .1, (v) => (e.tw = v)), field("Height", e.th, 1, 30, .1, (v) => (e.th = v)), h("p", { class: "hint" }, "Fires when the player's feet enter it.")));
+  } else if (e) {
+    out.push(head(e.name, e.img + " · " + (e.plane === "floor" ? "Floor plane" : "Backdrop"), true));
+    out.push(sect("Transform", field("X", r2(e.x), -20, 120, .1, (v) => (e.x = v)), field("Y", r2(e.y), -20, 120, .1, (v) => (e.y = v)), field("Scale", r2(e.scale), .05, 3, .01, (v) => (e.scale = v)), field("Stretch Y", r2(e.stretchY), .25, 3, .01, (v) => (e.stretchY = v)), field("Rotate", e.rotate, -180, 180, 1, (v) => (e.rotate = v)), field("Skew", e.skew, -30, 30, .5, (v) => (e.skew = v))));
+    out.push(sect("Look", segm("Plane", [["floor", "Floor"], ["backdrop", "Backdrop"]], e.plane, (v) => { e.plane = v; if (v === "backdrop") e.obstacle = null; }), segm("Mirror", [[false, "Off"], [true, "On"]], e.flipX, (v) => (e.flipX = v)), segm("Repeat", [["none", "None"], ["x", "Across"], ["y", "Down"], ["both", "Both"]], e.repeat, (v) => (e.repeat = v)), ...(e.repeat !== "none" ? [field("Tile size", e.tile, 0, 100, 1, (v) => (e.tile = v)), h("p", { class: "hint" }, "Percent of the element's width. 0 keeps the image's own size.")] : []), field("Opacity", e.opacity, 0, 1, .01, (v) => (e.opacity = v)), field("Brightness", e.brightness, 0, 2, .01, (v) => (e.brightness = v)), field("Blur", e.blur, 0, 8, .1, (v) => (e.blur = v)), field("Hue", e.hue, 0, 360, 1, (v) => (e.hue = v)), field("Sepia", e.sepia, 0, 1, .01, (v) => (e.sepia = v))));
+    if (e.plane === "floor") {
+      const kids = [segm("Box", [["off", "Off"], ["sprite", "Sprite"], ["drawn", "Drawn"]], e.obstacle ? e.obstacle.box : "off", (v) => { if (v === "off") e.obstacle = null; else if (v === "sprite") e.obstacle = { box: "sprite" }; else { const b = box({ ...e, obstacle: { box: "sprite" } }); e.obstacle = { box: "drawn", x1: r1(b.x1), y1: r1(b.y1), x2: r1(b.x2), y2: r1(b.y2) }; } })];
+      if (e.obstacle?.box === "sprite") kids.push(h("p", { class: "hint" }, "Box from the bottom of the sprite's opaque pixels."));
+      if (e.obstacle?.box === "drawn") { const o = e.obstacle; kids.push(field("Left", o.x1, -20, 120, .1, (v) => (o.x1 = Math.min(v, o.x2))), field("Right", o.x2, -20, 120, .1, (v) => (o.x2 = Math.max(v, o.x1))), field("Top", o.y1, 0, 100, .1, (v) => (o.y1 = Math.min(v, o.y2))), field("Bottom", o.y2, 0, 100, .1, (v) => (o.y2 = Math.max(v, o.y1)))); }
+      out.push(sect("Obstacle", ...kids));
+    }
+    if (e.behaviour) out.push(sect("Behaviour", h("div", { class: "code" }, "{ }", h("span", {}, e.behaviour))));
+  }
+  return out;
+}
+function head(title, sub, deletable) {
+  return h("div", { class: "ihead" }, h("div", { class: "ttl" }, h("b", {}, title), h("small", {}, sub)),
+    h("button", { class: "btn icon ghost", title: "Undo (⌘Z)", disabled: !st.undo.length, onclick: undo }, svg("M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11")),
+    h("button", { class: "btn icon ghost", title: "Redo (⇧⌘Z)", disabled: !st.redo.length, onclick: redo }, svg("m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13")),
+    deletable ? h("button", { class: "btn icon ghost danger", title: "Delete (⌫)", onclick: removeSel }, svg("M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14")) : null);
+}
+function svg(d) { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); s.append(p); return s; }
+
+function liveSection() {
+  const kids = [h("h4", {}, h("span", {}, "Live"), h("button", { class: "btn primary", disabled: st.draft !== "differs" || !!st.confirm, onclick: () => { st.confirm = { kind: "publish" }; render(); } }, "Publish"))];
+  const label = { live: "Live matches draft", differs: "Draft differs from live", syncing: "Saving draft…", error: "Couldn't save draft" }[st.draft];
+  kids.push(h("div", { class: "status", "data-state": st.draft }, h("span", { class: "dot" }), h("b", { style: "font-weight:500" }, label), h("small", { style: "color:var(--muted-foreground)" }, "· rev " + st.rev)));
+  if (st.draft === "error") kids.push(h("div", { class: "alert", role: "alert" }, "Your edits are only in this tab. Check your connection, then retry.", h("span", {}, h("button", { class: "btn", onclick: () => { st.savefail = false; $("savefail").setAttribute("aria-pressed", "false"); changed(); } }, "Retry save"))));
+  if (st.error) kids.push(h("div", { class: "alert", role: "alert" }, st.error, h("span", {}, h("button", { class: "btn", onclick: loadLive }, "Load live"))));
+  if (st.confirm?.kind === "publish") kids.push(h("div", { class: "confirm" }, h("span", {}, `Publish rev ${st.rev + 1} to every player?`), h("div", { class: "acts" }, h("button", { class: "btn", onclick: () => { st.confirm = null; render(); } }, "Cancel"), h("button", { class: "btn primary", onclick: publish }, "Publish"))));
+  if (st.confirm?.kind === "rollback") kids.push(h("div", { class: "confirm" }, h("span", {}, `Make rev ${st.confirm.rev} live again as rev ${st.rev + 1}?`), h("div", { class: "acts" }, h("button", { class: "btn", onclick: () => { st.confirm = null; render(); } }, "Cancel"), h("button", { class: "btn primary", onclick: () => rollback(st.confirm.rev) }, "Roll back"))));
+  kids.push(h("div", { class: "hist", role: "list" }, ...st.history.map((r, i) => h("div", { class: "hrow", role: "listitem" }, h("b", {}, "rev " + r.rev), h("small", {}, r.date + " · " + r.note), i === 0 ? h("span", { class: "pill" }, "Live") : h("button", { class: "btn icon ghost", title: "Roll back to rev " + r.rev, onclick: () => { st.confirm = { kind: "rollback", rev: r.rev }; render(); } }, svg("M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"))))));
+  return h("div", { class: "sect live" }, ...kids);
+}
+function renderInspector() { $("insp").replaceChildren(...inspectorBody(), ...(st.v === "c" ? [] : [liveSection()])); }
+function renderStatus() { const d = $("draft"); d.dataset.state = st.draft; $("drafttxt").textContent = { live: "Live matches draft", differs: "Draft differs from live", syncing: "Saving draft…", error: "Couldn't save draft" }[st.draft]; }
+function renderPop() { const p = $("pop"); p.style.display = st.v === "c" && st.pop ? "block" : "none"; if (st.v === "c" && st.pop) p.replaceChildren(liveSection()); }
+
+function renderHud() {
+  const hud = $("hud"); const e = st.v === "c" && !st.play && st.sel && byId(st.sel);
+  hud.classList.toggle("on", !!e || (st.v === "c" && !st.play && ["floor", "spawn", "perspective"].includes(st.sel)));
+  if (!hud.classList.contains("on")) return;
+  const mini = (label, val, set) => h("label", { class: "mini" }, label, h("input", { type: "number", step: "0.1", value: String(r2(val)), onchange: (ev) => { begin(); set(+ev.target.value); changed(); } }));
+  const kids = [];
+  if (e && e.kind === "asset") {
+    kids.push(mini("X", e.x, (v) => (e.x = v)), mini("Y", e.y, (v) => (e.y = v)), mini("Scale", e.scale, (v) => (e.scale = v)));
+    kids.push(h("div", { class: "wide" }, h("span", { class: "seg" }, ...[["floor", "Floor"], ["backdrop", "Backdrop"]].map(([v, t]) => h("button", { class: "btn", "aria-pressed": String(e.plane === v), onclick: () => { begin(); e.plane = v; if (v === "backdrop") e.obstacle = null; changed(); } }, t))),
+      e.plane === "floor" ? h("span", { class: "seg" }, ...[["off", "No box"], ["sprite", "Sprite box"], ["drawn", "Drawn"]].map(([v, t]) => h("button", { class: "btn", "aria-pressed": String((e.obstacle?.box || "off") === v), onclick: () => { begin(); e.obstacle = v === "off" ? null : v === "sprite" ? { box: "sprite" } : { box: "drawn", ...box({ ...e, obstacle: { box: "sprite" } }) }; changed(); } }, t))) : null));
+  } else if (e) {
+    kids.push(mini("X", e.x, (v) => (e.x = v)), mini("Y", e.y, (v) => (e.y = v)), h("span", { class: unknown(e) ? "warn" : "" , style: "align-self:center;color:" + (unknown(e) ? "var(--destructive)" : "var(--muted-foreground)") }, unknown(e) ? "⚠ no code: " + e.key : e.key));
+  } else kids.push(h("span", { style: "grid-column:1/-1" }, ({ floor: "Drag the edge handles", spawn: "Drag the cross to move spawn", perspective: "Drag the far and near lines" })[st.sel]));
+  kids.push(h("div", { class: "wide" }, h("span", { style: "color:var(--muted-foreground)" }, e ? e.name : ""), h("button", { class: "btn", onclick: () => { st.more = !st.more; render(); } }, st.more ? "Hide details" : "All properties")));
+  hud.replaceChildren(...kids);
+  // place under the selection inside the center area
+  const c = $("center").getBoundingClientRect(), fr = $("frame").getBoundingClientRect();
+  let x = .5, y = .5;
+  if (e) { const d = e.kind === "asset" ? dims(e) : { w: 0, h: 0 }; x = (e.x + d.w / 2) / 100; y = (e.y + (e.kind === "asset" ? d.h : 2)) / 100; }
+  else if (st.sel === "spawn") { x = sc().spawn.x / 100; y = sc().spawn.y / 100; }
+  else if (st.sel === "floor") { x = .5; y = sc().floor.bottom / 100; }
+  else { x = .5; y = st.persp.near.y / 100; }
+  const hw = hud.offsetWidth, hh = hud.offsetHeight;
+  let left = fr.left - c.left + x * fr.width - hw / 2, top = fr.top - c.top + y * fr.height + 10;
+  if (top + hh > c.height - 6) top = fr.top - c.top + y * fr.height - hh - 60;
+  hud.style.left = Math.max(6, Math.min(c.width - hw - 6, left)) + "px"; hud.style.top = Math.max(6, top) + "px";
+}
+
+/* ---------- actions ---------- */
+function select(id) { st.sel = id; if (st.v === "b" && id) { const e = byId(id); if (id === "floor" || id === "spawn") st.mode = "floor"; else if (id === "perspective") st.mode = "perspective"; else if (st.mode !== "obstacles" && e) st.mode = "arrange"; } render(); }
+function addAsset(img) { begin(); const e = A(img.replace(".png", "").replace(/_/g, " "), img, 45, 40, .3, {}); els().push(e); st.sel = e.id; st.tab = "outline"; changed(); }
+function removeSel() { const e = st.sel && byId(st.sel); if (!e || e.locked) return; begin(); sc().elements = els().filter((x) => x !== e); st.sel = null; changed(); }
+function publish() {
+  st.confirm = null;
+  if (st.stale) { st.error = `Rev ${st.rev + 1} was published from another tab. Load it, then reapply your changes.`; st.rev++; st.history.unshift({ rev: st.rev, date: "16 Dec", note: "other tab" }); st.stale = false; $("stale").setAttribute("aria-pressed", "false"); render(); return; }
+  st.rev++; live.scenes[st.scene] = clone(SCENES[st.scene]); live.persp = clone(st.persp);
+  st.history.unshift({ rev: st.rev, date: "16 Dec", note: els().length + " elements" }); st.draft = "live"; render();
+}
+function rollback(rev) { st.confirm = null; st.rev++; st.history.unshift({ rev: st.rev, date: "16 Dec", note: "from " + rev }); begin(); SCENES[st.scene] = clone(live.scenes[st.scene]); st.persp = clone(live.persp); st.draft = "live"; render(); }
+function loadLive() { st.error = null; begin(); SCENES[st.scene] = clone(live.scenes[st.scene]); st.persp = clone(live.persp); st.draft = "live"; render(); }
+
+/* ---------- pointer: select + drag ---------- */
+let drag = null;
+$("scene").addEventListener("pointerdown", (ev) => {
+  if (st.play) return;
+  const t = ev.target.closest("[data-drag],[data-id]"); const fr = $("frame").getBoundingClientRect();
+  if (!t) { st.sel = null; render(); return; }
+  const kind = t.dataset.drag || "el", id = t.dataset.id;
+  if (kind === "el") { const e = byId(id); if (!e || e.locked) return; if (st.sel !== id) select(id); }
+  else if (["left", "right", "top", "bottom"].includes(kind)) select("floor");
+  else if (kind === "spawn") select("spawn");
+  else select("perspective");
+  begin();
+  drag = { kind, id, x0: ev.clientX, y0: ev.clientY, fw: fr.width, fh: fr.height, start: snapshot() };
+  ev.preventDefault();
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up, { once: true });
+});
+function move(ev) {
+  if (!drag) return;
+  const dx = (ev.clientX - drag.x0) / drag.fw * 100, dy = (ev.clientY - drag.y0) / drag.fh * 100;
+  const base = JSON.parse(drag.start), f = sc().floor, bf = base.s.floor;
+  if (drag.kind === "el") { const e = byId(drag.id), b = base.s.elements.find((x) => x.id === drag.id); e.x = r2(b.x + dx); e.y = r2(b.y + dy); if (e.obstacle?.box === "drawn") { const bo = b.obstacle; Object.assign(e.obstacle, { x1: r2(bo.x1 + dx), x2: r2(bo.x2 + dx), y1: r2(bo.y1 + dy), y2: r2(bo.y2 + dy) }); } }
+  else if (drag.kind === "left") f.left = r1(Math.min(bf.left + dx, f.right - 2));
+  else if (drag.kind === "right") f.right = r1(Math.max(bf.right + dx, f.left + 2));
+  else if (drag.kind === "top") { const flat = bf.top === bf.bottom; f.top = r1(Math.max(0, Math.min(100, bf.top + dy))); if (flat) f.bottom = f.top; else f.top = Math.min(f.top, f.bottom); }
+  else if (drag.kind === "bottom") f.bottom = r1(Math.max(f.top, Math.min(100, bf.bottom + dy)));
+  else if (drag.kind === "spawn") { sc().spawn.x = r1(base.s.spawn.x + dx); sc().spawn.y = r1(base.s.spawn.y + dy); }
+  else if (drag.kind === "far") st.persp.far.y = r1(Math.min(base.p.far.y + dy, st.persp.near.y - 1));
+  else if (drag.kind === "near") st.persp.near.y = r1(Math.max(base.p.near.y + dy, st.persp.far.y + 1));
+  renderScene(); renderHud();
+}
+function up() { window.removeEventListener("pointermove", move); if (drag && drag.start === snapshot()) st.undo.pop(); else changed(); drag = null; }
+
+/* ---------- keyboard ---------- */
+window.addEventListener("keydown", (ev) => {
+  if (ev.target.matches("input,select")) return;
+  const mod = ev.metaKey || ev.ctrlKey;
+  if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+  if (ev.key === "Escape") { if (st.play) { st.play = false; } else if (st.confirm) st.confirm = null; else if (st.pop) st.pop = false; else st.sel = null; render(); return; }
+  if (st.play) return;
+  if (ev.key === "Backspace" || ev.key === "Delete") { removeSel(); return; }
+  const e = st.sel && byId(st.sel);
+  const step = ev.shiftKey ? 1 : .1, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
+  if (d && e && !e.locked) { ev.preventDefault(); begin(); e.x = r2(e.x + d[0]); e.y = r2(e.y + d[1]); changed(); }
+  if (d && st.sel === "spawn") { ev.preventDefault(); begin(); sc().spawn.x = r1(sc().spawn.x + d[0]); sc().spawn.y = r1(sc().spawn.y + d[1]); changed(); }
+});
+
+/* ---------- wiring ---------- */
+$("tOutline").onclick = () => { st.tab = "outline"; render(); };
+$("tAssets").onclick = () => { st.tab = "assets"; render(); };
+$("mEdit").onclick = () => { st.play = false; render(); };
+$("mPlay").onclick = () => { st.play = true; st.sel = null; st.pop = false; render(); };
+$("find").onchange = (ev) => { if (ev.target.value) select(ev.target.value); };
+$("cpub").onclick = () => { st.pop = !st.pop; render(); };
+for (const b of document.querySelectorAll("#devbar [data-v]")) b.onclick = () => { st.v = b.dataset.v; st.more = false; st.pop = false; if (st.v === "b") st.mode = "arrange"; render(); sync(); };
+for (const b of document.querySelectorAll("#devbar [data-w]")) b.onclick = () => { setW(+b.dataset.w); sync(); };
+for (const b of document.querySelectorAll("#devbar [data-s]")) b.onclick = () => { swapScene(b.dataset.s); st.sel = null; st.undo = []; st.redo = []; render(); sync(); };
+$("stale").onclick = () => { st.stale = !st.stale; $("stale").setAttribute("aria-pressed", String(st.stale)); };
+$("savefail").onclick = () => { st.savefail = !st.savefail; $("savefail").setAttribute("aria-pressed", String(st.savefail)); };
+$("rm").onclick = () => { const on = document.body.classList.toggle("rm"); $("rm").setAttribute("aria-pressed", String(on)); };
+function setW(w) { st.w = w; $("stage").style.setProperty("--vw", w + "px"); const ed = $("ed"); ed.style.setProperty("--lw", w <= 1280 ? "248px" : "280px"); ed.style.setProperty("--rw", w <= 1280 ? "296px" : "320px"); render(); }
+function sync() { const q = new URLSearchParams({ v: st.v, w: st.w, scene: st.scene }); if (st.sel) q.set("sel", st.sel); history.replaceState(null, "", "?" + q); }
+window.addEventListener("resize", () => { fit(); renderHud(); });
+
+/* URL params for screenshots: ?v=a|b|c&w=1920&scene=application&sel=<id|floor|spawn|perspective>&mode=&ov=perspective&state=differs|error|confirm|stale&play=1 */
+const q = new URLSearchParams(location.search);
+st.v = "a"; // B and C were rejected 2026-12-16 if (q.get("scene") === "personal") swapScene("personal"); st.mode = q.get("mode") || "arrange";
+const selq = q.get("sel"); if (selq) st.sel = selq.startsWith("name:") ? (els().find((e) => e.name === selq.slice(5))?.id ?? null) : selq;
+for (const k of (q.get("ov") || "").split(",").filter(Boolean)) st.ov[k] = true;
+if (q.get("play")) st.play = true;
+if (q.get("more")) st.more = true;
+if (q.get("pop")) st.pop = true;
+const sq = q.get("state");
+if (sq === "differs" || sq === "confirm") { const e = byId(st.sel) || els().find((x) => x.name === "Noting hog"); e.x += 2; st.draft = "differs"; if (sq === "confirm") st.confirm = { kind: "publish" }; }
+if (sq === "error") { st.draft = "error"; }
+if (sq === "stale") { st.error = "Rev 8 was published from another tab. Load it, then reapply your changes."; }
+setW(+(q.get("w") || Math.min(1920, innerWidth)));
+</script>
+</html>

@@ -1,8 +1,6 @@
 import { SOUNDS } from '@/audio'
 import { EngineToggle } from '@/components/game-ui/EngineToggle'
 import { DebugPanel } from '@/components/game-ui/DebugPanel'
-import { clampToBand, depthOrder, depthScaleAt, resolveMove } from '../application/-walkthrough/scene-floor'
-import { sceneSettings } from '../application/-walkthrough/scene-settings'
 import { api } from '@/convex/api'
 import {
   PLAYER_JUMP_END_ANIMATION_MS,
@@ -18,7 +16,7 @@ import { useStableQuery } from '@/lib/useStableQuery'
 import { Dialog as DialogPrimitive } from '@msviderok/base-ui-solid/dialog'
 import { Popover as PopoverPrimitive } from '@msviderok/base-ui-solid/popover'
 import { createHeldKeys, createHotkey } from '@tanstack/solid-hotkeys'
-import { useBlocker } from '@tanstack/solid-router'
+import { useBlocker, useMatches } from '@tanstack/solid-router'
 import { useClerk } from 'clerk-solidjs-tanstack-start'
 import { useMutation, useQuery } from 'convex-solidjs'
 import type { FunctionReturnType } from 'convex/server'
@@ -41,6 +39,10 @@ import { GlobalStateContext, useGlobalState } from './GlobalStateContext'
 import { Loading } from './Loading'
 import { preloadPlayerSkins } from './preloadPlayerSkins'
 import { TouchControls } from './TouchControls'
+import { paintPlayer } from './paintPlayer'
+import footprints from './scene-geometry/footprints.gen.json'
+import { sceneGeometry, type Point } from './scene-geometry'
+import type { SceneRevisions } from './liveScene'
 import { useGameLoop } from './useGameLoop'
 import { createTouchPhysics } from './useTouchPhysics'
 import { useWatchPresence } from './useWatchPresence'
@@ -50,6 +52,7 @@ type InitialState = FunctionReturnType<typeof api.gameState.getMyInitialState>
 export function GameEngine(props: ParentProps) {
   const touchPhysics = createTouchPhysics()
   const { data: myPlayerInitialState } = useQuery(api.gameState.getMyInitialState, {})
+  const matches = useMatches()
   const [arePlayerSkinsReady, setPlayerSkinsReady] = createSignal(false)
 
   onMount(() => {
@@ -62,7 +65,15 @@ export function GameEngine(props: ParentProps) {
     })
   })
 
-  const isGameReady = createMemo(() => myPlayerInitialState() !== undefined && arePlayerSkinsReady())
+  const [initial, setInitial] = createSignal<{ state: InitialState; revisions: SceneRevisions }>()
+  createEffect(() => {
+    if (initial()) return
+    const state = myPlayerInitialState()
+    const revisions = matches()
+      .map((match) => (match.loaderData as { revisions?: SceneRevisions } | undefined)?.revisions)
+      .find((revisions) => revisions?.layout.snapshot.scene === state?.scene)
+    if (state && revisions && arePlayerSkinsReady()) setInitial({ state, revisions })
+  })
 
   return (
     <ErrorBoundary
@@ -71,8 +82,12 @@ export function GameEngine(props: ParentProps) {
         console.error(err)
       }}
     >
-      <Show when={isGameReady()} fallback={<Loading type="convex" />}>
-        <GlobalStateProvider initialState={myPlayerInitialState()!} touchPhysics={touchPhysics}>
+      <Show when={initial()} fallback={<Loading type="convex" />}>
+        <GlobalStateProvider
+          initialState={initial()!.state}
+          revisions={initial()!.revisions}
+          touchPhysics={touchPhysics}
+        >
           {props.children}
         </GlobalStateProvider>
       </Show>
@@ -81,11 +96,17 @@ export function GameEngine(props: ParentProps) {
 }
 
 function GlobalStateProvider(
-  props: ParentProps<{ initialState: InitialState; touchPhysics: GlobalState['touchPhysics'] }>,
+  props: ParentProps<{
+    initialState: InitialState
+    revisions: SceneRevisions
+    touchPhysics: GlobalState['touchPhysics']
+  }>,
 ) {
   const rtc = createRtcState()
   const touchPhysics = props.touchPhysics
-  const player = createPlayer(props.initialState, () => gameState, touchPhysics)
+  const { layout, perspective } = props.revisions
+  const spawn = sceneGeometry(layout.snapshot, perspective.snapshot, footprints).spawn()
+  const player = createPlayer(props.initialState, () => gameState, touchPhysics, spawn)
   const popover = createPopover()
   const dialog = createDialog()
   const scene = createScene()
@@ -101,6 +122,7 @@ function GlobalStateProvider(
   const gameState = new GameState({
     globalState: { player, scene },
     initialState: props.initialState,
+    revisions: props.revisions,
   })
 
   if (import.meta.hot) {
@@ -133,7 +155,9 @@ function GlobalStateProvider(
             <TouchControls />
             <Show when={import.meta.env.DEV || touchPhysics.canEdit()}>
               <DebugPanel />
-              <Show when={import.meta.env.DEV}><EngineToggle /></Show>
+            </Show>
+            <Show when={import.meta.env.DEV || player.isAdmin()}>
+              <EngineToggle />
             </Show>
           </GameInnerImplementaion>
         </PopoverPrimitive.Root>
@@ -163,6 +187,7 @@ function createPlayer(
   initialState: InitialState,
   getGameState: () => GameState,
   touchPhysics: GlobalState['touchPhysics'],
+  spawn: Point,
 ) {
   const clerk = useClerk()
   const isAdmin = createMemo(() => !!clerk()?.user?.publicMetadata?.isAdmin)
@@ -177,12 +202,11 @@ function createPlayer(
   const [locked, setLocked] = createSignal(false)
   const isJumping = createMemo(() => action().startsWith('jump-'))
   const { cancelHop, ...movement } = createMovement(() => player, getGameState, touchPhysics.settings)
-  const [floorPosition, setFloorPosition] = createSignal({ x: 0, y: 74 })
+  const [floorPosition, setFloorPosition] = createSignal(spawn)
   const player: GlobalState['player'] = {
     ...movement,
     floorPosition,
-    y: 74,
-    x: 0,
+    ...spawn,
     ref: undefined as any,
     renderedSlotRef,
     setRenderedSlotRef,
@@ -223,55 +247,34 @@ function createPlayer(
     },
     setInitialData(data) {
       batch(() => {
-        player.x = data.x
+        player.x = data.x ?? spawn.x
         setHat(data.hat)
         setSkin(data.skin)
         setDirection(0)
         setFacingDirection(data.direction)
       })
     },
-    updateTx(sceneCache) {
-      player.__gameloop.tx = (player.x - getCameraOffset(player, sceneCache)) * sceneCache.static.worldUnitX
-      player.ref?.style.setProperty('--tx', `${Math.round(player.__gameloop.tx)}px`)
-    },
     updatePosition(newPlayerX, sceneCache, y = player.y) {
       player.x = newPlayerX
-      const { floor, worldUnitY, playerHalfHeight } = sceneCache.static
-      if (floor) {
-        player.y = y
-        const { halfW, halfH } = floor.playerFoot
-        Object.assign(player.__gameloop.hitbox, {
-          x1: player.x - halfW,
-          x2: player.x + halfW,
-          y1: y - halfH,
-          y2: y + halfH,
-        })
-        this.updateTx(sceneCache)
-        player.ref?.style.setProperty('--ty', `${(y - playerHalfHeight) * worldUnitY}px`)
-        const slot = renderedSlotRef()?.style
-        slot?.setProperty('--depth', String(depthOrder(y, floor)))
-        slot?.setProperty('--depth-scale', String(depthScaleAt(y, floor)))
-        slot?.setProperty('--foot-origin', `${player.__gameloop.tx}px ${y * worldUnitY}px`)
-        if (floorPosition().x !== player.x || floorPosition().y !== y) setFloorPosition({ x: player.x, y })
-        return
-      }
-      player.__gameloop.hitbox.x1 = player.x - sceneCache.static.playerHalfWidth
-      player.__gameloop.hitbox.x2 = player.x + sceneCache.static.playerHalfWidth
-      this.updateTx(sceneCache)
+      player.y = y
+      const { geometry, worldUnitX } = sceneCache.static
+      const point = { x: player.x, y }
+      Object.assign(player.__gameloop.hitbox, geometry.footBox(point))
+      player.__gameloop.tx = (player.x - getCameraOffset(player, sceneCache)) * worldUnitX
+      paintPlayer(
+        player.ref,
+        renderedSlotRef(),
+        point,
+        `var(--editor-player-x, ${Math.round(player.__gameloop.tx)}px)`,
+        sceneCache.static,
+      )
+      if (floorPosition().x !== point.x || floorPosition().y !== point.y) setFloorPosition(point)
     },
-    updateForNewScene(sceneCache, lastKnownX) {
-      player.x = lastKnownX ?? sceneCache.static.initialPositionOnSceneX ?? 0
-      const floor = sceneCache.static.floor
-      if (floor) {
-        const point = clampToBand({ x: player.x, y: 68 }, floor)
-        this.updatePosition(point.x, sceneCache, point.y)
-        return
-      }
-      player.__gameloop.hitbox.y1 = sceneCache.static.playerHitboxY1
-      player.__gameloop.hitbox.y2 = sceneCache.static.playerHitboxY2
-      player.__gameloop.hitbox.x1 = sceneCache.static.initialPositionOnSceneX
-      player.__gameloop.hitbox.x2 = sceneCache.static.initialPositionOnSceneX + sceneCache.static.playerWidth
-      this.updateTx(sceneCache)
+    updateForNewScene(sceneCache, lastKnownX, savedY) {
+      const { geometry } = sceneCache.static
+      const spawn = geometry.spawn()
+      const point = geometry.move({ x: lastKnownX ?? spawn.x, y: savedY ?? spawn.y }, { x: 0, y: 0 })
+      this.updatePosition(point.x, sceneCache, point.y)
     },
   }
 
@@ -418,12 +421,18 @@ function createDialog(): GlobalState['dialog'] {
   }
 }
 
+declare global {
+  interface Scene {
+    backgroundRef: HTMLElement | undefined
+  }
+}
+
 function createScene(): GlobalState['scene'] {
   const [viewportRef, setViewportRef] = createSignal<HTMLDivElement>()
   const scene: GlobalState['scene'] = {
     ref: null as unknown as HTMLElement,
-    backgroundRef: null as unknown as HTMLElement,
     popupContainerRef: null as unknown as HTMLElement,
+    backgroundRef: undefined,
     elementsContainerRef: null as unknown as HTMLElement,
     viewportRef,
     setViewportRef,
@@ -463,7 +472,6 @@ function createMovement(
   let touchInput: Input | null = null
   let vector = { x: 0, y: 0 }
   let goal: { x: number; y: number } | undefined
-  const hasFloor = () => !!getGameState().scene(getGameState().currentScene()).static.floor
   let autoInput: { direction: -1 | 1; run: boolean } | undefined
   let stopAutoWalk: (() => void) | undefined
   let hop = grounded
@@ -480,7 +488,7 @@ function createMovement(
     const up = keys.has('w') || keys.has('arrowup')
     const down = keys.has('s') || keys.has('arrowdown')
     return {
-      dy: hasFloor() ? Number(down) - Number(up) : 0,
+      dy: Number(down) - Number(up),
       direction: left === right ? 0 : left ? -1 : 1,
       speed: shiftHeld ? settings().shiftRunMod : 1,
       forceRunning: shiftHeld,
@@ -634,21 +642,20 @@ function createMovement(
 
   function floorStep(pixels: number, cache: SceneCache) {
     const player = getPlayer()
-    const { floor, worldUnitX, worldUnitY } = cache.static
-    if (!floor) return
+    const { geometry, worldUnitX, worldUnitY } = cache.static
     const dx = goal ? (goal.x - player.x) * worldUnitX : vector.x
     const dy = goal ? (goal.y - player.y) * worldUnitY : vector.y
     const length = Math.hypot(dx, dy)
-    const speed = pixels * player.__gameloop.speed * sceneSettings().speed
+    const speed = pixels * player.__gameloop.speed
     const ratio = length ? (goal ? Math.min(length, speed) : speed) / length : 0
-    const point = resolveMove(player, { x: (dx * ratio) / worldUnitX, y: (dy * ratio) / worldUnitY }, floor)
+    const point = geometry.move(player, { x: (dx * ratio) / worldUnitX, y: (dy * ratio) / worldUnitY })
     player.updatePosition(point.x, cache, point.y)
   }
 
   async function autoWalkTo2D(target: { x: number; y: number }): Promise<boolean> {
     stopAutoWalk?.()
     const player = getPlayer()
-    if (!hasFloor() || player.isLocked()) return false
+    if (player.isLocked()) return false
     const distance = () => Math.hypot(target.x - player.x, target.y - player.y)
     let remaining = distance()
     if (remaining <= 0.5) return true
@@ -687,8 +694,8 @@ function createMovement(
     const player = getPlayer()
     const gameState = getGameState()
     const scene = gameState.currentScene()
-    const { walkableMinX, walkableMaxX } = gameState.scene(scene).static
-    const target = Math.min(Math.max(x, walkableMinX), walkableMaxX)
+    const { geometry } = gameState.scene(scene).static
+    const target = geometry.move({ x, y: player.y }, { x: 0, y: 0 }).x
     const distance = target - player.x
     if (Math.abs(distance) < 0.5 || player.isLocked()) return
     const direction = distance < 0 ? -1 : 1
@@ -813,7 +820,7 @@ function useAnimationManager() {
     const voidRyPx = Math.round((voidWidthPx / 2) * Math.sin((15 * Math.PI) / 180))
     const sideInsetPx = Math.max(0, Math.round((300 - voidWidthPx) / 2))
 
-    const playerStandingBottomY = sceneCache.static.initialPositionOnSceneY * sceneCache.static.worldUnitY + 150
+    const playerStandingBottomY = player.y * sceneCache.static.worldUnitY
     const voidCenterY =
       markerData != null ? markerData.y * sceneCache.static.worldUnitY + markerHeightPx / 2 - 4 : playerStandingBottomY
     const voidClipY = voidCenterY + Math.round(voidRyPx * 0.2)

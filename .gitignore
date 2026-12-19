@@ -16,3 +16,7 @@ __unconfig*
 *.crt
 .cert/
 .vercel
+
+# Generated screenshots and mockups
+.scratch/**/shots/
+.scratch/scene-layout/mockup.html

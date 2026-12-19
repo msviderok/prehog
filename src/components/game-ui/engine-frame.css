@@ -27,3 +27,29 @@ html[data-engine][data-engine-playing] [data-game-frame] {
   z-index: var(--z-tooltip);
   pointer-events: none;
 }
+
+/* Only the editor camera owns the scene transform. Play restores the game layout. */
+[data-game-frame][data-camera] [data-viewport] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+[data-game-frame][data-camera] [data-scrollable-scene] {
+  scale: none;
+  transform: var(--editor-camera);
+  transform-origin: 0 0;
+}
+[data-game-frame][data-camera] [data-scene] {
+  /* The game loop writes this inline every frame, including while editing. */
+  --scene-tx: 0px !important;
+}
+[data-game-frame][data-camera] [data-dialog-slot] {
+  visibility: hidden;
+}
+[data-game-frame][data-camera] {
+  background: var(--background);
+}
+[data-game-frame][data-camera] > :not(main) {
+  visibility: hidden;
+}

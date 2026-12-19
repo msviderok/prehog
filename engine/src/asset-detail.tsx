@@ -1,6 +1,5 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import { type Crop, cropAt, fitsCrop, tileGrid, tileSizes } from "../../engine-bridge/tiles.ts";
-import type { Material } from "../../engine-bridge";
+import { type Crop, cropAt, fitsCrop, tileGrid, tileSizes } from "../library-tiles.ts";
 import { Button } from "./components/ui/Button";
 import { Field, Filter } from "./components/ui/Field";
 import {
@@ -22,7 +21,6 @@ export function AssetDetail(props: {
   asset: Asset;
   parent: Asset;
   assigned: Asset | undefined;
-  material: Material | undefined;
   back: () => void;
   useTile: (asset: Asset, crop: Crop, signal: AbortSignal) => Promise<boolean>;
 }) {
@@ -158,9 +156,9 @@ export function AssetDetail(props: {
         ? packReview()
         : readReview(localStorage.getItem(reviewKey(asset.pack.id)));
       const record = inheritedReview(override, packRecord);
-      return deriveCredit(asset, props.material, proof, record);
+      return deriveCredit(asset, proof, record);
     } catch {
-      return deriveCredit(asset, props.material, proof, undefined);
+      return deriveCredit(asset, proof, undefined);
     }
   };
   const ready = () =>
@@ -508,8 +506,6 @@ export function AssetDetail(props: {
                 {[
                   record().attribution,
                   record().crop && cropText(record().crop!),
-                  record().edits &&
-                    `Tile size ${record().edits!.tile} px · Opacity ${record().edits!.opacity}% · Hue ${record().edits!.hue}°`,
                 ]
                   .filter(Boolean)
                   .map((part) => " · " + part)}

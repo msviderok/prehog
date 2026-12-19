@@ -8,6 +8,7 @@ import {
   createSignal,
   type ParentProps,
 } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { createElement, ChevronDown, type IconNode } from "lucide";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@ui-sdk/solid/tooltip";
 import {
@@ -133,7 +134,9 @@ function sections(): Record<string, boolean> {
   } catch {}
   return {};
 }
-export function Section(p: ParentProps<{ id: string; title: string; count?: number }>) {
+export function Section(
+  p: ParentProps<{ id: string; title: string; count?: number; action?: JSX.Element }>,
+) {
   const [open, setOpen] = createSignal(sections()[p.id] ?? true);
   function toggle() {
     const next = !open();
@@ -148,6 +151,7 @@ export function Section(p: ParentProps<{ id: string; title: string; count?: numb
           {p.title}
           {p.count !== undefined && <span class="badge">{p.count}</span>}
         </Button>
+        {p.action}
       </div>
       <div class="secb">
         <div>
@@ -155,5 +159,18 @@ export function Section(p: ParentProps<{ id: string; title: string; count?: numb
         </div>
       </div>
     </Collapsible>
+  );
+}
+
+export function ThumbnailRange(p: { size: number; change: (size: number) => void }) {
+  return (
+    <input
+      type="range"
+      aria-label="Thumbnail size"
+      min="40"
+      max="128"
+      value={p.size}
+      onInput={(event) => p.change(event.currentTarget.valueAsNumber)}
+    />
   );
 }

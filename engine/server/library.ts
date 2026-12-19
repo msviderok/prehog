@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import type { Connect } from "vite";
-import { fitsCrop, parseTileId, validImageHash, validPackId } from "../../engine-bridge/tiles";
+import { fitsCrop, parseTileId, validImageHash, validPackId } from "../library-tiles";
 
 type ImageFile = { path: string; width: number; height: number };
 const python = resolve("scripts/itch/library.py");

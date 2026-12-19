@@ -1,12 +1,13 @@
 import imageSize from 'image-size'
 import { PNG } from 'pngjs'
-import { alphaFootprint } from './src/routes/_authed/application/-walkthrough/scene-floor'
+import { alphaFootprint } from './src/routes/_authed/-components/alphaFootprint'
+import type { SpriteFootprints } from './src/routes/_authed/-components/scene-geometry'
 import type { ISize } from 'image-size/types/interface'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { relative, resolve, sep } from 'node:path'
 import { format } from 'oxfmt'
 import type { Plugin } from 'vite'
-import oxfmtConfig from './.oxfmtrc.json' with { type: 'json' }
+import { fmt as oxfmtConfig } from './fmt.config'
 
 const ASSET_RE = /\.(png|jpe?g|gif|webp|svg|avif)$/i
 const ASSETS_DIR = '-assets' as const
@@ -60,20 +61,23 @@ export function routeAssetsPlugin(): Plugin {
 
     await walk(routesDir)
 
-    const application = resolve(routesDir, '_authed/application')
-    const bounds = Object.fromEntries(
-      await Promise.all(
-        ['hog_donotcross', 'hog_noting', 'c_asset_normal', 'c_asset_ladder'].map(async (name) => {
-          const { width, height, data } = PNG.sync.read(await readFile(resolve(application, ASSETS_DIR, `${name}.png`)))
-          const rows = Array.from({ length: height }, (_, y) =>
-            Uint8Array.from({ length: width }, (_pixel, x) => data[(y * width + x) * 4 + 3]!),
-          )
-          return [name, { height, rect: alphaFootprint(rows, width, height) }]
-        }),
-      ),
-    )
-    const json = resolve(application, '-walkthrough/footprints.gen.json')
-    const formatted = await format(json, JSON.stringify(bounds), oxfmtConfig as any)
+    const footprints: SpriteFootprints = {}
+    for (const { routeId, assetDir, files } of entries) {
+      const route = (footprints[`${routeId}/`] ??= {})
+      for (const { name: asset } of files) {
+        if (!asset.toLowerCase().endsWith('.png')) continue
+        const png = await readFile(resolve(assetDir, asset))
+        const { width, height, data } = await new Promise<PNG>((resolve, reject) => {
+          new PNG().parse(png, (error, image) => (error ? reject(error) : resolve(image)))
+        })
+        const rows = Array.from({ length: height }, (_, y) =>
+          Uint8Array.from({ length: width }, (_pixel, x) => data[(y * width + x) * 4 + 3]!),
+        )
+        route[asset] = { width, height, rect: alphaFootprint(rows, width, height) }
+      }
+    }
+    const json = resolve(routesDir, '_authed/-components/scene-geometry/footprints.gen.json')
+    const formatted = await format(json, JSON.stringify(footprints), oxfmtConfig as any)
     await writeFile(json, formatted.code)
 
     entries.sort((a, b) => a.routeId.localeCompare(b.routeId))

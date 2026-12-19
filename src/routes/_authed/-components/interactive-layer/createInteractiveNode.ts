@@ -1,4 +1,4 @@
-import { createSignal } from 'solid-js'
+import { createSignal, onCleanup } from 'solid-js'
 import { useGlobalState } from '../GlobalStateContext'
 import { useSceneContext } from '../Scene.context'
 
@@ -23,6 +23,13 @@ export function createInteractiveNode<T extends InteractiveNode['type']>(
     data,
   } as InteractiveNodeOf<T>
 
-  gameState.scene(sceneName).nodes.register(id, node)
+  const nodes = gameState.scene(sceneName).nodes
+  nodes.register(id, node)
+  onCleanup(() => {
+    if (nodes.get(id) !== node) return
+    nodes.list.delete(id)
+    nodes.byType(type).delete(id)
+    nodes.setSlots(id, undefined!)
+  })
   return node
 }

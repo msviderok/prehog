@@ -76,17 +76,13 @@ export const SCENE: Record<
     width: number
     /** @description In px */
     height: number
-    /** @description In "world units", 0 to 100 */
-    playerInitialX: number
-    /** @description In "world units", 0 to 100 */
-    playerInitialY: number
   }
 > = {
-  main: { width: 9785, height: COMMON_SCENE_HEIGHT, playerInitialX: 2, playerInitialY: 83 },
-  tour: { width: 6000, height: COMMON_SCENE_HEIGHT, playerInitialX: 8, playerInitialY: 80 },
-  application: { width: 1920, height: COMMON_SCENE_HEIGHT, playerInitialX: 1, playerInitialY: 62 },
-  pet: { width: 5000, height: COMMON_SCENE_HEIGHT, playerInitialX: 1, playerInitialY: 80 },
-  personal: { width: 4200, height: COMMON_SCENE_HEIGHT, playerInitialX: 8, playerInitialY: 80 },
+  main: { width: 9785, height: COMMON_SCENE_HEIGHT },
+  tour: { width: 6000, height: COMMON_SCENE_HEIGHT },
+  application: { width: 1920, height: COMMON_SCENE_HEIGHT },
+  pet: { width: 5000, height: COMMON_SCENE_HEIGHT },
+  personal: { width: 4200, height: COMMON_SCENE_HEIGHT },
 }
 
 export const EVENT_MARKER_SIZE = { width: 80, height: 16 } as const

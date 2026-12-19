@@ -1,6 +1,6 @@
 import type { UserJSON } from '@clerk/backend'
 import { asyncMap } from 'convex-helpers'
-import { SCENE } from '../../src/lib/constants'
+import { liveSpawn } from './layouts'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { authMismtach, unauthenticated } from '../errors'
 import * as Calls from './calls'
@@ -41,7 +41,7 @@ export async function ensureUserExists(ctx: MutationCtx, userData: UserJSON | { 
 
     const patch: Partial<Pick<typeof user, 'gameUserPositionId' | 'gameUserStateId' | 'gameEventBatchesId'>> = {}
     if (!pos) {
-      patch.gameUserPositionId = await ctx.db.insert('game_user_positions', { x: SCENE.main.playerInitialX })
+      patch.gameUserPositionId = await ctx.db.insert('game_user_positions', { x: (await liveSpawn(ctx, state?.scene ?? 'main')).x })
     }
     if (!state) {
       patch.gameUserStateId = await ctx.db.insert('game_user_state', {
@@ -51,7 +51,7 @@ export async function ensureUserExists(ctx: MutationCtx, userData: UserJSON | { 
         scene: 'main',
         hat: 0,
         skin: 0,
-        y: SCENE.main.playerInitialY,
+        y: (await liveSpawn(ctx, 'main')).y,
       })
     }
     if (!batch) {
@@ -66,7 +66,8 @@ export async function ensureUserExists(ctx: MutationCtx, userData: UserJSON | { 
   const newHeartbeatId = await ctx.db.insert('heartbeats', { lastSeen: Date.now() })
   const newPresenceId = await ctx.db.insert('presence', { isOnline: false, heartbeatId: newHeartbeatId })
   const newGameEventBatchId = await ctx.db.insert('game_event_batches', { batch: [] })
-  const newGameUserPositionId = await ctx.db.insert('game_user_positions', { x: SCENE.main.playerInitialX })
+  const spawn = await liveSpawn(ctx, 'main')
+  const newGameUserPositionId = await ctx.db.insert('game_user_positions', { x: spawn.x })
   const newGameUserStateId = await ctx.db.insert('game_user_state', {
     isWalking: false,
     isRunning: false,
@@ -74,7 +75,7 @@ export async function ensureUserExists(ctx: MutationCtx, userData: UserJSON | { 
     scene: 'main',
     hat: 0,
     skin: 0,
-    y: SCENE.main.playerInitialY,
+    y: spawn.y,
   })
 
   await ctx.db.insert('users', {

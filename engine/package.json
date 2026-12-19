@@ -8,18 +8,20 @@
     "verify:ds": "node verify-design-system.mjs"
   },
   "dependencies": {
-    "solid-js": "catalog:engine",
-    "@solidjs/web": "catalog:engine",
-    "@ui-sdk/solid": "catalog:engine",
-    "@ui-sdk/core": "catalog:engine",
     "@fontsource-variable/geist": "catalog:engine",
-    "lucide": "catalog:engine"
+    "@solidjs/web": "catalog:engine",
+    "@tanstack/hotkeys": "catalog:",
+    "@tanstack/solid-hotkeys": "catalog:",
+    "@ui-sdk/core": "catalog:engine",
+    "@ui-sdk/solid": "catalog:engine",
+    "lucide": "catalog:engine",
+    "solid-js": "catalog:engine"
   },
   "devDependencies": {
-    "@solidjs/vite-plugin": "catalog:engine",
-    "@solidjs/babel-plugin": "catalog:engine",
     "@babel/core": "catalog:engine",
-    "vite": "catalog:",
-    "typescript": "catalog:"
+    "@solidjs/babel-plugin": "catalog:engine",
+    "@solidjs/vite-plugin": "catalog:engine",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }

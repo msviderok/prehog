@@ -1,17 +1,13 @@
-import * as Scene from '@/routes/_authed/-components/Scene'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
+import type { EncounterRegistry } from '../-components/sceneRegistry'
 
-export function Scenery() {
-  return (
-    <Scene.Elements>
-      <InteractiveNode.Root id="door">
-        <InteractiveNode.Preload.Route route="main" />
-        <InteractiveNode.Marker.Root x={2} y={91}>
-          <InteractiveNode.Marker.Pill label="Go back" goTo="main" />
-        </InteractiveNode.Marker.Root>
-      </InteractiveNode.Root>
-
-      <Scene.Players />
-    </Scene.Elements>
-  )
-}
+export const encounters = {
+  door: (point) => (
+    <InteractiveNode.Root id={point.id}>
+      <InteractiveNode.Preload.Route route="main" />
+      <InteractiveNode.Marker.Root {...point}>
+        <InteractiveNode.Marker.Pill label="Go back" goTo="main" />
+      </InteractiveNode.Marker.Root>
+    </InteractiveNode.Root>
+  ),
+} satisfies EncounterRegistry

@@ -1,5 +1,9 @@
-import { currentFloor } from '../application/-walkthrough/scene-settings'
-import type { SceneFloorConfig } from '../application/-walkthrough/scene-floor'
+import type { LayoutKey, Snapshot } from '../../../../engine-bridge/layout'
+import { sceneGeometry, type SceneGeometry } from './scene-geometry'
+import footprints from './scene-geometry/footprints.gen.json'
+import type { SceneRevisions } from './liveScene'
+import type { EncounterElement } from './scene-geometry'
+import { paintPlayer } from './paintPlayer'
 import { api } from '@/convex/api'
 import {
   COMMON_SCENE_HEIGHT,
@@ -64,25 +68,17 @@ interface _SceneCache {
     byType<K extends InteractiveNode['type'], R = Map<string, InteractiveNodeOf<K>>>(type: K): R
   }
   static: {
-    floor?: SceneFloorConfig
+    geometry: SceneGeometry
     originalSceneWidth: number
     originalSceneHeight: number
-    initialPositionOnSceneX: number
-    initialPositionOnSceneY: number
     /** PX value for 1 world width unit */
     worldUnitX: number
     /** PX value for 1 world height unit */
     worldUnitY: number
-    /** Min world unit X of the scene the player should be able to move to */
-    walkableMinX: number
-    /** Max world unit X of the scene the player should be able to move to */
-    walkableMaxX: number
     playerWidth: number
     playerHeight: number
     playerHalfWidth: number
     playerHalfHeight: number
-    playerHitboxY1: number
-    playerHitboxY2: number
     eventMarkerRadius: number
     eventMarkerHeight: number
   }
@@ -117,15 +113,63 @@ export class GameState {
   public currentScene: Accessor<CurrentScene>
   public sceneCacheForGameLoop: Accessor<SceneCache>
 
+  #editorDrafts = createSignal<Partial<Record<LayoutKey, Snapshot>>>({})
+  #editorScene = createSignal<CurrentScene>()
+  #registries = new Map<CurrentScene, { encounters: readonly string[]; behaviours: readonly string[] }>()
+
+  public registerLayout(scene: CurrentScene, registry: { encounters: readonly string[]; behaviours: readonly string[] }) {
+    this.#registries.set(scene, registry)
+    this.#editorScene[1](scene)
+  }
+
+  public layoutRegistry(scene: CurrentScene) {
+    return this.#registries.get(scene) ?? { encounters: [], behaviours: [] }
+  }
+
+  public renderedLayout() {
+    return this.#revisions[0]()[this.#editorScene[0]() ?? this.currentScene()]
+  }
+
+  public previewLayout(key: LayoutKey, draft: Snapshot | null) {
+    this.#editorDrafts[1]((current) => {
+      if (current[key] === draft || (!draft && !current[key])) return current
+      const next = { ...current }
+      if (draft) next[key] = draft
+      else delete next[key]
+      return next
+    })
+  }
+
+  public withLayoutPreview(revisions: SceneRevisions): SceneRevisions {
+    const draft = this.#editorDrafts[0]()
+    const layout = draft[revisions.layout.snapshot.scene]
+    const perspective = draft.perspective
+    return {
+      layout: layout && 'scene' in layout ? { ...revisions.layout, snapshot: layout } : revisions.layout,
+      perspective: perspective && 'far' in perspective ? { ...revisions.perspective, snapshot: perspective } : revisions.perspective,
+    }
+  }
+
+  #revisions = createSignal<Partial<Record<CurrentScene, SceneRevisions>>>({})
+
   #globalState: _PartialGlobalState
   #lastKnownXPosition = new Map<CurrentScene, number | undefined>()
   #nextScene: Accessor<CurrentScene | null>
   #setNextScene: Setter<CurrentScene | null>
   #setCurrentScene: Setter<CurrentScene>
 
-  constructor(props: { globalState: _PartialGlobalState; initialState: InitialState }) {
+  constructor(props: { globalState: _PartialGlobalState; initialState: InitialState; revisions: SceneRevisions }) {
+    this.#revisions[1]({ [props.initialState.scene]: props.revisions })
     for (const scene of SCENE_NAMES) {
-      const sceneStatic = createSceneStatic(scene)
+      const geometry = createMemo(() => {
+        const revisions = this.#revisions[0]()[scene]
+        return revisions && sceneGeometry(revisions.layout.snapshot, revisions.perspective.snapshot, footprints)
+      })
+      const sceneStatic = createSceneStatic(scene, () => {
+        const current = geometry()
+        if (!current) throw new Error(`Layout for ${scene} has not loaded.`)
+        return current
+      })
       const sceneScaled = createSceneScaled(sceneStatic)
       const [slots, setSlots] = createStore<Record<string, NodeSlots>>({})
 
@@ -178,7 +222,10 @@ export class GameState {
     this.#setCurrentScene = __setCurrentScene
     this.#nextScene = __nextScene
     this.#setNextScene = __setNextScene
-    this.sceneCacheForGameLoop = createMemo(() => this.sceneCache.get(this.#nextScene() ?? this.currentScene())!)
+    this.sceneCacheForGameLoop = createMemo(() => {
+      const next = this.#nextScene()
+      return this.scene(next && this.#revisions[0]()[next] ? next : this.currentScene())
+    })
     this.#globalState = props.globalState
 
     this.#registerWindowResizeListener()
@@ -186,7 +233,7 @@ export class GameState {
     this.#registerLastKnownXPositionsListener(props.initialState)
 
     onMount(() => {
-      this.update()
+      this.update(this.currentScene(), props.initialState.y ?? undefined)
     })
   }
 
@@ -196,10 +243,47 @@ export class GameState {
     return this.sceneCache.get(sceneName ?? this.currentScene())!
   }
 
-  public update(scene = this.currentScene()) {
+  public encounters(scene = this.currentScene()): EncounterElement[] {
+    const layout = this.#revisions[0]()[scene]?.layout.snapshot
+    return layout?.elements.filter((element) => element.kind === 'encounter') ?? []
+  }
+
+  public encounter(key: string): EncounterElement | undefined {
+    return this.encounters().find((element) => element.encounter === key)
+  }
+
+  public encounterKey(id: string): string | undefined {
+    return this.encounters().find((element) => element.id === id)?.encounter
+  }
+
+  public setRevisions(revisions: SceneRevisions) {
+    const scene = revisions.layout.snapshot.scene
+    const previous = this.#revisions[0]()[scene]
+    if (previous?.layout.revision === revisions.layout.revision &&
+        previous.layout.snapshot === revisions.layout.snapshot &&
+        previous.perspective.revision === revisions.perspective.revision &&
+        previous.perspective.snapshot === revisions.perspective.snapshot) return
+    this.#revisions[1]((current) => ({ ...current, [scene]: revisions }))
+    if (scene !== this.currentScene()) return
+    const cache = this.scene(scene)
+    const { geometry, worldUnitX } = cache.static
+    const player = this.#globalState.player
+    const point = geometry.move(player, { x: 0, y: 0 })
+    this.updateSceneCssVariables(scene)
+    player.updatePosition(point.x, cache, point.y)
+    this.#globalState.scene.centerCameraAtPlayer(player, cache)
+    for (const { data, hitbox } of cache.nodes.byType('player').values()) {
+      const point = geometry.move(data, { x: 0, y: 0 })
+      Object.assign(data, point)
+      Object.assign(hitbox, geometry.footBox(point))
+      paintPlayer(data.ref, data.slot, point, `calc(${Math.round(point.x * worldUnitX)}px + var(--scene-tx, 0px))`, cache.static)
+    }
+  }
+
+  public update(scene = this.currentScene(), savedY?: number) {
     const cache = this.sceneCache.get(scene)!
     this.updateSceneCssVariables(scene)
-    this.#globalState.player.updateForNewScene(cache, this.#lastKnownXPosition.get(scene))
+    this.#globalState.player.updateForNewScene(cache, this.#lastKnownXPosition.get(scene), savedY)
     this.#globalState.scene.centerCameraAtPlayer(this.#globalState.player, cache)
   }
 
@@ -220,7 +304,7 @@ export class GameState {
   public updateSceneCssVariables(scene = this.currentScene()) {
     const root = document.documentElement
     const cache = this.sceneCache.get(scene)!
-    root.style.setProperty('--player-offset-y', `${cache.static.initialPositionOnSceneY}`)
+    root.style.setProperty('--player-offset-y', `${cache.static.geometry.spawn().y - cache.static.playerHalfHeight}`)
     root.style.setProperty('--original-scene-width', `${cache.static.originalSceneWidth}px`)
     root.style.setProperty('--original-scene-height', `${cache.static.originalSceneHeight}px`)
     root.style.setProperty('--wux', `${cache.static.worldUnitX}px`)
@@ -232,7 +316,7 @@ export class GameState {
 
   #registerLastKnownXPositionsListener(initialState: InitialState) {
     const { data: lastKnownX } = useQuery(api.gameState.getLastKnownXPositions, {})
-    this.#lastKnownXPosition.set(initialState.scene, initialState.x)
+    this.#lastKnownXPosition.set(initialState.scene, initialState.x ?? undefined)
 
     createEffect(
       on(
@@ -247,17 +331,24 @@ export class GameState {
     )
   }
 
-  #registerWindowResizeListener() {
-    const onResize = () => {
-      for (const scene of SCENE_NAMES) {
-        const cache = this.sceneCache.get(scene)!
-        cache.scaled = createSceneScaled(cache.static)
-        this.updateSceneCssVariables()
-      }
+  public resizeFrame() {
+    for (const scene of SCENE_NAMES) {
+      const cache = this.scene(scene)
+      cache.scaled = createSceneScaled(cache.static)
     }
+    this.updateSceneCssVariables()
+    const cache = this.scene()
+    const { player, scene } = this.#globalState
+    if (!scene.ref?.isConnected) return
+    player.updatePosition(player.x, cache, player.y)
+    scene.centerCameraAtPlayer(player, cache)
+  }
+
+  #registerWindowResizeListener() {
+    const onResize = () => this.resizeFrame()
     onMount(() => {
       window.addEventListener('resize', onResize)
-      const frame = import.meta.env.DEV && document.querySelector('[data-game-frame]')
+      const frame = document.querySelector('[data-game-frame]')
       const observer = frame ? new ResizeObserver(onResize) : undefined
       if (frame) observer?.observe(frame)
       onCleanup(() => {
@@ -288,7 +379,7 @@ export class GameState {
   }
 }
 
-function createSceneStatic(scene: CurrentScene): SceneCache['static'] {
+function createSceneStatic(scene: CurrentScene, geometry: () => SceneGeometry): SceneCache['static'] {
   const initial = SCENE[scene]
   const playerWidth = (PLAYER_HITBOX_SIZE.width / initial.width) * 100
   const playerHeight = (PLAYER_HITBOX_SIZE.height / initial.height) * 100
@@ -301,26 +392,18 @@ function createSceneStatic(scene: CurrentScene): SceneCache['static'] {
     playerHeight,
     playerHalfWidth,
     playerHalfHeight,
-    get floor() {
-      return scene === 'application' ? currentFloor() : undefined
-    },
+    get geometry() { return geometry() },
     originalSceneWidth: initial.width,
     originalSceneHeight: initial.height,
-    initialPositionOnSceneX: initial.playerInitialX,
-    initialPositionOnSceneY: initial.playerInitialY,
     worldUnitX,
     worldUnitY,
-    walkableMinX: playerHalfWidth,
-    walkableMaxX: 100 - playerHalfWidth,
-    playerHitboxY1: initial.playerInitialY - playerHalfHeight,
-    playerHitboxY2: initial.playerInitialY + playerHalfHeight,
     eventMarkerRadius: EVENT_MARKER_SIZE.width / worldUnitX,
     eventMarkerHeight: EVENT_MARKER_SIZE.height / worldUnitY,
   }
 }
 
 function createSceneScaled(staticCache: SceneCache['static']): SceneCache['scaled'] {
-  const frame = import.meta.env.DEV ? document.querySelector<HTMLElement>('[data-game-frame]') : null
+  const frame = document.querySelector<HTMLElement>('[data-game-frame]')
   const gameContentHeight = (frame?.clientHeight || window.innerHeight) * GAME_CONTENT_HEIGHT_RATIO
   const scale = Math.min(gameContentHeight / COMMON_SCENE_HEIGHT, 1)
   const scaledWidth = staticCache.originalSceneWidth * scale

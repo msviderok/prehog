@@ -13,17 +13,10 @@ import {
   PLAYER_JUMP_START_ANIMATION_MS,
   PLAYER_MARKER_FALL_ANIMATION_MS,
   PLAYER_MARKER_VOID_CLOSE_MS,
-  SCENE,
   SKIN_INDEX,
 } from '@/lib/constants'
 import { TOUCH_PHYSICS_FIELDS } from '@/lib/touch-physics'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
-import {
-  currentFloor,
-  sceneSettings,
-  updateSceneSettings,
-} from '@/routes/_authed/application/-walkthrough/scene-settings'
-import { STOP_POS } from '@/routes/_authed/application/-walkthrough/walkthroughState'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { useLocation, useNavigate } from '@tanstack/solid-router'
 import { cn } from 'cn'
@@ -344,7 +337,7 @@ export function DebugPanel() {
     setTeleporting(true)
     try {
       if (interaction.isActive()) interaction.finish()
-      const targetX = SCENE[newScene].playerInitialX
+      const targetX = player.x
       gameState.initiateSceneChange(newScene)
       await setScene.mutate({ scene: newScene, x: targetX })
       await navigate({ to: `/${newScene}` })
@@ -929,7 +922,6 @@ export function DebugPanel() {
               </Show>
 
               <Show when={tab() === 'scene'}>
-                {import.meta.env.DEV && location().pathname.startsWith('/application') && <SceneControls />}
                 {/* Telemetry */}
                 <div class="grid grid-cols-2 gap-1.5 rounded-sm border border-border bg-background/50 p-2 font-mono text-[11px] tabular-nums">
                   <span class="text-muted-foreground">route</span>
@@ -1289,78 +1281,6 @@ function DebugTouchTab() {
       </div>
       <div class="text-[11px] text-muted-foreground">{TOUCH_SAVE_COPY[touchPhysics.saveState()]}</div>
     </>
-  )
-}
-
-function SceneControls() {
-  const sliders = [
-    ['top', 'Floor top', 30, 90, 0.5],
-    ['bottom', 'Floor bottom', 50, 100, 0.5],
-    ['speed', 'Speed ×', 0.5, 2, 0.05],
-    ['scaleTop', 'Depth scale top', 0.6, 1, 0.01],
-    ['scaleBottom', 'Depth scale bottom', 0.8, 1.2, 0.01],
-  ] as const
-  const [copied, setCopied] = createSignal(false)
-  async function copyScene() {
-    const floor = currentFloor()
-    const { markerStyle, speed } = sceneSettings()
-    const json = { floor, stopPos: STOP_POS, colliders: floor.colliders, markerStyle, speed }
-    await navigator.clipboard.writeText(JSON.stringify(json, null, 2))
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-  return (
-    <div class="flex flex-col gap-2">
-      <div class="grid grid-cols-3 items-center gap-1 text-[11px]">
-        Marker style
-        <For each={['pip', 'classic'] as const}>
-          {(markerStyle) => (
-            <Button
-              size="xs"
-              variant={sceneSettings().markerStyle === markerStyle ? 'default' : 'outline'}
-              aria-pressed={sceneSettings().markerStyle === markerStyle}
-              onClick={() => updateSceneSettings({ markerStyle })}
-            >
-              {markerStyle}
-            </Button>
-          )}
-        </For>
-      </div>
-      <For
-        each={
-          [
-            ['showColliders', 'Show colliders'],
-            ['showPoints', 'Show marker hitboxes'],
-          ] as const
-        }
-      >
-        {([key, label]) => (
-          <label class="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              checked={sceneSettings()[key]}
-              onChange={(e) => updateSceneSettings({ [key]: e.currentTarget.checked })}
-            />
-            {label}
-          </label>
-        )}
-      </For>
-      <For each={sliders}>
-        {([key, label, min, max, step]) => (
-          <DebugSlider
-            label={label}
-            value={sceneSettings()[key]}
-            min={min}
-            max={max}
-            step={step}
-            onInput={(value) => updateSceneSettings({ [key]: value })}
-          />
-        )}
-      </For>
-      <Button variant="outline" size="xs" onClick={() => void copyScene()}>
-        {copied() ? <CheckIcon /> : <CopyIcon />}Copy scene JSON
-      </Button>
-    </div>
   )
 }
 

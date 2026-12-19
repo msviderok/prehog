@@ -3,10 +3,12 @@ import type { Doc } from '@/convex/dataModel'
 import { INTERPOLATION_DELAY_MS } from '@/lib/constants'
 import { createRAFLoop } from '@/lib/createRAFLoop'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
-import { clamp, fastRound, lerp } from '@/lib/utils'
+import { fastRound, lerp } from '@/lib/utils'
 import { useMutation } from 'convex-solidjs'
 import { createRenderEffect, on, onMount } from 'solid-js'
 import { useGlobalState } from './GlobalStateContext'
+import { paintPlayer } from './paintPlayer'
+import type { Point } from './scene-geometry'
 
 export function useGameLoop() {
   const { player, scene, gameState, popover, touchPhysics } = useGlobalState()
@@ -14,12 +16,15 @@ export function useGameLoop() {
   const updateMyPosition = useSingleFlightMutation(api.gameState.updateMyPosition)
   let eventBatch: Doc<'game_event_batches'>['batch'] = []
   let sceneCache: SceneCache
+  let lastSample: Point
 
   createRenderEffect(
     on(
       () => gameState.sceneCacheForGameLoop(),
       (currentSceneCache) => {
         sceneCache = currentSceneCache
+        lastSample = { x: player.x, y: player.y }
+        eventBatch = []
       },
     ),
   )
@@ -31,6 +36,13 @@ export function useGameLoop() {
       movePlayerAndCamera(dt)
       moveOtherPlayers()
 
+      if (document.documentElement.hasAttribute('data-engine')) {
+        eventBatch = []
+        lastSample = { x: player.x, y: player.y }
+        checkCollisions()
+        popover.updatePosition?.(_timestamp)
+        return
+      }
       if (samplingTick) sampling(msSinceBatchStart)
       if (batchingTick) batching()
       if (debugTick) debugging()
@@ -50,25 +62,13 @@ export function useGameLoop() {
   })
 
   function updatePos() {
-    // console.log('ℹ️ Update my position', player.x)
-    void updateMyPosition.mutate({ x: player.x })
+    if (document.documentElement.hasAttribute('data-engine')) return
+    void updateMyPosition.mutate({ x: player.x, y: player.y })
   }
 
   function movePlayerAndCamera(dt: number) {
     if (player.__gameloop.isHijacked) return
-    if (sceneCache.static.floor) {
-      player.floorStep(dt * touchPhysics.settings().basePxPerSec, sceneCache)
-      scene.centerCameraAtPlayer(player, sceneCache)
-      return
-    }
-    const velocity = player.__gameloop.direction * player.__gameloop.speed * dt
-    const distanceThisFrameWU = (velocity * touchPhysics.settings().basePxPerSec) / sceneCache.static.worldUnitX
-
-    player.updatePosition(
-      clamp(sceneCache.static.walkableMinX, player.x + distanceThisFrameWU, sceneCache.static.walkableMaxX),
-      sceneCache,
-    )
-
+    player.floorStep(dt * touchPhysics.settings().basePxPerSec, sceneCache)
     scene.centerCameraAtPlayer(player, sceneCache)
   }
 
@@ -76,24 +76,33 @@ export function useGameLoop() {
     const renderTime = Date.now() - INTERPOLATION_DELAY_MS
     for (const otherPlayer of sceneCache.nodes.byType('player').values()) {
       const batch = otherPlayer.data.batchQueue
-      if (batch.length < 2) continue
-
-      while (batch.length > 2 && batch[1]!.t <= renderTime) batch.shift()
+      if (!batch.length) continue
+      while (batch.length > 1 && batch[1]!.t <= renderTime) batch.shift()
 
       const a = batch[0]!
-      const b = batch[1]!
-      const alpha = Math.max(0, Math.min(1, (renderTime - a.t) / (b.t - a.t)))
-      otherPlayer.data.x = lerp(a.x, b.x, alpha)
-      otherPlayer.hitbox.x1 = otherPlayer.data.x - sceneCache.static.playerHalfWidth
-      otherPlayer.hitbox.x2 = otherPlayer.data.x + sceneCache.static.playerHalfWidth
-      const otherPlayerPaintX = Math.round(otherPlayer.data.x * sceneCache.static.worldUnitX)
-      otherPlayer.data.ref?.style.setProperty('--tx', `calc(${otherPlayerPaintX}px + var(--scene-tx, 0px))`)
+      const b = batch[1] ?? a
+      if (renderTime < a.t) continue
+      const alpha = a.t === b.t ? 1 : Math.min(1, (renderTime - a.t) / (b.t - a.t))
+      const { geometry, worldUnitX } = sceneCache.static
+      const spawnY = geometry.spawn().y
+      const { data, hitbox } = otherPlayer
+      const point = geometry.move({
+        x: lerp(a.x, b.x, alpha),
+        y: lerp(a.y ?? spawnY, b.y ?? spawnY, alpha),
+      }, { x: 0, y: 0 })
+      Object.assign(data, point)
+      Object.assign(hitbox, geometry.footBox(data))
+      const paintX = Math.round(data.x * worldUnitX)
+      paintPlayer(data.ref, data.slot, data, `calc(${paintX}px + var(--scene-tx, 0px))`, sceneCache.static)
     }
   }
 
   function sampling(msSinceBatchStart: number) {
-    if (player.__gameloop.shouldSendBatches && player.__gameloop.direction !== 0) {
-      eventBatch.push({ type: 'move', x: player.x, t: msSinceBatchStart })
+    const { x, y } = player
+    if (x === lastSample.x && y === lastSample.y) return
+    lastSample = { x, y }
+    if (player.__gameloop.shouldSendBatches) {
+      eventBatch.push({ type: 'move', x, y, t: msSinceBatchStart })
     }
   }
 
