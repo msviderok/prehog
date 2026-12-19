@@ -160,6 +160,17 @@ export function HogBrowser(props: HogBrowserProps) {
     if (id === tab().id) changePage((state) => history.closeTab(state, id, homeRef(props.sites)), false)
     else session.update(history.closeTab(session.state(), id, homeRef(props.sites)))
   }
+  const togglePin = (id: string) => {
+    props.actionTooltip.dismissAll()
+    session.update(history.togglePinTab(session.state(), id))
+  }
+  const reopenClosed = () => {
+    setTabMenu(false)
+    const result = history.reopenClosedTab(session.state())
+    if (!result.reopened) return false
+    changePage(() => result.state, true)
+    return true
+  }
   const add = () => {
     setTabMenu(false)
     if (openTab({ kind: 'new-tab' }, true)) focusOmnibox?.()
@@ -188,6 +199,17 @@ export function HogBrowser(props: HogBrowserProps) {
       if (!event.target.closest('.hb-term, .hb-termpop')) hideTerm()
       hideTooltip()
     }
+    const handleReopen = (event: KeyboardEvent) => {
+      if (!win.isConnected || event.key.toLowerCase() !== 't' || !event.shiftKey) return
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches('input, textarea, select'))
+      )
+        return
+      if (reopenClosed()) event.preventDefault()
+    }
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !win.isConnected) return
       const dismissedAction = props.actionTooltip.dismissAction()
@@ -206,7 +228,9 @@ export function HogBrowser(props: HogBrowserProps) {
     }
     document.addEventListener('pointerdown', outsidePress)
     window.addEventListener('keydown', handleEscape, true)
+    window.addEventListener('keydown', handleReopen)
     onCleanup(() => {
+      window.removeEventListener('keydown', handleReopen)
       document.removeEventListener('pointerdown', outsidePress)
       window.removeEventListener('keydown', handleEscape, true)
     })
@@ -266,6 +290,8 @@ export function HogBrowser(props: HogBrowserProps) {
           clearEnter={clearEnter}
           activate={activate}
           close={close}
+          togglePin={togglePin}
+          reopenClosed={reopenClosed}
           add={add}
           menu={tabMenu()}
           setMenu={setTabMenu}

@@ -2,6 +2,7 @@ import { For, Show, type JSX } from 'solid-js'
 import type { ShowActionTooltip } from './ActionTooltip'
 import { Favicon } from './Favicon'
 import { useBrowserActions } from './HogLink'
+import { Icon } from './Icon'
 import { titleOf } from './sites'
 import { currentEntry } from './state'
 import type { BrowserState, BrowserTab } from './types'
@@ -20,6 +21,8 @@ export function TabStrip(props: {
   clearEnter: (id: string) => void
   activate: (id: string) => void
   close: (id: string) => void
+  togglePin: (id: string) => void
+  reopenClosed: () => void
   add: () => void
   menu: boolean
   setMenu: (open: boolean) => void
@@ -42,6 +45,7 @@ export function TabStrip(props: {
     return tab.entries[tab.index]!.ref
   }
   const label = (id: string) => titleOf(tabPage(id), browser.sites)
+  const pinned = (id: string) => !!getTab(id).pinned
   const close = (event: MouseEvent, id: string) => {
     event.stopPropagation()
     props.close(id)
@@ -49,6 +53,7 @@ export function TabStrip(props: {
   const middleClose = (event: MouseEvent, id: string) => {
     if (event.button !== 1) return
     event.preventDefault()
+    if (pinned(id)) return
     props.close(id)
   }
 
@@ -110,9 +115,11 @@ export function TabStrip(props: {
                 'hb-active': active(id),
                 'hb-enter': !!props.entering[id],
                 'hb-bg': props.entering[id] === 'background',
+                'hb-pinned': pinned(id),
               }}
               role="tab"
               data-tip={label(id)}
+              aria-label={pinned(id) ? `${label(id)} (pinned)` : undefined}
               aria-selected={active(id)}
               tabIndex={active(id) ? 0 : -1}
               onClick={() => props.activate(id)}
@@ -138,15 +145,24 @@ export function TabStrip(props: {
             >
               <Favicon {...{ ref: tabPage(id) }} />
               <span class="hb-t">{label(id)}</span>
-              <button
-                type="button"
-                class="hb-x"
-                aria-label="Close tab"
-                data-tip="Close tab"
-                onClick={(event) => close(event, id)}
+              <Show
+                when={!pinned(id)}
+                fallback={
+                  <span class="hb-pin" aria-hidden="true">
+                    <Icon name="pin" />
+                  </span>
+                }
               >
-                ×
-              </button>
+                <button
+                  type="button"
+                  class="hb-x"
+                  aria-label="Close tab"
+                  data-tip="Close tab"
+                  onClick={(event) => close(event, id)}
+                >
+                  ×
+                </button>
+              </Show>
             </div>
           )}
         </For>
@@ -182,12 +198,31 @@ export function TabStrip(props: {
               >
                 <Favicon {...{ ref: tabPage(id) }} />
                 <span class="hb-t">{label(id)}</span>
-                <button type="button" class="hb-nb" aria-label="Close tab" onClick={(event) => close(event, id)}>
-                  ×
+                <button
+                  type="button"
+                  class="hb-nb"
+                  aria-label={pinned(id) ? 'Unpin tab' : 'Pin tab'}
+                  aria-pressed={pinned(id)}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    props.togglePin(id)
+                  }}
+                >
+                  <Icon name="pin" />
                 </button>
+                <Show when={!pinned(id)}>
+                  <button type="button" class="hb-nb" aria-label="Close tab" onClick={(event) => close(event, id)}>
+                    ×
+                  </button>
+                </Show>
               </div>
             )}
           </For>
+          <Show when={props.state.closedTabs.length > 0}>
+            <div class="hb-row" role="menuitem" onClick={props.reopenClosed}>
+              Reopen closed tab
+            </div>
+          </Show>
           <div class="hb-row" role="menuitem" onClick={props.add}>
             + New tab
           </div>
