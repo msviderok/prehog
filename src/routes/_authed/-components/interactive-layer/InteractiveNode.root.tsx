@@ -1,10 +1,12 @@
 import { createEffect, createSignal, on, type ParentProps } from 'solid-js'
 import { useGlobalState } from '../GlobalStateContext'
+import { useSceneContext } from '../Scene.context'
 import { createInteractiveNode } from './createInteractiveNode'
 import { InteractiveNodeContext } from './context'
 
 export function Root(props: ParentProps<{ id: string }>) {
-  const { popover } = useGlobalState()
+  const { gameState, popover } = useGlobalState()
+  const nodes = gameState.scene(useSceneContext()).nodes
   const [anchorRef, setAnchorRef] = createSignal<HTMLButtonElement>()
   const node = createInteractiveNode(props.id, 'popover', {
     popover: { positioner: {}, anchorRef, setAnchorRef },
@@ -14,7 +16,11 @@ export function Root(props: ParentProps<{ id: string }>) {
 
   createEffect(
     on(node.collided, (c) => {
-      popover.setActiveNode(c ? props.id : undefined)
+      if (c) popover.setActiveNode(props.id)
+      else if (popover.activeNodeId() === props.id) {
+        const remaining = Array.from(nodes.byType('popover')).find(([, candidate]) => candidate.collided())
+        popover.setActiveNode(remaining?.[0])
+      }
     }),
   )
 

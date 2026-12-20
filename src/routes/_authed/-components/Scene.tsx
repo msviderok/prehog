@@ -9,10 +9,14 @@ import { Asset } from './Asset'
 import { useGlobalState } from './GlobalStateContext'
 import { Player } from './Player'
 import { SceneContext, useSceneContext } from './Scene.context'
+import { EncounterUiLayer } from './encounter-ui/EncounterUi.layer'
 import { DialogLayer } from './interactive-layer/Dialog.layer'
 import { MarkersLayer } from './interactive-layer/Markers.layer'
 import { PopoverBackdrop, PopoverLayer } from './interactive-layer/Popover.layer'
-import { zFor, type AssetElement, type EncounterElement } from './scene-geometry'
+import { zFor, type AssetElement, type EncounterElement, type SpriteFootprints } from './scene-geometry'
+import { castsShadow } from '../../../../engine-bridge/asset-shadow'
+import { assetShadow } from './scene-geometry/assetShadow'
+import footprintsJson from './scene-geometry/footprints.gen.json'
 import type { SceneRevisions } from './liveScene'
 import { warnMissingEncounter, type BehaviourRegistry, type EncounterRegistry } from './sceneRegistry'
 import { SlotLayer } from './interactive-layer/Slot.layer'
@@ -144,6 +148,7 @@ export function Layout(props: {
       </Elements>
       <Show when={props.showPopovers ?? true}>
         <PopoverLayer />
+        <EncounterUiLayer />
         <SlotLayer type="popoverAnchor" />
       </Show>
       <DialogLayer />
@@ -152,6 +157,7 @@ export function Layout(props: {
 }
 
 const catalog: Record<string, Record<string, RouteAsset>> = assets
+const spriteFootprints: SpriteFootprints = footprintsJson
 
 function LayoutAsset(props: { element: AssetElement; index: number; behaviours?: BehaviourRegistry }) {
   const { gameState } = useGlobalState()
@@ -175,6 +181,30 @@ function LayoutAsset(props: { element: AssetElement; index: number; behaviours?:
       .some(({ encounter, id }) => encounter === key && cache.nodes.slots[id] && cache.nodes.get(id)?.collided())
   }
 
+  const shadowStyle = (size: { width: number; height: number }) => {
+    const { upload, routeId, asset } = props.element
+    const sprite = upload
+      ? { width: upload.width, height: upload.height, rect: upload.footprint }
+      : (spriteFootprints[routeId]?.[asset] ?? { ...size, rect: { x1: 0, y1: 0, x2: size.width, y2: size.height } })
+    const shadow = assetShadow(props.element, sprite)
+    return {
+      // The parent's transform already applies; don't inherit and apply it twice.
+      '--tx': '0px',
+      '--ty': '0px',
+      '--rz': '0deg',
+      '--skx': '0deg',
+      '--sy': 1,
+      '--asset-flip-x': 1,
+      left: `${shadow.left}%`,
+      top: `${shadow.top}%`,
+      translate: '-50% -50%',
+      width: `${shadow.width}%`,
+      height: 'auto',
+      'aspect-ratio': shadow.aspectRatio,
+      'pointer-events': 'none',
+    } as const
+  }
+
   return (
     <Show when={meta()}>
       {(image) => (
@@ -185,6 +215,8 @@ function LayoutAsset(props: { element: AssetElement; index: number; behaviours?:
           data-layout-id={props.element.id}
           data-layout-element={props.element.id}
           data-layout-plane={props.element.plane}
+          data-highlightable={behaviour()?.encounter && behaviour()?.highlight !== false ? '' : undefined}
+          data-asset-float={props.element.float ? 'true' : undefined}
           x={props.element.x}
           y={props.element.y}
           width={props.element.width}
@@ -204,6 +236,15 @@ function LayoutAsset(props: { element: AssetElement; index: number; behaviours?:
               : zFor({ index: props.index, active: active() })
           }
         >
+          <Show when={castsShadow(props.element)}>
+            <Asset
+              data-asset-shadow=""
+              routeId="/_authed/tour/"
+              asset="shadow.png"
+              highlight={false}
+              style={shadowStyle(image().size)}
+            />
+          </Show>
           <Dynamic component={behaviour()?.parts} element={props.element} active={active()} />
         </Asset>
       )}

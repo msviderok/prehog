@@ -59,6 +59,8 @@ export type AssetElement = {
   blur?: number
   hue?: number
   sepia?: number
+  shadow?: { enabled: boolean; radius?: number }
+  float?: boolean
   upload?: UploadSource
   plane: 'backdrop' | 'floor'
   obstacle?: { box: 'sprite' } | { box: 'drawn'; rect: Rect; detached?: boolean }
@@ -215,6 +217,10 @@ export function validateSnapshot(key: LayoutKey, snapshot: Snapshot, allowPendin
           !fraction(sepia) ||
           !fraction(brightness / 2) ||
           (element.flipX !== undefined && typeof element.flipX !== 'boolean') ||
+          (element.shadow !== undefined &&
+            (typeof element.shadow.enabled !== 'boolean' ||
+              (element.shadow.radius !== undefined && !positive(element.shadow.radius)))) ||
+          (element.float !== undefined && typeof element.float !== 'boolean') ||
           (element.sizing !== undefined && !['scale', 'stretch'].includes(element.sizing)) ||
           (obstacle?.box === 'drawn' && obstacle.detached !== undefined && typeof obstacle.detached !== 'boolean') ||
           !['none', 'x', 'y', 'both'].includes(repeat) ||

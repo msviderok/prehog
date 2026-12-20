@@ -11,7 +11,8 @@ export type {
   Rect,
 } from '../../../../../engine-bridge/layout-types'
 
-type SpriteFootprint = { width: number; height: number; rect: Rect }
+/** `contact` bounds only the lowest pixels, where the sprite touches the ground. Uploads don't have it. */
+export type SpriteFootprint = { width: number; height: number; rect: Rect; contact?: Rect }
 export type SpriteFootprints = Record<string, Record<string, SpriteFootprint>>
 export type SceneGeometry = {
   spawn(): Point

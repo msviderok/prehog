@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Marker hint variants</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" />
+<style>
+:root {
+  --ink: oklch(0 0 0);
+  --mustard: oklch(0.78 0.141 73.61);
+  --mustard-hi: color-mix(in oklch, var(--mustard), white 35%);
+  --mustard-lo: color-mix(in oklch, var(--mustard), black 28%);
+  --paper: oklch(0.979 0.0123 81.52);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background, oklch(0.2062 0.0385 263.23)); color: var(--foreground, white); font: 15px/1.45 'Space Grotesk', sans-serif; }
+button { font: inherit; }
+
+/* dev bar */
+.bar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 16px; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; }
+.bar button { border: 0; border-radius: 8px; padding: 8px 12px; background: color-mix(in oklch, currentColor 12%, transparent); color: inherit; cursor: pointer; }
+.bar button[aria-pressed='true'] { background: var(--mustard); color: var(--ink); }
+.bar button:focus-visible, .stage:focus-visible { outline: 3px solid var(--mustard-hi); outline-offset: 2px; }
+.note { margin: 12px 16px; max-width: 70ch; }
+
+/* scene */
+.stage { position: relative; height: 732px; margin: auto; overflow: hidden; cursor: pointer; touch-action: manipulation; }
+.world { position: absolute; width: 1700px; height: 732px; left: 0; top: 0; background: url(%BG%); transform-origin: 0 0; will-change: transform; }
+.dim { position: absolute; inset: 0; background: black; opacity: 0; transition: opacity 350ms ease; pointer-events: none; }
+.world.lit .dim { opacity: .38; }
+.player { position: absolute; width: 240px; height: 240px; image-rendering: pixelated; background-repeat: no-repeat; pointer-events: none; }
+.label { position: absolute; translate: -50% 0; z-index: 2; font: 600 15px Grandstander, sans-serif; color: var(--ink); white-space: nowrap; pointer-events: none; }
+
+.popover { position: absolute; z-index: 2000; width: 300px; translate: -50% -100%; background: var(--paper); color: oklch(.16 .01 285); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 4px 5px 0 var(--ink); overflow: hidden; opacity: 0; transform: scale(.95); transform-origin: 50% 100%; transition: opacity 120ms ease, transform 120ms var(--ease-out); pointer-events: none; }
+.popover.open { opacity: 1; transform: none; transition-duration: 220ms; }
+.popover h2 { margin: 0; padding: 8px 14px 5px; font: 700 20px Grandstander, sans-serif; background: var(--mustard); border-bottom: 3px solid var(--ink); }
+.popover p { margin: 10px 14px 14px; }
+
+/* shared marker frame: zero-size point on the floor. Floor art never overlaps the player. */
+.m { position: absolute; width: 0; height: 0; pointer-events: none; }
+.floor, .air { position: absolute; left: 0; top: 0; }
+.floor { z-index: 3; }
+.floor > *, .air > * { position: absolute; }
+.ell { width: 160px; height: 46px; left: -80px; top: -23px; border-radius: 50%; border: 3px solid var(--ink); }
+.ripple { width: 160px; height: 46px; left: -80px; top: -23px; border-radius: 50%; border: 3px solid var(--ink); opacity: 0; }
+
+/* A. floor button: the E keycap, laid on the pavement */
+.a .shadow { width: 186px; height: 54px; left: -93px; top: -15px; border-radius: 50%; background: oklch(0 0 0 / .16); }
+.a .side { background: var(--mustard-lo); top: -18px; }
+.a .skirt { width: 160px; height: 13px; left: -80px; top: -5px; background: var(--mustard-lo); border: solid var(--ink); border-width: 0 3px; }
+.a .cap { background: var(--mustard); transform: translateY(-10px); transition: transform 260ms var(--spring), background-color 180ms ease; }
+.a .cap::after { content: ''; position: absolute; inset: 5px 17px 9px; border-radius: 50%; border: 3px solid var(--mustard-hi); }
+.a.near .cap { transform: translateY(-15px); }
+.a.near .skirt { transform: translateY(-5px) scaleY(1.5); }
+.a .skirt { transition: transform 260ms var(--spring); }
+.a.on .cap { transform: translateY(-2px); background: var(--mustard-hi); transition-duration: 110ms; transition-timing-function: var(--ease-out); }
+.a.on .skirt { transform: scaleY(.6); }
+.motion .a:not(.on) .ripple { animation: ripple 3.6s var(--ease-out) infinite var(--d); }
+.motion .a:not(.on) .cap { animation: nudge 3.6s infinite var(--d); }
+.motion .a.on .ripple { animation: burst 520ms var(--ease-out) both; }
+@keyframes nudge { 0%, 100% { translate: 0 0; } 4% { translate: 0 6px; } 11% { translate: 0 -2px; } 16% { translate: 0 0; } }
+@keyframes ripple { 0%, 4% { opacity: 0; transform: scale(1); } 7% { opacity: .75; } 38%, 100% { opacity: 0; transform: scale(1.55); } }
+@keyframes burst { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+
+/* B. beckoning arrow: bobs over a painted ring, dives in when you arrive */
+.b .fill { background: var(--mustard); opacity: .35; transform: scale(.82); border-color: transparent; transition: transform 260ms var(--spring), opacity 180ms ease; }
+.b .ring { width: 166px; height: 52px; left: -83px; top: -26px; overflow: visible; transition: transform 260ms var(--spring); }
+.b .ashadow { width: 54px; height: 16px; left: -27px; top: -8px; border-radius: 50%; background: oklch(0 0 0 / .45); transition: opacity 120ms ease; }
+.b .dive { left: -32px; top: -100px; width: 64px; height: 78px; transition: transform 320ms var(--spring), opacity 160ms ease; }
+.b .dive svg { display: block; width: 64px; height: 78px; overflow: visible; }
+.b.near .ring { transform: scale(1.08); }
+.b.near .dive { transform: translateY(-8px) scale(1.12); }
+.b.on .dive { transform: translateY(70px) scale(.6); opacity: 0; transition: transform 200ms var(--ease-out), opacity 130ms ease 50ms; }
+.b.on .ashadow { opacity: 0; }
+.b.on .fill { opacity: 1; transform: none; }
+.motion .b .dive svg { animation: bob 1.5s var(--ease-in-out) infinite alternate var(--d); }
+.motion .b:not(.on) .ashadow { animation: bobshadow 1.5s var(--ease-in-out) infinite alternate var(--d); }
+.motion .b.on .ripple { animation: burst 520ms var(--ease-out) both; }
+@keyframes bob { from { transform: translateY(-14px); } to { transform: translateY(6px); } }
+@keyframes bobshadow { from { transform: scale(.7); opacity: .5; } to { transform: scale(1.1); opacity: 1; } }
+
+/* C. paw prints: someone stood here, left, right, pause */
+.c .spot { background: var(--mustard); transition: transform 260ms var(--spring), background-color 180ms ease; }
+.c .feet { width: 160px; height: 46px; left: -80px; top: -23px; overflow: visible; }
+.c .foot { transform-box: fill-box; transform-origin: 50% 60%; }
+.c .ticks { width: 260px; height: 100px; left: -130px; top: -50px; overflow: visible; opacity: 0; }
+.c.near .spot { transform: scale(1.07); }
+.c.on .spot { transform: scale(1.12); background: var(--mustard-hi); }
+.motion .c:not(.on) .foot { animation: step 2.8s infinite var(--d); }
+.motion .c:not(.on) .foot.r { animation-delay: calc(var(--d) + 380ms); }
+.motion .c:not(.on).near .foot { animation-duration: 1.5s; }
+.motion .c.on .ticks { animation: ticks 460ms var(--ease-out) both; }
+@keyframes step {
+  0% { transform: translateY(0); opacity: .35; }
+  7% { transform: translateY(-13px) scale(1.12); opacity: .7; }
+  13% { transform: translateY(0) scale(1.06, .88); opacity: 1; }
+  19%, 55% { transform: none; opacity: 1; }
+  85%, 100% { transform: none; opacity: .35; }
+}
+@keyframes ticks { from { opacity: 1; transform: scale(.75); } 60% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
+
+/* Current marker, ported from src/styles/marker.component.css */
+.now { perspective: 800px; transform-style: preserve-3d; }
+.now .wrap { position: absolute; left: -80px; top: -16px; width: 160px; height: 32px; perspective: 800px; z-index: 3; }
+.now .wrap::before { content: ''; position: absolute; inset: -35%; border-radius: 50%; background: radial-gradient(ellipse, oklch(.78 .141 73.61 / .55), transparent 70%); transform: translateY(30%) scaleY(.55); opacity: .55; }
+.now .prism { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-15deg); transition: scale 420ms var(--spring); }
+.now.on .prism { scale: 1.15; }
+.now .prism span { position: absolute; width: 35.6px; height: 32px; transform-origin: bottom center; transform: translateX(62.2px) rotateY(calc(var(--i) * 360deg / 14)) translateZ(77px); border-radius: 26px 26px 0 0; border: solid oklch(.6 .12 70); border-width: 1px 1px 0 0; background: color-mix(in oklch, var(--mustard), white 10%); }
+.now.on .prism span { background: color-mix(in oklch, var(--mustard), white 24%); }
+.now .prism i { position: absolute; left: 0; top: -64px; width: 160px; height: 160px; border-radius: 50%; background: color-mix(in oklch, var(--mustard), white 18%); transform: translateY(16px) rotateX(90deg); }
+.motion .now .prism { animation: spin 10s linear infinite; }
+.motion .now.on .prism { animation-duration: 5s; }
+.motion .now .prism span { animation: wave 2s ease-in-out infinite calc(var(--i) * -2000ms / 14); }
+@keyframes spin { from { transform: rotateX(-15deg) rotateY(0); } to { transform: rotateX(-15deg) rotateY(360deg); } }
+@keyframes wave { 0%, 100% { scale: 1 .7; opacity: .85; } 50% { scale: 1 1; opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="group" id="variants" role="group" aria-label="Variant"></div>
+  <div class="group" id="widths" role="group" aria-label="Width"></div>
+  <div class="group">
+    <button id="auto" aria-pressed="false">Auto-walk</button>
+    <button id="reduced" aria-pressed="false">Reduced motion</button>
+  </div>
+</div>
+<div class="stage" id="stage" tabindex="0" aria-label="Scene. Arrow keys or WASD to walk, Space to jump.">
+  <div class="world" id="world"><div class="dim"></div><div class="player" id="player"></div></div>
+</div>
+<p class="note" id="note"></p>
+<script>
+const $ = (id) => document.getElementById(id)
+const q = new URLSearchParams(location.search)
+const FLOOR = { top: 600, bottom: 712 }
+const V = {
+  all: { name: 'Side by side', note: 'Walk across all four. Click the floor, or use the arrow keys and Space.' },
+  a: { name: 'A. Floor button', note: 'The E keycap, laid on the pavement. It nudges itself every few seconds, rises as you approach, and presses down under your feet.' },
+  b: { name: 'B. Arrow', note: 'An arrow bobs over a painted ring. It perks up as you approach and dives into the ring when you arrive.' },
+  c: { name: 'C. Paw prints', note: 'Prints step in, left then right, and fade. They step faster as you approach. Landing on the spot kicks up ink ticks.' },
+  now: { name: 'Current', note: 'The marker as it ships today, for comparison.' },
+}
+const paw = (cls, x) => `<g transform="translate(${x} 24)"><g class="foot ${cls}" fill="black"><ellipse cx="0" cy="4" rx="13" ry="6.5"/><ellipse cx="-12" cy="-5" rx="4.5" ry="2.8"/><ellipse cx="0" cy="-8" rx="4.8" ry="3"/><ellipse cx="12" cy="-5" rx="4.5" ry="2.8"/></g></g>`
+const ticks = Array.from({ length: 12 }, (_, i) => {
+  const t = ((i + .5) / 12) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t)
+  return `<line x1="${130 + c * 100}" y1="${50 + s * 32}" x2="${130 + c * 122}" y2="${50 + s * 43}"/>`
+}).join('')
+const ART = {
+  a: `<div class="floor"><div class="shadow"></div><div class="ripple"></div><div class="ell side"></div><div class="skirt"></div><div class="ell cap"></div></div>`,
+  b: `<div class="floor"><div class="ell fill"></div><div class="ripple"></div>
+      <svg class="ring" viewBox="0 0 166 52" fill="none" stroke-linecap="round"><ellipse cx="83" cy="26" rx="79" ry="22" stroke="black" stroke-width="9" pathLength="120" stroke-dasharray="10 5"/><ellipse cx="83" cy="26" rx="79" ry="22" stroke="oklch(.78 .141 73.61)" stroke-width="4" pathLength="120" stroke-dasharray="10 5"/></svg>
+      <div class="ashadow"></div></div>
+      <div class="air"><div class="dive"><svg viewBox="0 0 64 78" stroke="black" stroke-width="4" stroke-linejoin="round"><path d="M20 4h24q3 0 3 3v30h11q5 0 2 4L35 73q-3 4-6 0L4 41q-3-4 2-4h11V7q0-3 3-3z" fill="oklch(.78 .141 73.61)"/><path d="M25 11v27" stroke="oklch(.92 .08 80)" stroke-width="5" stroke-linecap="round"/></svg></div></div>`,
+  c: `<div class="floor"><div class="ell spot"></div><svg class="feet" viewBox="0 0 160 46">${paw('l', 55)}${paw('r', 105)}</svg><svg class="ticks" viewBox="0 0 260 100" stroke="black" stroke-width="5" stroke-linecap="round">${ticks}</svg></div>`,
+  now: `<div class="wrap"><div class="prism">${Array.from({ length: 14 }, (_, i) => `<span style="--i:${i}"></span>`).join('')}<i></i></div></div>`,
+}
+const COPY = [
+  ['Hawg', 'Would you like me to give you a tour of this place or do you wanna wander on your own?'],
+  ['Wardrobe', 'You can change your clothes here – free of charge!'],
+]
+let variant = V[q.get('v')] ? q.get('v') : 'all'
+let width = q.get('w') || 'full'
+let reduced = q.has('reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches
+let auto = q.has('auto'), markers = []
+const p = { x: +q.get('x') || 110, y: +q.get('y') || 662, z: 0, vz: 0, dir: 1, frame: 0, anim: 'idle' }
+let target = null
+const keys = new Set()
+let zoom = 1
+
+function button(host, label, active, fn) {
+  const el = document.createElement('button')
+  el.textContent = label; el.setAttribute('aria-pressed', active); el.onclick = fn; host.append(el)
+}
+function render() {
+  $('variants').replaceChildren(); $('widths').replaceChildren()
+  for (const k in V) button($('variants'), V[k].name, k === variant, () => { variant = k; render() })
+  for (const [k, l] of [['full', 'Full'], ['600', '600'], ['390', '390']]) button($('widths'), l, k === width, () => { width = k; render() })
+  $('stage').style.maxWidth = width === 'full' ? '1700px' : width + 'px'
+  $('auto').setAttribute('aria-pressed', auto); $('reduced').setAttribute('aria-pressed', reduced)
+  document.body.classList.toggle('motion', !reduced)
+  $('note').textContent = V[variant].note
+  markers.forEach((m) => { m.el.remove(); m.pop.remove(); m.label?.remove() })
+  const defs = variant === 'all' ? ['a', 'b', 'c', 'now'].map((v, i) => [v, 330 + i * 350]) : [[variant, 520], [variant, 1180]]
+  markers = defs.map(([v, x], i) => {
+    const y = 655, el = document.createElement('div')
+    el.className = `m ${v}`; el.style.cssText = `left:${x}px;top:${y}px;--d:${-i * 0.9}s`; el.innerHTML = ART[v]
+    const air = el.querySelector('.air'); if (air) air.style.zIndex = y
+    const pop = document.createElement('div'), [title, text] = COPY[i % 2]
+    pop.className = 'popover'; pop.style.cssText = `left:${x}px;top:${y - 255}px`; pop.innerHTML = `<h2>${title}</h2><p>${text}</p>`
+    $('world').append(el, pop)
+    let label
+    if (variant === 'all') { label = document.createElement('div'); label.className = 'label'; label.textContent = V[v].name; label.style.cssText = `left:${x}px;top:700px`; $('world').append(label) }
+    return { x, y, el, pop, label }
+  })
+}
+$('auto').onclick = () => { auto = !auto; target = null; render() }
+$('reduced').onclick = () => { reduced = !reduced; render() }
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('button') && e.code === 'Space') return
+  if (/^(Arrow|Key[WASD]$|Space)/.test(e.code)) { keys.add(e.code); target = null; e.preventDefault() }
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', () => keys.clear())
+$('stage').addEventListener('pointerdown', (e) => {
+  const r = $('world').getBoundingClientRect()
+  target = { x: (e.clientX - r.left) / zoom, y: Math.max(FLOOR.top, Math.min(FLOOR.bottom, (e.clientY - r.top) / zoom)) }
+})
+
+const SHEETS = { idle: ['url(%IDLE%)', 58], walk: ['url(%WALK%)', 10], jump: ['url(%JUMP%)', 11] }
+let last = performance.now(), wait = 0, step = 0, shown = ''
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now
+  const has = (...c) => c.some((k) => keys.has(k))
+  let dx = has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA'), dy = has('ArrowDown', 'KeyS') - has('ArrowUp', 'KeyW')
+  if (auto && !target && (wait -= dt) <= 0) {
+    const stops = markers.flatMap((m) => [m.x - 175, m.x]).concat(80)
+    target = { x: stops[step++ % stops.length], y: 662 }; wait = 1.8
+  }
+  if (!dx && !dy && target) {
+    const tx = target.x - p.x, ty = target.y - p.y, l = Math.hypot(tx, ty)
+    if (l < 6) target = null; else { dx = tx / l; dy = ty / l }
+  }
+  p.x = Math.max(50, Math.min(1650, p.x + dx * 340 * dt)); p.y = Math.max(FLOOR.top, Math.min(FLOOR.bottom, p.y + dy * 240 * dt))
+  if (keys.has('Space') && p.z === 0) p.vz = 620
+  if (p.vz || p.z) { p.z += p.vz * dt; p.vz -= 1900 * dt; if (p.z <= 0) p.z = p.vz = 0 }
+  if (Math.abs(dx) > .05) p.dir = Math.sign(dx)
+  const anim = p.z ? 'jump' : dx || dy ? 'walk' : 'idle'
+  if (anim !== p.anim) { p.anim = anim; p.frame = 0 }
+  p.frame = (p.frame + dt * 11) % SHEETS[anim][1]
+  if (shown !== anim) { $('player').style.backgroundImage = SHEETS[anim][0]; $('player').style.backgroundSize = `${SHEETS[anim][1] * 240}px 240px`; shown = anim }
+  const s = $('player').style
+  s.backgroundPositionX = `${-Math.floor(p.frame) * 240}px`
+  s.transform = `translate(${p.x - 120}px, ${p.y - 240 + FOOT - p.z}px) scaleX(${p.dir})`; s.zIndex = Math.round(p.y)
+  let any = false
+  for (const m of markers) {
+    const ax = Math.abs(p.x - m.x), on = ax < 80 && Math.abs(p.y - m.y) < 34 && p.z < 12
+    m.el.classList.toggle('on', on); m.el.classList.toggle('near', !on && ax < 230); m.pop.classList.toggle('open', on); any ||= on
+  }
+  $('world').classList.toggle('lit', any)
+  const fit = variant === 'all' ? Math.max(.6, Math.min(1, $('stage').clientWidth / 1700)) : 1
+  if (fit !== zoom) { zoom = fit; $('stage').style.height = `${732 * zoom}px` }
+  const vw = $('stage').clientWidth / zoom
+  $('world').style.transform = `translateX(${-Math.max(0, Math.min(1700 - vw, p.x - vw / 2)) * zoom}px) scale(${zoom})`
+  requestAnimationFrame(tick)
+}
+const FOOT = 12
+render(); requestAnimationFrame(tick)
+</script>
+</body>
+</html>

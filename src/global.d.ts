@@ -113,7 +113,10 @@ declare global {
     containerRef: Accessor<HTMLElement | undefined>
     setContainerRef: Setter<HTMLElement | undefined>
   }
-  type NodeSlots = Record<'marker' | 'popoverAnchor' | 'popoverContent' | 'dialogContent', Slot | undefined>
+  type NodeSlots = Record<
+    'marker' | 'popoverAnchor' | 'popoverContent' | 'dialogContent' | 'talk' | 'helper' | 'hint',
+    Slot | undefined
+  >
 
   type CurrentScene = Doc<'game_user_state'>['scene']
   type LoadingStatus = 'not-initiated' | 'signed-out' | 'loading-clerk' | 'loading-game-state' | UserData

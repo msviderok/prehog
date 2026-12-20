@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spotlight + Sketch Rim + Rising Motes → Player Orbit</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" />
+<style>
+:root {
+  --ink: oklch(0 0 0);
+  --mustard: oklch(0.78 0.141 73.61);
+  --mustard-hi: color-mix(in oklch, var(--mustard), white 38%);
+  --paper: oklch(0.979 0.0123 81.52);
+  --coral: oklch(0.713 0.153 21.68);
+  --teal: oklch(0.793 0.12 185.6);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --sine: cubic-bezier(0.37, 0, 0.63, 1);
+  --sine-out: cubic-bezier(0.39, 0.575, 0.565, 1);
+  --sine-in: cubic-bezier(0.47, 0, 0.745, 0.715);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-phys: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground, oklch(0.2 0.015 260)); font: 14px/1.45 'Space Grotesk', var(--font-sans, sans-serif); }
+button { font: inherit; }
+
+/* dev bar */
+.bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 4px 10px; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.glabel { font-size: 11px; font-weight: 600; opacity: .62; margin-right: 2px; }
+.bar button { border: 1px solid color-mix(in oklch, currentColor 16%, transparent); border-radius: 6px; padding: 5px 10px; background: color-mix(in oklch, currentColor 8%, transparent); color: inherit; cursor: pointer; font-size: 13px; transition: transform 140ms var(--ease-out), background-color 140ms ease; }
+.bar button:active { transform: scale(.96); }
+.bar button[aria-pressed='true'] { background: var(--mustard); color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.bar button:focus-visible, .stage:focus-visible { outline: 2px solid var(--mustard); outline-offset: 2px; }
+.note { margin: 8px 4px 2px; max-width: 78ch; font-size: 13px; opacity: .9; }
+
+/* scene */
+.stage { position: relative; height: 732px; margin: auto; overflow: hidden; cursor: pointer; touch-action: manipulation; border-radius: 8px; }
+.world { position: absolute; width: 1700px; height: 732px; left: 0; top: 0; background: url(%BG%); transform-origin: 0 0; will-change: transform; }
+.world.scene-white { background: linear-gradient(to bottom, #ffffff 0 584px, #f2efe9 584px 588px, #ffffff 588px 100%); }
+.world.scene-white::before { content: ''; position: absolute; inset: 0 0 148px 0; background-image: radial-gradient(circle at 12% 28%, oklch(.78 .141 73.61) 12px, black 12.5px 15px, transparent 15.5px), radial-gradient(circle at 31% 52%, oklch(.713 .153 21.68) 14px, black 14.5px 17px, transparent 17.5px), radial-gradient(circle at 54% 34%, oklch(.793 .12 185.6) 11px, black 11.5px 14px, transparent 14.5px), radial-gradient(circle at 76% 48%, oklch(.478 .094 251.79) 13px, black 13.5px 16px, transparent 16.5px), radial-gradient(circle at 90% 26%, oklch(.78 .141 73.61) 12px, black 12.5px 15px, transparent 15.5px); opacity: .75; pointer-events: none; }
+.world.scene-dusk::before { content: ''; position: absolute; inset: 0; background: oklch(.16 .03 260 / .56); pointer-events: none; z-index: 1; }
+.dim { position: absolute; inset: 0; background: black; opacity: 0; transition: opacity 320ms ease; pointer-events: none; z-index: 2; }
+.world.lit .dim { opacity: .36; }
+.player { position: absolute; width: 240px; height: 240px; image-rendering: pixelated; background-repeat: no-repeat; pointer-events: none; }
+.label { position: absolute; translate: -50% 0; z-index: 4; font: 700 17px Grandstander, sans-serif; color: var(--ink); text-shadow: 0 1px 0 oklch(1 0 0 / .6); white-space: nowrap; pointer-events: none; }
+.world.scene-dusk .label { color: var(--paper); text-shadow: 0 2px 0 oklch(0 0 0 / .8); }
+
+.popover { position: absolute; z-index: 2000; width: 300px; translate: -50% -100%; background: var(--paper); color: oklch(.16 .01 285); border: 3px solid var(--ink); border-radius: 10px; box-shadow: 4px 5px 0 var(--ink); overflow: hidden; opacity: 0; transform: scale(.95); transform-origin: 50% 100%; transition: opacity 120ms ease, transform 120ms var(--ease-out); pointer-events: none; }
+.popover.open { opacity: 1; transform: none; transition-duration: 220ms; }
+.popover h2 { margin: 0; padding: 8px 14px 5px; font: 700 20px Grandstander, sans-serif; background: var(--mustard); border-bottom: 3px solid var(--ink); }
+.popover p { margin: 10px 14px 14px; }
+.popover button { display: flex; align-items: center; gap: 8px; margin: 0 14px 14px; padding: 0; border: 0; background: none; color: inherit; font: 600 16px Grandstander, sans-serif; cursor: pointer; }
+.popover.open button { pointer-events: auto; }
+.popover kbd { display: grid; place-items: center; width: 32px; height: 30px; border: 3px solid var(--ink); border-radius: 8px; background: var(--mustard); box-shadow: 0 3px 0 var(--ink); font: 700 17px Grandstander, sans-serif; }
+
+/* Marker root: NO z-index / transform / opacity so child .orb nodes interleave directly with #player in #world! */
+.m { position: absolute; width: 0; height: 0; pointer-events: none; }
+.floor, .air { position: absolute; left: 0; top: 0; }
+.floor { z-index: 3; }
+.floor > *, .air > * { position: absolute; }
+
+/* 1. SPOTLIGHT SHAFT (idle) -> BRIGHT SUNBREAK × SPOTLIGHT HYBRID (active) */
+.sh-iris { width: 224px; height: 350px; left: -112px; top: -330px; border-radius: 0 0 50% 50% / 0 0 28px 28px; overflow: hidden; transform-origin: 50% 100%; opacity: .9; transition: transform 380ms var(--spring), opacity 240ms ease; transition-timing-function: var(--spring-phys), ease; }
+.sh-iris .core, .sh-iris .edge, .sh-iris .ray-a, .sh-iris .ray-b { position: absolute; inset: 0; transform-origin: 50% 100%; }
+/* Idle spotlight core & rim */
+.sh-iris .core { background: linear-gradient(to top, oklch(.88 .125 77 / .5) 0%, oklch(.94 .075 81 / .19) 46%, transparent 82%); clip-path: polygon(31% 16%, 69% 16%, 90% 100%, 10% 100%); transition: opacity 260ms ease, transform 340ms var(--ease-out); }
+.sh-iris .edge { background: linear-gradient(to right, transparent 10%, oklch(.98 .05 82 / .42) 12%, transparent 24%, transparent 76%, oklch(.98 .05 82 / .42) 88%, transparent 90%); clip-path: polygon(31% 16%, 69% 16%, 90% 100%, 10% 100%); mask-image: linear-gradient(to top, black 0%, black 42%, transparent 78%); -webkit-mask-image: linear-gradient(to top, black 0%, black 42%, transparent 78%); transition: opacity 260ms ease; }
+/* Active sunbreak × spotlight bright layers: hidden at idle, wake on near, bloom bright when inside */
+.sh-iris .ray-a { background: linear-gradient(to top, oklch(.96 .105 81 / .82) 0%, oklch(.88 .135 77 / .46) 44%, oklch(.95 .07 82 / .18) 74%, transparent 100%); clip-path: polygon(18% 0, 82% 0, 96% 100%, 4% 100%); opacity: 0; transform: skewX(-5deg) scaleX(.76); transition: opacity 280ms var(--ease-out), transform 400ms var(--spring); transition-timing-function: var(--ease-out), var(--spring-phys); }
+.sh-iris .ray-b { background: linear-gradient(to top, oklch(.99 .055 83 / .86) 0%, oklch(.95 .095 81 / .48) 46%, oklch(.98 .04 83 / .14) 78%, transparent 100%); clip-path: polygon(37% 0, 62% 0, 79% 100%, 23% 100%); opacity: 0; transform: skewX(-3deg) scaleX(.72); transition: opacity 280ms var(--ease-out), transform 420ms var(--spring); transition-timing-function: var(--ease-out), var(--spring-phys); }
+
+.m.near .sh-iris { transform: scaleX(.95) scaleY(1.03); opacity: 1; }
+.m.near .sh-iris .ray-a { opacity: .28; transform: skewX(-5deg) scaleX(.9); }
+.m.near .sh-iris .ray-b { opacity: .22; transform: skewX(-3deg) scaleX(.88); }
+
+.m.on .sh-iris { opacity: 1; transform: scaleX(1.06) scaleY(1.05); }
+.m.on .sh-iris .core { opacity: .75; transform: scaleX(1.08); }
+.m.on .sh-iris .edge { opacity: .95; }
+.m.on .sh-iris .ray-a { opacity: .96; transform: skewX(-5deg) scaleX(1.04); }
+.m.on .sh-iris .ray-b { opacity: .92; transform: skewX(-3deg) scaleX(1.02); }
+
+.m.open .sh-iris { transform: scaleX(.14) scaleY(.72); opacity: 0; transition: transform 220ms var(--ease-out), opacity 140ms ease; }
+.motion .m:not(.on) .sh-iris .core { animation: ray-breathe 3.4s var(--sine) infinite alternate var(--d); }
+.motion .m.on:not(.open) .sh-iris .ray-a { animation: active-ray-a 3.4s var(--sine) infinite alternate; }
+.motion .m.on:not(.open) .sh-iris .ray-b { animation: active-ray-b 2.7s var(--sine) infinite alternate -1.1s; }
+@keyframes ray-breathe { from { transform: scaleX(.95); opacity: .82; } to { transform: scaleX(1.05); opacity: 1; } }
+@keyframes active-ray-a { from { transform: skewX(-5deg) scaleX(1.01); opacity: .9; } to { transform: skewX(-4deg) scaleX(1.08); opacity: 1; } }
+@keyframes active-ray-b { from { transform: skewX(-3deg) translateX(-5px) scaleX(.96); opacity: .78; } to { transform: skewX(-2deg) translateX(5px) scaleX(1.08); opacity: 1; } }
+
+/* 2. SKETCH RIM + GOLDEN FLOOR POOL */
+.bpool { width: 190px; height: 58px; left: -95px; top: -29px; border-radius: 50%; background: radial-gradient(ellipse, oklch(.96 .08 82 / .86) 0%, oklch(.78 .141 73.61 / .48) 58%, transparent 100%); transition: transform 300ms var(--ease-out), opacity 200ms ease; }
+.m.near .bpool { transform: scale(1.08); opacity: 1; }
+.m.on .bpool { transform: scale(1.2); opacity: 1; background: radial-gradient(ellipse, oklch(.99 .06 83 / .95) 0%, oklch(.84 .135 76 / .62) 56%, transparent 100%); }
+.m.open .bpool { opacity: 0; transform: scale(.3); }
+.motion .m:not(.on) .bpool { animation: pool-breathe 3.2s var(--sine) infinite alternate var(--d); }
+@keyframes pool-breathe { from { transform: scale(.96); opacity: .82; } to { transform: scale(1.05); opacity: 1; } }
+
+.rim { width: 184px; height: 58px; left: -92px; top: -29px; overflow: visible; transition: transform 340ms var(--spring), opacity 180ms ease; transition-timing-function: var(--spring-phys), ease; }
+.m.near .rim { transform: scale(1.06); }
+.m.on .rim { transform: scale(1.09); transition-duration: 180ms; transition-timing-function: var(--ease-out); }
+.m.open .rim { opacity: .9; transform: scale(1.13); }
+.fl-sketch .sk-ring { transform-box: fill-box; transform-origin: 50% 50%; }
+.fl-sketch .sk-inner { transition: fill-opacity 200ms ease; fill-opacity: .16; }
+.m.near .fl-sketch .sk-inner { fill-opacity: .34; }
+.m.on .fl-sketch .sk-inner { fill-opacity: .52; }
+.motion .m:not(.on) .fl-sketch .sk-ring { animation: sketch-boil 1100ms steps(2) infinite var(--d); }
+@keyframes sketch-boil { 0% { transform: rotate(.55deg) scale(1.006, .994); } 50% { transform: rotate(-.55deg) scale(.994, 1.006); } }
+
+/* Landing starburst on arrival */
+.starburst { width: 260px; height: 100px; left: -130px; top: -50px; overflow: visible; opacity: 0; }
+.motion .m.on:not(.open) .starburst { animation: land-burst 520ms var(--ease-out) both; }
+.m.open .starburst { opacity: 0; animation: none; }
+@keyframes land-burst {
+  0% { opacity: 1; transform: scale(.76); }
+  45% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.22); }
+}
+
+/* E drop portal void */
+.void { width: 162px; height: 46px; left: -81px; top: -23px; border-radius: 50%; background: black; border: 3px solid var(--mustard); opacity: 0; transform: scale(.12); transition: transform 240ms var(--ease-out), opacity 70ms linear; }
+.m.open .void { opacity: 1; transform: scale(1.02); }
+
+/* 3. RISING MOTES (Idle + Near, dissolve cleanly on arrival) */
+.sp-rise { left: -90px; top: -184px; width: 180px; height: 180px; transform-origin: 50% 88%; transition: transform 340ms var(--spring), opacity 200ms ease; transition-timing-function: var(--spring-phys), ease; }
+.sp-rise > svg { display: block; width: 180px; height: 180px; overflow: visible; }
+.sp-rise .st { transform-box: fill-box; transform-origin: 50% 50%; }
+.m.near .sp-rise { transform: translateY(-10px) scale(1.1); }
+.m.on .sp-rise { transform: translateY(-26px) scale(1.26); opacity: 0; transition: transform 220ms var(--ease-out), opacity 160ms ease; }
+.m.open .sp-rise { opacity: 0; }
+.motion .m:not(.on) .sp-rise .r1 { animation: rise-a 3.4s var(--ease-out) infinite var(--d); }
+.motion .m:not(.on) .sp-rise .r2 { animation: rise-b 4.1s var(--ease-out) infinite calc(var(--d) - 1.2s); }
+.motion .m:not(.on) .sp-rise .r3 { animation: rise-a 3.7s var(--ease-out) infinite calc(var(--d) - 2.3s); }
+.motion .m:not(.on) .sp-rise .r4 { animation: rise-b 4.5s var(--ease-out) infinite calc(var(--d) - 0.6s); }
+.motion .m:not(.on) .sp-rise .r5 { animation: rise-c 3.1s var(--ease-out) infinite calc(var(--d) - 1.8s); }
+.motion .m.near .sp-rise .r1 { animation-duration: 2.3s; }
+.motion .m.near .sp-rise .r2 { animation-duration: 2.7s; }
+@keyframes rise-a {
+  0% { transform: translate(0, 46px) scale(.5) rotate(-12deg); opacity: 0; }
+  16% { opacity: 1; }
+  72% { opacity: .95; }
+  100% { transform: translate(12px, -78px) scale(1.06) rotate(14deg); opacity: 0; }
+}
+@keyframes rise-b {
+  0% { transform: translate(0, 42px) scale(.45) rotate(10deg); opacity: 0; }
+  18% { opacity: .95; }
+  74% { opacity: .85; }
+  100% { transform: translate(-8px, -84px) scale(1) rotate(-14deg); opacity: 0; }
+}
+@keyframes rise-c {
+  0% { transform: translate(0, 32px) scale(.55); opacity: 0; }
+  20% { opacity: .9; }
+  75% { opacity: .75; }
+  100% { transform: translate(6px, -68px) scale(.95); opacity: 0; }
+}
+
+/* 4. 3D PLAYER-ORBITING GLINTS (Active ONLY when player is inside! Interleaves behind & in front of #player) */
+.orb { position: absolute; left: 0; top: 0; z-index: 730; pointer-events: none; }
+.orb-vis { position: absolute; left: 0; top: 0; opacity: 0; transform: scale(.55); transition: opacity 150ms ease, transform 180ms var(--ease-out); }
+.m.on:not(.open) .orb-vis { opacity: 1; transform: scale(1); transition: opacity 220ms ease 70ms, transform 380ms var(--spring) 70ms; transition-timing-function: ease, var(--spring-phys); }
+.orb-x, .orb-y { position: absolute; left: 0; top: 0; }
+.orb-y svg { display: block; overflow: visible; transform: translate(-50%, -50%); }
+
+/* Individual heights around the hedgehog's torso (feet = 0, top of head ~ -175) */
+.orb-1 { top: -92px; }
+.orb-2 { top: -128px; }
+.orb-3 { top: -58px; }
+
+/* Full-period 3D elliptical orbits: z-index flips at x = ±radius (cleanly outside player's ±55px silhouette!) */
+.motion .m.on:not(.open) .orb-1 { animation: orb-z-cw 3.4s steps(1) infinite; }
+.motion .m.on:not(.open) .orb-1 .orb-x { animation: orb-x-1 3.4s infinite; }
+.motion .m.on:not(.open) .orb-1 .orb-y { animation: orb-y-1 3.4s infinite; }
+
+.motion .m.on:not(.open) .orb-2 { animation: orb-z-cw 4.0s steps(1) infinite -1.55s; }
+.motion .m.on:not(.open) .orb-2 .orb-x { animation: orb-x-2 4.0s infinite -1.55s; }
+.motion .m.on:not(.open) .orb-2 .orb-y { animation: orb-y-2 4.0s infinite -1.55s; }
+
+.motion .m.on:not(.open) .orb-3 { animation: orb-z-cw 2.9s steps(1) infinite -2.2s; }
+.motion .m.on:not(.open) .orb-3 .orb-x { animation: orb-x-3 2.9s infinite -2.2s; }
+.motion .m.on:not(.open) .orb-3 .orb-y { animation: orb-y-3 2.9s infinite -2.2s; }
+
+/* 0%..50%: front sweep (left -> front-center -> right), z: 730 > player (600..712)
+   50%..100%: back sweep (right -> back-center -> left), z: 590 < player (600..712) */
+@keyframes orb-z-cw {
+  0%, 49.99% { z-index: 730; }
+  50%, 99.99% { z-index: 590; }
+}
+
+@keyframes orb-x-1 {
+  0% { transform: translateX(-82px); animation-timing-function: var(--sine); }
+  50% { transform: translateX(82px); animation-timing-function: var(--sine); }
+  100% { transform: translateX(-82px); }
+}
+@keyframes orb-y-1 {
+  0% { transform: translateY(0px) scale(.96) rotate(0deg); opacity: .94; animation-timing-function: var(--sine-out); }
+  25% { transform: translateY(20px) scale(1.18) rotate(16deg); opacity: 1; animation-timing-function: var(--sine-in); }
+  50% { transform: translateY(0px) scale(.96) rotate(0deg); opacity: .94; animation-timing-function: var(--sine-out); }
+  75% { transform: translateY(-20px) scale(.74) rotate(-14deg); opacity: .72; animation-timing-function: var(--sine-in); }
+  100% { transform: translateY(0px) scale(.96) rotate(0deg); opacity: .94; }
+}
+
+@keyframes orb-x-2 {
+  0% { transform: translateX(-72px); animation-timing-function: var(--sine); }
+  50% { transform: translateX(72px); animation-timing-function: var(--sine); }
+  100% { transform: translateX(-72px); }
+}
+@keyframes orb-y-2 {
+  0% { transform: translateY(0px) scale(.95) rotate(0deg); opacity: .92; animation-timing-function: var(--sine-out); }
+  25% { transform: translateY(15px) scale(1.14) rotate(-18deg); opacity: 1; animation-timing-function: var(--sine-in); }
+  50% { transform: translateY(0px) scale(.95) rotate(0deg); opacity: .92; animation-timing-function: var(--sine-out); }
+  75% { transform: translateY(-15px) scale(.72) rotate(14deg); opacity: .7; animation-timing-function: var(--sine-in); }
+  100% { transform: translateY(0px) scale(.95) rotate(0deg); opacity: .92; }
+}
+
+@keyframes orb-x-3 {
+  0% { transform: translateX(-68px); animation-timing-function: var(--sine); }
+  50% { transform: translateX(68px); animation-timing-function: var(--sine); }
+  100% { transform: translateX(-68px); }
+}
+@keyframes orb-y-3 {
+  0% { transform: translateY(0px) scale(.95); opacity: .9; animation-timing-function: var(--sine-out); }
+  25% { transform: translateY(14px) scale(1.14); opacity: 1; animation-timing-function: var(--sine-in); }
+  50% { transform: translateY(0px) scale(.95); opacity: .9; animation-timing-function: var(--sine-out); }
+  75% { transform: translateY(-14px) scale(.72); opacity: .68; animation-timing-function: var(--sine-in); }
+  100% { transform: translateY(0px) scale(.95); opacity: .9; }
+}
+
+/* Poised static framing when reduced motion is enabled */
+body:not(.motion) .orb-1 { z-index: 730; }
+body:not(.motion) .orb-1 .orb-x { transform: translateX(74px); }
+body:not(.motion) .orb-1 .orb-y { transform: translateY(8px); }
+body:not(.motion) .orb-2 { z-index: 590; }
+body:not(.motion) .orb-2 .orb-x { transform: translateX(-68px); }
+body:not(.motion) .orb-2 .orb-y { transform: translateY(-6px); }
+body:not(.motion) .orb-3 { z-index: 730; }
+body:not(.motion) .orb-3 .orb-x { transform: translateX(-58px); }
+body:not(.motion) .orb-3 .orb-y { transform: translateY(10px); }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="group" id="zooms" role="group" aria-label="Camera"></div>
+  <div class="group" id="scenes" role="group" aria-label="Scene lighting"></div>
+  <div class="group" id="widths" role="group" aria-label="Width"></div>
+  <div class="group">
+    <button id="auto" aria-pressed="false">Auto-walk</button>
+    <button id="reduced" aria-pressed="false">Reduced motion</button>
+  </div>
+</div>
+<div class="stage" id="stage" tabindex="0" aria-label="Scene. Arrow keys or WASD to walk, Space to jump, E to enter.">
+  <div class="world" id="world"><div class="dim"></div><div class="player" id="player"></div></div>
+</div>
+<p class="note" id="note">Left: active (bright Sunbreak × Spotlight bloom + 3D glints orbiting player). Right: idle (Spotlight + Sketch rim + Rising motes). Walk between them, hit Space to jump, or press E to drop in.</p>
+<script>
+const $ = (id) => document.getElementById(id)
+const q = new URLSearchParams(location.search)
+const FLOOR = { top: 600, bottom: 712 }
+const SCENES = { street: 'Street', white: 'White (/pet)', dusk: 'Dusk (indoor)' }
+const ZOOMS = { overview: 'Overview (both)', closeup: 'Close-up' }
+
+const star4 = (cx, cy, r) => `M${cx} ${cy - r}Q${cx + r * .19} ${cy - r * .19} ${cx + r} ${cy}Q${cx + r * .19} ${cy + r * .19} ${cx} ${cy + r}Q${cx - r * .19} ${cy + r * .19} ${cx - r} ${cy}Q${cx - r * .19} ${cy - r * .19} ${cx} ${cy - r}Z`
+
+const STARBURST = `<svg class="starburst" viewBox="0 0 260 100" stroke="black" stroke-linejoin="round" stroke-linecap="round">
+  <path d="${star4(32, 46, 9)}" fill="oklch(.78 .141 73.61)" stroke-width="2.4"/>
+  <path d="${star4(228, 46, 9)}" fill="oklch(.78 .141 73.61)" stroke-width="2.4"/>
+  <path d="${star4(74, 18, 6.5)}" fill="oklch(.979 .0123 81.52)" stroke-width="2"/>
+  <path d="${star4(186, 18, 6.5)}" fill="oklch(.713 .153 21.68)" stroke-width="2"/>
+  <path d="${star4(82, 82, 6)}" fill="oklch(.979 .0123 81.52)" stroke-width="2"/>
+  <path d="${star4(178, 82, 6)}" fill="oklch(.78 .141 73.61)" stroke-width="2"/>
+  <g stroke-width="3.2">
+    <path d="M18 52l-10 2M242 52l10 2M52 24l-8-6M208 24l8-6M52 76l-8 6M208 76l8 6"/>
+  </g>
+</svg>`
+
+const MARKER_HTML = `
+  <div class="floor">
+    <div class="sh-iris"><div class="core"></div><div class="edge"></div><div class="ray-a"></div><div class="ray-b"></div></div>
+    <div class="bpool"></div>
+    <svg class="rim fl-sketch" viewBox="0 0 184 58" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse class="sk-inner" cx="92" cy="29" rx="72" ry="18.5" fill="oklch(.78 .141 73.61)"/>
+      <g class="sk-ring">
+        <path d="M16 30C15 16 49 8 93 9c44 1 75 9 74 20-1 12-34 21-77 20-42-1-73-9-74-19Z" stroke="oklch(.979 .0123 81.52)" stroke-width="6.5" opacity=".9"/>
+        <path d="M19 29C18 17 51 10 92 11c42 1 73 8 72 18-1 11-33 19-74 18-40-1-70-8-71-18Z" stroke="oklch(.78 .141 73.61)" stroke-width="4.2"/>
+        <path d="M14 31C13 15 48 6 94 7c46 1 77 10 76 22-1 13-35 22-79 21-43-1-76-9-77-19Z" stroke="black" stroke-width="2.7" stroke-dasharray="22 8 10 6 30 8"/>
+      </g>
+    </svg>
+    <div class="void"></div>
+    ${STARBURST}
+  </div>
+  <div class="air">
+    <div class="sp-rise"><svg viewBox="0 0 180 180" stroke="black" stroke-linejoin="round">
+      <path class="st r1" d="${star4(88, 122, 16)}" fill="oklch(.78 .141 73.61)" stroke-width="3"/>
+      <path class="st r2" d="${star4(56, 134, 10.5)}" fill="oklch(.979 .0123 81.52)" stroke-width="2.4"/>
+      <path class="st r3" d="${star4(122, 132, 9.5)}" fill="oklch(.713 .153 21.68)" stroke-width="2.3"/>
+      <circle class="st r4" cx="72" cy="144" r="4.5" fill="oklch(.979 .0123 81.52)" stroke-width="2"/>
+      <circle class="st r5" cx="108" cy="142" r="4" fill="oklch(.78 .141 73.61)" stroke-width="2"/>
+    </svg></div>
+  </div>
+  <div class="orb orb-1"><div class="orb-vis"><div class="orb-x"><div class="orb-y"><svg width="36" height="36" viewBox="-18 -18 36 36" stroke="black" stroke-linejoin="round"><path d="${star4(0, 0, 14)}" fill="oklch(.78 .141 73.61)" stroke-width="2.8"/></svg></div></div></div></div>
+  <div class="orb orb-2"><div class="orb-vis"><div class="orb-x"><div class="orb-y"><svg width="28" height="28" viewBox="-14 -14 28 28" stroke="black" stroke-linejoin="round"><path d="${star4(0, 0, 10.5)}" fill="oklch(.979 .0123 81.52)" stroke-width="2.4"/></svg></div></div></div></div>
+  <div class="orb orb-3"><div class="orb-vis"><div class="orb-x"><div class="orb-y"><svg width="24" height="24" viewBox="-12 -12 24 24" stroke="black" stroke-linejoin="round"><path d="${star4(0, 0, 8.5)}" fill="oklch(.713 .153 21.68)" stroke-width="2.2"/></svg></div></div></div></div>
+`
+
+const COPY = [
+  ['Hawg', 'Would you like me to give you a tour of this place or do you wanna wander on your own?'],
+  ['Wardrobe', 'You can change your clothes here – free of charge!'],
+]
+
+let scene = SCENES[q.get('sc')] ? q.get('sc') : 'street'
+let cam = ZOOMS[q.get('cam')] ? q.get('cam') : 'overview'
+let width = q.get('w') || 'full'
+let reduced = q.has('reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches
+let auto = q.has('auto')
+let falling = null
+let markers = []
+// Default: stand inside Marker 1 so both "Orbiting player" (left) and "Idle rising motes" (right) are visible immediately!
+const p = { x: q.has('x') ? +q.get('x') : 490, y: q.has('y') ? +q.get('y') : 656, z: 0, vz: 0, dir: 1, frame: 0, anim: 'idle' }
+let target = null
+const keys = new Set()
+let zoom = 1
+
+function button(host, label, active, fn) {
+  const el = document.createElement('button')
+  el.textContent = label; el.setAttribute('aria-pressed', active); el.onclick = fn; host.append(el)
+}
+function groupLabel(host, text) {
+  const s = document.createElement('span'); s.className = 'glabel'; s.textContent = text; host.append(s)
+}
+function render() {
+  for (const id of ['zooms', 'scenes', 'widths']) $(id).replaceChildren()
+  groupLabel($('zooms'), 'Camera')
+  for (const k in ZOOMS) button($('zooms'), ZOOMS[k], k === cam, () => { cam = k; render() })
+  groupLabel($('scenes'), 'Scene')
+  for (const k in SCENES) button($('scenes'), SCENES[k], k === scene, () => { scene = k; render() })
+  groupLabel($('widths'), 'Width')
+  for (const [k, l] of [['full', 'Full'], ['600', '600'], ['390', '390']]) button($('widths'), l, k === width, () => { width = k; render() })
+
+  $('stage').style.maxWidth = width === 'full' ? '1700px' : width + 'px'
+  $('world').className = 'world' + (scene === 'street' ? '' : ` scene-${scene}`)
+  $('auto').setAttribute('aria-pressed', auto); $('reduced').setAttribute('aria-pressed', reduced)
+  document.body.classList.toggle('motion', !reduced)
+
+  falling = null
+  markers.forEach((m) => { m.el.remove(); m.pop.remove(); m.label?.remove() })
+  const defs = [
+    { x: 490, y: 655, copy: COPY[0] },
+    { x: 1180, y: 655, copy: COPY[1] },
+  ]
+  markers = defs.map((d, i) => {
+    const el = document.createElement('div')
+    el.className = 'm'; el.style.cssText = `left:${d.x}px;top:${d.y}px;--d:${-i * 1.1}s`
+    el.innerHTML = MARKER_HTML
+    el.querySelector('.air').style.zIndex = d.y
+    const orbs = [...el.querySelectorAll('.orb')]
+    const pop = document.createElement('div'), [title, text] = d.copy
+    pop.className = 'popover'; pop.style.cssText = `left:${d.x}px;top:${d.y - 255}px`
+    pop.innerHTML = `<h2>${title}</h2><p>${text}</p><button tabindex="-1"><kbd>E</kbd>Explore</button>`
+    pop.querySelector('button').onpointerdown = (e) => { e.stopPropagation(); drop() }
+    $('world').append(el, pop)
+    const label = document.createElement('div')
+    label.className = 'label'; label.style.cssText = `left:${d.x}px;top:700px`
+    $('world').append(label)
+    return { x: d.x, y: d.y, el, pop, orbs, label }
+  })
+}
+$('auto').onclick = () => { auto = !auto; target = null; render() }
+$('reduced').onclick = () => { reduced = !reduced; render() }
+function drop() {
+  const m = markers.find((m) => m.el.classList.contains('on'))
+  if (!m || falling) return
+  falling = { m, t: 0 }; target = null
+}
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' && !e.repeat) drop()
+  if (e.target.closest?.('button') && e.code === 'Space') return
+  if (/^(Arrow|Key[WASD]$|Space)/.test(e.code)) { keys.add(e.code); target = null; e.preventDefault() }
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', () => keys.clear())
+$('stage').addEventListener('pointerdown', (e) => {
+  const r = $('world').getBoundingClientRect()
+  target = { x: (e.clientX - r.left) / zoom, y: Math.max(FLOOR.top, Math.min(FLOOR.bottom, (e.clientY - r.top) / zoom)) }
+})
+
+const SHEETS = { idle: ['url(%IDLE%)', 58], walk: ['url(%WALK%)', 10], jump: ['url(%JUMP%)', 11] }
+let last = performance.now(), wait = 0, step = 0, shown = ''
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now
+  const has = (...c) => c.some((k) => keys.has(k))
+  let dx = has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA'), dy = has('ArrowDown', 'KeyS') - has('ArrowUp', 'KeyW')
+  if (auto && !target && (wait -= dt) <= 0) {
+    const stops = [835, 1180, 960, 490, 220]
+    target = { x: stops[step++ % stops.length], y: 656 }; wait = 2.2
+  }
+  if (falling) dx = dy = 0
+  if (!falling && !dx && !dy && target) {
+    const tx = target.x - p.x, ty = target.y - p.y, l = Math.hypot(tx, ty)
+    if (l < 6) target = null; else { dx = tx / l; dy = ty / l }
+  }
+  p.x = Math.max(50, Math.min(1650, p.x + dx * 340 * dt)); p.y = Math.max(FLOOR.top, Math.min(FLOOR.bottom, p.y + dy * 240 * dt))
+  if (!falling && keys.has('Space') && p.z === 0) p.vz = 620
+  if (p.vz || p.z) { p.z += p.vz * dt; p.vz -= 1900 * dt; if (p.z <= 0) p.z = p.vz = 0 }
+  if (Math.abs(dx) > .05) p.dir = Math.sign(dx)
+  const anim = p.z ? 'jump' : dx || dy ? 'walk' : 'idle'
+  if (anim !== p.anim) { p.anim = anim; p.frame = 0 }
+  p.frame = (p.frame + dt * 11) % SHEETS[anim][1]
+  if (shown !== anim) { $('player').style.backgroundImage = SHEETS[anim][0]; $('player').style.backgroundSize = `${SHEETS[anim][1] * 240}px 240px`; shown = anim }
+  let sink = 0, hop = 0
+  if (falling) {
+    const t = (falling.t += dt), m = falling.m
+    p.x += (m.x - p.x) * Math.min(1, dt * 12); p.y += (m.y - p.y) * Math.min(1, dt * 12)
+    const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)))
+    hop = Math.sin(ramp(0, .42) * Math.PI) * 70
+    sink = 240 * (ramp(.42, .72) ** 2 - (1 - (1 - ramp(1.4, 1.75)) ** 3))
+    m.el.classList.toggle('open', t < 1.95)
+    if (t > 2.2) falling = null
+  }
+  const s = $('player').style
+  s.clipPath = sink > 0 ? `inset(-100px 0 ${sink}px 0)` : ''
+  s.backgroundPositionX = `${-Math.floor(p.frame) * 240}px`
+  s.transform = `translate(${p.x - 120}px, ${p.y - 240 + FOOT - p.z - hop + sink}px) scaleX(${p.dir})`; s.zIndex = Math.round(p.y)
+
+  let any = false
+  for (const m of markers) {
+    const ax = Math.abs(p.x - m.x), on = ax < 80 && Math.abs(p.y - m.y) < 34 && p.z < 12
+    const near = !on && ax < 230
+    m.el.classList.toggle('on', on); m.el.classList.toggle('near', near)
+    m.pop.classList.toggle('open', on && !falling)
+    m.label.textContent = on ? 'Inside: orbiting player' : near ? 'Approaching' : 'Idle: rising motes'
+    if (on) {
+      const ox = p.x - m.x, oy = p.y - m.y
+      for (const orb of m.orbs) orb.style.translate = `${ox}px ${oy}px`
+    }
+    any ||= on && !falling
+  }
+  $('world').classList.toggle('lit', any)
+  const fit = cam === 'overview' ? Math.max(.42, Math.min(1, $('stage').clientWidth / 1700)) : Math.min(1, $('stage').clientWidth / 960)
+  if (fit !== zoom) { zoom = fit; $('stage').style.height = `${Math.round(732 * zoom)}px` }
+  const vw = $('stage').clientWidth / zoom
+  $('world').style.transform = `translateX(${-Math.max(0, Math.min(1700 - vw, p.x - vw / 2)) * zoom}px) scale(${zoom})`
+  requestAnimationFrame(tick)
+}
+const FOOT = 12
+render(); requestAnimationFrame(tick)
+</script>
+</body>
+</html>

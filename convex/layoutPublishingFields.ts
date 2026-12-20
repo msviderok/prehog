@@ -63,6 +63,8 @@ const assetElement = point.extend({
   blur: v.optional(v.number()),
   hue: v.optional(v.number()),
   sepia: v.optional(v.number()),
+  shadow: v.optional(v.object({ enabled: v.boolean(), radius: v.optional(v.number()) })),
+  float: v.optional(v.boolean()),
   upload: v.optional(uploadFields.extend({ credit: layoutCredit })),
   plane: v.union(v.literal('backdrop'), v.literal('floor')),
   obstacle: v.optional(

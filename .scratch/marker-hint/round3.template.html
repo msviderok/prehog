@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Marker hint variants</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" />
+<style>
+:root {
+  --ink: oklch(0 0 0);
+  --mustard: oklch(0.78 0.141 73.61);
+  --mustard-hi: color-mix(in oklch, var(--mustard), white 35%);
+  --mustard-lo: color-mix(in oklch, var(--mustard), black 28%);
+  --paper: oklch(0.979 0.0123 81.52);
+  --coral: oklch(0.713 0.153 21.68);
+  --teal: oklch(0.793 0.12 185.6);
+  --slate: oklch(0.478 0.094 251.79);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-phys: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground, oklch(0.2 0.015 260)); font: 14px/1.45 'Space Grotesk', var(--font-sans, sans-serif); }
+button { font: inherit; }
+
+/* dev bar */
+.bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 4px 10px; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.glabel { font-size: 11px; font-weight: 600; opacity: .6; margin-right: 2px; }
+.bar button { border: 1px solid color-mix(in oklch, currentColor 16%, transparent); border-radius: 6px; padding: 5px 10px; background: color-mix(in oklch, currentColor 8%, transparent); color: inherit; cursor: pointer; font-size: 13px; transition: transform 140ms var(--ease-out), background-color 140ms ease; }
+.bar button:active { transform: scale(.96); }
+.bar button[aria-pressed='true'] { background: var(--mustard); color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.bar button:focus-visible, .stage:focus-visible { outline: 2px solid var(--mustard); outline-offset: 2px; }
+.note { margin: 8px 4px 4px; max-width: 78ch; font-size: 13px; opacity: .88; }
+
+/* scene */
+.stage { position: relative; height: 732px; margin: auto; overflow: hidden; cursor: pointer; touch-action: manipulation; border-radius: 8px; }
+.world { position: absolute; width: 1700px; height: 732px; left: 0; top: 0; background: url(%BG%); transform-origin: 0 0; will-change: transform; }
+.dim { position: absolute; inset: 0; background: black; opacity: 0; transition: opacity 350ms ease; pointer-events: none; }
+.world.lit .dim { opacity: .38; }
+.player { position: absolute; width: 240px; height: 240px; image-rendering: pixelated; background-repeat: no-repeat; pointer-events: none; }
+.label { position: absolute; translate: -50% 0; z-index: 2; font: 700 18px Grandstander, sans-serif; color: var(--ink); text-shadow: 0 1px 0 oklch(1 0 0 / .45); white-space: nowrap; pointer-events: none; }
+
+.popover { position: absolute; z-index: 2000; width: 300px; translate: -50% -100%; background: var(--paper); color: oklch(.16 .01 285); border: 3px solid var(--ink); border-radius: 10px; box-shadow: 4px 5px 0 var(--ink); overflow: hidden; opacity: 0; transform: scale(.95); transform-origin: 50% 100%; transition: opacity 120ms ease, transform 120ms var(--ease-out); pointer-events: none; }
+.popover.open { opacity: 1; transform: none; transition-duration: 220ms; }
+.popover h2 { margin: 0; padding: 8px 14px 5px; font: 700 20px Grandstander, sans-serif; background: var(--mustard); border-bottom: 3px solid var(--ink); }
+.popover p { margin: 10px 14px 14px; }
+
+/* shared marker frame: zero-size point on the floor. Floor art never overlaps the player. */
+.m { position: absolute; width: 0; height: 0; pointer-events: none; }
+.floor, .air { position: absolute; left: 0; top: 0; }
+.floor { z-index: 3; }
+.floor > *, .air > * { position: absolute; }
+.ell { width: 160px; height: 46px; left: -80px; top: -23px; border-radius: 50%; border: 3px solid var(--ink); }
+.ripple { width: 160px; height: 46px; left: -80px; top: -23px; border-radius: 50%; border: 3px solid var(--ink); opacity: 0; }
+
+/* A. floor button: the E keycap, laid on the pavement */
+.a .shadow { width: 186px; height: 54px; left: -93px; top: -15px; border-radius: 50%; background: oklch(0 0 0 / .16); }
+.a .side { background: var(--mustard-lo); top: -18px; }
+.a .skirt { width: 160px; height: 13px; left: -80px; top: -5px; background: var(--mustard-lo); border: solid var(--ink); border-width: 0 3px; transition: transform 260ms var(--spring); }
+.a .cap { background: var(--mustard); transform: translateY(-10px); transition: transform 260ms var(--spring), background-color 180ms ease; }
+.a .cap::after { content: ''; position: absolute; inset: 5px 17px 9px; border-radius: 50%; border: 3px solid var(--mustard-hi); }
+.a.near .cap { transform: translateY(-15px); }
+.a.near .skirt { transform: translateY(-5px) scaleY(1.5); }
+.a.on .cap { transform: translateY(-2px); background: var(--mustard-hi); transition-duration: 110ms; transition-timing-function: var(--ease-out); }
+.a.on .skirt { transform: scaleY(.6); }
+.motion .a:not(.on) .ripple { animation: ripple 3.6s var(--ease-out) infinite var(--d); }
+.motion .a:not(.on) .cap { animation: nudge 3.6s infinite var(--d); }
+.motion .a.on .ripple { animation: burst 520ms var(--ease-out) both; }
+@keyframes nudge { 0%, 100% { translate: 0 0; } 4% { translate: 0 6px; } 11% { translate: 0 -2px; } 16% { translate: 0 0; } }
+@keyframes ripple { 0%, 4% { opacity: 0; transform: scale(1); } 7% { opacity: .75; } 38%, 100% { opacity: 0; transform: scale(1.55); } }
+@keyframes burst { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+
+/* Painted ring (round 1, B's floor) */
+.ring .fill { background: var(--mustard); opacity: .35; transform: scale(.82); border-color: transparent; transition: transform 260ms var(--spring), opacity 180ms ease; }
+.ring .dash { width: 166px; height: 52px; left: -83px; top: -26px; overflow: visible; transition: transform 260ms var(--spring); }
+.ring.near .dash { transform: scale(1.08); }
+.ring.on .fill { opacity: 1; transform: none; }
+.motion .ring.on .ripple { animation: burst 520ms var(--ease-out) both; }
+
+/* Manhole cover: rattles, lets light out, someone peeks when you come close */
+.lid .collar { width: 180px; height: 56px; left: -90px; top: -27px; border-radius: 50%; background: oklch(.66 .02 41); border: 3px solid var(--ink); }
+.lid .pit { overflow: hidden; background: radial-gradient(ellipse at 50% 100%, var(--mustard-hi), var(--mustard) 55%, var(--mustard-lo)); }
+.lid .eyes { position: absolute; left: 50%; bottom: 1px; width: 44px; height: 13px; margin-left: -22px; opacity: 0; transform: translateY(10px); transition: transform 200ms var(--ease-out), opacity 100ms ease; }
+.lid .cover { width: 160px; height: 56px; left: -80px; top: -27px; overflow: visible; transition: transform 300ms var(--spring); }
+.lid .paint { transition: fill 180ms ease; }
+.lid.near .cover { transform: translateY(-17px) rotate(-3deg); }
+.lid.near .eyes { opacity: 1; transform: none; transition-delay: 140ms; }
+.lid.on .cover { transform: none; transition: transform 130ms var(--ease-out); }
+.lid.on .paint { fill: var(--mustard-hi); }
+.motion .lid:not(.on, .near) .cover { animation: rattle 4s infinite var(--d); }
+.motion .lid.near .eyes svg { animation: blink 2.6s infinite 500ms; transform-origin: 50% 60%; }
+@keyframes rattle {
+  0%, 24%, 100% { transform: none; }
+  4% { transform: translateY(-13px) rotate(-5deg); } 8% { transform: translateY(0) rotate(1deg); }
+  12% { transform: translateY(-8px) rotate(4deg); } 16% { transform: none; }
+  19% { transform: translateY(-3px) rotate(-1.5deg); }
+}
+@keyframes blink { 0%, 92%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
+
+/* Shop mat: awning stripes, shakes itself out, floats up to meet you */
+.mat .mshadow { width: 200px; height: 46px; left: -100px; top: -18px; border-radius: 12px; background: oklch(0 0 0 / .2); transform: skewX(-18deg); transition: transform 300ms var(--ease-out); }
+.mat .cloth { width: 216px; height: 60px; left: -108px; top: -30px; overflow: visible; transition: transform 300ms var(--spring); }
+.mat.near .cloth { transform: translateY(-12px) rotate(-1.5deg); }
+.mat.near .mshadow { transform: skewX(-18deg) scale(.93); }
+.mat.on .cloth { transform: translateY(3px) scale(1.04, .94); transition: transform 130ms var(--ease-out); }
+.motion .mat:not(.on, .near) .cloth { animation: shake 4s infinite var(--d); }
+@keyframes shake {
+  0%, 26%, 100% { transform: none; }
+  5% { transform: translateY(-14px) skewX(7deg) scaleY(1.1); } 10% { transform: translateY(-4px) skewX(-6deg) scaleY(.94); }
+  15% { transform: translateY(-7px) skewX(3deg); } 20% { transform: translateY(1px) scaleY(.95); }
+}
+
+/* NEW FLOOR 1: Sidewalk chalk — hand-drawn field-notebook circle with subtle cartoon boil + locking corner brackets */
+.chalk .cwash { width: 158px; height: 44px; left: -79px; top: -22px; border-radius: 50%; background: var(--mustard); opacity: .24; transform: scale(.9); transition: transform 280ms var(--spring), opacity 180ms ease; }
+.chalk .csvg { width: 204px; height: 70px; left: -102px; top: -35px; overflow: visible; transition: transform 300ms var(--spring); }
+.chalk .cring { transform-box: fill-box; transform-origin: 50% 50%; }
+.chalk .ccorners { transform-box: fill-box; transform-origin: 50% 50%; opacity: .35; transform: scale(1.16); transition: transform 360ms var(--spring), opacity 180ms ease; transition-timing-function: var(--spring-phys), ease; }
+.chalk .cstar { transform-box: fill-box; transform-origin: 50% 50%; opacity: .85; }
+.chalk.near .cwash { opacity: .45; transform: scale(1.02); }
+.chalk.near .csvg { transform: scale(1.04); }
+.chalk.near .ccorners { opacity: .95; transform: scale(1.03); }
+.chalk.on .cwash { opacity: .78; transform: scale(1.04); background: var(--mustard-hi); }
+.chalk.on .ccorners { opacity: 1; transform: scale(.95); transition-duration: 180ms; transition-timing-function: var(--ease-out); }
+.motion .chalk:not(.on) .cring { animation: chalk-boil 900ms steps(2) infinite var(--d); }
+.motion .chalk:not(.on) .cstar { animation: twinkle 2.8s var(--ease-in-out) infinite var(--d); }
+@keyframes chalk-boil {
+  0% { transform: rotate(.7deg) scale(1.008, .992); }
+  50% { transform: rotate(-.8deg) scale(.992, 1.01); }
+}
+@keyframes twinkle {
+  0%, 100% { transform: scale(.75) rotate(0deg); opacity: .55; }
+  45% { transform: scale(1.18) rotate(18deg); opacity: 1; }
+  65% { transform: scale(.85) rotate(8deg); opacity: .7; }
+}
+
+/* NEW FLOOR 2: Warm sunbeam — sunlit pool + soft angled shaft + floating golden motes (works indoors & outdoors) */
+.beam .bshaft { width: 184px; height: 260px; left: -92px; top: -248px; background: linear-gradient(to top, oklch(.84 .135 76 / .46), oklch(.94 .07 80 / .18) 54%, transparent 100%); clip-path: polygon(22% 0, 78% 0, 100% 100%, 0% 100%); transform-origin: 50% 100%; transform: skewX(-6deg) scaleX(1); opacity: .88; transition: transform 320ms var(--ease-out), opacity 220ms ease; }
+.beam .bpool { width: 184px; height: 56px; left: -92px; top: -28px; border-radius: 50%; background: radial-gradient(ellipse, oklch(.92 .1 80 / .72) 0%, oklch(.78 .141 73.61 / .42) 60%, transparent 100%); transition: transform 320ms var(--ease-out), opacity 220ms ease; }
+.beam .brim { width: 164px; height: 48px; left: -82px; top: -24px; overflow: visible; transition: transform 340ms var(--spring); transition-timing-function: var(--spring-phys); }
+.beam .bmotes { width: 160px; height: 180px; left: -80px; top: -180px; overflow: visible; transition: opacity 220ms ease; }
+.beam .mote { transform-box: fill-box; transform-origin: 50% 50%; opacity: .7; }
+.beam.near .bshaft { transform: skewX(-4deg) scaleX(.9); opacity: 1; }
+.beam.near .bpool { transform: scale(1.08); }
+.beam.near .brim { transform: scale(1.06); }
+.beam.on .bshaft { opacity: .28; transform: skewX(-4deg) scaleX(.85); }
+.beam.on .bpool { transform: scale(1.12); opacity: 1; }
+.beam.on .brim { transform: scale(1.08); }
+.beam.on .bmotes { opacity: .25; }
+.motion .beam:not(.on) .bpool { animation: beam-breathe 3.2s var(--ease-in-out) infinite alternate var(--d); }
+.motion .beam:not(.on) .m1 { animation: mote-rise 3.4s var(--ease-out) infinite var(--d); }
+.motion .beam:not(.on) .m2 { animation: mote-rise 4.1s var(--ease-out) infinite calc(var(--d) - 1.3s); }
+.motion .beam:not(.on) .m3 { animation: mote-rise 3.7s var(--ease-out) infinite calc(var(--d) - 2.4s); }
+.motion .beam:not(.on) .m4 { animation: mote-rise 4.5s var(--ease-out) infinite calc(var(--d) - 0.6s); }
+@keyframes beam-breathe { from { transform: scale(.96); opacity: .78; } to { transform: scale(1.05); opacity: 1; } }
+@keyframes mote-rise {
+  0% { transform: translate(0, 38px) scale(.5); opacity: 0; }
+  18% { opacity: .95; }
+  75% { opacity: .8; }
+  100% { transform: translate(8px, -88px) scale(1.05); opacity: 0; }
+}
+
+/* NEW FLOOR 3: Brass plaque — inlaid street/museum medallion with calm comic sheen sweep */
+.plaque .phalo { width: 184px; height: 58px; left: -92px; top: -29px; overflow: visible; opacity: 0; transform: scale(.92); transition: transform 340ms var(--spring), opacity 180ms ease; transition-timing-function: var(--spring-phys), ease; }
+.plaque .plate { width: 168px; height: 54px; left: -84px; top: -27px; overflow: visible; transition: transform 320ms var(--spring); transition-timing-function: var(--spring-phys); }
+.plaque .psheen { transform: translateX(-140px); opacity: .75; }
+.plaque .pglint { transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; transform: scale(.4); }
+.plaque .pface { transition: fill 180ms ease; }
+.plaque.near .phalo { opacity: .9; transform: scale(1.02); }
+.plaque.near .plate { transform: translateY(-4px) scale(1.03); }
+.plaque.near .pface { fill: var(--mustard-hi); }
+.plaque.on .phalo { opacity: 1; transform: scale(1.07); }
+.plaque.on .plate { transform: translateY(1px) scale(1.02); transition-duration: 130ms; transition-timing-function: var(--ease-out); }
+.plaque.on .pface { fill: var(--mustard-hi); }
+.motion .plaque:not(.on) .psheen { animation: sheen-sweep 4.2s var(--ease-in-out) infinite var(--d); }
+.motion .plaque:not(.on) .pglint { animation: glint-pop 4.2s var(--ease-out) infinite var(--d); }
+.motion .plaque.on .psheen { animation: sheen-once 520ms var(--ease-out) both; }
+@keyframes sheen-sweep {
+  0%, 100% { transform: translateX(-140px); }
+  20%, 99% { transform: translateX(170px); }
+}
+@keyframes sheen-once { from { transform: translateX(-140px); } to { transform: translateX(170px); } }
+@keyframes glint-pop {
+  0%, 15%, 36%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); }
+  23% { opacity: 1; transform: scale(1.15) rotate(22deg); }
+  30% { opacity: .8; transform: scale(.7) rotate(40deg); }
+}
+
+/* landing ticks, shared */
+.ticks { width: 260px; height: 100px; left: -130px; top: -50px; overflow: visible; opacity: 0; }
+.motion .m.on .ticks { animation: ticks 460ms var(--ease-out) both; }
+@keyframes ticks { from { opacity: 1; transform: scale(.75); } 60% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
+
+/* Pointers: Round 1 & 2 */
+.ashadow { width: 54px; height: 16px; left: -27px; top: -8px; border-radius: 50%; background: oklch(0 0 0 / .45); transition: opacity 120ms ease; }
+.m.on .ashadow { opacity: 0; }
+.motion .m:not(.on) .ashadow { animation: bobshadow 1.5s var(--ease-in-out) infinite alternate var(--d); }
+.dive { left: -32px; top: -104px; width: 64px; height: 78px; transition: transform 320ms var(--spring), opacity 160ms ease; }
+.dive svg { display: block; width: 64px; height: 78px; overflow: visible; }
+.m.near .dive { transform: translateY(-14px) scale(1.12); }
+.m.on .dive { transform: translateY(74px) scale(.6); opacity: 0; transition: transform 200ms var(--ease-out), opacity 130ms ease 50ms; }
+.motion .dive svg { animation: bob 1.5s var(--ease-in-out) infinite alternate var(--d); }
+.bird { left: -50px; top: -164px; width: 100px; height: 140px; transition: transform 450ms var(--ease-out), opacity 250ms ease; }
+.bird svg { display: block; overflow: visible; }
+.m.near .bird { transform: translateY(-14px); }
+.m.on .bird { transform: translate(90px, -190px) rotate(-12deg); opacity: 0; transition: transform 520ms var(--ease-in-out), opacity 160ms ease 340ms; }
+.bird .wing { transform-box: fill-box; transform-origin: 50% 100%; }
+.bird .sign { transform-box: fill-box; transform-origin: 50% 0; }
+.motion .bird svg { animation: hover 1.2s var(--ease-in-out) infinite alternate var(--d); }
+.motion .bird .wing { animation: flap 260ms ease-in-out infinite alternate; }
+.motion .m.near .bird .wing { animation-duration: 170ms; }
+.motion .bird .sign { animation: swing 1.7s ease-in-out infinite alternate var(--d); }
+@keyframes bob { from { transform: translateY(-14px); } to { transform: translateY(6px); } }
+@keyframes bobshadow { from { transform: scale(.7); opacity: .5; } to { transform: scale(1.1); opacity: 1; } }
+@keyframes hover { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
+@keyframes flap { from { transform: scaleY(1); } to { transform: scaleY(-.45); } }
+@keyframes swing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+
+/* NEW POINTER 1: Sidewalk A-frame sign — stands beside the spot on the pavement, perks up, folds flat on stand */
+.aboard { left: 66px; top: -82px; width: 82px; height: 96px; transform-origin: 41px 86px; transition: transform 380ms var(--spring), opacity 160ms ease; transition-timing-function: var(--spring-phys), ease; }
+.aboard svg { display: block; width: 82px; height: 96px; overflow: visible; }
+.aboard .board-body { transform-box: fill-box; transform-origin: 50% 95%; }
+.m.near .aboard { transform: translateY(-5px) rotate(-6deg) scale(1.09); }
+.m.on .aboard { transform: translateY(8px) scaleY(.18); opacity: 0; transition: transform 160ms var(--ease-out), opacity 110ms ease; }
+.motion .m:not(.on, .near) .aboard .board-body { animation: sign-nod 4s var(--ease-in-out) infinite var(--d); }
+@keyframes sign-nod {
+  0%, 24%, 100% { transform: none; }
+  5% { transform: translateY(-5px) rotate(-5deg); }
+  11% { transform: translateY(0) rotate(3deg); }
+  17% { transform: translateY(-2px) rotate(-2deg); }
+}
+
+/* NEW POINTER 2: Comic ping — mini storybook speech bubble that lifts into the popover when you arrive */
+.bubble { left: -34px; top: -116px; width: 68px; height: 62px; transform-origin: 50% 100%; transition: transform 360ms var(--spring), opacity 150ms ease; transition-timing-function: var(--spring-phys), ease; }
+.bubble svg { display: block; width: 68px; height: 62px; overflow: visible; }
+.bubble .bbody { transition: fill 180ms ease; }
+.bubble .bdot { transform-box: fill-box; transform-origin: 50% 50%; }
+.m.near .bubble { transform: translateY(-10px) scale(1.12); }
+.m.near .bubble .bbody { fill: var(--mustard); }
+.m.on .bubble { transform: translateY(-28px) scale(1.15); opacity: 0; transition: transform 160ms var(--ease-out), opacity 110ms ease; }
+.motion .m:not(.on) .bubble svg { animation: bubble-float 2s var(--ease-in-out) infinite alternate var(--d); }
+.motion .m:not(.on) .bubble .d1 { animation: dot-hop 1.6s var(--ease-in-out) infinite var(--d); }
+.motion .m:not(.on) .bubble .d2 { animation: dot-hop 1.6s var(--ease-in-out) infinite calc(var(--d) + 180ms); }
+.motion .m:not(.on) .bubble .d3 { animation: dot-hop 1.6s var(--ease-in-out) infinite calc(var(--d) + 360ms); }
+@keyframes bubble-float { from { transform: translateY(-5px); } to { transform: translateY(3px); } }
+@keyframes dot-hop {
+  0%, 55%, 100% { transform: translateY(0) scale(1); }
+  22% { transform: translateY(-5px) scale(1.18); }
+  40% { transform: translateY(0) scale(.94); }
+}
+
+/* NEW POINTER 3: Comic sparkles — airy cluster of hand-inked 4-point stars, never blocks shop windows */
+.spark { left: -60px; top: -118px; width: 120px; height: 96px; transform-origin: 50% 85%; transition: transform 360ms var(--spring), opacity 180ms ease; transition-timing-function: var(--spring-phys), ease; }
+.spark svg { display: block; width: 120px; height: 96px; overflow: visible; }
+.spark .st { transform-box: fill-box; transform-origin: 50% 50%; }
+.m.near .spark { transform: translateY(-10px) scale(1.14); }
+.m.on .spark { transform: translateY(-20px) scale(1.32); opacity: 0; transition: transform 200ms var(--ease-out), opacity 140ms ease; }
+.motion .m:not(.on) .spark .s1 { animation: spark-drift 2.4s var(--ease-in-out) infinite alternate var(--d); }
+.motion .m:not(.on) .spark .s2 { animation: spark-drift 2.9s var(--ease-in-out) infinite alternate calc(var(--d) - .9s); }
+.motion .m:not(.on) .spark .s3 { animation: spark-drift 2.1s var(--ease-in-out) infinite alternate calc(var(--d) - 1.5s); }
+@keyframes spark-drift {
+  from { transform: translateY(5px) scale(.86) rotate(-8deg); opacity: .78; }
+  to { transform: translateY(-8px) scale(1.12) rotate(10deg); opacity: 1; }
+}
+
+/* E: the way in. Same hole as the game; only the cover moves differently. */
+.void { width: 160px; height: 46px; left: -80px; top: -23px; border-radius: 50%; background: black; opacity: 0; transform: scale(.1); transition: transform 220ms var(--ease-out), opacity 60ms linear; }
+.m.open .void { opacity: 1; transform: none; }
+.m.open .ticks { opacity: 0; animation: none; }
+.lid .void { transform: none; }
+.lid.open .cover { transform: translate(142px, 8px) rotate(3deg); transition: transform 280ms var(--ease-in-out); }
+.mat.open .cloth { transform: translate(150px, -4px) scaleX(.35); transition: transform 280ms var(--ease-in-out); }
+.mat.open .mshadow { opacity: 0; }
+.a.open .cap, .a.open .skirt, .a.open .side { opacity: 0; }
+.chalk.open .cwash { opacity: 0; }
+.beam.open .bshaft, .beam.open .bpool, .beam.open .bmotes { opacity: 0; }
+.plaque.open .plate { transform: translate(146px, 6px) rotate(4deg); transition: transform 280ms var(--ease-in-out); }
+.plaque.open .phalo { opacity: 0; }
+.popover button { display: flex; align-items: center; gap: 8px; margin: 0 14px 14px; padding: 0; border: 0; background: none; color: inherit; font: 600 16px Grandstander, sans-serif; cursor: pointer; }
+.popover.open button { pointer-events: auto; }
+.popover kbd { display: grid; place-items: center; width: 32px; height: 30px; border: 3px solid var(--ink); border-radius: 8px; background: var(--mustard); box-shadow: 0 3px 0 var(--ink); font: 700 17px Grandstander, sans-serif; }
+
+/* Current marker, ported from src/styles/marker.component.css */
+.now { perspective: 800px; transform-style: preserve-3d; }
+.now .wrap { position: absolute; left: -80px; top: -16px; width: 160px; height: 32px; perspective: 800px; z-index: 3; }
+.now .wrap::before { content: ''; position: absolute; inset: -35%; border-radius: 50%; background: radial-gradient(ellipse, oklch(.78 .141 73.61 / .55), transparent 70%); transform: translateY(30%) scaleY(.55); opacity: .55; }
+.now .prism { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-15deg); transition: scale 420ms var(--spring); }
+.now.on .prism { scale: 1.15; }
+.now .prism span { position: absolute; width: 35.6px; height: 32px; transform-origin: bottom center; transform: translateX(62.2px) rotateY(calc(var(--i) * 360deg / 14)) translateZ(77px); border-radius: 26px 26px 0 0; border: solid oklch(.6 .12 70); border-width: 1px 1px 0 0; background: color-mix(in oklch, var(--mustard), white 10%); }
+.now.on .prism span { background: color-mix(in oklch, var(--mustard), white 24%); }
+.now .prism i { position: absolute; left: 0; top: -64px; width: 160px; height: 160px; border-radius: 50%; background: color-mix(in oklch, var(--mustard), white 18%); transform: translateY(16px) rotateX(90deg); }
+.motion .now .prism { animation: spin 10s linear infinite; }
+.motion .now.on .prism { animation-duration: 5s; }
+.motion .now .prism span { animation: wave 2s ease-in-out infinite calc(var(--i) * -2000ms / 14); }
+@keyframes spin { from { transform: rotateX(-15deg) rotateY(0); } to { transform: rotateX(-15deg) rotateY(360deg); } }
+@keyframes wave { 0%, 100% { scale: 1 .7; opacity: .85; } 50% { scale: 1 1; opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="group" id="views" role="group" aria-label="View"></div>
+  <div class="group" id="floors" role="group" aria-label="Floor"></div>
+  <div class="group" id="pointers" role="group" aria-label="Pointer"></div>
+  <div class="group" id="widths" role="group" aria-label="Width"></div>
+  <div class="group">
+    <button id="auto" aria-pressed="false">Auto-walk</button>
+    <button id="reduced" aria-pressed="false">Reduced motion</button>
+  </div>
+</div>
+<div class="stage" id="stage" tabindex="0" aria-label="Scene. Arrow keys or WASD to walk, Space to jump, E to enter.">
+  <div class="world" id="world"><div class="dim"></div><div class="player" id="player"></div></div>
+</div>
+<p class="note" id="note"></p>
+<script>
+const $ = (id) => document.getElementById(id)
+const q = new URLSearchParams(location.search)
+const FLOOR = { top: 600, bottom: 712 }
+const FLOORS = {
+  chalk: 'Chalk',
+  beam: 'Sunbeam',
+  plaque: 'Brass plaque',
+  lid: 'Manhole',
+  mat: 'Shop mat',
+  a: 'Button',
+  ring: 'Ring',
+  now: 'Current',
+}
+const POINTERS = {
+  none: 'No pointer',
+  bubble: 'Comic ping',
+  sign: 'Sidewalk sign',
+  spark: 'Sparkles',
+  bird: 'Bird',
+  arrow: 'Arrow',
+}
+const FLOOR_NOTES = {
+  chalk: 'Chalk: hand-drawn field-notebook circle with a gentle cartoon line boil. Corner brackets lock in as you approach; turns into a cartoon drop-hole on E.',
+  beam: 'Sunbeam: warm sunlit pool + translucent dust motes (works indoors & outdoors). Focuses as you approach, softens when the popover opens.',
+  plaque: 'Brass plaque: inlaid street/tour medallion. Calm at idle with a periodic diagonal glint sweep; slides aside like a hatch on E.',
+  lid: 'Manhole: rattles every few seconds and lets light out. Walk closer and someone peeks. Press E on it and the cover slides off.',
+  mat: 'Shop mat: shakes itself out, floats up as you approach, flattens under you.',
+  a: 'Button: round 1, A.',
+  ring: 'Ring: round 1, the floor from B.',
+  now: 'Current: the marker as it ships today.',
+}
+const PTR_NOTES = {
+  none: '',
+  bubble: ' + Comic ping: mini storybook speech pill that lifts into the popover when you arrive.',
+  sign: ' + Sidewalk sign: A-frame board beside the spot that perks up as you approach and folds out of the way when you stand.',
+  spark: ' + Sparkles: airy hand-inked 4-point stars that never block shop windows.',
+  bird: ' + Bird: bluebird from the windowsill carrying the arrow on a string.',
+  arrow: ' + Arrow: round 1 bobbing arrow.',
+}
+const ticks = Array.from({ length: 12 }, (_, i) => {
+  const t = ((i + .5) / 12) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t)
+  return `<line x1="${130 + c * 100}" y1="${50 + s * 32}" x2="${130 + c * 122}" y2="${50 + s * 43}"/>`
+}).join('')
+const svgPaw = '<g fill="black"><ellipse cx="0" cy="4" rx="13" ry="5.5"/><ellipse cx="-13" cy="-4" rx="4.5" ry="2.6"/><ellipse cx="0" cy="-7" rx="4.8" ry="2.8"/><ellipse cx="13" cy="-4" rx="4.5" ry="2.6"/></g>'
+const arrowPath = 'M20 4h24q3 0 3 3v30h11q5 0 2 4L35 73q-3 4-6 0L4 41q-3-4 2-4h11V7q0-3 3-3z'
+const star4 = (cx, cy, r) => `M${cx} ${cy - r}Q${cx + r * .18} ${cy - r * .18} ${cx + r} ${cy}Q${cx + r * .18} ${cy + r * .18} ${cx} ${cy + r}Q${cx - r * .18} ${cy + r * .18} ${cx - r} ${cy}Q${cx - r * .18} ${cy - r * .18} ${cx} ${cy - r}Z`
+const VOID = '<div class="void"></div>'
+const TICKS = `<svg class="ticks" viewBox="0 0 260 100" stroke="black" stroke-width="5" stroke-linecap="round">${ticks}</svg>`
+const stripes = Array.from({ length: 10 }, (_, i) => { const a = 16 + i * 18.4, b = a + 18.4, k = (x) => 4 + (x - 16) * 1.087; return i % 2 ? '' : `<path d="M${a} 6H${b}L${k(b)} 52H${k(a)}z" fill="oklch(.78 .141 73.61)"/>` }).join('')
+const fringe = Array.from({ length: 6 }, (_, i) => { const t = i / 5; return `<path d="M${16 - 12 * t} ${8 + 42 * t}l-9 1M${200 + 4 * t} ${8 + 42 * t}l9 1"/>` }).join('')
+
+let uid = 0
+function makeFloorArt(v) {
+  const id = ++uid
+  if (v === 'chalk') return `<div class="floor"><div class="cwash"></div>${VOID}
+    <svg class="csvg" viewBox="0 0 204 70" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <g class="cring">
+        <path d="M23 36C21 20 58 11 103 12c47 1 80 10 79 23-1 14-36 24-82 23-45-1-76-10-77-22Z" stroke="oklch(.979 .0123 81.52)" stroke-width="7.5" opacity=".92"/>
+        <path d="M25 35C24 21 60 13 102 14c45 1 78 9 78 21-1 12-35 22-80 21-43-1-74-9-75-21Z" stroke="oklch(.78 .141 73.61)" stroke-width="4" stroke-dasharray="28 7 14 6 34 8"/>
+        <path d="M21 37C19 19 57 9 104 10c49 1 82 11 81 25-1 15-38 25-84 24-46-1-79-10-80-22Z" stroke="black" stroke-width="2.6" stroke-dasharray="19 8 9 6 24 7"/>
+      </g>
+      <g class="ccorners" stroke="black" stroke-width="3.5">
+        <path d="M16 24L11 16L24 14"/>
+        <path d="M188 24L193 16L180 14"/>
+        <path d="M16 46L11 54L24 56"/>
+        <path d="M188 46L193 54L180 56"/>
+      </g>
+      <path class="cstar" d="${star4(178, 17, 9)}" fill="oklch(.78 .141 73.61)" stroke="black" stroke-width="2.4"/>
+      <path class="cstar" d="${star4(26, 51, 6.5)}" fill="oklch(.979 .0123 81.52)" stroke="black" stroke-width="2"/>
+    </svg>${TICKS}</div>`
+  if (v === 'beam') return `<div class="floor"><div class="bshaft"></div><div class="bpool"></div>
+    <svg class="brim" viewBox="0 0 164 48" fill="none">
+      <ellipse cx="82" cy="24" rx="78" ry="21" stroke="black" stroke-width="3" stroke-dasharray="12 6" opacity=".68"/>
+      <ellipse cx="82" cy="24" rx="71" ry="18" stroke="oklch(.78 .141 73.61)" stroke-width="4"/>
+      <ellipse cx="82" cy="24" rx="58" ry="13.5" stroke="oklch(.979 .0123 81.52)" stroke-width="2.2" opacity=".9"/>
+    </svg>
+    <svg class="bmotes" viewBox="0 0 160 180" stroke="black" stroke-width="2">
+      <path class="mote m1" d="${star4(44, 130, 7)}" fill="oklch(.979 .0123 81.52)"/>
+      <path class="mote m2" d="${star4(104, 122, 8.5)}" fill="oklch(.78 .141 73.61)"/>
+      <circle class="mote m3" cx="72" cy="140" r="4" fill="oklch(.979 .0123 81.52)"/>
+      <path class="mote m4" d="${star4(118, 146, 5.5)}" fill="oklch(.713 .153 21.68)"/>
+    </svg>${VOID}${TICKS}</div>`
+  if (v === 'plaque') return `<div class="floor">
+    <svg class="phalo" viewBox="0 0 184 58" fill="none" stroke-linecap="round">
+      <ellipse cx="92" cy="29" rx="88" ry="25" stroke="black" stroke-width="4" stroke-dasharray="10 8"/>
+      <ellipse cx="92" cy="29" rx="88" ry="25" stroke="oklch(.78 .141 73.61)" stroke-width="2" stroke-dasharray="10 8"/>
+    </svg>${VOID}
+    <svg class="plate" viewBox="0 0 168 54" stroke="black" stroke-width="3">
+      <defs><clipPath id="pc${id}"><ellipse cx="84" cy="24" rx="74" ry="19"/></clipPath></defs>
+      <path d="M6 24v6c0 11 35 20 78 20s78-9 78-20v-6z" fill="oklch(.52 .1 68)"/>
+      <ellipse cx="84" cy="24" rx="78" ry="21" fill="oklch(.64 .12 70)"/>
+      <ellipse class="pface" cx="84" cy="24" rx="70" ry="17.5" fill="oklch(.78 .141 73.61)"/>
+      <ellipse cx="84" cy="24" rx="58" ry="13" fill="none" stroke="oklch(.48 .09 68)" stroke-width="2" stroke-dasharray="4 4"/>
+      <g clip-path="url(#pc${id})" stroke="none">
+        <path class="psheen" d="M22 -4h26l-26 56H-4z" fill="oklch(.99 .02 82 / .86)"/>
+        <path class="psheen" d="M56 -4h10l-26 56h-10z" fill="oklch(.99 .02 82 / .62)"/>
+      </g>
+      <path d="${star4(84, 24, 12)}" fill="oklch(.979 .0123 81.52)" stroke="black" stroke-width="2.6"/>
+      <circle cx="24" cy="24" r="2.2" fill="black" stroke="none"/><circle cx="144" cy="24" r="2.2" fill="black" stroke="none"/>
+      <circle cx="84" cy="9" r="2" fill="black" stroke="none"/><circle cx="84" cy="39" r="2" fill="black" stroke="none"/>
+      <path class="pglint" d="${star4(142, 10, 10)}" fill="oklch(.979 .0123 81.52)" stroke="black" stroke-width="2.4"/>
+    </svg>${TICKS}</div>`
+  if (v === 'lid') return `<div class="floor"><div class="collar"></div><div class="ell pit"><div class="eyes"><svg width="44" height="13" viewBox="0 0 44 13" stroke="black" stroke-width="2"><ellipse cx="11" cy="7" rx="9" ry="5.5" fill="white"/><ellipse cx="33" cy="7" rx="9" ry="5.5" fill="white"/><circle cx="13" cy="7" r="2.5"/><circle cx="31" cy="7" r="2.5"/></svg></div></div>${VOID}
+    <svg class="cover" viewBox="0 0 160 56" stroke="black" stroke-width="3"><path d="M1.5 23v8c0 12 35 22 78.5 22s78.5-10 78.5-22v-8z" fill="oklch(.36 .02 255)"/><ellipse cx="80" cy="23" rx="78.5" ry="21.5" fill="oklch(.56 .03 255)"/><ellipse class="paint" cx="80" cy="23" rx="58" ry="14.5" fill="oklch(.78 .141 73.61)"/>
+    <g stroke-width="4" stroke-linecap="round"><path d="M12 23h3M145 23h3M27 11l3 1M130 34l3 1M133 11l-3 1M30 34l-3 1"/></g><g transform="translate(80 23)" stroke="none">${svgPaw}</g></svg>${TICKS}</div>`
+  if (v === 'mat') return `<div class="floor"><div class="mshadow"></div>${VOID}<svg class="cloth" viewBox="0 0 216 60"><g stroke="black" stroke-width="3" stroke-linecap="round">${fringe}</g><path d="M16 6H200L204 52H4z" fill="oklch(.94 .035 80)"/>${stripes}<path d="M16 6H200L204 52H4z" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/><ellipse cx="107" cy="29" rx="31" ry="15" fill="oklch(.94 .035 80)" stroke="black" stroke-width="3"/><g transform="translate(107 30)">${svgPaw}</g></svg>${TICKS}</div>`
+  if (v === 'a') return `<div class="floor"><div class="shadow"></div><div class="ripple"></div><div class="ell side"></div><div class="skirt"></div><div class="ell cap"></div>${VOID}</div>`
+  if (v === 'ring') return `<div class="floor"><div class="ell fill"></div><div class="ripple"></div><svg class="dash" viewBox="0 0 166 52" fill="none" stroke-linecap="round"><ellipse cx="83" cy="26" rx="79" ry="22" stroke="black" stroke-width="9" pathLength="120" stroke-dasharray="10 5"/><ellipse cx="83" cy="26" rx="79" ry="22" stroke="oklch(.78 .141 73.61)" stroke-width="4" pathLength="120" stroke-dasharray="10 5"/></svg>${VOID}</div>`
+  return `<div class="wrap"><div class="prism">${Array.from({ length: 14 }, (_, i) => `<span style="--i:${i}"></span>`).join('')}<i></i></div></div>`
+}
+
+const AIR = {
+  none: '',
+  bubble: `<div class="air"><div class="bubble"><svg viewBox="0 0 68 62" stroke="black" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M16 11h42a11 11 0 0 1 11 11v14a11 11 0 0 1-11 11H43l-7 11-5-11H16A11 11 0 0 1 5 36V22a11 11 0 0 1 11-11Z" fill="black" transform="translate(3 4)"/>
+    <path class="bbody" d="M14 8h40a11 11 0 0 1 11 11v14a11 11 0 0 1-11 11H41l-7 11-5-11H14A11 11 0 0 1 3 33V19A11 11 0 0 1 14 8Z" fill="oklch(.979 .0123 81.52)"/>
+    <circle class="bdot d1" cx="21" cy="26" r="4.2" fill="oklch(.78 .141 73.61)" stroke-width="2.4"/>
+    <circle class="bdot d2" cx="34" cy="26" r="4.2" fill="oklch(.78 .141 73.61)" stroke-width="2.4"/>
+    <circle class="bdot d3" cx="47" cy="26" r="4.2" fill="oklch(.78 .141 73.61)" stroke-width="2.4"/>
+  </svg></div></div>`,
+  sign: `<div class="air"><div class="aboard"><svg viewBox="0 0 72 84" stroke="black" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="36" cy="76" rx="26" ry="6.5" fill="oklch(0 0 0 / .24)" stroke="none"/>
+    <g class="board-body">
+      <path d="M46 14L60 72" stroke="oklch(.42 .05 60)" stroke-width="5"/>
+      <path d="M46 14L60 72" stroke="black" stroke-width="2.5"/>
+      <path d="M18 75L26 14h26L44 75" fill="none" stroke-width="4.5"/>
+      <path d="M15 16h34l-6 48H9Z" fill="oklch(.979 .0123 81.52)"/>
+      <path d="M15 16h34l-1.5 12H13.5Z" fill="oklch(.78 .141 73.61)"/>
+      <path d="M36 37L23 50m0 0h10m-10 0v-10" fill="none" stroke="black" stroke-width="7.5"/>
+      <path d="M36 37L23 50m0 0h10m-10 0v-10" fill="none" stroke="oklch(.713 .153 21.68)" stroke-width="3.6"/>
+    </g>
+  </svg></div></div>`,
+  spark: `<div class="air"><div class="spark"><svg viewBox="0 0 120 96" stroke="black" stroke-linejoin="round">
+    <path class="st s1" d="${star4(60, 46, 20)}" fill="oklch(.78 .141 73.61)" stroke-width="3.2"/>
+    <path class="st s2" d="${star4(28, 30, 12)}" fill="oklch(.979 .0123 81.52)" stroke-width="2.6"/>
+    <path class="st s3" d="${star4(92, 56, 10)}" fill="oklch(.713 .153 21.68)" stroke-width="2.4"/>
+  </svg></div></div>`,
+  arrow: `<div class="air"><div class="dive"><svg viewBox="0 0 64 78" stroke="black" stroke-width="4" stroke-linejoin="round"><path d="${arrowPath}" fill="oklch(.78 .141 73.61)"/><path d="M25 11v27" stroke="oklch(.92 .08 80)" stroke-width="5" stroke-linecap="round"/></svg></div></div>`,
+  bird: `<div class="air"><div class="bird"><svg width="100" height="140" viewBox="0 0 100 140" stroke="black" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <g class="sign"><path d="M50 46L34 72M50 46L66 72" fill="none" stroke-width="2.5"/><path d="M33 70h34q3 0 3 3v25h9q5 0 2 4L53 133q-3 4-6 0L19 102q-3-4 2-4h9V73q0-3 3-3z" fill="oklch(.78 .141 73.61)"/><path d="M38 78v24" stroke="oklch(.92 .08 80)" stroke-width="4"/></g>
+    <path d="M31 33L8 27l5 8-6 6 25 2z" fill="oklch(.481 .096 252)"/><path d="M28 38c0-13 13-20 27-18 4-9 22-9 25 4 2 14-12 25-28 25-13 0-24-3-24-11z" fill="oklch(.662 .13 256)"/><path d="M79 22l12 5-11 5z" fill="oklch(.68 .16 50)"/><circle cx="71" cy="22" r="2.2" fill="black" stroke="none"/><path d="M44 47l5 5 5-5" fill="none"/>
+    <path class="wing" d="M36 32C28 18 26 8 30 0c12 4 24 16 26 32z" fill="oklch(.481 .096 252)"/></svg></div></div>`,
+}
+const COPY = [
+  ['Hawg', 'Would you like me to give you a tour of this place or do you wanna wander on your own?'],
+  ['Wardrobe', 'You can change your clothes here – free of charge!'],
+]
+let floor = FLOORS[q.get('f')] ? q.get('f') : 'chalk'
+let pointer = POINTERS[q.get('p')] ? q.get('p') : 'bubble'
+let view = q.get('v') === 'r2' ? 'r2' : (q.has('f') || q.has('p') ? 'one' : 'new')
+let falling = null
+let width = q.get('w') || 'full'
+let reduced = q.has('reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches
+let auto = q.has('auto'), markers = []
+const p = { x: +q.get('x') || 110, y: +q.get('y') || 662, z: 0, vz: 0, dir: 1, frame: 0, anim: 'idle' }
+let target = null
+const keys = new Set()
+let zoom = 1
+
+function button(host, label, active, fn) {
+  const el = document.createElement('button')
+  el.textContent = label; el.setAttribute('aria-pressed', active); el.onclick = fn; host.append(el)
+}
+function groupLabel(host, text) {
+  const s = document.createElement('span'); s.className = 'glabel'; s.textContent = text; host.append(s)
+}
+function render() {
+  for (const id of ['views', 'floors', 'pointers', 'widths']) $(id).replaceChildren()
+  groupLabel($('views'), 'Compare')
+  button($('views'), 'New set', view === 'new', () => { view = 'new'; render() })
+  button($('views'), 'Round 2 set', view === 'r2', () => { view = 'r2'; render() })
+  groupLabel($('floors'), 'Floor')
+  for (const k in FLOORS) button($('floors'), FLOORS[k], view === 'one' && k === floor, () => { view = 'one'; floor = k; render() })
+  groupLabel($('pointers'), 'Pointer')
+  for (const k in POINTERS) button($('pointers'), POINTERS[k], view === 'one' && floor !== 'now' && k === pointer, () => { view = 'one'; pointer = k; if (floor === 'now') floor = 'chalk'; render() })
+  groupLabel($('widths'), 'Width')
+  for (const [k, l] of [['full', 'Full'], ['600', '600'], ['390', '390']]) button($('widths'), l, k === width, () => { width = k; render() })
+  $('stage').style.maxWidth = width === 'full' ? '1700px' : width + 'px'
+  $('auto').setAttribute('aria-pressed', auto); $('reduced').setAttribute('aria-pressed', reduced)
+  document.body.classList.toggle('motion', !reduced)
+  $('note').textContent = view === 'new'
+    ? 'New set side by side (plus Manhole + Bird for comparison). Click the floor or use WASD/Arrows, Space to jump, E on a spot to drop in. Mix any floor + pointer above.'
+    : view === 'r2'
+      ? 'Round 2 set preserved for direct comparison. Mix any floor + pointer above.'
+      : FLOOR_NOTES[floor] + (floor === 'now' ? '' : PTR_NOTES[pointer])
+  falling = null
+  markers.forEach((m) => { m.el.remove(); m.pop.remove(); m.label?.remove() })
+  const sets = {
+    new: [['chalk', 'bubble'], ['beam', 'spark'], ['plaque', 'sign'], ['lid', 'bird']],
+    r2: [['lid', 'none'], ['mat', 'arrow'], ['lid', 'bird'], ['mat', 'none']],
+  }
+  const defs = view === 'one'
+    ? [[floor, pointer, 520], [floor, pointer, 1180]]
+    : sets[view].map((v, i) => [...v, 315 + i * 355])
+  markers = defs.map(([v, ptr, x], i) => {
+    if (v === 'now') ptr = 'none'
+    const y = 655, el = document.createElement('div')
+    el.className = `m ${v}`; el.style.cssText = `left:${x}px;top:${y}px;--d:${-i * 0.9}s`
+    el.innerHTML = makeFloorArt(v) + AIR[ptr]
+    if ((ptr === 'arrow' || ptr === 'bird') && v !== 'lid' && v !== 'beam') {
+      el.querySelector('.floor').insertAdjacentHTML('beforeend', '<div class="ashadow"></div>')
+    }
+    const air = el.querySelector('.air'); if (air) air.style.zIndex = y
+    const pop = document.createElement('div'), [title, text] = COPY[i % 2]
+    pop.className = 'popover'; pop.style.cssText = `left:${x}px;top:${y - 255}px`; pop.innerHTML = `<h2>${title}</h2><p>${text}</p><button tabindex="-1"><kbd>E</kbd>Explore</button>`
+    pop.querySelector('button').onpointerdown = (e) => { e.stopPropagation(); drop() }
+    $('world').append(el, pop)
+    let label
+    if (view !== 'one') {
+      label = document.createElement('div'); label.className = 'label'
+      label.textContent = FLOORS[v] + (ptr === 'none' ? '' : ' + ' + POINTERS[ptr].toLowerCase())
+      label.style.cssText = `left:${x}px;top:700px`; $('world').append(label)
+    }
+    return { x, y, el, pop, label }
+  })
+}
+$('auto').onclick = () => { auto = !auto; target = null; render() }
+$('reduced').onclick = () => { reduced = !reduced; render() }
+function drop() {
+  const m = markers.find((m) => m.el.classList.contains('on'))
+  if (!m || falling || m.el.classList.contains('now')) return
+  falling = { m, t: 0 }; target = null
+}
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' && !e.repeat) drop()
+  if (e.target.closest?.('button') && e.code === 'Space') return
+  if (/^(Arrow|Key[WASD]$|Space)/.test(e.code)) { keys.add(e.code); target = null; e.preventDefault() }
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', () => keys.clear())
+$('stage').addEventListener('pointerdown', (e) => {
+  const r = $('world').getBoundingClientRect()
+  target = { x: (e.clientX - r.left) / zoom, y: Math.max(FLOOR.top, Math.min(FLOOR.bottom, (e.clientY - r.top) / zoom)) }
+})
+
+const SHEETS = { idle: ['url(%IDLE%)', 58], walk: ['url(%WALK%)', 10], jump: ['url(%JUMP%)', 11] }
+let last = performance.now(), wait = 0, step = 0, shown = ''
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now
+  const has = (...c) => c.some((k) => keys.has(k))
+  let dx = has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA'), dy = has('ArrowDown', 'KeyS') - has('ArrowUp', 'KeyW')
+  if (auto && !target && (wait -= dt) <= 0) {
+    const stops = markers.flatMap((m) => [m.x - 175, m.x]).concat(80)
+    target = { x: stops[step++ % stops.length], y: 662 }; wait = 1.8
+  }
+  if (falling) dx = dy = 0
+  if (!falling && !dx && !dy && target) {
+    const tx = target.x - p.x, ty = target.y - p.y, l = Math.hypot(tx, ty)
+    if (l < 6) target = null; else { dx = tx / l; dy = ty / l }
+  }
+  p.x = Math.max(50, Math.min(1650, p.x + dx * 340 * dt)); p.y = Math.max(FLOOR.top, Math.min(FLOOR.bottom, p.y + dy * 240 * dt))
+  if (!falling && keys.has('Space') && p.z === 0) p.vz = 620
+  if (p.vz || p.z) { p.z += p.vz * dt; p.vz -= 1900 * dt; if (p.z <= 0) p.z = p.vz = 0 }
+  if (Math.abs(dx) > .05) p.dir = Math.sign(dx)
+  const anim = p.z ? 'jump' : dx || dy ? 'walk' : 'idle'
+  if (anim !== p.anim) { p.anim = anim; p.frame = 0 }
+  p.frame = (p.frame + dt * 11) % SHEETS[anim][1]
+  if (shown !== anim) { $('player').style.backgroundImage = SHEETS[anim][0]; $('player').style.backgroundSize = `${SHEETS[anim][1] * 240}px 240px`; shown = anim }
+  // E: hop, drop through the hole, come back up
+  let sink = 0, hop = 0
+  if (falling) {
+    const t = (falling.t += dt), m = falling.m
+    p.x += (m.x - p.x) * Math.min(1, dt * 12); p.y += (m.y - p.y) * Math.min(1, dt * 12)
+    const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)))
+    hop = Math.sin(ramp(0, .42) * Math.PI) * 70
+    sink = 240 * (ramp(.42, .72) ** 2 - (1 - (1 - ramp(1.4, 1.75)) ** 3))
+    m.el.classList.toggle('open', t < 1.95)
+    if (t > 2.2) falling = null
+  }
+  const s = $('player').style
+  s.clipPath = sink > 0 ? `inset(-100px 0 ${sink}px 0)` : ''
+  s.backgroundPositionX = `${-Math.floor(p.frame) * 240}px`
+  s.transform = `translate(${p.x - 120}px, ${p.y - 240 + FOOT - p.z - hop + sink}px) scaleX(${p.dir})`; s.zIndex = Math.round(p.y)
+  let any = false
+  for (const m of markers) {
+    const ax = Math.abs(p.x - m.x), on = ax < 80 && Math.abs(p.y - m.y) < 34 && p.z < 12
+    m.el.classList.toggle('on', on); m.el.classList.toggle('near', !on && ax < 230); m.pop.classList.toggle('open', on && !falling); any ||= on && !falling
+  }
+  $('world').classList.toggle('lit', any)
+  const fit = view !== 'one' ? Math.max(.42, Math.min(1, $('stage').clientWidth / 1700)) : Math.min(1, $('stage').clientWidth / 960)
+  if (fit !== zoom) { zoom = fit; $('stage').style.height = `${Math.round(732 * zoom)}px` }
+  const vw = $('stage').clientWidth / zoom
+  $('world').style.transform = `translateX(${-Math.max(0, Math.min(1700 - vw, p.x - vw / 2)) * zoom}px) scale(${zoom})`
+  requestAnimationFrame(tick)
+}
+const FOOT = 12
+render(); requestAnimationFrame(tick)
+</script>
+</body>
+</html>

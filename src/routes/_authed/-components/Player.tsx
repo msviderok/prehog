@@ -33,6 +33,7 @@ function PlayerDiv<MyPlayer extends boolean | undefined>(props: ParentProps<Prop
       data-hat={props.player.hat()}
       data-skin={SKINS_BY_INDEX[props.player.skin()]}
     >
+      <div class="player-hop-shadow" aria-hidden="true" />
       {props.children}
     </div>
   )
@@ -43,9 +44,7 @@ export const Player = {
     const { player, interaction } = useGlobalState()
     return (
       <Portal mount={interaction.hostRef() ?? player.renderedSlotRef()} ref={(el) => el.classList.add('transform-3d')}>
-        <PlayerDiv myPlayer ref={player.ref} player={player}>
-          <div class="player-hop-shadow" aria-hidden="true" />
-        </PlayerDiv>
+        <PlayerDiv myPlayer ref={player.ref} player={player} />
       </Portal>
     )
   },

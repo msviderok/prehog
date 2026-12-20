@@ -3,8 +3,8 @@
   --asset-float-lift: -14px;
   --asset-float-amp: -16px;
   --asset-float-duration: 2.2s;
-  --asset-shadow-rest-brightness: 0.2;
-  --asset-shadow-rest-opacity: 0.88;
+  --asset-shadow-rest-brightness: 0;
+  --asset-shadow-rest-opacity: 0.235;
   --asset-shadow-low-brightness: 0.22;
   --asset-shadow-low-opacity: 0.75;
   --asset-shadow-low-scale: 0.94;

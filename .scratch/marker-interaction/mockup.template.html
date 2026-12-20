@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Marker interaction variants</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" />
+<style>
+:root {
+  --ink: oklch(0.16 0.01 285);
+  --mustard: oklch(0.78 0.141 73.61);
+  --mustard-hi: color-mix(in oklch, var(--mustard), white 40%);
+  --paper: oklch(0.979 0.0123 81.52);
+  --paper-2: oklch(0.95 0.025 81);
+  --coral: oklch(0.713 0.153 21.68);
+  --cornflower: oklch(0.478 0.094 251.79);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --bg: oklch(0.2 0.012 260);
+  --fg: oklch(0.95 0.01 260);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 'Space Grotesk', sans-serif; padding: 12px 16px 24px; }
+button { font: inherit; }
+
+/* dev bar */
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 2px 0 10px; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.glabel { font-size: 11px; font-weight: 600; opacity: .6; margin-right: 2px; text-transform: uppercase; letter-spacing: .04em; }
+.bar button { border: 1px solid oklch(1 0 0 / .16); border-radius: 6px; padding: 5px 10px; background: oklch(1 0 0 / .06); color: inherit; cursor: pointer; font-size: 13px; transition: transform 140ms var(--ease-out); }
+.bar button:active { transform: scale(.96); }
+.bar button[aria-pressed='true'] { background: var(--mustard); color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.bar button:focus-visible, .viewport:focus-visible { outline: 2px solid var(--mustard); outline-offset: 2px; }
+.note { margin: 10px 0 0; max-width: 90ch; font-size: 13px; opacity: .85; }
+.note b { color: var(--mustard); }
+
+/* stage: scene (1350x732) + letterbox band (190) */
+.viewport { position: relative; overflow: hidden; border-radius: 8px; outline: none; touch-action: manipulation; }
+.canvas { position: absolute; left: 0; top: 0; width: 1350px; height: 922px; transform-origin: 0 0; background: oklch(0.17 0.01 260); }
+.world { position: absolute; inset: 0 0 auto 0; height: 732px; background: url(%BG%) 0 0 / 1350px 732px; overflow: hidden; }
+
+/* D. stage-light dim (overlay only, art untouched) */
+.dim { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: oklch(0.12 0.03 265 / .62);
+  -webkit-mask-image: radial-gradient(ellipse 500px 430px at 516px 300px, transparent 62%, black 100%);
+          mask-image: radial-gradient(ellipse 500px 430px at 516px 300px, transparent 62%, black 100%);
+  opacity: 0; transition: opacity 150ms ease; }
+.lit .dim { opacity: 1; transition: opacity 260ms ease; }
+
+/* ───────── marquee sign (D2) ───────── */
+.sign { position: absolute; z-index: 3; left: 276px; top: 18px; width: 480px; height: 176px; perspective: 700px; pointer-events: none;
+  --frame: var(--mustard); --frame-d: oklch(0.6 0.12 70); --inner: oklch(0.36 0.13 25); --inner-d: oklch(0.28 0.1 25); --let: var(--paper); --let-off: oklch(0.72 0.04 40); --bulb-on: oklch(0.97 0.12 95); --bulb-off: oklch(0.8 0.04 80); }
+.sign[data-pal="coral"] { --frame: var(--coral); --frame-d: oklch(0.52 0.13 22); --inner: oklch(0.3 0.06 20); --inner-d: oklch(0.24 0.05 20); --let: var(--mustard-hi); --let-off: oklch(0.7 0.03 60); }
+.board { position: absolute; inset: 0; transform-origin: 50% 100%; transform: rotateX(26deg); transition: transform 180ms ease; }
+.lit .board { transform: rotateX(0); transition: transform 380ms var(--spring); }
+.lit .board .squash { animation: tada-squash 380ms var(--spring) 980ms both; }
+@keyframes tada-squash { 0% { scale: 1; } 30% { scale: 1.06 .94; } 60% { scale: .98 1.03; } 100% { scale: 1; } }
+.squash { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.ext { position: absolute; inset: 0; display: none; }
+.sign.ext-on .squash { display: none; }
+.sign.ext-on .ext { display: block; }
+.sign svg.shape { position: absolute; inset: 0; overflow: visible; }
+.shape .extr { fill: var(--frame-d); stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; }
+.shape .outer { fill: var(--frame); stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; }
+.shape .inner { fill: var(--inner); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; }
+.shape .innershade { fill: none; stroke: var(--inner-d); stroke-width: 6; stroke-linejoin: round; }
+.shape .star { fill: var(--bulb-off); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; transition: fill 120ms; }
+.lit .shape .star { fill: var(--bulb-on); animation: star-pop 520ms var(--spring) 760ms both; transform-box: fill-box; transform-origin: center; }
+@keyframes star-pop { 0% { scale: 1; rotate: 0deg; fill: var(--bulb-off); } 1% { fill: var(--bulb-on); } 40% { scale: 1.35; rotate: 18deg; } 100% { scale: 1; rotate: 0deg; } }
+
+/* bulbs */
+.bulbs { position: absolute; inset: 0; isolation: isolate; }
+.bulb { position: absolute; width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border-radius: 50%; background: var(--bulb-off); border: 2.5px solid var(--ink); }
+.bulb::after { content: ''; position: absolute; left: 2px; top: 2px; width: 5px; height: 5px; border-radius: 50%; background: oklch(1 0 0 / .75); }
+.bulb.tw::before { content: ''; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; background: white; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); scale: 0; z-index: 2; }
+.lit .bulb { background: var(--bulb-on); animation: bulb-on 1ms steps(1) var(--d) both, tada 420ms steps(1) 900ms forwards, shimmer 4.5s ease-in-out calc(1500ms + var(--i) * 45ms) infinite; }
+.lit .bulb.tw::before { animation: twinkle 2.8s ease-out calc(1600ms + var(--tw) * 1ms) infinite; }
+@keyframes bulb-on { from { background: var(--bulb-off); } to { background: var(--bulb-on); } }
+@keyframes tada { 0% { background: var(--bulb-on); } 25% { background: var(--bulb-off); } 50% { background: var(--bulb-on); } 75% { background: var(--bulb-off); } 100% { background: var(--bulb-on); } }
+@keyframes shimmer { 0%, 86%, 100% { background: var(--bulb-on); } 92% { background: oklch(0.88 0.1 88); } }
+@keyframes twinkle { 0%, 70%, 100% { scale: 0; rotate: 0deg; } 80% { scale: 1; rotate: 45deg; } 90% { scale: .4; rotate: 70deg; } }
+
+/* letters: bouncy baseline + extruded */
+.word { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; font: 800 52px/1 Grandstander, sans-serif; letter-spacing: .03em; }
+.lt { position: relative; display: inline-block; color: var(--let-off); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 3px 3px 0 var(--ink), 4px 4px 0 var(--ink), 5px 5px 0 var(--ink); translate: 0 calc(var(--y) * 1px); rotate: calc(var(--r) * 1deg); transition: color 120ms; }
+.lit .lt { color: var(--let); transition-delay: calc(var(--i) * 45ms + 420ms); animation: letter-pop 360ms var(--spring) calc(var(--i) * 45ms + 420ms) both; }
+@keyframes letter-pop { 0% { scale: 1; } 40% { scale: 1.22; } 100% { scale: 1; } }
+
+.rm .lit .bulb { background: var(--bulb-on); }
+
+/* marker (simplified stand-in for the committed spotlight marker) */
+.marker { position: absolute; z-index: 3; left: 300px; top: 684px; width: 0; height: 0; pointer-events: none; }
+.marker .cone { position: absolute; left: -62px; top: -230px; width: 124px; height: 230px; background: linear-gradient(to top, oklch(0.9 0.12 85 / .55), transparent); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
+.marker .ring { position: absolute; left: -70px; top: -18px; width: 140px; height: 36px; border-radius: 50%; background: var(--mustard-hi); border: 3px dashed var(--ink); box-shadow: 0 0 22px var(--mustard); }
+.lit .marker .cone { opacity: .75; }
+
+.player { position: absolute; z-index: 5; width: 240px; height: 240px; image-rendering: pixelated; background-repeat: no-repeat; pointer-events: none; }
+
+/* ───────── shared dialogue parts ───────── */
+.say { position: absolute; z-index: 10; color: var(--ink); font: 500 21px/1.42 Grandstander, sans-serif; visibility: hidden; }
+.say.show { visibility: visible; }
+.say .name { display: inline-block; font: 800 19px Grandstander, sans-serif; background: var(--mustard); border: 4px solid var(--ink); border-radius: 10px; padding: 1px 12px 0; box-shadow: 3px 3px 0 var(--ink); rotate: -2deg; }
+.say .name small { font-weight: 500; opacity: .7; margin-left: 6px; }
+.say .text { margin: 0; text-wrap: pretty; }
+.ch { opacity: 0; }
+.ch.v { opacity: 1; }
+.caret { display: inline-block; width: 10px; height: 10px; margin-left: 6px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); animation: bob 700ms ease-in-out infinite alternate; vertical-align: middle; opacity: 0; }
+.say.typing .caret { opacity: 0; }
+.say:not(.typing).show:not(.ready) .caret { opacity: 1; }
+@keyframes bob { to { translate: 0 4px; } }
+
+/* C. term: hand-drawn underline + margin note */
+.term { position: relative; cursor: help; font-weight: 700; text-decoration: underline wavy var(--coral) 2px; text-underline-offset: 5px; }
+.term kbd { font: 800 12px Grandstander, sans-serif; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 4px; border: 2.5px solid var(--ink); border-radius: 5px; background: var(--paper-2); box-shadow: 0 2px 0 var(--ink); vertical-align: 3px; }
+.term .mnote { position: absolute; left: 50%; bottom: calc(100% + 14px); width: 260px; translate: -50% 0; rotate: -3deg; padding: 10px 14px; background: oklch(0.93 0.07 95); border: 3.5px solid var(--ink); border-radius: 4px 14px 6px 12px; box-shadow: 4px 4px 0 var(--ink); font: 500 17px/1.35 Grandstander, sans-serif; text-decoration: none; opacity: 0; scale: .8; transform-origin: 50% 100%; transition: opacity 120ms ease, scale 120ms var(--ease-out); pointer-events: none; }
+.term .mnote::after { content: ''; position: absolute; left: 50%; bottom: -13px; width: 18px; height: 18px; translate: -50% 0; rotate: 45deg; background: oklch(0.93 0.07 95); border-right: 3.5px solid var(--ink); border-bottom: 3.5px solid var(--ink); }
+.term .mnote i { text-decoration: underline; }
+.term.open .mnote { opacity: 1; scale: 1; transition: opacity 180ms ease, scale 260ms var(--spring); }
+.touch .term kbd { display: none; }
+
+/* choices */
+.choices { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 12px; }
+.choice { display: inline-flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: var(--ink); font: 700 21px Grandstander, sans-serif; cursor: pointer; opacity: 0; translate: 0 8px; transition: opacity 120ms ease, translate 120ms ease; }
+.choice:hover .lbl { text-decoration: underline 3px var(--mustard); text-underline-offset: 4px; }
+.choice:active { scale: .97; }
+.choice kbd { display: inline-grid; place-items: center; min-width: 38px; height: 36px; padding: 0 8px; border: 3.5px solid var(--ink); border-radius: 9px; background: var(--mustard); box-shadow: 0 4px 0 var(--ink); font: 800 18px Grandstander, sans-serif; }
+.choice .arrow { font-weight: 800; color: var(--coral); margin-right: -4px; }
+.choice .lbl i { font-weight: 400; }
+.say.ready .choice { opacity: 1; translate: 0 0; transition: opacity 200ms ease var(--d, 0ms), translate 260ms var(--spring) var(--d, 0ms); }
+.choice.pressed kbd { translate: 0 3px; box-shadow: 0 1px 0 var(--ink); }
+.touch .choice { padding: 8px 18px 8px 14px; border: 3.5px solid var(--ink); border-radius: 999px; background: var(--mustard); box-shadow: 0 4px 0 var(--ink); min-height: 52px; }
+.touch .choice kbd { display: none; }
+.dramatic-off .choice.drama { display: none; }
+
+/* ───────── (a) RPG dialogue box, letterbox-anchored ───────── */
+.say-a { left: 200px; top: 716px; width: 950px; min-height: 160px; padding: 26px 34px 22px 210px; background: var(--paper); border: 5px solid var(--ink); border-radius: 18px 22px 16px 20px; box-shadow: 6px 7px 0 var(--ink); opacity: 0; translate: 0 40px; transition: opacity 150ms ease, translate 150ms ease; }
+.say-a.show { opacity: 1; translate: 0 0; transition: opacity 200ms ease, translate 340ms var(--ease-out); }
+.say-a .portrait { position: absolute; left: 22px; top: -46px; width: 168px; height: 168px; border: 5px solid var(--ink); border-radius: 14px; background: url(%HAWG%) center / cover, var(--mustard-hi); box-shadow: 4px 5px 0 var(--ink); rotate: -3deg; transform-origin: 50% 100%; }
+.say-a.show .portrait { animation: portrait-pop 420ms var(--spring) 80ms both; }
+@keyframes portrait-pop { from { scale: .6; rotate: 6deg; } }
+.say-a .name { position: absolute; left: 200px; top: -22px; }
+.say-a .loc { position: absolute; left: 32px; bottom: 16px; width: 156px; text-align: center; font: 700 14px Grandstander, sans-serif; opacity: .55; text-transform: uppercase; letter-spacing: .08em; }
+
+/* ───────── (b) speech bubble from the shopkeeper ───────── */
+.say-b { left: 590px; top: 34px; width: 410px; padding: 22px 26px 20px; background: var(--paper); border: 5px solid var(--ink); border-radius: 28px 34px 30px 26px; box-shadow: 5px 6px 0 var(--ink); transform-origin: 18% 120%; opacity: 0; scale: .85; transition: opacity 150ms ease, scale 150ms ease; }
+.say-b.show { opacity: 1; scale: 1; transition: opacity 160ms ease, scale 420ms var(--spring); }
+.say-b .name { position: absolute; left: 22px; top: -22px; }
+.say-b .tail { position: absolute; left: 44px; top: calc(100% - 5px); width: 60px; height: 130px; overflow: visible; }
+.say-b .choices { margin-top: 10px; }
+.say-b .term .mnote { bottom: auto; top: calc(100% + 14px); transform-origin: 50% 0; }
+.say-b .term .mnote::after { bottom: auto; top: -13px; rotate: 225deg; }
+
+/* ───────── (c) thought bubble over the player ───────── */
+.say-c { width: 460px; padding: 30px 48px 30px; background: var(--paper); border: 5px solid var(--ink); border-radius: 120px 140px 130px 110px / 90px 100px 110px 95px; box-shadow: 5px 6px 0 var(--ink); translate: -50% -100%; opacity: 0; scale: .7; transform-origin: 30% 110%; transition: opacity 150ms ease, scale 150ms ease; text-align: center; }
+.say-c.show { opacity: 1; scale: 1; transition: opacity 180ms ease 140ms, scale 420ms var(--spring) 140ms; }
+.say-c .name { position: absolute; left: 50%; top: -22px; translate: -50% 0; background: var(--paper-2); }
+.say-c .choices { flex-direction: column; align-items: center; gap: 8px; }
+.say-c .text { font-style: italic; }
+.puff { position: absolute; z-index: 10; border: 4px solid var(--ink); border-radius: 50%; background: var(--paper); box-shadow: 3px 3px 0 var(--ink); opacity: 0; scale: .2; transition: opacity 120ms ease, scale 120ms ease; pointer-events: none; }
+.puff.show { opacity: 1; scale: 1; transition: opacity 120ms ease var(--d), scale 280ms var(--spring) var(--d); }
+
+/* toast */
+.toast { position: absolute; z-index: 20; left: 50%; top: 24px; translate: -50% -20px; padding: 8px 16px; border: 4px solid var(--ink); border-radius: 12px; background: var(--mustard); color: var(--ink); font: 700 20px Grandstander, sans-serif; box-shadow: 4px 4px 0 var(--ink); opacity: 0; transition: opacity 200ms, translate 260ms var(--ease-out); pointer-events: none; }
+.toast.show { opacity: 1; translate: -50% 0; }
+
+/* reduced motion: no slides, no type, instant dim */
+.rm *, .rm *::before, .rm *::after { transition-duration: 0ms !important; animation: none !important; transition-delay: 0ms !important; }
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Mockup controls">
+  <div class="group" data-k="variant"><span class="glabel">Variant</span>
+    <button data-v="a" aria-pressed="true">A · Dialogue box</button>
+    <button data-v="b" aria-pressed="false">B · Location speaks</button>
+    <button data-v="c" aria-pressed="false">C · Player thinks</button>
+  </div>
+  <div class="group" data-k="sign"><span class="glabel">Sign</span>
+    <button data-v="m1" aria-pressed="true">M1 · Arched crest</button>
+    <button data-v="m2" aria-pressed="false">M2 · Scalloped</button>
+    <button data-v="m3" aria-pressed="false">M3 · Star badge</button>
+  </div>
+  <div class="group" data-k="pal"><span class="glabel">Palette</span>
+    <button data-v="classic" aria-pressed="true">Mustard + red</button>
+    <button data-v="coral" aria-pressed="false">Coral</button>
+  </div>
+  <div class="group" data-k="visit"><span class="glabel">Visit</span>
+    <button data-v="first" aria-pressed="true">First</button>
+    <button data-v="repeat" aria-pressed="false">Repeat</button>
+  </div>
+  <div class="group" data-k="choices"><span class="glabel">Choices</span>
+    <button data-v="1" aria-pressed="false">1</button>
+    <button data-v="2" aria-pressed="true">2</button>
+  </div>
+  <div class="group" data-k="input"><span class="glabel">Input</span>
+    <button data-v="keys" aria-pressed="true">Keyboard</button>
+    <button data-v="touch" aria-pressed="false">Touch</button>
+  </div>
+  <div class="group" data-k="motion"><span class="glabel">Motion</span>
+    <button data-v="full" aria-pressed="true">Full</button>
+    <button data-v="reduced" aria-pressed="false">Reduced</button>
+  </div>
+  <div class="group"><button id="replay">↻ Replay entry</button></div>
+</div>
+
+<div class="viewport" id="viewport" tabindex="0" aria-label="Scene. Arrow keys or A/D to walk.">
+  <div class="canvas" id="canvas">
+    <div class="world" id="world">
+      <div class="dim"></div>
+      <div class="sign" id="sign" data-pal="classic">
+        <div class="board"><div class="squash">
+          <svg class="shape" viewBox="0 0 480 176" width="480" height="176"><path class="extr" /><path class="outer" /><path class="inner" /><path class="innershade" /><path class="star" /></svg>
+          <div class="bulbs"></div>
+          <div class="word"></div>
+        </div><div class="ext" id="ext"></div></div>
+      </div>
+      <div class="marker"><div class="cone"></div><div class="ring"></div></div>
+      <div class="player" id="player"></div>
+
+      <!-- (b) location bubble -->
+      <div class="say say-b" data-variant="b">
+        <span class="name">Hawg <small>· Experience</small></span>
+        <p class="text">Here you can take a <span class="term" tabindex="0">walkthrour<kbd>I</kbd><span class="mnote">It's <i>walkthrough</i> + <i>tour</i>, get it? You get it, right?..</span></span> of my professional experience.<span class="caret"></span></p>
+        <div class="choices"></div>
+        <svg class="tail" viewBox="0 0 60 130"><path d="M4 0 L54 0 L74 124 Z" fill="var(--paper)" /><path d="M4 2 L74 124 L54 2" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" /></svg>
+      </div>
+
+      <!-- (c) thought bubble -->
+      <div class="puff" id="puff1" style="width:22px;height:22px;--d:0ms"></div>
+      <div class="puff" id="puff2" style="width:34px;height:30px;--d:70ms"></div>
+      <div class="say say-c" data-variant="c">
+        <span class="name">You</span>
+        <p class="text">Hawg's experience shop… I could take a <span class="term" tabindex="0">walkthrour<kbd>I</kbd><span class="mnote">It's <i>walkthrough</i> + <i>tour</i>, get it? You get it, right?..</span></span> in here.<span class="caret"></span></p>
+        <div class="choices"></div>
+      </div>
+    </div>
+
+    <!-- (a) dialogue box over the scene's bottom edge + letterbox -->
+    <div class="say say-a" data-variant="a">
+      <div class="portrait" role="img" aria-label="Shopkeeper"></div>
+      <span class="name">Shopkeeper <small>· Experience</small></span>
+      <p class="text">Here you can take a <span class="term" tabindex="0">walkthrour<kbd>I</kbd><span class="mnote">It's <i>walkthrough</i> + <i>tour</i>, get it? You get it, right?..</span></span> of my professional experience.<span class="caret"></span></p>
+      <div class="choices"></div>
+    </div>
+
+    <div class="toast" id="toast">→ /tour</div>
+  </div>
+</div>
+<p class="note">Walk with <b>← →</b> / <b>A D</b> onto the door marker. Click or press <b>Space</b> to finish typing. <b>E</b> picks the first choice, <b>⇧E</b> the dramatic one, and <b>I</b> toggles the term note. Walk off to dismiss. <b>Repeat</b> skips the typing. <b>Reduced</b> = no typing, slides or flicker. The portrait is the shopkeeper, cropped from the scene as a placeholder. In (A) the box sits over the bottom edge of the scene, in the letterbox band.</p>
+
+<script>
+// external sign variants: each signs-*.js file pushes { id, label, author, css, mount(el) }
+const SIGNS = []
+%EXT_SIGNS%
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const viewport = $('#viewport'), canvas = $('#canvas'), world = $('#world'), playerEl = $('#player')
+const st = { sign: 'm1', pal: 'classic', variant: 'a', visit: 'first', choices: '2', input: 'keys', motion: 'full' }
+const q = new URLSearchParams(location.search)
+for (const k in st) if (q.has(k)) st[k] = q.get(k)
+
+const CHOICES = [
+  { key: 'E', label: 'Step inside', cls: '' },
+  { key: '⇧E', label: 'Step inside… <i>dramatically</i>', cls: 'drama' },
+]
+for (const box of $$('.say')) {
+  $('.choices', box).innerHTML = CHOICES.map((c, i) => `<button class="choice ${c.cls}" style="--d:${i * 70}ms" data-i="${i}"><kbd>${c.key}</kbd><span class="arrow">▸</span><span class="lbl">${c.label}</span></button>`).join('')
+  // wrap characters for typewriter (skip the margin note + kbd)
+  const walk = (n) => {
+    for (const c of [...n.childNodes]) {
+      if (c.nodeType === 3) {
+        const frag = document.createDocumentFragment()
+        for (const ch of c.textContent) { const s = document.createElement('span'); s.className = 'ch'; s.textContent = ch; frag.append(s) }
+        c.replaceWith(frag)
+      } else if (c.nodeType === 1 && !c.matches('.mnote, kbd, .caret')) walk(c)
+    }
+  }
+  walk($('.text', box))
+  for (const t of $$('.term kbd', box)) t.classList.add('ch')
+}
+
+// marquee sign: shapes, bulbs along an inset path, letters
+const W = 480
+const SHAPES = {
+  // arched crest with a star on top
+  m1: { top: 62, bot: 166, word: 82, path(k) {
+    const L = 10 + k, R = W - 10 - k, T = 62 + k, B = 166 - k, r = Math.max(4, 16 - k * .5)
+    const a1 = 150 + k * .7, a2 = W - a1, pk = 16 + k * 1.05
+    return `M${L},${T + r} Q${L},${T} ${L + r},${T} L${a1},${T} C${a1 + 8},${pk + 14} ${200},${pk} ${240},${pk} C${280},${pk} ${a2 - 8},${pk + 14} ${a2},${T} L${R - r},${T} Q${R},${T} ${R},${T + r} L${R},${B - r} Q${R},${B} ${R - r},${B} L${L + r},${B} Q${L},${B} ${L},${B - r} Z` },
+    star: [240, 14, 17] },
+  // scalloped top + bottom
+  m2: { top: 52, bot: 166, word: 74, path(k) {
+    const L = 10 + k, R = W - 10 - k, T = 56 + k, B = 162 - k, h = Math.max(4, 16 - k * .45), n = 8, w = (R - L) / n
+    let d = `M${L},${B} L${L},${T}`
+    for (let i = 0; i < n; i++) d += ` Q${L + w * i + w / 2},${T - h * 2} ${L + w * (i + 1)},${T}`
+    d += ` L${R},${B}`
+    for (let i = n; i > 0; i--) d += ` Q${L + w * i - w / 2},${B + h * 1.2} ${L + w * (i - 1)},${B}`
+    return d + ' Z' } },
+  // flared trapezoid with a star badge breaking the top edge
+  m3: { top: 50, bot: 166, word: 80, path(k) {
+    const T = 52 + k, B = 164 - k, tl = 4 + k, tr = W - 4 - k, bl = 26 + k * .9, br = W - 26 - k * .9
+    return `M${tl + 8},${T} L${tr - 8},${T} Q${tr},${T} ${tr - 1},${T + 8} L${br},${B - 8} Q${br - 1},${B} ${br - 9},${B} L${bl + 9},${B} Q${bl + 1},${B} ${bl},${B - 8} L${tl + 1},${T + 8} Q${tl},${T} ${tl + 8},${T} Z` },
+    star: [240, 50, 30] },
+}
+function starPath(cx, cy, R) {
+  let d = ''
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * .48 : R; d += (i ? 'L' : 'M') + (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1) }
+  return d + 'Z'
+}
+const WORD = 'Experience'
+const BOUNCE = [[-3, -4], [2, 3], [-2, -2], [3, 4], [-1, -3], [2, 2], [-3, -3], [1, 3], [-2, -4], [2, 3]] // [y px, rotate deg]
+let extStyle = null
+function buildSign() {
+  const ext = SIGNS.find((v) => v.id === st.sign), signEl = $('#sign'), host = $('#ext')
+  signEl.classList.toggle('ext-on', !!ext); signEl.dataset.sv = st.sign
+  if (ext) {
+    if (host.dataset.id !== ext.id) {
+      host.dataset.id = ext.id; host.innerHTML = ''
+      extStyle?.remove(); extStyle = document.createElement('style'); extStyle.textContent = ext.css || ''; document.head.append(extStyle)
+      try { ext.mount(host) } catch (err) { host.textContent = 'mount error: ' + err.message; console.error(err) }
+    }
+    return
+  }
+  host.dataset.id = ''; host.innerHTML = ''; extStyle?.remove(); extStyle = null
+  const sh = SHAPES[st.sign], svg = $('#sign svg')
+  $('.extr', svg).setAttribute('d', sh.path(0)); $('.extr', svg).setAttribute('transform', 'translate(0 9)')
+  $('.outer', svg).setAttribute('d', sh.path(0))
+  $('.inner', svg).setAttribute('d', sh.path(25))
+  $('.innershade', svg).setAttribute('d', sh.path(29)); $('.innershade', svg).setAttribute('transform', 'translate(0 2)')
+  $('.star', svg).setAttribute('d', sh.star ? starPath(...sh.star) : '')
+  // bulbs along the frame (inset 12.5)
+  const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path'); probe.setAttribute('d', sh.path(12.5)); svg.append(probe)
+  const len = probe.getTotalLength(), n = Math.round(len / 25), start = len * .5 // start chase at the left edge-ish
+  const tws = new Set([3, 9, 16, 22, 29].map((x) => x % n))
+  let html = ''
+  for (let k = 0; k < n; k++) {
+    const pt = probe.getPointAtLength((start + (k / n) * len) % len)
+    if (sh.star && Math.hypot(pt.x - sh.star[0], pt.y - sh.star[1]) < sh.star[2] + 6) continue
+    html += `<i class="bulb${tws.has(k) ? ' tw' : ''}" style="left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px;--i:${k};--d:${(150 + (k / n) * 700) | 0}ms;--tw:${(k * 337) % 2400}"></i>`
+  }
+  probe.remove()
+  $('#sign .bulbs').innerHTML = html
+  const w = $('#sign .word'); w.style.top = sh.word + 'px'; w.style.height = '68px'
+  w.innerHTML = [...WORD].map((c, i) => `<span class="lt" style="--i:${i};--y:${BOUNCE[i][0]};--r:${BOUNCE[i][1]}">${c}</span>`).join('')
+}
+
+// toolbar buttons for external sign variants
+{
+  const g = $('.group[data-k="sign"]')
+  for (const v of SIGNS) { const b = document.createElement('button'); b.dataset.v = v.id; b.textContent = `${v.author} · ${v.label}`; b.title = v.author; g.append(b) }
+}
+
+// controls
+function sync() {
+  $('#sign').dataset.pal = st.pal; buildSign()
+  for (const g of $$('.group[data-k]')) for (const b of $$('button', g)) b.setAttribute('aria-pressed', String(b.dataset.v === st[g.dataset.k]))
+  document.body.classList.toggle('rm', st.motion === 'reduced')
+  canvas.classList.toggle('touch', st.input === 'touch')
+  canvas.classList.toggle('dramatic-off', st.choices === '1')
+  history.replaceState(null, '', '?' + new URLSearchParams(st))
+}
+for (const g of $$('.group[data-k]')) g.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  st[g.dataset.k] = b.dataset.v; sync()
+  if (g.dataset.k === 'visit') visited = st.visit === 'repeat'
+  if (inside && ['variant', 'visit', 'motion', 'sign', 'pal'].includes(g.dataset.k)) { leave(true); enter() }
+  viewport.focus()
+})
+$('#replay').onclick = () => { leave(true); p.x = 120; visited = st.visit === 'repeat'; viewport.focus() }
+
+// scale to fit
+function fit() {
+  const w = Math.min(viewport.parentElement.clientWidth, 1350), s = w / 1350
+  canvas.style.transform = `scale(${s})`; viewport.style.height = 922 * s + 'px'; viewport.style.width = w + 'px'
+}
+addEventListener('resize', fit)
+
+// player
+const p = { x: q.has('x') ? +q.get('x') : 120, y: 690, dir: 1, frame: 0, anim: 'idle' }
+const SHEETS = { idle: ['url(%IDLE%)', 86], walk: ['url(%WALK%)', 11] }
+const keys = new Set()
+let inside = false, visited = st.visit === 'repeat', timers = [], typing = null
+
+const active = () => $(`.say[data-variant="${st.variant}"]`)
+function later(fn, ms) { timers.push(setTimeout(fn, st.motion === 'reduced' ? 0 : ms)) }
+
+function enter() {
+  inside = true
+  void canvas.offsetWidth
+  canvas.classList.add('lit')
+  const box = active()
+  if (st.variant === 'c') { $('#puff1').classList.add('show'); $('#puff2').classList.add('show') }
+  later(() => {
+    box.classList.add('show')
+    const chars = $$('.text .ch', box)
+    chars.forEach((c) => c.classList.remove('v'))
+    if (visited || st.motion === 'reduced') { chars.forEach((c) => c.classList.add('v')); later(() => box.classList.add('ready'), 160) }
+    else {
+      box.classList.add('typing'); let i = 0
+      typing = setInterval(() => { if (i < chars.length) chars[i++].classList.add('v'); else finishTyping() }, 1000 / 40)
+    }
+  }, 150)
+}
+function finishTyping() {
+  const box = active(); if (!box.classList.contains('typing')) return
+  clearInterval(typing); typing = null
+  $$('.text .ch', box).forEach((c) => c.classList.add('v'))
+  box.classList.remove('typing'); visited = true
+  later(() => box.classList.add('ready'), 120)
+}
+function leave(silent) {
+  inside = false
+  timers.forEach(clearTimeout); timers = []; clearInterval(typing); typing = null
+  canvas.classList.remove('lit')
+  for (const b of $$('.say')) { b.classList.remove('show', 'ready', 'typing'); $$('.term', b).forEach((t) => t.classList.remove('open')) }
+  $$('.puff').forEach((x) => x.classList.remove('show'))
+}
+function choose(i) {
+  const box = active(); if (!box.classList.contains('ready')) return
+  const btn = $$('.choice', box)[i]; if (!btn || getComputedStyle(btn).display === 'none') return
+  btn.classList.add('pressed'); setTimeout(() => btn.classList.remove('pressed'), 140)
+  const t = $('#toast'); t.textContent = i ? '→ /tour (dramatic)' : '→ /tour'; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1100)
+}
+canvas.addEventListener('click', (e) => {
+  const c = e.target.closest('.choice'); if (c) return choose(+c.dataset.i)
+  const term = e.target.closest('.term'); if (term) return term.classList.toggle('open')
+  if (inside) finishTyping()
+})
+for (const t of $$('.term')) { t.addEventListener('mouseenter', () => t.classList.add('open')); t.addEventListener('mouseleave', () => t.classList.remove('open')) }
+
+viewport.addEventListener('keydown', (e) => {
+  const k = e.code
+  if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space'].includes(k)) e.preventDefault()
+  if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(k)) { keys.add(k); return }
+  if (!inside) return
+  const box = active()
+  if (box.classList.contains('typing') && ['Space', 'Enter', 'KeyE', 'KeyI'].includes(k)) return finishTyping()
+  if (k === 'KeyE') choose(e.shiftKey ? 1 : 0)
+  if (k === 'KeyI') $('.term', box).classList.toggle('open')
+})
+viewport.addEventListener('keyup', (e) => keys.delete(e.code))
+viewport.addEventListener('blur', () => keys.clear())
+
+let last = performance.now(), shown = ''
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now
+  const dx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0)
+  if (dx) { p.dir = dx; p.x = Math.max(60, Math.min(1290, p.x + dx * 260 * dt)) }
+  const anim = dx ? 'walk' : 'idle'
+  if (anim !== p.anim) { p.anim = anim; p.frame = 0 }
+  p.frame = (p.frame + dt * (anim === 'walk' ? 14 : 11)) % SHEETS[anim][1]
+  if (shown !== anim) { playerEl.style.backgroundImage = SHEETS[anim][0]; playerEl.style.backgroundSize = `${SHEETS[anim][1] * 240}px 240px`; shown = anim }
+  playerEl.style.backgroundPositionX = `${-Math.floor(p.frame) * 240}px`
+  playerEl.style.left = p.x - 120 + 'px'; playerEl.style.top = p.y - 232 + 'px'
+  playerEl.style.transform = p.dir < 0 ? 'scaleX(-1)' : ''
+  // thought bubble follows the head
+  const c = $('.say-c'); c.style.left = p.x + 70 + 'px'; c.style.top = p.y - 262 + 'px'
+  const p1 = $('#puff1'), p2 = $('#puff2')
+  p1.style.left = p.x + 6 + 'px'; p1.style.top = p.y - 228 + 'px'
+  p2.style.left = p.x + 26 + 'px'; p2.style.top = p.y - 262 + 'px'
+  const on = Math.abs(p.x - 300) < 72
+  if (on && !inside) enter(); else if (!on && inside) leave()
+  requestAnimationFrame(tick)
+}
+sync(); fit(); requestAnimationFrame(tick); viewport.focus()
+</script>
+</body>
+</html>

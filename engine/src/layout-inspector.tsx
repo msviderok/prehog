@@ -8,6 +8,7 @@ import type {
   Perspective,
   Rect,
 } from "../../engine-bridge/layout-types";
+import { castsShadow } from "../../engine-bridge/asset-shadow";
 import { Checkbox } from "./components/ui/Checkbox";
 import { Adjustment, NumericInput } from "./components/ui/Adjustment";
 
@@ -385,6 +386,42 @@ function AssetInspector(props: { editor: LayoutEditor; asset: AssetElement }) {
           <Hint>Percent of the element's width. 0 keeps the image's own size.</Hint>
         </Show>
         <For each={look}>{([field, spec]) => <Numeric field={field} spec={spec} />}</For>
+      </Section>
+      <Section id="lo-shadow" title="Shadow">
+        <Choices<boolean>
+          label="Shadow"
+          value={castsShadow(props.asset)}
+          options={[
+            [false, "Off"],
+            [true, "On"],
+          ]}
+          change={(enabled) =>
+            update({
+              shadow: { enabled, radius: props.asset.shadow?.radius ?? 1 },
+            })
+          }
+        />
+        <Show when={castsShadow(props.asset)}>
+          <Field
+            editor={e}
+            spec={["Radius", 0.2, 3, 0.05, 1]}
+            value={props.asset.shadow?.radius ?? 1}
+            edit={(radius) => ({
+              type: "asset",
+              id: props.asset.id,
+              fields: { shadow: { enabled: true, radius } },
+            })}
+          />
+        </Show>
+        <Choices<boolean>
+          label="Float"
+          value={props.asset.float ?? false}
+          options={[
+            [false, "Off"],
+            [true, "On"],
+          ]}
+          change={(float) => update({ float: float || undefined })}
+        />
       </Section>
       <Show when={props.asset.plane === "floor"}>
         <Section id="lo-obstacle" title="Obstacle">

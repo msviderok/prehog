@@ -327,7 +327,7 @@ export function Pip(props: {
   )
 }
 
-function isNearest(node: InteractiveNodeOf<'popover'>, playerX: number, scene: SceneCache) {
+export function isNearest(node: InteractiveNodeOf<'popover'>, playerX: number, scene: SceneCache) {
   const x = node.data.marker.x
   const distance = Math.abs(x - playerX)
   for (const candidate of scene.nodes.byType('popover').values()) {

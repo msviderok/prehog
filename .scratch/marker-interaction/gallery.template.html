@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Street interactions gallery</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" />
+<style>
+:root {
+  --ink: oklch(0.16 0.01 285);
+  --mustard: oklch(0.78 0.141 73.61);
+  --mustard-hi: color-mix(in oklch, var(--mustard), white 40%);
+  --paper: oklch(0.979 0.0123 81.52);
+  --paper-2: oklch(0.95 0.025 81);
+  --coral: oklch(0.713 0.153 21.68);
+  --cornflower: oklch(0.478 0.094 251.79);
+  --xp-yellow: oklch(0.985 0.05 102);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --bg: oklch(0.2 0.012 260);
+  --fg: oklch(0.95 0.01 260);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 'Space Grotesk', sans-serif; padding: 12px 16px 40px; }
+button { font: inherit; }
+h1 { font: 800 22px Grandstander, sans-serif; margin: 4px 0 4px; }
+.lede { margin: 0 0 12px; max-width: 90ch; opacity: .8; font-size: 13px; }
+.bar { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 0 10px; background: var(--bg); }
+.group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.glabel { font-size: 11px; font-weight: 600; opacity: .6; margin-right: 2px; text-transform: uppercase; letter-spacing: .04em; }
+.bar button, .card-tools button, .card-tools select { border: 1px solid oklch(1 0 0 / .16); border-radius: 6px; padding: 5px 10px; background: oklch(1 0 0 / .06); color: inherit; cursor: pointer; font-size: 13px; }
+.card-tools select option { color: black; }
+.bar button[aria-pressed='true'], .card-tools button[aria-pressed='true'] { background: var(--mustard); color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.bar button:active, .card-tools button:active { scale: .96; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--mustard); outline-offset: 2px; }
+
+.grid { display: flex; flex-direction: column; gap: 28px; }
+.entry { display: flex; flex-direction: column; gap: 6px; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.card-head h2 { margin: 0; font: 700 18px Grandstander, sans-serif; }
+.card-head .meta { font-size: 12px; opacity: .65; }
+.card-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fit { width: 100%; max-width: 960px; overflow: hidden; border-radius: 10px; }
+.card { position: relative; width: 960px; height: 600px; overflow: hidden; transform-origin: 0 0; background: linear-gradient(to bottom, oklch(0.88 0.03 80) 0 74%, oklch(0.74 0.012 60) 74% 75.2%, oklch(0.8 0.012 60) 75.2%); }
+.card.npc { height: 460px; }
+.card.door { height: 220px; }
+.card .dimmer { position: absolute; inset: 0; z-index: 2; background: oklch(0.12 0.03 265 / .5); opacity: 0; transition: opacity 150ms; pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 420px 420px at 50% 42%, transparent 60%, black 100%); mask-image: radial-gradient(ellipse 420px 420px at 50% 42%, transparent 60%, black 100%); }
+.card.lit .dimmer { opacity: 1; transition-duration: 260ms; }
+.building { position: absolute; left: 50%; bottom: 150px; translate: -50% 0; z-index: 1; display: block; }
+.npc-art { position: absolute; left: 34%; bottom: 120px; translate: -50% 0; z-index: 3; height: 300px; }
+
+/* ───────── sign kit (cx1 family) ───────── */
+.signbox { position: absolute; left: 50%; top: 22px; width: 480px; height: 176px; translate: -50% 0; z-index: 4; perspective: 700px; }
+.signbox .tilt { position: absolute; inset: 0; transform-origin: 50% 100%; transform: rotateX(24deg); transition: transform 180ms ease; }
+.lit .signbox .tilt { transform: rotateX(0); transition: transform 380ms var(--spring); }
+.signbox svg { position: absolute; inset: 0; overflow: visible; }
+.sk-panel, .sk-glyph, .sk-spark { transform-box: fill-box; transform-origin: center; }
+.sk-panel { filter: saturate(.6) brightness(.86); transition: filter 200ms; }
+.lit .sk-panel { filter: none; }
+.sk-beam, .sk-front, .sk-spark { opacity: 0; }
+.lit .sk-beam, .lit .sk-front, .lit .sk-spark { opacity: 1; }
+.lit .sk-beam { animation: sk-switch 85ms var(--ease-out) var(--when) backwards, sk-flash 380ms linear 880ms; }
+.lit .sk-panel { animation: sk-pop 290ms var(--ease-out) 895ms; }
+.lit .sk-glyph { animation: sk-lift 270ms var(--ease-out) var(--when); }
+.lit .sk-front { animation: sk-switch 95ms var(--ease-out) var(--when) backwards; }
+.lit .sk-spark { animation: sk-wink 6400ms linear var(--when) infinite backwards; }
+@keyframes sk-switch { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sk-flash { 0%, 45%, 100% { opacity: 1; } 12%, 26%, 63%, 77% { opacity: 0; } }
+@keyframes sk-pop { 22% { scale: 1.018 .935; } 55% { scale: .983 1.055; } 82% { scale: 1.006 .988; } }
+@keyframes sk-lift { 34% { scale: 1.1 1.16; translate: 0 -4px; } 68% { scale: 1.035 .965; translate: 0 1px; } }
+@keyframes sk-wink { 0%, 7%, 100% { opacity: 0; scale: .94; } 2.6% { opacity: 1; scale: 1.17; } 4% { opacity: 1; scale: 1; } }
+/* cx1 lives in its own scope; make it dim when idle like the kit */
+.signbox .ext { position: absolute; inset: 0; }
+
+/* two-sided flip (wardrobe) */
+.flipper { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 620ms var(--spring); }
+.flipper .face { position: absolute; inset: 0; backface-visibility: hidden; }
+.flipper .face.back { transform: rotateY(180deg); }
+.closet .flipper { transform: rotateY(180deg); }
+
+/* ───────── dialogue box (A) ───────── */
+.dlg { position: absolute; z-index: 10; left: 140px; right: 60px; bottom: 22px; min-height: 150px; padding: 24px 30px 20px 196px; background: var(--paper); color: var(--ink); border: 5px solid var(--ink); border-radius: 18px 22px 16px 20px; box-shadow: 6px 7px 0 var(--ink); font: 500 20px/1.42 Grandstander, sans-serif; opacity: 0; translate: 0 40px; visibility: hidden; transition: opacity 150ms, translate 150ms, visibility 0s 150ms; }
+.lit .dlg { opacity: 1; translate: 0 0; visibility: visible; transition: opacity 200ms 150ms, translate 340ms var(--ease-out) 150ms, visibility 0s; }
+.dlg .portrait { position: absolute; left: 20px; top: -44px; width: 158px; height: 158px; border: 5px solid var(--ink); border-radius: 14px; background: center / cover no-repeat var(--mustard-hi); box-shadow: 4px 5px 0 var(--ink); rotate: -3deg; }
+.lit .dlg .portrait { animation: portrait-pop 420ms var(--spring) 230ms both; }
+@keyframes portrait-pop { from { scale: .6; rotate: 6deg; } }
+.name { position: absolute; left: 190px; top: -22px; display: inline-block; font: 800 18px Grandstander, sans-serif; background: var(--mustard); border: 4px solid var(--ink); border-radius: 10px; padding: 1px 12px 0; box-shadow: 3px 3px 0 var(--ink); rotate: -2deg; white-space: nowrap; }
+.name small { font-weight: 500; opacity: .7; margin-left: 6px; }
+.dlg p { margin: 0; text-wrap: pretty; }
+.ch { opacity: 0; } .ch.v { opacity: 1; }
+.term { position: relative; font-weight: 700; text-decoration: underline wavy var(--coral) 2px; text-underline-offset: 5px; }
+.choices { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; }
+.choice { display: inline-flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: var(--ink); font: 700 19px Grandstander, sans-serif; cursor: pointer; opacity: 0; translate: 0 8px; transition: opacity 120ms, translate 120ms; }
+.ready .choice { opacity: 1; translate: 0 0; transition: opacity 200ms var(--d, 0ms), translate 260ms var(--spring) var(--d, 0ms); }
+.choice:hover .lbl { text-decoration: underline 3px var(--mustard); text-underline-offset: 4px; }
+kbd.k { display: inline-grid; place-items: center; min-width: 36px; height: 34px; padding: 0 8px; border: 3.5px solid var(--ink); border-radius: 9px; background: var(--mustard); box-shadow: 0 4px 0 var(--ink); font: 800 17px Grandstander, sans-serif; color: var(--ink); }
+.choice .arrow { color: var(--coral); font-weight: 800; margin-right: -4px; }
+
+/* ───────── helpers (Clippy-style, bottom-right) ───────── */
+.helper { position: absolute; z-index: 12; right: 18px; bottom: 0; display: flex; align-items: flex-end; gap: 0; pointer-events: none; }
+.helper > * { pointer-events: auto; }
+.helper .who { position: relative; translate: 0 110%; transition: translate 160ms ease-in; }
+.lit .helper .who { translate: 0 0; transition: translate 520ms var(--spring) 1050ms; }
+.lit .helper .who { animation: wobble 900ms ease-in-out 1570ms 1; }
+@keyframes wobble { 25% { rotate: -3deg; } 60% { rotate: 2deg; } 100% { rotate: 0; } }
+.helper .who img { display: block; }
+
+/* XP-ish balloon, redrawn in ink */
+.balloon { position: relative; align-self: center; margin-right: -6px; margin-bottom: 120px; width: 360px; padding: 14px 18px 16px; background: var(--xp-yellow); color: var(--ink); border: 4px solid var(--ink); border-radius: 14px; box-shadow: 5px 6px 0 var(--ink); font: 500 17px/1.38 Grandstander, sans-serif; opacity: 0; scale: .7; transform-origin: 100% 60%; transition: opacity 120ms, scale 120ms; }
+.lit .balloon { opacity: 1; scale: 1; transition: opacity 200ms 1350ms, scale 380ms var(--spring) 1350ms; }
+.balloon::after { content: ''; position: absolute; right: -18px; top: 46%; width: 26px; height: 26px; background: var(--xp-yellow); border-right: 4px solid var(--ink); border-top: 4px solid var(--ink); rotate: 45deg; skew: 8deg 8deg; }
+.balloon .x { position: absolute; right: 8px; top: 6px; width: 24px; height: 24px; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 6px; background: var(--paper); font: 800 13px/1 Grandstander, sans-serif; cursor: pointer; padding: 0; color: var(--ink); }
+.balloon h3 { margin: 0 26px 4px 0; font: 800 17px Grandstander, sans-serif; display: flex; gap: 6px; align-items: center; }
+.balloon h3 .i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--ink); background: var(--cornflower); color: white; font: 800 12px Grandstander; }
+.balloon p { margin: 0; }
+.balloon .choices { flex-direction: column; gap: 8px; margin-top: 10px; }
+.balloon .choice { font-size: 17px; }
+.balloon kbd.k { min-width: 32px; height: 30px; font-size: 15px; }
+.balloon .choice.mute { font-weight: 500; opacity: .8; }
+
+/* placard overlay */
+.who.placard { width: 280px; }
+.placard .sign-text { position: absolute; left: 24px; top: 16px; width: 163px; height: 64px; display: grid; place-items: center; text-align: center; font: 800 21px/1.05 Grandstander, sans-serif; color: var(--ink); rotate: -1deg; }
+.placard .sign-text span { display: block; opacity: 0; scale: .6; }
+.lit .placard .sign-text span { opacity: 1; scale: 1; transition: opacity 120ms 1500ms, scale 300ms var(--spring) 1500ms; }
+
+/* teacher window (XP dialog parody) */
+.who.teacher { width: 540px; margin-bottom: 16px; margin-right: 8px; border: 4px solid var(--ink); border-radius: 12px 12px 8px 8px; background: oklch(0.93 0.02 85); box-shadow: 6px 7px 0 var(--ink); overflow: hidden; }
+.teacher .titlebar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: linear-gradient(to bottom, oklch(0.62 0.15 258), oklch(0.5 0.16 262)); border-bottom: 4px solid var(--ink); color: white; font: 800 16px Grandstander, sans-serif; text-shadow: 1px 1px 0 var(--ink); }
+.teacher .titlebar .t { flex: 1; }
+.teacher .titlebar .x { width: 26px; height: 24px; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 6px; background: var(--coral); color: white; font: 800 13px Grandstander; cursor: pointer; padding: 0; }
+.teacher .shot { position: relative; margin: 10px; border: 3px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.teacher .shot img { display: block; width: 100%; }
+.teacher .chalk { position: absolute; left: 27.5%; top: 9.5%; width: 66%; height: 52%; padding: 8px 12px; color: oklch(0.96 0.01 90 / .92); font: 600 21px/1.25 Grandstander, sans-serif; letter-spacing: .02em; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.teacher .chalk .ln { clip-path: inset(0 100% 0 0); }
+.lit .teacher .chalk .ln { clip-path: inset(0 0 0 0); transition: clip-path 700ms linear calc(1500ms + var(--l) * 650ms); }
+.teacher .chalk .ln.small { font-size: 16px; opacity: .8; }
+.teacher .buttons { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: flex-end; padding: 0 12px 12px; }
+.teacher .buttons .choice { padding: 5px 12px 5px 6px; border: 3px solid var(--ink); border-radius: 8px; background: var(--paper); box-shadow: 0 3px 0 var(--ink); font-size: 16px; }
+.teacher .buttons kbd.k { min-width: 30px; height: 28px; font-size: 14px; }
+
+/* painter */
+.who.painter { width: 390px; }
+.painter svg.canvas { position: absolute; inset: 0; width: 390px; height: 300px; overflow: visible; }
+.painter .pict path, .painter .pict circle, .painter .pict rect { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.lit .painter .pict path, .lit .painter .pict circle, .lit .painter .pict rect { stroke-dashoffset: 0; transition: stroke-dashoffset 520ms ease-in-out calc(1550ms + var(--s) * 380ms); }
+.painter .wipe { opacity: 0; }
+.lit .painter .wipe { opacity: 1; transition: opacity 200ms 1350ms; }
+
+/* minimal hint (tips off / doors) */
+.hint { position: absolute; z-index: 12; right: 28px; bottom: 28px; display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; background: var(--paper); border: 4px solid var(--ink); border-radius: 999px; box-shadow: 4px 5px 0 var(--ink); color: var(--ink); font: 700 19px Grandstander, sans-serif; opacity: 0; translate: 0 16px; transition: opacity 120ms, translate 120ms; }
+.lit .hint { opacity: 1; translate: 0 0; transition: opacity 200ms 700ms, translate 320ms var(--spring) 700ms; }
+.hint + .hint { right: auto; left: 28px; }
+.door .hint { right: 50%; translate: 50% 16px; bottom: 70px; }
+.lit.door .hint { translate: 50% 0; }
+.tips-off .helper { display: none; }
+body:not(.tips-off) .card:not(.door) .hint { display: none; }
+
+.toast { position: fixed; z-index: 99; left: 50%; bottom: 24px; translate: -50% 20px; padding: 8px 16px; border: 4px solid var(--ink); border-radius: 12px; background: var(--mustard); color: var(--ink); font: 700 18px Grandstander, sans-serif; box-shadow: 4px 4px 0 var(--ink); opacity: 0; transition: opacity 200ms, translate 260ms var(--ease-out); pointer-events: none; }
+.toast.show { opacity: 1; translate: -50% 0; }
+
+/* reduced motion */
+.rm *, .rm *::before, .rm *::after { transition-duration: 0ms !important; transition-delay: 0ms !important; animation: none !important; }
+</style>
+</head>
+<body>
+<h1>Street interactions: every building + NPC</h1>
+<p class="lede">Each card is one interaction. Press <b>On marker</b> to play its entrance, or use <b>All on</b> up top. Buildings with a character get a dialogue box with a portrait. Buildings without one get a Clippy-style helper; each card has a <b>Helper</b> picker for comparing them. The wardrobe's <b>[Q]</b> flips both wardrobe signs. <b>Don't show me this tip again</b> really does hide the helpers for this session, and <b>Reset tips</b> brings them back. Building art is the real asset, scaled down. Sign positions are placeholders; they get placed in the layout editor.</p>
+
+<div class="bar" role="toolbar" aria-label="Gallery controls">
+  <div class="group"><span class="glabel">All</span><button id="allOn">All on</button><button id="allOff">All off</button></div>
+  <div class="group"><span class="glabel">Motion</span><button id="mFull" aria-pressed="true">Full</button><button id="mRed" aria-pressed="false">Reduced</button></div>
+  <div class="group"><span class="glabel">Tips</span><button id="resetTips">Reset tips</button></div>
+  <div class="group"><span class="glabel">Wardrobe</span><button id="flip">Flip Wardrobe ⇄ Closet</button></div>
+</div>
+
+<div class="grid" id="grid"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SIGNS = []
+%SIGNS_CODEX%
+</script>
+<script>
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const IMG = {
+  B_EXPERIENCE: '%B_EXPERIENCE%', B_APPLICATION: '%B_APPLICATION%', B_CAFE: '%B_CAFE%', B_WARDROBE: '%B_WARDROBE%', B_WARDROBE2: '%B_WARDROBE2%', B_DRAWBOARD: '%B_DRAWBOARD%', B_LASTDOOR: '%B_LASTDOOR%',
+  P_SHOPKEEPER: '%P_SHOPKEEPER%', P_CLERK: '%P_CLERK%', P_BARISTA: '%P_BARISTA%', P_HAWG: '%P_HAWG%', P_PET: '%P_PET%', P_TABLE: '%P_TABLE%', P_DJ: '%P_DJ%',
+  N_HAWG: '%N_HAWG%', N_PET: '%N_PET%', N_TABLE: '%N_TABLE%', N_DJ: '%N_DJ%',
+  H_PLACARD: '%H_PLACARD%', H_TEACHER: '%H_TEACHER%', H_PAINTER: '%H_PAINTER%',
+}
+const state = { closet: false, tipsOff: false }
+
+/* ───────────────────────── sign kit ───────────────────────── */
+const SVGNS = 'http://www.w3.org/2000/svg'
+const measure = (() => { const c = document.createElement('canvas').getContext('2d'); return (t) => { c.font = '800 64px Grandstander'; return c.measureText(t).width } })()
+function kit() {
+  const ink = 'var(--ink)', sockets = []
+  const path = (d, fill, width = 4.5, stroke = ink) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`
+  const line = (d, stroke, width = 3) => path(d, 'none', width, stroke)
+  const offset = (x, y, art) => `<g transform="translate(${x} ${y})">${art}</g>`
+  const slab = (d, face, edge) => offset(2, 7, path(d, edge)) + path(d, face)
+  const dot = (x, y, r, color) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`
+  function rail(d, count, radius = 7.5) {
+    const c = document.createElementNS(SVGNS, 'path'); c.setAttribute('d', d)
+    const L = c.getTotalLength()
+    for (let i = 0; i < count; i++) { const { x, y } = c.getPointAtLength(L * i / Math.max(1, count - 1)); sockets.push([x, y, radius]) }
+  }
+  const lamps = () => sockets.map(([x, y, r], i) => offset(x.toFixed(1), y.toFixed(1),
+    dot(0, 1, r + 2, ink) + dot(0, 0, r, 'oklch(.73 .04 70)') +
+    `<g class="sk-beam" style="--when:${115 + Math.round(i * 700 / Math.max(1, sockets.length - 1))}ms">${dot(0, 0, r, 'oklch(.974 .124 99)')}${dot(-.7, -.9, r * .7, 'oklch(.995 .045 101)')}</g>` +
+    dot(-r * .32, -r * .36, r * .31, 'white'))).join('')
+  const sparkle = (x, y, s, delay) => offset(x, y, `<g transform="scale(${s})"><g class="sk-spark" style="--when:${delay}ms">${path('M0 -17 Q2 -3 13 0 Q2 2 0 17 Q-2 3 -13 0 Q-2 -2 0 -17Z', 'white', 2)}</g></g>`)
+  // bouncy extruded word, centred at (x,y); size = cap height-ish in px
+  function title(word, x, y, size, color, { slope = 0, rise = 0, gap = 2, colors } = {}) {
+    const ws = [...word].map((ch) => measure(ch) * .92)
+    const dy = [-1, 2, -5, 2, -2, 2, -2, 2, -1, 1, -2, 2]
+    const tilt = [-5, 4, -3, 4, -4, 2, -3, 4, -4, 3, -3, 4]
+    let left = -ws.reduce((s, w) => s + w + gap, 0) / 2
+    const half = -left || 1
+    const glyphs = [...word].map((ch, i) => {
+      const cx = left + ws[i] / 2 + gap / 2; left += ws[i] + gap
+      const t = cx / half, ang = tilt[i % 12] + t * rise * .66
+      const txt = `<text stroke="var(--ink)" stroke-width="5.5" paint-order="stroke" text-anchor="middle"`
+      const col = colors ? colors[i % colors.length] : color
+      return offset(cx.toFixed(1), dy[i % 12] + rise * t * t, `<g transform="rotate(${ang} 0 -18)"><g class="sk-glyph" style="--when:${285 + i * 51}ms">
+        ${txt} x="2" y="5" fill="var(--ink)">${ch}</text>${txt} fill="oklch(.78 .034 78)">${ch}</text>${txt} class="sk-front" fill="${col}">${ch}</text></g></g>`)
+    }).join('')
+    return offset(x, y, `<g transform="rotate(${slope}) scale(${size / 64})" font-family="Grandstander, sans-serif" font-weight="800" font-size="64">${glyphs}</g>`)
+  }
+  return { ink, path, line, offset, slab, dot, rail, lamps, sparkle, title, sockets }
+}
+const svgWrap = (inner, label) => `<svg viewBox="0 0 480 176" width="480" height="176" role="img" aria-label="${label}" stroke-linejoin="round" stroke-linecap="round"><g class="sk-panel">${inner}</g></svg>`
+
+const SIGN = {
+  // Application: an envelope with a wax-seal star; stripes echo the shop's yellow awning
+  application() {
+    const k = kit(), cream = 'var(--paper)'
+    const body = 'M42 62 H438 Q456 62 456 80 V148 Q456 166 438 166 H42 Q24 166 24 148 V80 Q24 62 42 62Z'
+    const flap = 'M44 66 L240 6 L436 66 Z'
+    let stripes = ''
+    for (let x = 52; x < 440; x += 26) stripes += k.line(`M${x} 72 L${x} 158`, 'oklch(.72 .15 62)', 9)
+    const art = k.slab(flap, cream, 'oklch(.8 .03 80)') + k.line('M80 60 L240 16 L400 60', 'oklch(.88 .03 80)', 3) +
+      k.slab(body, 'oklch(.83 .15 82)', 'oklch(.6 .13 62)') + `<g clip-path="path('${body}')">${stripes}</g>` + k.path(body, 'none', 4.5) +
+      k.path('M58 88 Q58 80 66 80 H414 Q422 80 422 88 V142 Q422 150 414 150 H66 Q58 150 58 142Z', 'oklch(.3 .07 250)', 4) +
+      k.offset(240, 40, k.path('M0 -19 L5 -6 L19 -6 L8 3 L12 17 L0 9 L-12 17 L-8 3 L-19 -6 L-5 -6Z', 'var(--coral)', 3.5)) +
+      k.line('M226 52 Q240 60 254 52', 'oklch(.5 .14 25)', 4)
+    k.rail('M70 58 L206 18', 6); k.rail('M274 18 L410 58', 6); k.rail('M48 160 L432 160', 15, 7)
+    return svgWrap(art + k.lamps() + k.title('Application', 240, 137, 44, cream) + k.sparkle(408, 30, .8, 1300) + k.sparkle(72, 150, .7, 4100), 'Application')
+  },
+  // Café: a mug on a saucer; steam curls carry the bulbs
+  cafe() {
+    const k = kit(), cream = 'var(--paper)'
+    const mug = 'M84 56 H364 V128 Q364 166 326 166 H122 Q84 166 84 128Z'
+    const handle = 'M362 76 Q430 72 430 110 Q430 148 362 146 V126 Q406 128 406 110 Q406 94 362 96Z'
+    const saucer = 'M40 160 Q224 150 410 160 Q404 176 380 176 H70 Q46 176 40 160Z'
+    const steam = (x) => `M${x} 50 Q${x - 16} 38 ${x} 26 Q${x + 16} 14 ${x} 2`
+    const art = k.slab(saucer, 'var(--coral)', 'oklch(.5 .13 22)') + k.slab(handle, 'oklch(.95 .02 80)', 'oklch(.7 .03 70)') + k.slab(mug, 'oklch(.95 .02 80)', 'oklch(.7 .03 70)') +
+      k.path('M104 78 H344 V132 Q344 148 328 148 H120 Q104 148 104 132Z', 'oklch(.42 .08 50)', 4) + k.line('M96 66 H352', 'oklch(.6 .09 55)', 5) +
+      k.line(steam(170), 'oklch(.95 .02 80)', 6) + k.line(steam(224), 'oklch(.95 .02 80)', 6) + k.line(steam(278), 'oklch(.95 .02 80)', 6)
+    k.rail(steam(170), 4, 6.5); k.rail(steam(224), 4, 6.5); k.rail(steam(278), 4, 6.5); k.rail('M100 66 L348 66', 11, 6.5)
+    return svgWrap(art + k.lamps() + k.title('Café', 224, 130, 62, cream) + k.sparkle(392, 84, .8, 1200), 'Café')
+  },
+  // Wardrobe: a coat hanger carrying a two-sided board (Wardrobe/teacup ⇄ Closet/eagle)
+  wardrobe(face, edge, word, glyph) {
+    const k = kit(), cream = 'var(--paper)'
+    const hook = 'M240 54 L240 40 Q240 16 262 14 Q284 14 284 34 Q284 48 270 50'
+    const bar = 'M240 50 L44 96 Q30 100 44 104 H436 Q450 100 436 96 Z'
+    const board = 'M60 104 H420 Q438 104 438 122 V150 Q438 168 420 168 H60 Q42 168 42 150 V122 Q42 104 60 104Z'
+    const tea = k.offset(86, 136, k.path('M-18 -12 H14 V4 Q14 16 -2 16 Q-18 16 -18 4Z', cream, 3.5) + k.path('M14 -6 Q26 -6 26 2 Q26 10 14 8', 'none', 3.5) + k.line('M-8 -22 Q-12 -28 -6 -32 M4 -22 Q0 -28 6 -32', cream, 3))
+    const eagle = k.offset(86, 136, k.path('M-20 6 Q-24 -16 0 -20 Q20 -20 22 -4 L34 0 L20 6 Q8 14 -20 6Z', 'white', 3.5) + k.path('M20 -6 L34 0 L20 4Z', 'var(--mustard)', 3) + k.dot(8, -8, 3, 'var(--ink)') + k.path('M-20 6 Q-6 18 14 8 Q4 22 -20 20Z', 'oklch(.45 .08 50)', 3))
+    const art = k.line(hook, 'var(--ink)', 11) + k.line(hook, 'oklch(.72 .03 80)', 5) + k.slab(bar, 'oklch(.6 .1 55)', 'oklch(.42 .08 50)') +
+      k.slab(board, face, edge) + k.path('M66 116 H414 V156 H66Z', 'oklch(.28 .06 300 / .55)', 3.5) + (glyph === 'tea' ? tea : eagle)
+    k.rail('M232 56 L60 96', 7); k.rail('M248 56 L420 96', 7); k.rail('M74 164 L406 164', 13, 6.8)
+    return svgWrap(art + k.lamps() + k.title(word, 262, 151, word.length > 6 ? 46 : 52, cream) + k.sparkle(286, 22, .7, 1500), word)
+  },
+  // Drawboard: paint-drip board, splats, a spray can poking out
+  drawboard() {
+    const k = kit(), cream = 'var(--paper)'
+    const b = 'M40 40 Q130 26 240 36 Q350 46 444 32 L448 132 H410 V158 Q410 170 400 170 Q390 170 390 158 V132 H300 V148 Q300 158 291 158 Q282 158 282 148 V132 H170 V164 Q170 176 160 176 Q150 176 150 164 V132 H84 V146 Q84 154 76 154 Q68 154 68 146 V132 H40Z'
+    const can = k.offset(22, 62, k.path('M0 18 Q0 8 10 8 H34 Q44 8 44 18 V96 Q44 104 36 104 H8 Q0 104 0 96Z', 'var(--cornflower)', 4) + k.path('M12 8 V-2 H32 V8', 'oklch(.7 .02 260)', 4) + k.path('M18 -2 V-10 H26 V-2', 'var(--ink)', 3) + k.line('M8 40 H36', 'white', 4))
+    const art = k.slab(b, 'var(--coral)', 'oklch(.5 .13 22)') +
+      k.dot(120, 112, 9, 'var(--mustard)') + k.dot(360, 58, 7, 'oklch(.79 .12 185)') + k.dot(410, 116, 6, 'var(--mustard)') + k.dot(180, 52, 5, 'oklch(.79 .12 185)') +
+      k.path('M84 62 Q240 48 418 60 L416 120 Q240 112 86 122Z', 'oklch(.32 .06 20)', 4) + can
+    k.rail('M60 42 Q150 30 240 40 Q340 50 430 38', 15, 7); k.rail('M100 136 L430 136', 0)
+    return svgWrap(art + k.lamps() + k.title('Drawboard', 254, 103, 46, cream, { colors: [cream, 'var(--mustard-hi)', cream, 'oklch(.88 .09 185)'] }) + k.sparkle(440, 26, .7, 1400), 'Drawboard')
+  },
+  // Exit: green door-shaped board with a running hog pictogram, pointing onward
+  exit() {
+    const k = kit(), cream = 'var(--paper)'
+    const b = 'M70 46 H360 L432 104 L360 162 H70 Q48 162 48 140 V68 Q48 46 70 46Z'
+    const hog = k.offset(116, 104, k.path('M-30 -34 H30 V34 H-30Z', cream, 4) +
+      k.dot(-2, -16, 9, 'oklch(.5 .13 150)') + k.path('M-6 -6 L8 6 L-4 22 M8 6 L20 18 M-2 0 L-18 8 M0 -2 L16 -10', 'none', 5, 'oklch(.5 .13 150)') +
+      k.path('M-18 -20 Q-28 -10 -20 0', 'none', 4, 'oklch(.5 .13 150)'))
+    const art = k.slab(b, 'oklch(.58 .14 150)', 'oklch(.4 .1 150)') + k.path('M164 64 H350 L396 104 L350 144 H164Z', 'oklch(.3 .07 150)', 4) + hog
+    k.rail('M70 54 H356 L424 104', 13, 6.8); k.rail('M424 104 L356 154 H70', 13, 6.8)
+    return svgWrap(art + k.lamps() + k.title('Exit', 272, 126, 64, cream) + k.sparkle(80, 40, .7, 1300), 'Exit')
+  },
+}
+
+/* ───────────────────────── content ───────────────────────── */
+const CARDS = [
+  { id: 'experience', kind: 'building', title: 'Experience', meta: 'blue shop · speaker: shopkeeper in window', building: 'B_EXPERIENCE', bw: 560, sign: 'cx1',
+    talk: { portrait: 'P_SHOPKEEPER', name: 'Shopkeeper', sub: 'Experience', html: 'Here you can take a <span class="term">walkthrour</span> of my professional experience.', choices: [['E', 'Step inside']] } },
+  { id: 'application', kind: 'building', title: 'Application', meta: 'PostHog shop · speaker: clerk at counter', building: 'B_APPLICATION', bw: 560, sign: 'application',
+    talk: { portrait: 'P_CLERK', name: 'Clerk', sub: 'My Job Application for PostHog', html: 'This is my job application for the PostHog Product Engineer position.', choices: [['E', 'Read it']] } },
+  { id: 'personal', kind: 'building', title: 'Café (Personal Stuff)', meta: 'café · speaker: barista', building: 'B_CAFE', bw: 560, sign: 'cafe',
+    talk: { portrait: 'P_BARISTA', name: 'Barista', sub: 'Personal Stuff', html: 'Here you can get to know me better.', choices: [['E', 'Grab a seat']] } },
+  { id: 'wardrobe', kind: 'building', title: 'Wardrobe', meta: 'purple shop · no character → helper', building: 'B_WARDROBE', bw: 450, sign: 'wardrobe', tone: ['oklch(.6 .12 300)', 'oklch(.42 .1 300)'], helper: 'placard',
+    help: { head: 'It looks like you\'re trying to change clothes.', line: 'Free of charge! Would you like help?', closetLine: 'A <i>closet</i>, then. Freedom fits. Free of charge!', placard: ['FREE', 'OUTFITS →'], closetPlacard: ['FREEDOM', 'OUTFITS →'], pict: 'hanger', chalk: ['Wardrobe: change clothes,', 'free of charge!'],
+      choices: [['E', 'Try stuff on'], ['Q', 'flip'], ['Esc', 'Don\'t show me this tip again', 'mute']] } },
+  { id: 'wardrobe2', kind: 'building', title: 'Wardrobe (2nd)', meta: 'blue shop · no character → helper', building: 'B_WARDROBE2', bw: 420, sign: 'wardrobe', tone: ['oklch(.66 .1 240)', 'oklch(.45 .09 245)'], helper: 'placard',
+    help: { head: 'Another wardrobe!', line: 'Same deal: change clothes, free of charge.', closetLine: 'Still a <i>closet</i>, huh? Fine. Free of charge.', placard: ['STILL', 'FREE →'], closetPlacard: ['STILL A', 'CLOSET'], pict: 'hanger', chalk: ['Wardrobe №2.', 'Same deal.'],
+      choices: [['E', 'Try stuff on'], ['Q', 'flip'], ['Esc', 'Don\'t show me this tip again', 'mute']] } },
+  { id: 'drawboard', kind: 'building', title: 'Drawboard', meta: 'red wall · no character → helper', building: 'B_DRAWBOARD', bw: 560, sign: 'drawboard', helper: 'painter',
+    help: { head: 'It looks like you\'re trying to make art.', line: 'Local-only graffiti wall. Stays in your browser.', placard: ['DRAW', 'HERE ✎'], pict: 'spray', chalk: ['Graffiti wall.', 'Stays in your browser.'],
+      choices: [['E', 'Grab a spray can'], ['Esc', 'Don\'t show me this tip again', 'mute']] } },
+  { id: 'last-door', kind: 'building', title: 'Last door', meta: 'end of street · no character → helper (placeholder building art)', building: 'B_LASTDOOR', bw: 420, sign: 'exit', helper: 'teacher',
+    help: { head: 'It looks like you\'re trying to leave.', line: 'This is the end, my friend. You can proceed with your life.', placard: ['THE', 'END'], pict: 'door', chalk: ['This is the end, my friend.', 'You can proceed with your life.'],
+      choices: [['Esc', 'Don\'t show me this tip again', 'mute']] } },
+  { id: 'intro', kind: 'npc', title: 'Hawg (intro)', meta: 'NPC · no sign', art: 'N_HAWG',
+    talk: { portrait: 'P_HAWG', name: 'Hawg', html: 'Hey there, welcome! I\'m Hawg. Want a tour of this place, or do you wanna wander on your own?', choices: [] } },
+  { id: 'pet', kind: 'npc', title: 'Personal Projects', meta: 'NPC · no sign', art: 'N_PET',
+    talk: { portrait: 'P_PET', name: 'Personal Projects', html: 'This should list all of my (a single one lol) personal projects to show off.', choices: [] } },
+  { id: 'temp1', kind: 'npc', title: 'Table hog', meta: 'NPC · no sign · name TBD', art: 'N_TABLE',
+    talk: { portrait: 'P_TABLE', name: '???', html: 'hey, yo', choices: [] } },
+  { id: 'temp2', kind: 'npc', title: 'DJ Hog', meta: 'NPC · no sign', art: 'N_DJ',
+    talk: { portrait: 'P_DJ', name: 'DJ Hog', sub: 'Dance Party', html: 'Blinking spotlights, a 120 BPM synth beat and Houdini confetti.', choices: [['E', 'Drop the beat']] } },
+  { id: 'door', kind: 'door', title: '"Go back" doors (tour, pet, personal, application)', meta: 'minimal keycap hint only' },
+]
+
+/* pictograms for the painter (drawn in a 100×100 box, then mapped onto the skewed canvas) */
+const PICT = {
+  hanger: '<path d="M50 30 V24 Q50 14 58 14 Q66 14 66 22" /><path d="M50 30 L14 54 H86 Z" /><path d="M28 58 L24 90 H76 L72 58" />',
+  spray: '<rect x="34" y="34" width="32" height="56" rx="6" /><path d="M42 34 V24 H58 V34" /><path d="M66 22 Q78 18 84 10 M66 26 Q82 26 90 22 M66 30 Q80 34 88 36" />',
+  door: '<rect x="26" y="14" width="40" height="76" rx="4" /><circle cx="56" cy="54" r="3" /><path d="M72 52 H94 M86 44 L94 52 L86 60" />',
+}
+
+function choiceBtn([key, label, cls], i, ctx) {
+  const lbl = label === 'flip' ? `<span class="flip-lbl">${state.closet ? 'Say it properly' : 'Say it in American'}</span>` : label
+  return `<button class="choice ${cls || ''}" data-key="${key}" style="--d:${i * 70}ms"><kbd class="k">${key}</kbd><span class="arrow">▸</span><span class="lbl">${lbl}</span></button>`
+}
+
+function signHTML(c) {
+  if (c.sign === 'cx1') return `<div class="ext" data-cx></div>`
+  if (c.sign === 'wardrobe') {
+    const [f, e] = c.tone
+    return `<div class="flipper"><div class="face front">${SIGN.wardrobe(f, e, 'Wardrobe', 'tea')}</div><div class="face back">${SIGN.wardrobe(f, e, 'Closet', 'eagle')}</div></div>`
+  }
+  return SIGN[c.sign]()
+}
+
+function talkHTML(t) {
+  return `<div class="dlg"><div class="portrait" style="background-image:url(${IMG[t.portrait]})"></div>
+    <span class="name">${t.name}${t.sub ? ` <small>· ${t.sub}</small>` : ''}</span>
+    <p class="text">${t.html}</p><div class="choices">${t.choices.map((c, i) => choiceBtn(c, i)).join('')}</div></div>`
+}
+
+function helperHTML(c, which) {
+  const h = c.help, closet = state.closet && c.sign === 'wardrobe'
+  const line = closet && h.closetLine ? h.closetLine : h.line
+  const balloon = `<div class="balloon"><button class="x" data-key="Esc" aria-label="Close">✕</button><h3><span class="i">i</span>${h.head}</h3><p class="hl">${line}</p><div class="choices ready-target">${h.choices.map((x, i) => choiceBtn(x, i)).join('')}</div></div>`
+  if (which === 'placard') {
+    const p = closet && h.closetPlacard ? h.closetPlacard : h.placard
+    return `<div class="helper">${balloon}<div class="who placard"><img src="${IMG.H_PLACARD}" width="280" alt="Helper hog holding a sign"><div class="sign-text">${p.map((s) => `<span>${s}</span>`).join('')}</div></div></div>`
+  }
+  if (which === 'painter') {
+    return `<div class="helper">${balloon}<div class="who painter"><img src="${IMG.H_PAINTER}" width="390" alt="Painter hog at an easel">
+      <svg class="canvas" viewBox="0 0 390 300"><polygon class="wipe" points="30,52 124,31 146,170 54,187" fill="white" stroke="none" />
+      <g class="pict" transform="matrix(.98 -.21 .24 1.38 30 52)" fill="none" stroke="var(--coral)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${PICT[h.pict].replace(/<(path|rect|circle)/g, (m, t, o) => `${m} pathLength="1" style="--s:${(o % 7)}"`)}</g></svg></div></div>`
+  }
+  // teacher: an XP dialog window; chalk writes itself on the board
+  return `<div class="helper"><div class="who teacher" role="dialog" aria-label="Hog Help">
+    <div class="titlebar"><span>🦔</span><span class="t">Hog Help: ${c.title}</span><button class="x" data-key="Esc" aria-label="Close">✕</button></div>
+    <div class="shot"><img src="${IMG.H_TEACHER}" alt="Teacher hog at a chalkboard"><div class="chalk">${h.chalk.map((l, i) => `<div class="ln${i ? ' small' : ''}" style="--l:${i}">${l}</div>`).join('')}</div></div>
+    <div class="buttons ready-target">${h.choices.map((x, i) => choiceBtn(x, i)).join('')}</div></div></div>`
+}
+
+function hintHTML(c) {
+  if (c.kind === 'door') return `<div class="hint"><kbd class="k">E</kbd>Go back</div>`
+  const first = c.help.choices[0]
+  return first[0] === 'Esc' ? `<div class="hint"><kbd class="k">→</kbd>${c.sign === 'exit' ? 'The end' : c.title}</div>` : `<div class="hint"><kbd class="k">${first[0]}</kbd>${first[1]}</div>`
+}
+
+function render(c) {
+  const card = $(`#card-${c.id}`)
+  const which = c._helper || c.helper
+  let inner = `<div class="dimmer"></div>`
+  if (c.kind === 'building') inner += `<img class="building" src="${IMG[c.building]}" width="${c.bw}" alt=""><div class="signbox"><div class="tilt">${signHTML(c)}</div></div>`
+  if (c.kind === 'npc') inner += `<img class="npc-art" src="${IMG[c.art]}" alt="">`
+  if (c.talk) inner += talkHTML(c.talk)
+  if (c.help) inner += helperHTML(c, which) + hintHTML(c)
+  if (c.kind === 'door') inner += hintHTML(c)
+  card.innerHTML = inner
+  const ext = $('[data-cx]', card); if (ext) { SIGNS.find((s) => s.id === 'cx1').mount(ext); ext.classList.add('sign'); ext.dataset.sv = 'cx1' }
+  card.classList.toggle('closet', state.closet && c.sign === 'wardrobe')
+  // typewriter prep
+  const p = $('.dlg .text', card)
+  if (p) { const walk = (n) => { for (const x of [...n.childNodes]) { if (x.nodeType === 3) { const f = document.createDocumentFragment(); for (const ch of x.textContent) { const s = document.createElement('span'); s.className = 'ch'; s.textContent = ch; f.append(s) } x.replaceWith(f) } else walk(x) } }; walk(p) }
+}
+
+const timers = new Map()
+function setLit(c, on) {
+  const card = $(`#card-${c.id}`)
+  clearTimeout(timers.get(c.id)); clearInterval(timers.get(c.id + ':t'))
+  card.classList.remove('lit', 'ready'); $$('.ch', card).forEach((x) => x.classList.remove('v'))
+  $(`#tog-${c.id}`)?.setAttribute('aria-pressed', String(on))
+  if (!on) return
+  void card.offsetWidth
+  card.classList.add('lit')
+  const chars = $$('.dlg .ch', card), rm = document.body.classList.contains('rm')
+  if (!chars.length || rm) { chars.forEach((x) => x.classList.add('v')); card.classList.add('ready'); return }
+  timers.set(c.id, setTimeout(() => {
+    let i = 0
+    timers.set(c.id + ':t', setInterval(() => { if (i < chars.length) chars[i++].classList.add('v'); else { clearInterval(timers.get(c.id + ':t')); card.classList.add('ready') } }, 25))
+  }, 350))
+}
+
+// cx1 (codex Stage door) brings its own scoped CSS
+{ const st = document.createElement('style'); st.textContent = SIGNS.find((x) => x.id === 'cx1').css; document.head.append(st) }
+
+// build the grid
+const grid = $('#grid')
+for (const c of CARDS) {
+  const e = document.createElement('section'); e.className = 'entry'
+  const helperPick = c.help ? `<label class="glabel" for="hp-${c.id}">Helper</label><select id="hp-${c.id}">${['placard', 'teacher', 'painter'].map((h) => `<option value="${h}"${h === c.helper ? ' selected' : ''}>${h}${h === c.helper ? ' (matched)' : ''}</option>`).join('')}</select>` : ''
+  e.innerHTML = `<div class="card-head"><h2>${c.title}</h2><span class="meta">${c.meta}</span></div>
+    <div class="card-tools"><button id="tog-${c.id}" aria-pressed="false">On marker</button><button data-replay>↻ Replay</button>${helperPick}</div>
+    <div class="fit"><div class="card ${c.kind === 'npc' ? 'npc' : c.kind === 'door' ? 'door' : ''}" id="card-${c.id}"></div></div>`
+  grid.append(e)
+  $(`#tog-${c.id}`, e).onclick = () => setLit(c, !$(`#card-${c.id}`).classList.contains('lit'))
+  $('[data-replay]', e).onclick = () => setLit(c, true)
+  const sel = $('select', e); if (sel) sel.onchange = () => { c._helper = sel.value; const on = $(`#card-${c.id}`).classList.contains('lit'); render(c); setLit(c, on) }
+}
+
+function rerenderWardrobes() {
+  for (const c of CARDS.filter((x) => x.sign === 'wardrobe')) {
+    const card = $(`#card-${c.id}`), on = card.classList.contains('lit')
+    card.classList.toggle('closet', state.closet)
+    // swap text in place so the board flip animates
+    const hl = $('.hl', card); if (hl) hl.innerHTML = state.closet ? c.help.closetLine : c.help.line
+    const st = $('.sign-text', card); if (st) st.innerHTML = (state.closet ? c.help.closetPlacard : c.help.placard).map((s) => `<span>${s}</span>`).join('')
+    $$('.flip-lbl', card).forEach((x) => (x.textContent = state.closet ? 'Say it properly' : 'Say it in American'))
+  }
+}
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1300) }
+
+grid.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-key]'); if (!b) return
+  const card = b.closest('.card'), id = card.id.slice(5), c = CARDS.find((x) => x.id === id)
+  const key = b.dataset.key
+  if (key === 'Q') { state.closet = !state.closet; rerenderWardrobes(); return }
+  if (key === 'Esc') { state.tipsOff = true; document.body.classList.add('tips-off'); toast('Tips hidden for this session'); return }
+  toast(`→ ${b.querySelector('.lbl')?.textContent || key}`)
+})
+$('#flip').onclick = () => { state.closet = !state.closet; rerenderWardrobes() }
+$('#resetTips').onclick = () => { state.tipsOff = false; document.body.classList.remove('tips-off') }
+$('#allOn').onclick = () => CARDS.forEach((c) => setLit(c, true))
+$('#allOff').onclick = () => CARDS.forEach((c) => setLit(c, false))
+$('#mFull').onclick = () => { document.body.classList.remove('rm'); $('#mFull').setAttribute('aria-pressed', 'true'); $('#mRed').setAttribute('aria-pressed', 'false') }
+$('#mRed').onclick = () => { document.body.classList.add('rm'); $('#mRed').setAttribute('aria-pressed', 'true'); $('#mFull').setAttribute('aria-pressed', 'false') }
+
+function fit() { for (const f of $$('.fit')) { const s = Math.min(1, f.clientWidth / 960), card = f.firstElementChild; card.style.transform = `scale(${s})`; f.style.height = card.offsetHeight * s + 'px' } }
+addEventListener('resize', fit)
+
+const q = new URLSearchParams(location.search)
+if (q.get('motion') === 'reduced') $('#mRed').click()
+if (q.get('closet') === '1') state.closet = true
+if (q.get('tips') === 'off') document.body.classList.add('tips-off')
+document.fonts.ready.then(() => {
+  CARDS.forEach(render); fit()
+  if (q.get('lit') === 'all') CARDS.forEach((c) => setLit(c, true))
+})
+</script>
+</body>
+</html>

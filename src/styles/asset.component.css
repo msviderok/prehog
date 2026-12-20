@@ -87,10 +87,19 @@
       transform: rotateZ(calc(var(--attr-rotate) * 1deg));
     }
 
+    /* The glow transition promotes the sprite to its own layer, which snaps to device pixels differently and
+       stretches it by 1-2px until the transition ends. Keep the layer so its size never changes. */
+    &[data-highlightable]:before {
+      will-change: opacity;
+    }
+    &[data-highlightable]:after {
+      will-change: filter;
+    }
+
     > [data-asset-shadow]:after {
       transform-origin: center center;
-      filter: brightness(var(--asset-shadow-rest-brightness, 0.2));
-      opacity: var(--asset-shadow-rest-opacity, 0.88);
+      filter: brightness(var(--asset-shadow-rest-brightness, 0));
+      opacity: var(--asset-shadow-rest-opacity, 0.235);
       transform: scale(1);
       transition:
         filter 300ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -108,22 +117,23 @@
         @apply shadow-ph-mustard-yellow;
         filter: drop-shadow(0px 0px 10px var(--tw-shadow-color));
       }
+    }
 
-      &:has(> [data-asset-shadow]) {
-        &:before,
-        &:after {
-          will-change: transform, opacity;
-          translate: 0 var(--asset-float-lift, -14px);
-          animation: asset-float var(--asset-float-duration, 2.2s) ease-in-out infinite;
-        }
+    &[data-highlight='true'][data-asset-float='true']:has(> [data-asset-shadow]),
+    :root[data-debug-float-all='true'] &:has(> [data-asset-shadow]) {
+      &:before,
+      &:after {
+        will-change: transform, opacity;
+        translate: 0 var(--asset-float-lift, -14px);
+        animation: asset-float var(--asset-float-duration, 2.2s) ease-in-out infinite;
+      }
 
-        > [data-asset-shadow]:after {
-          will-change: transform, opacity;
-          /* Fixed blur rasterized once and cached on GPU; float animates compositor-only scale + opacity */
-          filter: brightness(var(--asset-shadow-low-brightness, 0.22))
-            blur(calc(var(--asset-shadow-peak-blur, 3px) * 0.5));
-          animation: asset-shadow-float var(--asset-float-duration, 2.2s) ease-in-out infinite;
-        }
+      > [data-asset-shadow]:after {
+        will-change: transform, opacity;
+        /* Fixed blur rasterized once and cached on GPU; float animates compositor-only scale + opacity */
+        filter: brightness(var(--asset-shadow-low-brightness, 0.22))
+          blur(calc(var(--asset-shadow-peak-blur, 3px) * 0.5));
+        animation: asset-shadow-float var(--asset-float-duration, 2.2s) ease-in-out infinite;
       }
     }
   }
@@ -136,9 +146,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .asset[data-highlight='true']:has(> [data-asset-shadow]):before,
-  .asset[data-highlight='true']:has(> [data-asset-shadow]):after,
-  .asset[data-highlight='true'] > [data-asset-shadow]:after,
+  .asset[data-highlight='true'][data-asset-float='true']:has(> [data-asset-shadow]):before,
+  .asset[data-highlight='true'][data-asset-float='true']:has(> [data-asset-shadow]):after,
+  .asset[data-highlight='true'][data-asset-float='true'] > [data-asset-shadow]:after,
   :root[data-debug-float-all='true'] .asset:has(> [data-asset-shadow]):before,
   :root[data-debug-float-all='true'] .asset:has(> [data-asset-shadow]):after,
   :root[data-debug-float-all='true'] .asset:has(> [data-asset-shadow]) > [data-asset-shadow]:after {

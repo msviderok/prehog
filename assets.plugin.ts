@@ -11,6 +11,8 @@ import { fmt as oxfmtConfig } from './fmt.config'
 
 const ASSET_RE = /\.(png|jpe?g|gif|webp|svg|avif)$/i
 const ASSETS_DIR = '-assets' as const
+// Encounter helpers are screen-space illustrations imported directly by Helper.
+const ENCOUNTER_HELPERS = new Set(['helper_painter.png', 'helper_placard.png', 'helper_teacher.jpg'])
 
 export function routeAssetsPlugin(): Plugin {
   const routesDir = resolve('src/routes')
@@ -31,7 +33,10 @@ export function routeAssetsPlugin(): Plugin {
 
         if (entry.name === ASSETS_DIR) {
           const files = (await readdir(path, { withFileTypes: true })).filter(
-            (e) => e.isFile() && ASSET_RE.test(e.name),
+            (e) =>
+              e.isFile() &&
+              ASSET_RE.test(e.name) &&
+              !(dir === resolve(routesDir, '_authed/main') && ENCOUNTER_HELPERS.has(e.name)),
           )
 
           const processedFiles = (
@@ -73,7 +78,12 @@ export function routeAssetsPlugin(): Plugin {
         const rows = Array.from({ length: height }, (_, y) =>
           Uint8Array.from({ length: width }, (_pixel, x) => data[(y * width + x) * 4 + 3]!),
         )
-        route[asset] = { width, height, rect: alphaFootprint(rows, width, height) }
+        route[asset] = {
+          width,
+          height,
+          rect: alphaFootprint(rows, width, height),
+          contact: alphaFootprint(rows, width, height, 0.04),
+        }
       }
     }
     const json = resolve(routesDir, '_authed/-components/scene-geometry/footprints.gen.json')

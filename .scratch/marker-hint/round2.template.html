@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Marker hint variants</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" />
+<style>
+:root {
+  --ink: oklch(0 0 0);
+  --mustard: oklch(0.78 0.141 73.61);
+  --mustard-hi: color-mix(in oklch, var(--mustard), white 35%);
+  --mustard-lo: color-mix(in oklch, var(--mustard), black 28%);
+  --paper: oklch(0.979 0.0123 81.52);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background, oklch(0.2062 0.0385 263.23)); color: var(--foreground, white); font: 15px/1.45 'Space Grotesk', sans-serif; }
+button { font: inherit; }
+
+/* dev bar */
+.bar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 16px; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; }
+.bar button { border: 0; border-radius: 8px; padding: 8px 12px; background: color-mix(in oklch, currentColor 12%, transparent); color: inherit; cursor: pointer; }
+.bar button[aria-pressed='true'] { background: var(--mustard); color: var(--ink); }
+.bar button:focus-visible, .stage:focus-visible { outline: 3px solid var(--mustard-hi); outline-offset: 2px; }
+.note { margin: 12px 16px; max-width: 70ch; }
+
+/* scene */
+.stage { position: relative; height: 732px; margin: auto; overflow: hidden; cursor: pointer; touch-action: manipulation; }
+.world { position: absolute; width: 1700px; height: 732px; left: 0; top: 0; background: url(%BG%); transform-origin: 0 0; will-change: transform; }
+.dim { position: absolute; inset: 0; background: black; opacity: 0; transition: opacity 350ms ease; pointer-events: none; }
+.world.lit .dim { opacity: .38; }
+.player { position: absolute; width: 240px; height: 240px; image-rendering: pixelated; background-repeat: no-repeat; pointer-events: none; }
+.label { position: absolute; translate: -50% 0; z-index: 2; font: 600 15px Grandstander, sans-serif; color: var(--ink); white-space: nowrap; pointer-events: none; }
+
+.popover { position: absolute; z-index: 2000; width: 300px; translate: -50% -100%; background: var(--paper); color: oklch(.16 .01 285); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 4px 5px 0 var(--ink); overflow: hidden; opacity: 0; transform: scale(.95); transform-origin: 50% 100%; transition: opacity 120ms ease, transform 120ms var(--ease-out); pointer-events: none; }
+.popover.open { opacity: 1; transform: none; transition-duration: 220ms; }
+.popover h2 { margin: 0; padding: 8px 14px 5px; font: 700 20px Grandstander, sans-serif; background: var(--mustard); border-bottom: 3px solid var(--ink); }
+.popover p { margin: 10px 14px 14px; }
+
+/* shared marker frame: zero-size point on the floor. Floor art never overlaps the player. */
+.m { position: absolute; width: 0; height: 0; pointer-events: none; }
+.floor, .air { position: absolute; left: 0; top: 0; }
+.floor { z-index: 3; }
+.floor > *, .air > * { position: absolute; }
+.ell { width: 160px; height: 46px; left: -80px; top: -23px; border-radius: 50%; border: 3px solid var(--ink); }
+.ripple { width: 160px; height: 46px; left: -80px; top: -23px; border-radius: 50%; border: 3px solid var(--ink); opacity: 0; }
+
+/* A. floor button: the E keycap, laid on the pavement */
+.a .shadow { width: 186px; height: 54px; left: -93px; top: -15px; border-radius: 50%; background: oklch(0 0 0 / .16); }
+.a .side { background: var(--mustard-lo); top: -18px; }
+.a .skirt { width: 160px; height: 13px; left: -80px; top: -5px; background: var(--mustard-lo); border: solid var(--ink); border-width: 0 3px; }
+.a .cap { background: var(--mustard); transform: translateY(-10px); transition: transform 260ms var(--spring), background-color 180ms ease; }
+.a .cap::after { content: ''; position: absolute; inset: 5px 17px 9px; border-radius: 50%; border: 3px solid var(--mustard-hi); }
+.a.near .cap { transform: translateY(-15px); }
+.a.near .skirt { transform: translateY(-5px) scaleY(1.5); }
+.a .skirt { transition: transform 260ms var(--spring); }
+.a.on .cap { transform: translateY(-2px); background: var(--mustard-hi); transition-duration: 110ms; transition-timing-function: var(--ease-out); }
+.a.on .skirt { transform: scaleY(.6); }
+.motion .a:not(.on) .ripple { animation: ripple 3.6s var(--ease-out) infinite var(--d); }
+.motion .a:not(.on) .cap { animation: nudge 3.6s infinite var(--d); }
+.motion .a.on .ripple { animation: burst 520ms var(--ease-out) both; }
+@keyframes nudge { 0%, 100% { translate: 0 0; } 4% { translate: 0 6px; } 11% { translate: 0 -2px; } 16% { translate: 0 0; } }
+@keyframes ripple { 0%, 4% { opacity: 0; transform: scale(1); } 7% { opacity: .75; } 38%, 100% { opacity: 0; transform: scale(1.55); } }
+@keyframes burst { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+
+/* Painted ring (round 1, B's floor) */
+.ring .fill { background: var(--mustard); opacity: .35; transform: scale(.82); border-color: transparent; transition: transform 260ms var(--spring), opacity 180ms ease; }
+.ring .dash { width: 166px; height: 52px; left: -83px; top: -26px; overflow: visible; transition: transform 260ms var(--spring); }
+.ring.near .dash { transform: scale(1.08); }
+.ring.on .fill { opacity: 1; transform: none; }
+.motion .ring.on .ripple { animation: burst 520ms var(--ease-out) both; }
+
+/* Manhole cover: rattles, lets light out, someone peeks when you come close */
+.lid .collar { width: 180px; height: 56px; left: -90px; top: -27px; border-radius: 50%; background: oklch(.66 .02 41); border: 3px solid var(--ink); }
+.lid .pit { overflow: hidden; background: radial-gradient(ellipse at 50% 100%, var(--mustard-hi), var(--mustard) 55%, var(--mustard-lo)); }
+.lid .eyes { position: absolute; left: 50%; bottom: 1px; width: 44px; height: 13px; margin-left: -22px; opacity: 0; transform: translateY(10px); transition: transform 200ms var(--ease-out), opacity 100ms ease; }
+.lid .cover { width: 160px; height: 56px; left: -80px; top: -27px; overflow: visible; transition: transform 300ms var(--spring); }
+.lid .paint { transition: fill 180ms ease; }
+.lid.near .cover { transform: translateY(-17px) rotate(-3deg); }
+.lid.near .eyes { opacity: 1; transform: none; transition-delay: 140ms; }
+.lid.on .cover { transform: none; transition: transform 130ms var(--ease-out); }
+.lid.on .paint { fill: var(--mustard-hi); }
+.motion .lid:not(.on, .near) .cover { animation: rattle 4s infinite var(--d); }
+.motion .lid.near .eyes svg { animation: blink 2.6s infinite 500ms; transform-origin: 50% 60%; }
+@keyframes rattle {
+  0%, 24%, 100% { transform: none; }
+  4% { transform: translateY(-13px) rotate(-5deg); } 8% { transform: translateY(0) rotate(1deg); }
+  12% { transform: translateY(-8px) rotate(4deg); } 16% { transform: none; }
+  19% { transform: translateY(-3px) rotate(-1.5deg); }
+}
+@keyframes blink { 0%, 92%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
+
+/* Shop mat: awning stripes, shakes itself out, floats up to meet you */
+.mat .mshadow { width: 200px; height: 46px; left: -100px; top: -18px; border-radius: 12px; background: oklch(0 0 0 / .2); transform: skewX(-18deg); transition: transform 300ms var(--ease-out); }
+.mat .cloth { width: 216px; height: 60px; left: -108px; top: -30px; overflow: visible; transition: transform 300ms var(--spring); }
+.mat.near .cloth { transform: translateY(-12px) rotate(-1.5deg); }
+.mat.near .mshadow { transform: skewX(-18deg) scale(.93); }
+.mat.on .cloth { transform: translateY(3px) scale(1.04, .94); transition: transform 130ms var(--ease-out); }
+.motion .mat:not(.on, .near) .cloth { animation: shake 4s infinite var(--d); }
+@keyframes shake {
+  0%, 26%, 100% { transform: none; }
+  5% { transform: translateY(-14px) skewX(7deg) scaleY(1.1); } 10% { transform: translateY(-4px) skewX(-6deg) scaleY(.94); }
+  15% { transform: translateY(-7px) skewX(3deg); } 20% { transform: translateY(1px) scaleY(.95); }
+}
+/* landing ticks, shared */
+.ticks { width: 260px; height: 100px; left: -130px; top: -50px; overflow: visible; opacity: 0; }
+.motion .m.on .ticks { animation: ticks 460ms var(--ease-out) both; }
+@keyframes ticks { from { opacity: 1; transform: scale(.75); } 60% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
+
+/* Pointers */
+.ashadow { width: 54px; height: 16px; left: -27px; top: -8px; border-radius: 50%; background: oklch(0 0 0 / .45); transition: opacity 120ms ease; }
+.m.on .ashadow { opacity: 0; }
+.motion .m:not(.on) .ashadow { animation: bobshadow 1.5s var(--ease-in-out) infinite alternate var(--d); }
+.dive { left: -32px; top: -104px; width: 64px; height: 78px; transition: transform 320ms var(--spring), opacity 160ms ease; }
+.dive svg { display: block; width: 64px; height: 78px; overflow: visible; }
+.m.near .dive { transform: translateY(-14px) scale(1.12); }
+.m.on .dive { transform: translateY(74px) scale(.6); opacity: 0; transition: transform 200ms var(--ease-out), opacity 130ms ease 50ms; }
+.motion .dive svg { animation: bob 1.5s var(--ease-in-out) infinite alternate var(--d); }
+.bird { left: -50px; top: -164px; width: 100px; height: 140px; transition: transform 450ms var(--ease-out), opacity 250ms ease; }
+.bird svg { display: block; overflow: visible; }
+.m.near .bird { transform: translateY(-14px); }
+.m.on .bird { transform: translate(90px, -190px) rotate(-12deg); opacity: 0; transition: transform 520ms var(--ease-in-out), opacity 160ms ease 340ms; }
+.bird .wing { transform-box: fill-box; transform-origin: 50% 100%; }
+.bird .sign { transform-box: fill-box; transform-origin: 50% 0; }
+.motion .bird svg { animation: hover 1.2s var(--ease-in-out) infinite alternate var(--d); }
+.motion .bird .wing { animation: flap 260ms ease-in-out infinite alternate; }
+.motion .m.near .bird .wing { animation-duration: 170ms; }
+.motion .bird .sign { animation: swing 1.7s ease-in-out infinite alternate var(--d); }
+@keyframes bob { from { transform: translateY(-14px); } to { transform: translateY(6px); } }
+@keyframes bobshadow { from { transform: scale(.7); opacity: .5; } to { transform: scale(1.1); opacity: 1; } }
+@keyframes hover { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
+@keyframes flap { from { transform: scaleY(1); } to { transform: scaleY(-.45); } }
+@keyframes swing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+
+/* E: the way in. Same hole as the game; only the cover moves differently. */
+.void { width: 160px; height: 46px; left: -80px; top: -23px; border-radius: 50%; background: black; opacity: 0; transform: scale(.1); transition: transform 220ms var(--ease-out), opacity 60ms linear; }
+.m.open .void { opacity: 1; transform: none; }
+.m.open .ticks { opacity: 0; animation: none; }
+.lid .void { transform: none; }
+.lid.open .cover { transform: translate(142px, 8px) rotate(3deg); transition: transform 280ms var(--ease-in-out); }
+.mat.open .cloth { transform: translate(150px, -4px) scaleX(.35); transition: transform 280ms var(--ease-in-out); }
+.mat.open .mshadow { opacity: 0; }
+.a.open .cap, .a.open .skirt, .a.open .side { opacity: 0; }
+.popover button { display: flex; align-items: center; gap: 8px; margin: 0 14px 14px; padding: 0; border: 0; background: none; color: inherit; font: 600 16px Grandstander, sans-serif; cursor: pointer; }
+.popover.open button { pointer-events: auto; }
+.popover kbd { display: grid; place-items: center; width: 32px; height: 30px; border: 3px solid var(--ink); border-radius: 8px; background: var(--mustard); box-shadow: 0 3px 0 var(--ink); font: 700 17px Grandstander, sans-serif; }
+
+/* Current marker, ported from src/styles/marker.component.css */
+.now { perspective: 800px; transform-style: preserve-3d; }
+.now .wrap { position: absolute; left: -80px; top: -16px; width: 160px; height: 32px; perspective: 800px; z-index: 3; }
+.now .wrap::before { content: ''; position: absolute; inset: -35%; border-radius: 50%; background: radial-gradient(ellipse, oklch(.78 .141 73.61 / .55), transparent 70%); transform: translateY(30%) scaleY(.55); opacity: .55; }
+.now .prism { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-15deg); transition: scale 420ms var(--spring); }
+.now.on .prism { scale: 1.15; }
+.now .prism span { position: absolute; width: 35.6px; height: 32px; transform-origin: bottom center; transform: translateX(62.2px) rotateY(calc(var(--i) * 360deg / 14)) translateZ(77px); border-radius: 26px 26px 0 0; border: solid oklch(.6 .12 70); border-width: 1px 1px 0 0; background: color-mix(in oklch, var(--mustard), white 10%); }
+.now.on .prism span { background: color-mix(in oklch, var(--mustard), white 24%); }
+.now .prism i { position: absolute; left: 0; top: -64px; width: 160px; height: 160px; border-radius: 50%; background: color-mix(in oklch, var(--mustard), white 18%); transform: translateY(16px) rotateX(90deg); }
+.motion .now .prism { animation: spin 10s linear infinite; }
+.motion .now.on .prism { animation-duration: 5s; }
+.motion .now .prism span { animation: wave 2s ease-in-out infinite calc(var(--i) * -2000ms / 14); }
+@keyframes spin { from { transform: rotateX(-15deg) rotateY(0); } to { transform: rotateX(-15deg) rotateY(360deg); } }
+@keyframes wave { 0%, 100% { scale: 1 .7; opacity: .85; } 50% { scale: 1 1; opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="group" id="views" role="group" aria-label="View"></div>
+  <div class="group" id="floors" role="group" aria-label="Floor"></div>
+  <div class="group" id="pointers" role="group" aria-label="Pointer"></div>
+  <div class="group" id="widths" role="group" aria-label="Width"></div>
+  <div class="group">
+    <button id="auto" aria-pressed="false">Auto-walk</button>
+    <button id="reduced" aria-pressed="false">Reduced motion</button>
+  </div>
+</div>
+<div class="stage" id="stage" tabindex="0" aria-label="Scene. Arrow keys or WASD to walk, Space to jump.">
+  <div class="world" id="world"><div class="dim"></div><div class="player" id="player"></div></div>
+</div>
+<p class="note" id="note"></p>
+<script>
+const $ = (id) => document.getElementById(id)
+const q = new URLSearchParams(location.search)
+const FLOOR = { top: 600, bottom: 712 }
+const FLOORS = { lid: 'Manhole', mat: 'Shop mat', a: 'Button', ring: 'Ring', now: 'Current' }
+const POINTERS = { none: 'No pointer', arrow: 'Arrow', bird: 'Bird' }
+const NOTES = {
+  lid: 'Manhole: rattles every few seconds and lets light out. Walk closer and someone peeks. Press E on it and the cover slides off.',
+  mat: 'Shop mat: shakes itself out, floats up as you approach, flattens under you.',
+  a: 'Button: round 1, A.', ring: 'Ring: round 1, the floor from B.', now: 'Current: the marker as it ships today.',
+}
+const ticks = Array.from({ length: 12 }, (_, i) => {
+  const t = ((i + .5) / 12) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t)
+  return `<line x1="${130 + c * 100}" y1="${50 + s * 32}" x2="${130 + c * 122}" y2="${50 + s * 43}"/>`
+}).join('')
+const svgPaw = '<g fill="black"><ellipse cx="0" cy="4" rx="13" ry="5.5"/><ellipse cx="-13" cy="-4" rx="4.5" ry="2.6"/><ellipse cx="0" cy="-7" rx="4.8" ry="2.8"/><ellipse cx="13" cy="-4" rx="4.5" ry="2.6"/></g>'
+const arrowPath = 'M20 4h24q3 0 3 3v30h11q5 0 2 4L35 73q-3 4-6 0L4 41q-3-4 2-4h11V7q0-3 3-3z'
+const VOID = '<div class="void"></div>', TICKS = `<svg class="ticks" viewBox="0 0 260 100" stroke="black" stroke-width="5" stroke-linecap="round">${ticks}</svg>`
+const stripes = Array.from({ length: 10 }, (_, i) => { const a = 16 + i * 18.4, b = a + 18.4, k = (x) => 4 + (x - 16) * 1.087 + 0; return i % 2 ? '' : `<path d="M${a} 6H${b}L${k(b)} 52H${k(a)}z" fill="oklch(.78 .141 73.61)"/>` }).join('')
+const fringe = Array.from({ length: 6 }, (_, i) => { const t = i / 5; return `<path d="M${16 - 12 * t} ${8 + 42 * t}l-9 1M${200 + 4 * t} ${8 + 42 * t}l9 1"/>` }).join('')
+const ART = {
+  lid: `<div class="floor"><div class="collar"></div><div class="ell pit"><div class="eyes"><svg width="44" height="13" viewBox="0 0 44 13" stroke="black" stroke-width="2"><ellipse cx="11" cy="7" rx="9" ry="5.5" fill="white"/><ellipse cx="33" cy="7" rx="9" ry="5.5" fill="white"/><circle cx="13" cy="7" r="2.5"/><circle cx="31" cy="7" r="2.5"/></svg></div></div>${VOID}
+    <svg class="cover" viewBox="0 0 160 56" stroke="black" stroke-width="3"><path d="M1.5 23v8c0 12 35 22 78.500 22s78.500-10 78.500-22v-8z" fill="oklch(.36 .02 255)"/><ellipse cx="80" cy="23" rx="78.500" ry="21.500" fill="oklch(.56 .03 255)"/><ellipse class="paint" cx="80" cy="23" rx="58" ry="14.500" fill="oklch(.78 .141 73.61)"/>
+    <g stroke-width="4" stroke-linecap="round"><path d="M12 23h3M145 23h3M27 11l3 1M130 34l3 1M133 11l-3 1M30 34l-3 1"/></g><g transform="translate(80 23)" stroke="none">${svgPaw}</g></svg>${TICKS}</div>`,
+  mat: `<div class="floor"><div class="mshadow"></div>${VOID}<svg class="cloth" viewBox="0 0 216 60"><g stroke="black" stroke-width="3" stroke-linecap="round">${fringe}</g><path d="M16 6H200L204 52H4z" fill="oklch(.94 .035 80)"/>${stripes}<path d="M16 6H200L204 52H4z" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/><ellipse cx="107" cy="29" rx="31" ry="15" fill="oklch(.94 .035 80)" stroke="black" stroke-width="3"/><g transform="translate(107 30)">${svgPaw}</g></svg>${TICKS}</div>`,
+  a: `<div class="floor"><div class="shadow"></div><div class="ripple"></div><div class="ell side"></div><div class="skirt"></div><div class="ell cap"></div>${VOID}</div>`,
+  ring: `<div class="floor"><div class="ell fill"></div><div class="ripple"></div><svg class="dash" viewBox="0 0 166 52" fill="none" stroke-linecap="round"><ellipse cx="83" cy="26" rx="79" ry="22" stroke="black" stroke-width="9" pathLength="120" stroke-dasharray="10 5"/><ellipse cx="83" cy="26" rx="79" ry="22" stroke="oklch(.78 .141 73.61)" stroke-width="4" pathLength="120" stroke-dasharray="10 5"/></svg>${VOID}</div>`,
+  now: `<div class="wrap"><div class="prism">${Array.from({ length: 14 }, (_, i) => `<span style="--i:${i}"></span>`).join('')}<i></i></div></div>`,
+}
+const AIR = {
+  none: '',
+  arrow: `<div class="air"><div class="dive"><svg viewBox="0 0 64 78" stroke="black" stroke-width="4" stroke-linejoin="round"><path d="${arrowPath}" fill="oklch(.78 .141 73.61)"/><path d="M25 11v27" stroke="oklch(.92 .08 80)" stroke-width="5" stroke-linecap="round"/></svg></div></div>`,
+  bird: `<div class="air"><div class="bird"><svg width="100" height="140" viewBox="0 0 100 140" stroke="black" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round">
+    <g class="sign"><path d="M50 46L34 72M50 46L66 72" fill="none" stroke-width="2.500"/><path d="M33 70h34q3 0 3 3v25h9q5 0 2 4L53 133q-3 4-6 0L19 102q-3-4 2-4h9V73q0-3 3-3z" fill="oklch(.78 .141 73.61)"/><path d="M38 78v24" stroke="oklch(.92 .08 80)" stroke-width="4"/></g>
+    <path d="M31 33L8 27l5 8-6 6 25 2z" fill="oklch(.481 .096 252)"/><path d="M28 38c0-13 13-20 27-18 4-9 22-9 25 4 2 14-12 25-28 25-13 0-24-3-24-11z" fill="oklch(.662 .13 256)"/><path d="M79 22l12 5-11 5z" fill="oklch(.68 .16 50)"/><circle cx="71" cy="22" r="2.200" fill="black" stroke="none"/><path d="M44 47l5 5 5-5" fill="none"/>
+    <path class="wing" d="M36 32C28 18 26 8 30 0c12 4 24 16 26 32z" fill="oklch(.481 .096 252)"/></svg></div></div>`,
+}
+const COPY = [
+  ['Hawg', 'Would you like me to give you a tour of this place or do you wanna wander on your own?'],
+  ['Wardrobe', 'You can change your clothes here – free of charge!'],
+]
+let floor = FLOORS[q.get('f')] ? q.get('f') : 'lid', pointer = POINTERS[q.get('p')] ? q.get('p') : 'none'
+let variant = q.has('f') || q.has('p') ? 'one' : 'all'
+let falling = null
+let width = q.get('w') || 'full'
+let reduced = q.has('reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches
+let auto = q.has('auto'), markers = []
+const p = { x: +q.get('x') || 110, y: +q.get('y') || 662, z: 0, vz: 0, dir: 1, frame: 0, anim: 'idle' }
+let target = null
+const keys = new Set()
+let zoom = 1
+
+function button(host, label, active, fn) {
+  const el = document.createElement('button')
+  el.textContent = label; el.setAttribute('aria-pressed', active); el.onclick = fn; host.append(el)
+}
+function render() {
+  for (const id of ['views', 'floors', 'pointers', 'widths']) $(id).replaceChildren()
+  button($('views'), 'Side by side', variant === 'all', () => { variant = 'all'; render() })
+  for (const k in FLOORS) button($('floors'), FLOORS[k], variant === 'one' && k === floor, () => { variant = 'one'; floor = k; render() })
+  for (const k in POINTERS) button($('pointers'), POINTERS[k], variant === 'one' && floor !== 'now' && k === pointer, () => { variant = 'one'; pointer = k; if (floor === 'now') floor = 'lid'; render() })
+  for (const [k, l] of [['full', 'Full'], ['600', '600'], ['390', '390']]) button($('widths'), l, k === width, () => { width = k; render() })
+  $('stage').style.maxWidth = width === 'full' ? '1700px' : width + 'px'
+  $('auto').setAttribute('aria-pressed', auto); $('reduced').setAttribute('aria-pressed', reduced)
+  document.body.classList.toggle('motion', !reduced)
+  $('note').textContent = variant === 'all' ? 'Walk across, and press E on one to drop in. Then mix any floor with any pointer above.' : NOTES[floor]
+  falling = null
+  markers.forEach((m) => { m.el.remove(); m.pop.remove(); m.label?.remove() })
+  const defs = variant === 'all' ? [['lid', 'none'], ['mat', 'arrow'], ['lid', 'bird'], ['mat', 'none']].map((v, i) => [...v, 330 + i * 350]) : [[floor, pointer, 520], [floor, pointer, 1180]]
+  markers = defs.map(([v, ptr, x], i) => {
+    if (v === 'now') ptr = 'none'
+    const y = 655, el = document.createElement('div')
+    el.className = `m ${v}`; el.style.cssText = `left:${x}px;top:${y}px;--d:${-i * 0.9}s`; el.innerHTML = ART[v] + AIR[ptr]
+    if (ptr !== 'none' && v !== 'lid') el.querySelector('.floor').insertAdjacentHTML('beforeend', '<div class="ashadow"></div>')
+    const air = el.querySelector('.air'); if (air) air.style.zIndex = y
+    const pop = document.createElement('div'), [title, text] = COPY[i % 2]
+    pop.className = 'popover'; pop.style.cssText = `left:${x}px;top:${y - 255}px`; pop.innerHTML = `<h2>${title}</h2><p>${text}</p><button tabindex="-1"><kbd>E</kbd>Explore</button>`
+    pop.querySelector('button').onpointerdown = (e) => { e.stopPropagation(); drop() }
+    $('world').append(el, pop)
+    let label
+    if (variant === 'all') { label = document.createElement('div'); label.className = 'label'; label.textContent = FLOORS[v] + (ptr === 'none' ? '' : ' + ' + POINTERS[ptr].toLowerCase()); label.style.cssText = `left:${x}px;top:700px`; $('world').append(label) }
+    return { x, y, el, pop, label }
+  })
+}
+$('auto').onclick = () => { auto = !auto; target = null; render() }
+$('reduced').onclick = () => { reduced = !reduced; render() }
+function drop() {
+  const m = markers.find((m) => m.el.classList.contains('on'))
+  if (!m || falling || m.el.classList.contains('now')) return
+  falling = { m, t: 0 }; target = null
+}
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' && !e.repeat) drop()
+  if (e.target.closest?.('button') && e.code === 'Space') return
+  if (/^(Arrow|Key[WASD]$|Space)/.test(e.code)) { keys.add(e.code); target = null; e.preventDefault() }
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', () => keys.clear())
+$('stage').addEventListener('pointerdown', (e) => {
+  const r = $('world').getBoundingClientRect()
+  target = { x: (e.clientX - r.left) / zoom, y: Math.max(FLOOR.top, Math.min(FLOOR.bottom, (e.clientY - r.top) / zoom)) }
+})
+
+const SHEETS = { idle: ['url(%IDLE%)', 58], walk: ['url(%WALK%)', 10], jump: ['url(%JUMP%)', 11] }
+let last = performance.now(), wait = 0, step = 0, shown = ''
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now
+  const has = (...c) => c.some((k) => keys.has(k))
+  let dx = has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA'), dy = has('ArrowDown', 'KeyS') - has('ArrowUp', 'KeyW')
+  if (auto && !target && (wait -= dt) <= 0) {
+    const stops = markers.flatMap((m) => [m.x - 175, m.x]).concat(80)
+    target = { x: stops[step++ % stops.length], y: 662 }; wait = 1.8
+  }
+  if (falling) dx = dy = 0
+  if (!falling && !dx && !dy && target) {
+    const tx = target.x - p.x, ty = target.y - p.y, l = Math.hypot(tx, ty)
+    if (l < 6) target = null; else { dx = tx / l; dy = ty / l }
+  }
+  p.x = Math.max(50, Math.min(1650, p.x + dx * 340 * dt)); p.y = Math.max(FLOOR.top, Math.min(FLOOR.bottom, p.y + dy * 240 * dt))
+  if (!falling && keys.has('Space') && p.z === 0) p.vz = 620
+  if (p.vz || p.z) { p.z += p.vz * dt; p.vz -= 1900 * dt; if (p.z <= 0) p.z = p.vz = 0 }
+  if (Math.abs(dx) > .05) p.dir = Math.sign(dx)
+  const anim = p.z ? 'jump' : dx || dy ? 'walk' : 'idle'
+  if (anim !== p.anim) { p.anim = anim; p.frame = 0 }
+  p.frame = (p.frame + dt * 11) % SHEETS[anim][1]
+  if (shown !== anim) { $('player').style.backgroundImage = SHEETS[anim][0]; $('player').style.backgroundSize = `${SHEETS[anim][1] * 240}px 240px`; shown = anim }
+  // E: hop, drop through the hole, come back up
+  let sink = 0, hop = 0
+  if (falling) {
+    const t = (falling.t += dt), m = falling.m
+    p.x += (m.x - p.x) * Math.min(1, dt * 12); p.y += (m.y - p.y) * Math.min(1, dt * 12)
+    const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)))
+    hop = Math.sin(ramp(0, .42) * Math.PI) * 70
+    sink = 240 * (ramp(.42, .72) ** 2 - (1 - (1 - ramp(1.4, 1.75)) ** 3))
+    m.el.classList.toggle('open', t < 1.95)
+    if (t > 2.2) falling = null
+  }
+  const s = $('player').style
+  s.clipPath = sink > 0 ? `inset(-100px 0 ${sink}px 0)` : ''
+  s.backgroundPositionX = `${-Math.floor(p.frame) * 240}px`
+  s.transform = `translate(${p.x - 120}px, ${p.y - 240 + FOOT - p.z - hop + sink}px) scaleX(${p.dir})`; s.zIndex = Math.round(p.y)
+  let any = false
+  for (const m of markers) {
+    const ax = Math.abs(p.x - m.x), on = ax < 80 && Math.abs(p.y - m.y) < 34 && p.z < 12
+    m.el.classList.toggle('on', on); m.el.classList.toggle('near', !on && ax < 230); m.pop.classList.toggle('open', on && !falling); any ||= on && !falling
+  }
+  $('world').classList.toggle('lit', any)
+  const fit = variant === 'all' ? Math.max(.6, Math.min(1, $('stage').clientWidth / 1700)) : 1
+  if (fit !== zoom) { zoom = fit; $('stage').style.height = `${732 * zoom}px` }
+  const vw = $('stage').clientWidth / zoom
+  $('world').style.transform = `translateX(${-Math.max(0, Math.min(1700 - vw, p.x - vw / 2)) * zoom}px) scale(${zoom})`
+  requestAnimationFrame(tick)
+}
+const FOOT = 12
+render(); requestAnimationFrame(tick)
+</script>
+</body>
+</html>

@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sunbeam + Sparkles iterations</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" />
+<style>
+:root {
+  --ink: oklch(0 0 0);
+  --mustard: oklch(0.78 0.141 73.61);
+  --mustard-hi: color-mix(in oklch, var(--mustard), white 38%);
+  --mustard-lo: color-mix(in oklch, var(--mustard), black 26%);
+  --paper: oklch(0.979 0.0123 81.52);
+  --coral: oklch(0.713 0.153 21.68);
+  --teal: oklch(0.793 0.12 185.6);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --sine: cubic-bezier(0.37, 0, 0.63, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-phys: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground, oklch(0.2 0.015 260)); font: 14px/1.45 'Space Grotesk', var(--font-sans, sans-serif); }
+button { font: inherit; }
+
+/* dev bar */
+.bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 4px 10px; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.glabel { font-size: 11px; font-weight: 600; opacity: .62; margin-right: 2px; }
+.bar button { border: 1px solid color-mix(in oklch, currentColor 16%, transparent); border-radius: 6px; padding: 5px 10px; background: color-mix(in oklch, currentColor 8%, transparent); color: inherit; cursor: pointer; font-size: 13px; transition: transform 140ms var(--ease-out), background-color 140ms ease; }
+.bar button:active { transform: scale(.96); }
+.bar button[aria-pressed='true'] { background: var(--mustard); color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.bar button:focus-visible, .stage:focus-visible { outline: 2px solid var(--mustard); outline-offset: 2px; }
+.note { margin: 8px 4px 2px; max-width: 78ch; font-size: 13px; opacity: .9; }
+
+/* scene */
+.stage { position: relative; height: 732px; margin: auto; overflow: hidden; cursor: pointer; touch-action: manipulation; border-radius: 8px; }
+.world { position: absolute; width: 1700px; height: 732px; left: 0; top: 0; background: url(%BG%); transform-origin: 0 0; will-change: transform; }
+/* alternate scene backdrops to verify contrast on bright (/pet) and darker indoor (/tour) floors */
+.world.scene-white { background: linear-gradient(to bottom, #ffffff 0 584px, #f2efe9 584px 588px, #ffffff 588px 100%); }
+.world.scene-white::before { content: ''; position: absolute; inset: 0 0 148px 0; background-image: radial-gradient(circle at 12% 28%, oklch(.78 .141 73.61) 12px, black 12.5px 15px, transparent 15.5px), radial-gradient(circle at 31% 52%, oklch(.713 .153 21.68) 14px, black 14.5px 17px, transparent 17.5px), radial-gradient(circle at 54% 34%, oklch(.793 .12 185.6) 11px, black 11.5px 14px, transparent 14.5px), radial-gradient(circle at 76% 48%, oklch(.478 .094 251.79) 13px, black 13.5px 16px, transparent 16.5px), radial-gradient(circle at 90% 26%, oklch(.78 .141 73.61) 12px, black 12.5px 15px, transparent 15.5px); opacity: .75; pointer-events: none; }
+.world.scene-dusk::before { content: ''; position: absolute; inset: 0; background: oklch(.16 .03 260 / .56); pointer-events: none; z-index: 1; }
+.dim { position: absolute; inset: 0; background: black; opacity: 0; transition: opacity 320ms ease; pointer-events: none; z-index: 2; }
+.world.lit .dim { opacity: .36; }
+.player { position: absolute; width: 240px; height: 240px; image-rendering: pixelated; background-repeat: no-repeat; pointer-events: none; }
+.label { position: absolute; translate: -50% 0; z-index: 4; font: 700 18px Grandstander, sans-serif; color: var(--ink); text-shadow: 0 1px 0 oklch(1 0 0 / .6); white-space: nowrap; pointer-events: none; }
+.world.scene-dusk .label { color: var(--paper); text-shadow: 0 2px 0 oklch(0 0 0 / .8); }
+
+.popover { position: absolute; z-index: 2000; width: 300px; translate: -50% -100%; background: var(--paper); color: oklch(.16 .01 285); border: 3px solid var(--ink); border-radius: 10px; box-shadow: 4px 5px 0 var(--ink); overflow: hidden; opacity: 0; transform: scale(.95); transform-origin: 50% 100%; transition: opacity 120ms ease, transform 120ms var(--ease-out); pointer-events: none; }
+.popover.open { opacity: 1; transform: none; transition-duration: 220ms; }
+.popover h2 { margin: 0; padding: 8px 14px 5px; font: 700 20px Grandstander, sans-serif; background: var(--mustard); border-bottom: 3px solid var(--ink); }
+.popover p { margin: 10px 14px 14px; }
+.popover button { display: flex; align-items: center; gap: 8px; margin: 0 14px 14px; padding: 0; border: 0; background: none; color: inherit; font: 600 16px Grandstander, sans-serif; cursor: pointer; }
+.popover.open button { pointer-events: auto; }
+.popover kbd { display: grid; place-items: center; width: 32px; height: 30px; border: 3px solid var(--ink); border-radius: 8px; background: var(--mustard); box-shadow: 0 3px 0 var(--ink); font: 700 17px Grandstander, sans-serif; }
+
+/* shared marker frame: zero-size anchor on the floor. Floor + shafts stay behind player (z:3). */
+.m { position: absolute; width: 0; height: 0; pointer-events: none; }
+.floor, .air { position: absolute; left: 0; top: 0; }
+.floor { z-index: 3; }
+.floor > *, .air > * { position: absolute; }
+
+/* ============================================================
+   1. LIGHT SHAFTS (behind player)
+   ============================================================ */
+.shaft { transform-origin: 50% 100%; transition: transform 340ms var(--ease-out), opacity 240ms ease; }
+.m.open .shaft { transform: scaleX(.18) scaleY(.75); opacity: 0; transition: transform 220ms var(--ease-out), opacity 140ms ease; }
+
+/* 1a. Sunbreak: dual overlapping Ghibli-style angled golden sunrays */
+.sh-sunbreak { width: 230px; height: 280px; left: -115px; top: -264px; transform: skewX(-9deg); opacity: .92; }
+.sh-sunbreak .ray-a, .sh-sunbreak .ray-b { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.sh-sunbreak .ray-a { background: linear-gradient(to top, oklch(.86 .135 76 / .46) 0%, oklch(.94 .08 80 / .2) 52%, transparent 100%); clip-path: polygon(16% 0, 84% 0, 100% 100%, 0% 100%); }
+.sh-sunbreak .ray-b { background: linear-gradient(to top, oklch(.96 .09 82 / .48) 0%, oklch(.92 .1 80 / .18) 58%, transparent 100%); clip-path: polygon(37% 0, 61% 0, 79% 100%, 24% 100%); }
+.m.near .sh-sunbreak { transform: skewX(-6deg) scaleX(.94) scaleY(1.04); opacity: 1; }
+.m.on .sh-sunbreak { opacity: .26; transform: skewX(-6deg) scaleX(.86); }
+.motion .m:not(.on) .sh-sunbreak .ray-a { animation: ray-breathe 3.8s var(--sine) infinite alternate var(--d); }
+.motion .m:not(.on) .sh-sunbreak .ray-b { animation: ray-shimmer 2.9s var(--sine) infinite alternate calc(var(--d) - 1.1s); }
+
+/* 1b. Inked rays: warm translucent shaft + subtle comic-inked diagonal light strokes */
+.sh-inked { width: 204px; height: 266px; left: -102px; top: -252px; transform: skewX(-7deg); opacity: .9; }
+.sh-inked .cone { position: absolute; inset: 0; background: linear-gradient(to top, oklch(.84 .14 75 / .42) 0%, oklch(.95 .06 82 / .15) 56%, transparent 100%); clip-path: polygon(22% 0, 78% 0, 100% 100%, 0% 100%); }
+.sh-inked svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sh-inked .inkline { transform-box: fill-box; transform-origin: 50% 100%; }
+.m.near .sh-inked { transform: skewX(-4deg) scaleX(.93); opacity: 1; }
+.m.on .sh-inked { opacity: .22; transform: skewX(-4deg) scaleX(.86); }
+.motion .m:not(.on) .sh-inked .l1 { animation: streak-drift 3.1s var(--sine) infinite alternate var(--d); }
+.motion .m:not(.on) .sh-inked .l2 { animation: streak-drift 3.7s var(--sine) infinite alternate calc(var(--d) - 1.4s); }
+
+/* 1c. Low halo: cozy low-slung sunlit dome — zero shop window obstruction */
+.sh-halo { width: 204px; height: 118px; left: -102px; top: -100px; border-radius: 50% 50% 45% 45% / 78% 78% 22% 22%; background: radial-gradient(ellipse 72% 90% at 50% 96%, oklch(.94 .11 80 / .7) 0%, oklch(.78 .141 73.61 / .34) 52%, transparent 100%); opacity: .94; }
+.m.near .sh-halo { transform: scale(1.08, 1.18); opacity: 1; }
+.m.on .sh-halo { transform: scale(1.08, .55); opacity: .45; }
+.motion .m:not(.on) .sh-halo { animation: halo-breathe 3.2s var(--sine) infinite alternate var(--d); }
+
+/* 1d. Stage spotlight (iris): focused vertical gallery beam with soft warm edges */
+.sh-iris { width: 176px; height: 266px; left: -88px; top: -252px; opacity: .88; }
+.sh-iris .core { position: absolute; inset: 0; background: linear-gradient(to top, oklch(.88 .125 77 / .48) 0%, oklch(.94 .075 81 / .18) 55%, transparent 100%); clip-path: polygon(28% 0, 72% 0, 98% 100%, 2% 100%); }
+.sh-iris .edge { position: absolute; inset: 0; background: linear-gradient(to right, oklch(.98 .05 82 / .36), transparent 16%, transparent 84%, oklch(.98 .05 82 / .36)); clip-path: polygon(28% 0, 72% 0, 98% 100%, 2% 100%); mask-image: linear-gradient(to top, black 0%, black 45%, transparent 100%); -webkit-mask-image: linear-gradient(to top, black 0%, black 45%, transparent 100%); }
+.m.near .sh-iris { transform: scaleX(.9) scaleY(1.04); opacity: 1; }
+.m.on .sh-iris { opacity: .24; transform: scaleX(.84); }
+.motion .m:not(.on) .sh-iris .core { animation: ray-breathe 3.4s var(--sine) infinite alternate var(--d); }
+
+@keyframes ray-breathe { from { transform: scaleX(.95); opacity: .82; } to { transform: scaleX(1.05); opacity: 1; } }
+@keyframes ray-shimmer { from { transform: translateX(-5px) scaleX(.9); opacity: .55; } to { transform: translateX(5px) scaleX(1.1); opacity: 1; } }
+@keyframes streak-drift { from { transform: translateY(6px); opacity: .42; } to { transform: translateY(-10px); opacity: .88; } }
+@keyframes halo-breathe { from { transform: scale(.96, .92); opacity: .78; } to { transform: scale(1.05, 1.08); opacity: 1; } }
+
+/* ============================================================
+   2. FLOOR POOLS (warm sunlit landing pads)
+   ============================================================ */
+.bpool { width: 188px; height: 58px; left: -94px; top: -29px; border-radius: 50%; background: radial-gradient(ellipse, oklch(.95 .085 81 / .82) 0%, oklch(.78 .141 73.61 / .46) 58%, transparent 100%); transition: transform 300ms var(--ease-out), opacity 200ms ease; }
+.m.near .bpool { transform: scale(1.08); opacity: 1; }
+.m.on .bpool { transform: scale(1.12); opacity: 1; }
+.m.open .bpool { opacity: 0; transform: scale(.3); }
+.motion .m:not(.on) .bpool { animation: pool-breathe 3.2s var(--sine) infinite alternate var(--d); }
+@keyframes pool-breathe { from { transform: scale(.96); opacity: .82; } to { transform: scale(1.05); opacity: 1; } }
+
+.rim { width: 184px; height: 58px; left: -92px; top: -29px; overflow: visible; transition: transform 340ms var(--spring), opacity 180ms ease; transition-timing-function: var(--spring-phys), ease; }
+.m.near .rim { transform: scale(1.06); }
+.m.on .rim { transform: scale(1.09); transition-duration: 180ms; transition-timing-function: var(--ease-out); }
+
+/* 2a. Sketch rim: hand-drawn imperfect comic double ring */
+.fl-sketch .sk-ring { transform-box: fill-box; transform-origin: 50% 50%; }
+.fl-sketch .sk-inner { transition: fill-opacity 200ms ease; fill-opacity: .16; }
+.m.near .fl-sketch .sk-inner { fill-opacity: .34; }
+.m.on .fl-sketch .sk-inner { fill-opacity: .52; }
+.motion .m:not(.on) .fl-sketch .sk-ring { animation: sketch-boil 1100ms steps(2) infinite var(--d); }
+@keyframes sketch-boil { 0% { transform: rotate(.55deg) scale(1.006, .994); } 50% { transform: rotate(-.55deg) scale(.994, 1.006); } }
+
+/* 2b. Crisp rim: refined Round 3 nested dashed-ink + mustard + cream ring */
+.fl-crisp .cr-fill { fill-opacity: .14; transition: fill-opacity 200ms ease; }
+.m.near .fl-crisp .cr-fill { fill-opacity: .32; }
+.m.on .fl-crisp .cr-fill { fill-opacity: .55; }
+
+/* 2c. Ripple ring: sunlit wave pulsing gently outward from the inked rim */
+.fl-ripples .rip-wave { width: 160px; height: 46px; left: -80px; top: -23px; border-radius: 50%; border: 3px solid var(--mustard); box-shadow: inset 0 0 0 1.5px oklch(0 0 0 / .45); opacity: 0; }
+.motion .m:not(.on) .fl-ripples .rip-wave { animation: sun-ripple 3.4s var(--ease-out) infinite var(--d); }
+.motion .m.near .fl-ripples .rip-wave { animation-duration: 2.1s; }
+.m.open .fl-ripples .rip-wave { opacity: 0; animation: none; }
+@keyframes sun-ripple {
+  0% { opacity: 0; transform: scale(.94); }
+  12% { opacity: .82; }
+  62%, 100% { opacity: 0; transform: scale(1.42); }
+}
+
+/* 2d. Compass rim: inked oval with 4 little cardinal star ticks that snap inward on approach */
+.fl-compass .cticks { transform-box: fill-box; transform-origin: 50% 50%; transform: scale(1.12); opacity: .72; transition: transform 360ms var(--spring), opacity 180ms ease; transition-timing-function: var(--spring-phys), ease; }
+.m.near .fl-compass .cticks { transform: scale(1.02); opacity: 1; }
+.m.on .fl-compass .cticks { transform: scale(.95); opacity: 1; transition-duration: 180ms; transition-timing-function: var(--ease-out); }
+.motion .m:not(.on) .fl-compass .cstar { animation: mini-twinkle 2.8s var(--sine) infinite var(--d); transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes mini-twinkle { 0%, 100% { transform: scale(.82); opacity: .75; } 50% { transform: scale(1.18); opacity: 1; } }
+
+/* Landing starburst ring (replaces harsh black spoke lines on arrival) */
+.starburst { width: 260px; height: 100px; left: -130px; top: -50px; overflow: visible; opacity: 0; }
+.motion .m.on:not(.open) .starburst { animation: land-burst 520ms var(--ease-out) both; }
+@keyframes land-burst {
+  0% { opacity: 1; transform: scale(.76); }
+  45% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.22); }
+}
+
+/* E drop portal void: golden sun-ring frames the comic black hole */
+.void { width: 162px; height: 46px; left: -81px; top: -23px; border-radius: 50%; background: black; border: 3px solid var(--mustard); opacity: 0; transform: scale(.12); transition: transform 240ms var(--ease-out), opacity 70ms linear; }
+.m.open .void { opacity: 1; transform: scale(1.02); }
+.m.open .rim { opacity: .88; transform: scale(1.14); }
+.m.open .starburst { opacity: 0; animation: none; }
+
+/* ============================================================
+   3. SPARKLE CHOREOGRAPHY (.air — clears cleanly on arrival)
+   ============================================================ */
+.sp-wrap { left: -90px; top: -180px; width: 180px; height: 180px; transform-origin: 50% 88%; transition: transform 360ms var(--spring), opacity 200ms ease; transition-timing-function: var(--spring-phys), ease; }
+.sp-wrap > svg { display: block; width: 180px; height: 180px; overflow: visible; }
+.sp-wrap .st { transform-box: fill-box; transform-origin: 50% 50%; }
+.m.near .sp-wrap { transform: translateY(-10px) scale(1.1); }
+.m.on .sp-wrap { transform: translateY(-24px) scale(1.28); opacity: 0; transition: transform 220ms var(--ease-out), opacity 150ms ease; }
+.m.open .sp-wrap { opacity: 0; }
+
+/* 3a. Rising motes: staggered sunlit dust & hand-inked stars floating gently up the beam */
+.motion .m:not(.on) .sp-rise .r1 { animation: rise-a 3.4s var(--ease-out) infinite var(--d); }
+.motion .m:not(.on) .sp-rise .r2 { animation: rise-b 4.1s var(--ease-out) infinite calc(var(--d) - 1.2s); }
+.motion .m:not(.on) .sp-rise .r3 { animation: rise-a 3.7s var(--ease-out) infinite calc(var(--d) - 2.3s); }
+.motion .m:not(.on) .sp-rise .r4 { animation: rise-b 4.5s var(--ease-out) infinite calc(var(--d) - 0.6s); }
+.motion .m:not(.on) .sp-rise .r5 { animation: rise-c 3.1s var(--ease-out) infinite calc(var(--d) - 1.8s); }
+.motion .m.near .sp-rise .r1 { animation-duration: 2.3s; }
+.motion .m.near .sp-rise .r2 { animation-duration: 2.7s; }
+@keyframes rise-a {
+  0% { transform: translate(0, 46px) scale(.5) rotate(-12deg); opacity: 0; }
+  16% { opacity: 1; }
+  72% { opacity: .95; }
+  100% { transform: translate(12px, -78px) scale(1.06) rotate(14deg); opacity: 0; }
+}
+@keyframes rise-b {
+  0% { transform: translate(0, 42px) scale(.45) rotate(10deg); opacity: 0; }
+  18% { opacity: .95; }
+  74% { opacity: .85; }
+  100% { transform: translate(-8px, -84px) scale(1) rotate(-14deg); opacity: 0; }
+}
+@keyframes rise-c {
+  0% { transform: translate(0, 32px) scale(.55); opacity: 0; }
+  20% { opacity: .9; }
+  75% { opacity: .75; }
+  100% { transform: translate(6px, -68px) scale(.95); opacity: 0; }
+}
+
+/* 3b. Twinkle crown: calm poised arc of 4 stars taking turns twinkling (super serene with many markers!) */
+.motion .m:not(.on) .sp-crown .c-float { animation: crown-float 2.6s var(--sine) infinite alternate var(--d); }
+.motion .m:not(.on) .sp-crown .k1 { animation: crown-twinkle 3.2s var(--ease-in-out) infinite var(--d); }
+.motion .m:not(.on) .sp-crown .k2 { animation: crown-twinkle 3.2s var(--ease-in-out) infinite calc(var(--d) - .8s); }
+.motion .m:not(.on) .sp-crown .k3 { animation: crown-twinkle 3.2s var(--ease-in-out) infinite calc(var(--d) - 1.6s); }
+.motion .m:not(.on) .sp-crown .k4 { animation: crown-twinkle 3.2s var(--ease-in-out) infinite calc(var(--d) - 2.4s); }
+@keyframes crown-float { from { transform: translateY(4px); } to { transform: translateY(-6px); } }
+@keyframes crown-twinkle {
+  0%, 55%, 100% { transform: scale(.82) rotate(0deg); opacity: .78; }
+  20% { transform: scale(1.24) rotate(16deg); opacity: 1; }
+  36% { transform: scale(.92) rotate(6deg); opacity: .92; }
+}
+
+/* 3c. Orbit glints: pure compositor smooth elliptical orbit low above the floor rim */
+.sp-orbit { left: -90px; top: -88px; width: 180px; height: 96px; }
+.orb { position: absolute; left: 90px; top: 52px; }
+.orb-x, .orb-y { position: absolute; left: 0; top: 0; }
+.orb-y svg { display: block; overflow: visible; transform: translate(-50%, -50%); }
+.motion .m:not(.on) .orb-1 .orb-x { animation: orb-x-a 2.1s var(--sine) infinite alternate var(--d); }
+.motion .m:not(.on) .orb-1 .orb-y { animation: orb-y-a 2.1s var(--sine) infinite alternate calc(var(--d) - 1.05s); }
+.motion .m:not(.on) .orb-2 .orb-x { animation: orb-x-b 2.5s var(--sine) infinite alternate calc(var(--d) - 1.7s); }
+.motion .m:not(.on) .orb-2 .orb-y { animation: orb-y-b 2.5s var(--sine) infinite alternate calc(var(--d) - 2.95s); }
+.motion .m:not(.on) .orb-3 .orb-x { animation: orb-x-c 1.9s var(--sine) infinite alternate calc(var(--d) - .8s); }
+.motion .m:not(.on) .orb-3 .orb-y { animation: orb-y-c 1.9s var(--sine) infinite alternate calc(var(--d) - 1.75s); }
+@keyframes orb-x-a { from { transform: translateX(-62px); } to { transform: translateX(62px); } }
+@keyframes orb-y-a { from { transform: translateY(-16px) scale(.76); opacity: .72; } to { transform: translateY(14px) scale(1.16); opacity: 1; } }
+@keyframes orb-x-b { from { transform: translateX(52px); } to { transform: translateX(-52px); } }
+@keyframes orb-y-b { from { transform: translateY(-24px) scale(.72); opacity: .68; } to { transform: translateY(8px) scale(1.1); opacity: 1; } }
+@keyframes orb-x-c { from { transform: translateX(-36px); } to { transform: translateX(36px); } }
+@keyframes orb-y-c { from { transform: translateY(-30px) scale(.75); opacity: .7; } to { transform: translateY(-4px) scale(1.08); opacity: 1; } }
+/* static graceful positions when reduced motion is enabled */
+body:not(.motion) .orb-1 .orb-x { transform: translateX(-46px); }
+body:not(.motion) .orb-1 .orb-y { transform: translateY(-12px); }
+body:not(.motion) .orb-2 .orb-x { transform: translateX(48px); }
+body:not(.motion) .orb-2 .orb-y { transform: translateY(-20px); }
+body:not(.motion) .orb-3 .orb-x { transform: translateX(4px); }
+body:not(.motion) .orb-3 .orb-y { transform: translateY(-32px); }
+
+/* 3d. Sparkle pop (fountain): periodic cheerful champagne burst from the pool, calm in between */
+.motion .m:not(.on) .sp-fountain .f-hero { animation: hero-bob 2.2s var(--sine) infinite alternate var(--d); }
+.motion .m:not(.on) .sp-fountain .f1 { animation: pop-left 2.6s var(--ease-out) infinite var(--d); }
+.motion .m:not(.on) .sp-fountain .f2 { animation: pop-right 2.6s var(--ease-out) infinite calc(var(--d) + 320ms); }
+.motion .m:not(.on) .sp-fountain .f3 { animation: pop-mid 2.6s var(--ease-out) infinite calc(var(--d) + 640ms); }
+.motion .m.near .sp-fountain .f1,
+.motion .m.near .sp-fountain .f2,
+.motion .m.near .sp-fountain .f3 { animation-duration: 1.7s; }
+@keyframes hero-bob { from { transform: translateY(3px) scale(.94) rotate(-6deg); } to { transform: translateY(-9px) scale(1.08) rotate(8deg); } }
+@keyframes pop-left {
+  0%, 100% { transform: translate(0, 32px) scale(.35); opacity: 0; }
+  8% { opacity: 1; }
+  38% { transform: translate(-36px, -36px) scale(1.1) rotate(-25deg); opacity: .95; }
+  56%, 99% { transform: translate(-44px, -48px) scale(.4) rotate(-38deg); opacity: 0; }
+}
+@keyframes pop-right {
+  0%, 100% { transform: translate(0, 30px) scale(.35); opacity: 0; }
+  8% { opacity: 1; }
+  38% { transform: translate(38px, -32px) scale(1.08) rotate(24deg); opacity: .95; }
+  56%, 99% { transform: translate(46px, -44px) scale(.4) rotate(36deg); opacity: 0; }
+}
+@keyframes pop-mid {
+  0%, 100% { transform: translate(0, 26px) scale(.3); opacity: 0; }
+  10% { opacity: 1; }
+  40% { transform: translate(6px, -58px) scale(1.05) rotate(14deg); opacity: .9; }
+  58%, 99% { transform: translate(8px, -70px) scale(.35) rotate(22deg); opacity: 0; }
+}
+
+/* Round 3 baseline (kept for direct A/B comparison) */
+.r3-beam .r3-shaft { width: 184px; height: 260px; left: -92px; top: -248px; background: linear-gradient(to top, oklch(.84 .135 76 / .46), oklch(.94 .07 80 / .18) 54%, transparent 100%); clip-path: polygon(22% 0, 78% 0, 100% 100%, 0% 100%); transform-origin: 50% 100%; transform: skewX(-6deg); opacity: .88; transition: transform 320ms var(--ease-out), opacity 220ms ease; }
+.r3-beam.near .r3-shaft { transform: skewX(-4deg) scaleX(.9); opacity: 1; }
+.r3-beam.on .r3-shaft { opacity: .28; transform: skewX(-4deg) scaleX(.85); }
+.r3-beam.open .r3-shaft { opacity: 0; }
+.r3-spark { left: -60px; top: -118px; width: 120px; height: 96px; transform-origin: 50% 85%; transition: transform 360ms var(--spring), opacity 180ms ease; }
+.r3-spark svg { display: block; width: 120px; height: 96px; overflow: visible; }
+.r3-spark .st { transform-box: fill-box; transform-origin: 50% 50%; }
+.m.near .r3-spark { transform: translateY(-10px) scale(1.14); }
+.m.on .r3-spark { transform: translateY(-20px) scale(1.32); opacity: 0; transition: transform 200ms var(--ease-out), opacity 140ms ease; }
+.motion .m:not(.on) .r3-spark .s1 { animation: r3-drift 2.4s var(--ease-in-out) infinite alternate var(--d); }
+.motion .m:not(.on) .r3-spark .s2 { animation: r3-drift 2.9s var(--ease-in-out) infinite alternate calc(var(--d) - .9s); }
+.motion .m:not(.on) .r3-spark .s3 { animation: r3-drift 2.1s var(--ease-in-out) infinite alternate calc(var(--d) - 1.5s); }
+@keyframes r3-drift { from { transform: translateY(5px) scale(.86) rotate(-8deg); opacity: .78; } to { transform: translateY(-8px) scale(1.12) rotate(10deg); opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="group" id="views" role="group" aria-label="View"></div>
+  <div class="group" id="shafts" role="group" aria-label="Beam shaft"></div>
+  <div class="group" id="floors" role="group" aria-label="Floor rim"></div>
+  <div class="group" id="sparkles" role="group" aria-label="Sparkles"></div>
+  <div class="group" id="scenes" role="group" aria-label="Scene lighting"></div>
+  <div class="group" id="widths" role="group" aria-label="Width"></div>
+  <div class="group">
+    <button id="auto" aria-pressed="false">Auto-walk</button>
+    <button id="reduced" aria-pressed="false">Reduced motion</button>
+  </div>
+</div>
+<div class="stage" id="stage" tabindex="0" aria-label="Scene. Arrow keys or WASD to walk, Space to jump, E to enter.">
+  <div class="world" id="world"><div class="dim"></div><div class="player" id="player"></div></div>
+</div>
+<p class="note" id="note"></p>
+<script>
+const $ = (id) => document.getElementById(id)
+const q = new URLSearchParams(location.search)
+const FLOOR = { top: 600, bottom: 712 }
+
+const SHAFTS = {
+  sunbreak: 'Sunbreak',
+  inked: 'Inked rays',
+  halo: 'Low halo',
+  iris: 'Spotlight',
+  none: 'No shaft',
+}
+const FLOORS = {
+  sketch: 'Sketch rim',
+  crisp: 'Crisp rim',
+  ripples: 'Ripple ring',
+  compass: 'Compass rim',
+}
+const SPARKLES = {
+  rise: 'Rising motes',
+  crown: 'Twinkle crown',
+  orbit: 'Orbit glints',
+  fountain: 'Sparkle pop',
+}
+const SCENES = {
+  street: 'Street',
+  white: 'White (/pet)',
+  dusk: 'Dusk (indoor)',
+}
+const PRESETS = [
+  { id: 'a', label: 'A. Sunbreak', sh: 'sunbreak', fl: 'sketch', sp: 'rise' },
+  { id: 'b', label: 'B. Inked calm', sh: 'inked', fl: 'crisp', sp: 'crown' },
+  { id: 'c', label: 'C. Low halo', sh: 'halo', fl: 'ripples', sp: 'orbit' },
+  { id: 'd', label: 'D. Magic pool', sh: 'iris', fl: 'compass', sp: 'fountain' },
+]
+const NOTES = {
+  compare: '4 Sunbeam + Sparkles evolutions side by side. Walk/click onto any spot, hit E to drop in, or switch Scene to test contrast on white (/pet) & dark indoor floors.',
+  r3: 'Round 3 baseline (left) vs A. Sunbreak, B. Inked calm, and C. Low halo.',
+  sh: {
+    sunbreak: 'Dual-ray angled sunbreak with out-of-phase shimmer.',
+    inked: 'Warm shaft with hand-inked comic ray strokes matching scene line art.',
+    halo: 'Low golden floor dome — never crosses shop windows or NPCs.',
+    iris: 'Focused theatrical spotlight cone that narrows on approach.',
+    none: 'Floor light pool + sparkles only (zero vertical beam).',
+  },
+  fl: {
+    sketch: 'Hand-drawn imperfect comic ring with subtle 2-frame boil.',
+    crisp: 'Nested dashed-ink + mustard + cream oval.',
+    ripples: 'Periodic golden ripple wave pulsing gently outward.',
+    compass: 'Four cardinal star ticks that snap inward to frame your feet.',
+  },
+  sp: {
+    rise: 'Sunlit motes & inked stars drifting slowly up the beam.',
+    crown: 'Poised arc of 4 stars taking turns twinkling (calmest with many markers).',
+    orbit: '3 inked glints tracing a smooth low elliptical orbit above the rim.',
+    fountain: 'Periodic cheerful champagne-sparkle burst, calm between pulses.',
+  },
+}
+
+const star4 = (cx, cy, r) => `M${cx} ${cy - r}Q${cx + r * .19} ${cy - r * .19} ${cx + r} ${cy}Q${cx + r * .19} ${cy + r * .19} ${cx} ${cy + r}Q${cx - r * .19} ${cy + r * .19} ${cx - r} ${cy}Q${cx - r * .19} ${cy - r * .19} ${cx} ${cy - r}Z`
+
+// Soft comic landing burst (golden stars + crisp short ink ticks)
+const STARBURST = `<svg class="starburst" viewBox="0 0 260 100" stroke="black" stroke-linejoin="round" stroke-linecap="round">
+  <path d="${star4(32, 46, 9)}" fill="oklch(.78 .141 73.61)" stroke-width="2.4"/>
+  <path d="${star4(228, 46, 9)}" fill="oklch(.78 .141 73.61)" stroke-width="2.4"/>
+  <path d="${star4(74, 18, 6.5)}" fill="oklch(.979 .0123 81.52)" stroke-width="2"/>
+  <path d="${star4(186, 18, 6.5)}" fill="oklch(.713 .153 21.68)" stroke-width="2"/>
+  <path d="${star4(82, 82, 6)}" fill="oklch(.979 .0123 81.52)" stroke-width="2"/>
+  <path d="${star4(178, 82, 6)}" fill="oklch(.78 .141 73.61)" stroke-width="2"/>
+  <g stroke-width="3.2">
+    <path d="M18 52l-10 2M242 52l10 2M52 24l-8-6M208 24l8-6M52 76l-8 6M208 76l8 6"/>
+  </g>
+</svg>`
+
+const VOID = '<div class="void"></div>'
+
+function makeShaft(sh) {
+  if (sh === 'none') return ''
+  if (sh === 'sunbreak') return `<div class="shaft sh-sunbreak"><div class="ray-a"></div><div class="ray-b"></div></div>`
+  if (sh === 'inked') return `<div class="shaft sh-inked"><div class="cone"></div>
+    <svg viewBox="0 0 204 266" fill="none" stroke-linecap="round">
+      <g class="inkline l1">
+        <path d="M62 248L78 62" stroke="oklch(.979 .0123 81.52)" stroke-width="4" stroke-dasharray="48 16 20 18" opacity=".82"/>
+        <path d="M148 244L132 76" stroke="black" stroke-width="2.2" stroke-dasharray="28 18 14 22" opacity=".34"/>
+      </g>
+      <g class="inkline l2">
+        <path d="M114 252L116 42" stroke="oklch(.979 .0123 81.52)" stroke-width="3" stroke-dasharray="36 22 16 18" opacity=".7"/>
+        <path d="M44 246L66 94" stroke="black" stroke-width="2" stroke-dasharray="20 20 12 24" opacity=".28"/>
+      </g>
+    </svg></div>`
+  if (sh === 'halo') return `<div class="shaft sh-halo"></div>`
+  if (sh === 'iris') return `<div class="shaft sh-iris"><div class="core"></div><div class="edge"></div></div>`
+  return ''
+}
+
+function makeFloorRim(fl) {
+  if (fl === 'sketch') return `<svg class="rim fl-sketch" viewBox="0 0 184 58" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse class="sk-inner" cx="92" cy="29" rx="72" ry="18.5" fill="oklch(.78 .141 73.61)"/>
+    <g class="sk-ring">
+      <path d="M16 30C15 16 49 8 93 9c44 1 75 9 74 20-1 12-34 21-77 20-42-1-73-9-74-19Z" stroke="oklch(.979 .0123 81.52)" stroke-width="6.5" opacity=".9"/>
+      <path d="M19 29C18 17 51 10 92 11c42 1 73 8 72 18-1 11-33 19-74 18-40-1-70-8-71-18Z" stroke="oklch(.78 .141 73.61)" stroke-width="4.2"/>
+      <path d="M14 31C13 15 48 6 94 7c46 1 77 10 76 22-1 13-35 22-79 21-43-1-76-9-77-19Z" stroke="black" stroke-width="2.7" stroke-dasharray="22 8 10 6 30 8"/>
+    </g>
+  </svg>`
+  if (fl === 'crisp') return `<svg class="rim fl-crisp" viewBox="0 0 184 58" fill="none">
+    <ellipse class="cr-fill" cx="92" cy="29" rx="72" ry="18.5" fill="oklch(.78 .141 73.61)"/>
+    <ellipse cx="92" cy="29" rx="79" ry="21.5" stroke="black" stroke-width="3" stroke-dasharray="14 7" opacity=".76"/>
+    <ellipse cx="92" cy="29" rx="72" ry="18.5" stroke="oklch(.78 .141 73.61)" stroke-width="4.4"/>
+    <ellipse cx="92" cy="29" rx="60" ry="14" stroke="oklch(.979 .0123 81.52)" stroke-width="2.4" opacity=".95"/>
+  </svg>`
+  if (fl === 'ripples') return `<div class="fl-ripples"><div class="rip-wave"></div></div>
+    <svg class="rim" viewBox="0 0 184 58" fill="none">
+      <ellipse cx="92" cy="29" rx="75" ry="19.5" fill="oklch(.78 .141 73.61 / .22)" stroke="black" stroke-width="3.2"/>
+      <ellipse cx="92" cy="29" rx="69" ry="17" stroke="oklch(.78 .141 73.61)" stroke-width="3.6"/>
+      <ellipse cx="92" cy="29" rx="56" ry="12.5" stroke="oklch(.979 .0123 81.52)" stroke-width="2.2" opacity=".92"/>
+    </svg>`
+  return `<svg class="rim fl-compass" viewBox="0 0 184 58" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="92" cy="29" rx="73" ry="19" fill="oklch(.78 .141 73.61 / .2)" stroke="black" stroke-width="3"/>
+    <ellipse cx="92" cy="29" rx="66" ry="16" stroke="oklch(.78 .141 73.61)" stroke-width="3.6"/>
+    <ellipse cx="92" cy="29" rx="54" ry="12" stroke="oklch(.979 .0123 81.52)" stroke-width="2" opacity=".9"/>
+    <g class="cticks">
+      <path class="cstar" d="${star4(11, 29, 7.5)}" fill="oklch(.78 .141 73.61)" stroke="black" stroke-width="2.2"/>
+      <path class="cstar" d="${star4(173, 29, 7.5)}" fill="oklch(.78 .141 73.61)" stroke="black" stroke-width="2.2"/>
+      <path class="cstar" d="${star4(92, 6, 6)}" fill="oklch(.979 .0123 81.52)" stroke="black" stroke-width="2"/>
+      <path class="cstar" d="${star4(92, 52, 6)}" fill="oklch(.979 .0123 81.52)" stroke="black" stroke-width="2"/>
+    </g>
+  </svg>`
+}
+
+function makeSparkles(sp) {
+  if (sp === 'rise') return `<div class="air"><div class="sp-wrap sp-rise"><svg viewBox="0 0 180 180" stroke="black" stroke-linejoin="round">
+    <path class="st r1" d="${star4(88, 122, 16)}" fill="oklch(.78 .141 73.61)" stroke-width="3"/>
+    <path class="st r2" d="${star4(56, 134, 10.5)}" fill="oklch(.979 .0123 81.52)" stroke-width="2.4"/>
+    <path class="st r3" d="${star4(122, 132, 9.5)}" fill="oklch(.713 .153 21.68)" stroke-width="2.3"/>
+    <circle class="st r4" cx="72" cy="144" r="4.5" fill="oklch(.979 .0123 81.52)" stroke-width="2"/>
+    <circle class="st r5" cx="108" cy="142" r="4" fill="oklch(.78 .141 73.61)" stroke-width="2"/>
+  </svg></div></div>`
+  if (sp === 'crown') return `<div class="air"><div class="sp-wrap sp-crown"><svg viewBox="0 0 180 180" stroke="black" stroke-linejoin="round">
+    <g class="c-float">
+      <path class="st k1" d="${star4(90, 96, 18)}" fill="oklch(.78 .141 73.61)" stroke-width="3.2"/>
+      <path class="st k2" d="${star4(48, 114, 11.5)}" fill="oklch(.979 .0123 81.52)" stroke-width="2.5"/>
+      <path class="st k3" d="${star4(132, 112, 10.5)}" fill="oklch(.713 .153 21.68)" stroke-width="2.4"/>
+      <path class="st k4" d="${star4(114, 78, 7.5)}" fill="oklch(.979 .0123 81.52)" stroke-width="2.1"/>
+    </g>
+  </svg></div></div>`
+  if (sp === 'orbit') return `<div class="air"><div class="sp-wrap sp-orbit">
+    <div class="orb orb-1"><div class="orb-x"><div class="orb-y"><svg width="36" height="36" viewBox="-18 -18 36 36" stroke="black" stroke-linejoin="round"><path d="${star4(0, 0, 14)}" fill="oklch(.78 .141 73.61)" stroke-width="2.8"/></svg></div></div></div>
+    <div class="orb orb-2"><div class="orb-x"><div class="orb-y"><svg width="28" height="28" viewBox="-14 -14 28 28" stroke="black" stroke-linejoin="round"><path d="${star4(0, 0, 10)}" fill="oklch(.979 .0123 81.52)" stroke-width="2.4"/></svg></div></div></div>
+    <div class="orb orb-3"><div class="orb-x"><div class="orb-y"><svg width="24" height="24" viewBox="-12 -12 24 24" stroke="black" stroke-linejoin="round"><path d="${star4(0, 0, 8)}" fill="oklch(.713 .153 21.68)" stroke-width="2.2"/></svg></div></div></div>
+  </div></div>`
+  return `<div class="air"><div class="sp-wrap sp-fountain"><svg viewBox="0 0 180 180" stroke="black" stroke-linejoin="round">
+    <path class="st f-hero" d="${star4(90, 106, 17)}" fill="oklch(.78 .141 73.61)" stroke-width="3"/>
+    <path class="st f1" d="${star4(82, 134, 11)}" fill="oklch(.979 .0123 81.52)" stroke-width="2.4"/>
+    <path class="st f2" d="${star4(98, 134, 10)}" fill="oklch(.713 .153 21.68)" stroke-width="2.4"/>
+    <path class="st f3" d="${star4(90, 136, 8.5)}" fill="oklch(.78 .141 73.61)" stroke-width="2.2"/>
+  </svg></div></div>`
+}
+
+function makeR3Baseline() {
+  return `<div class="floor"><div class="r3-shaft"></div><div class="bpool"></div>
+    <svg class="rim" viewBox="0 0 184 58" fill="none">
+      <ellipse cx="92" cy="29" rx="78" ry="21" stroke="black" stroke-width="3" stroke-dasharray="12 6" opacity=".68"/>
+      <ellipse cx="92" cy="29" rx="71" ry="18" stroke="oklch(.78 .141 73.61)" stroke-width="4"/>
+      <ellipse cx="92" cy="29" rx="58" ry="13.5" stroke="oklch(.979 .0123 81.52)" stroke-width="2.2" opacity=".9"/>
+    </svg>${VOID}${STARBURST}</div>
+    <div class="air"><div class="r3-spark"><svg viewBox="0 0 120 96" stroke="black" stroke-linejoin="round">
+      <path class="st s1" d="${star4(60, 46, 20)}" fill="oklch(.78 .141 73.61)" stroke-width="3.2"/>
+      <path class="st s2" d="${star4(28, 30, 12)}" fill="oklch(.979 .0123 81.52)" stroke-width="2.6"/>
+      <path class="st s3" d="${star4(92, 56, 10)}" fill="oklch(.713 .153 21.68)" stroke-width="2.4"/>
+    </svg></div></div>`
+}
+
+const COPY = [
+  ['Hawg', 'Would you like me to give you a tour of this place or do you wanna wander on your own?'],
+  ['Wardrobe', 'You can change your clothes here – free of charge!'],
+]
+
+let shaft = SHAFTS[q.get('sh')] ? q.get('sh') : 'sunbreak'
+let floor = FLOORS[q.get('fl')] ? q.get('fl') : 'sketch'
+let sparkle = SPARKLES[q.get('sp')] ? q.get('sp') : 'rise'
+let scene = SCENES[q.get('sc')] ? q.get('sc') : 'street'
+let view = q.get('v') === 'r3' ? 'r3' : (q.has('sh') || q.has('fl') || q.has('sp') ? 'mix' : 'compare')
+let falling = null
+let width = q.get('w') || 'full'
+let reduced = q.has('reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches
+let auto = q.has('auto'), markers = []
+const p = { x: +q.get('x') || 110, y: +q.get('y') || 662, z: 0, vz: 0, dir: 1, frame: 0, anim: 'idle' }
+let target = null
+const keys = new Set()
+let zoom = 1
+
+function button(host, label, active, fn) {
+  const el = document.createElement('button')
+  el.textContent = label; el.setAttribute('aria-pressed', active); el.onclick = fn; host.append(el)
+}
+function groupLabel(host, text) {
+  const s = document.createElement('span'); s.className = 'glabel'; s.textContent = text; host.append(s)
+}
+function render() {
+  for (const id of ['views', 'shafts', 'floors', 'sparkles', 'scenes', 'widths']) $(id).replaceChildren()
+  groupLabel($('views'), 'Compare')
+  button($('views'), '4 Evolutions', view === 'compare', () => { view = 'compare'; render() })
+  button($('views'), 'vs Round 3', view === 'r3', () => { view = 'r3'; render() })
+  groupLabel($('shafts'), 'Shaft')
+  for (const k in SHAFTS) button($('shafts'), SHAFTS[k], view === 'mix' && k === shaft, () => { view = 'mix'; shaft = k; render() })
+  groupLabel($('floors'), 'Floor')
+  for (const k in FLOORS) button($('floors'), FLOORS[k], view === 'mix' && k === floor, () => { view = 'mix'; floor = k; render() })
+  groupLabel($('sparkles'), 'Sparkles')
+  for (const k in SPARKLES) button($('sparkles'), SPARKLES[k], view === 'mix' && k === sparkle, () => { view = 'mix'; sparkle = k; render() })
+  groupLabel($('scenes'), 'Scene')
+  for (const k in SCENES) button($('scenes'), SCENES[k], k === scene, () => { scene = k; render() })
+  groupLabel($('widths'), 'Width')
+  for (const [k, l] of [['full', 'Full'], ['600', '600'], ['390', '390']]) button($('widths'), l, k === width, () => { width = k; render() })
+
+  $('stage').style.maxWidth = width === 'full' ? '1700px' : width + 'px'
+  $('world').className = 'world' + (scene === 'street' ? '' : ` scene-${scene}`)
+  $('auto').setAttribute('aria-pressed', auto); $('reduced').setAttribute('aria-pressed', reduced)
+  document.body.classList.toggle('motion', !reduced)
+  $('note').textContent = view === 'compare'
+    ? NOTES.compare
+    : view === 'r3'
+      ? NOTES.r3
+      : `${SHAFTS[shaft]}: ${NOTES.sh[shaft]} ${FLOORS[floor]}: ${NOTES.fl[floor]} ${SPARKLES[sparkle]}: ${NOTES.sp[sparkle]}`
+
+  falling = null
+  markers.forEach((m) => { m.el.remove(); m.pop.remove(); m.label?.remove() })
+  const defs = view === 'compare'
+    ? PRESETS.map((pr, i) => ({ ...pr, x: 315 + i * 355 }))
+    : view === 'r3'
+      ? [
+          { r3: true, label: 'Round 3 baseline', x: 315 },
+          { ...PRESETS[0], x: 670 },
+          { ...PRESETS[1], x: 1025 },
+          { ...PRESETS[2], x: 1380 },
+        ]
+      : [
+          { sh: shaft, fl: floor, sp: sparkle, x: 520 },
+          { sh: shaft, fl: floor, sp: sparkle, x: 1180 },
+        ]
+
+  markers = defs.map((d, i) => {
+    const y = 655, el = document.createElement('div')
+    el.className = d.r3 ? 'm r3-beam' : 'm'
+    el.style.cssText = `left:${d.x}px;top:${y}px;--d:${-i * 0.9}s`
+    el.innerHTML = d.r3
+      ? makeR3Baseline()
+      : `<div class="floor">${makeShaft(d.sh)}<div class="bpool"></div>${makeFloorRim(d.fl)}${VOID}${STARBURST}</div>${makeSparkles(d.sp)}`
+    const air = el.querySelector('.air'); if (air) air.style.zIndex = y
+    const pop = document.createElement('div'), [title, text] = COPY[i % 2]
+    pop.className = 'popover'; pop.style.cssText = `left:${d.x}px;top:${y - 255}px`
+    pop.innerHTML = `<h2>${title}</h2><p>${text}</p><button tabindex="-1"><kbd>E</kbd>Explore</button>`
+    pop.querySelector('button').onpointerdown = (e) => { e.stopPropagation(); drop() }
+    $('world').append(el, pop)
+    let label
+    if (d.label) {
+      label = document.createElement('div'); label.className = 'label'
+      label.textContent = d.label; label.style.cssText = `left:${d.x}px;top:700px`
+      $('world').append(label)
+    }
+    return { x: d.x, y, el, pop, label }
+  })
+}
+$('auto').onclick = () => { auto = !auto; target = null; render() }
+$('reduced').onclick = () => { reduced = !reduced; render() }
+function drop() {
+  const m = markers.find((m) => m.el.classList.contains('on'))
+  if (!m || falling) return
+  falling = { m, t: 0 }; target = null
+}
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' && !e.repeat) drop()
+  if (e.target.closest?.('button') && e.code === 'Space') return
+  if (/^(Arrow|Key[WASD]$|Space)/.test(e.code)) { keys.add(e.code); target = null; e.preventDefault() }
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', () => keys.clear())
+$('stage').addEventListener('pointerdown', (e) => {
+  const r = $('world').getBoundingClientRect()
+  target = { x: (e.clientX - r.left) / zoom, y: Math.max(FLOOR.top, Math.min(FLOOR.bottom, (e.clientY - r.top) / zoom)) }
+})
+
+const SHEETS = { idle: ['url(%IDLE%)', 58], walk: ['url(%WALK%)', 10], jump: ['url(%JUMP%)', 11] }
+let last = performance.now(), wait = 0, step = 0, shown = ''
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now
+  const has = (...c) => c.some((k) => keys.has(k))
+  let dx = has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA'), dy = has('ArrowDown', 'KeyS') - has('ArrowUp', 'KeyW')
+  if (auto && !target && (wait -= dt) <= 0) {
+    const stops = markers.flatMap((m) => [m.x - 175, m.x]).concat(80)
+    target = { x: stops[step++ % stops.length], y: 662 }; wait = 1.8
+  }
+  if (falling) dx = dy = 0
+  if (!falling && !dx && !dy && target) {
+    const tx = target.x - p.x, ty = target.y - p.y, l = Math.hypot(tx, ty)
+    if (l < 6) target = null; else { dx = tx / l; dy = ty / l }
+  }
+  p.x = Math.max(50, Math.min(1650, p.x + dx * 340 * dt)); p.y = Math.max(FLOOR.top, Math.min(FLOOR.bottom, p.y + dy * 240 * dt))
+  if (!falling && keys.has('Space') && p.z === 0) p.vz = 620
+  if (p.vz || p.z) { p.z += p.vz * dt; p.vz -= 1900 * dt; if (p.z <= 0) p.z = p.vz = 0 }
+  if (Math.abs(dx) > .05) p.dir = Math.sign(dx)
+  const anim = p.z ? 'jump' : dx || dy ? 'walk' : 'idle'
+  if (anim !== p.anim) { p.anim = anim; p.frame = 0 }
+  p.frame = (p.frame + dt * 11) % SHEETS[anim][1]
+  if (shown !== anim) { $('player').style.backgroundImage = SHEETS[anim][0]; $('player').style.backgroundSize = `${SHEETS[anim][1] * 240}px 240px`; shown = anim }
+  // E: hop, drop through the sunlit portal, come back up
+  let sink = 0, hop = 0
+  if (falling) {
+    const t = (falling.t += dt), m = falling.m
+    p.x += (m.x - p.x) * Math.min(1, dt * 12); p.y += (m.y - p.y) * Math.min(1, dt * 12)
+    const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)))
+    hop = Math.sin(ramp(0, .42) * Math.PI) * 70
+    sink = 240 * (ramp(.42, .72) ** 2 - (1 - (1 - ramp(1.4, 1.75)) ** 3))
+    m.el.classList.toggle('open', t < 1.95)
+    if (t > 2.2) falling = null
+  }
+  const s = $('player').style
+  s.clipPath = sink > 0 ? `inset(-100px 0 ${sink}px 0)` : ''
+  s.backgroundPositionX = `${-Math.floor(p.frame) * 240}px`
+  s.transform = `translate(${p.x - 120}px, ${p.y - 240 + FOOT - p.z - hop + sink}px) scaleX(${p.dir})`; s.zIndex = Math.round(p.y)
+  let any = false
+  for (const m of markers) {
+    const ax = Math.abs(p.x - m.x), on = ax < 80 && Math.abs(p.y - m.y) < 34 && p.z < 12
+    m.el.classList.toggle('on', on); m.el.classList.toggle('near', !on && ax < 230); m.pop.classList.toggle('open', on && !falling); any ||= on && !falling
+  }
+  $('world').classList.toggle('lit', any)
+  const fit = view !== 'mix' ? Math.max(.42, Math.min(1, $('stage').clientWidth / 1700)) : Math.min(1, $('stage').clientWidth / 1080)
+  if (fit !== zoom) { zoom = fit; $('stage').style.height = `${Math.round(732 * zoom)}px` }
+  const vw = $('stage').clientWidth / zoom
+  $('world').style.transform = `translateX(${-Math.max(0, Math.min(1700 - vw, p.x - vw / 2)) * zoom}px) scale(${zoom})`
+  requestAnimationFrame(tick)
+}
+const FOOT = 12
+render(); requestAnimationFrame(tick)
+</script>
+</body>
+</html>

@@ -17,8 +17,6 @@ export interface TourStageConfig {
   asset: {
     name: TourStageAssetName
     alt: string
-    shadowY: number
-    shadowTxClass: string
   }
   popover: {
     offsetX: number
@@ -81,8 +79,6 @@ export const TOUR_STAGES: TourStageConfig[] = [
     asset: {
       name: 'stage1.png',
       alt: 'Stage 1 — Early PHP and web foundations (2016)',
-      shadowY: 30,
-      shadowTxClass: '[--tx:0]',
     },
     popover: {
       offsetX: 2.0,
@@ -113,8 +109,6 @@ export const TOUR_STAGES: TourStageConfig[] = [
     asset: {
       name: 'stage2.png',
       alt: 'Stage 2 — Embracing the Front End (2019–2020)',
-      shadowY: 35,
-      shadowTxClass: '[--tx:0]',
     },
     popover: {
       offsetX: 0.0,
@@ -139,8 +133,6 @@ export const TOUR_STAGES: TourStageConfig[] = [
     asset: {
       name: 'stage3.png',
       alt: 'Stage 3 — OverlayAnalytics era (2021)',
-      shadowY: 40,
-      shadowTxClass: '[--tx:60px]',
     },
     popover: {
       offsetX: 0.0,
@@ -195,8 +187,6 @@ export const TOUR_STAGES: TourStageConfig[] = [
     asset: {
       name: 'stage4.png',
       alt: 'Stage 4 — Valora and open-source UI primitives (2024)',
-      shadowY: 40,
-      shadowTxClass: '[--tx:60px]',
     },
     popover: {
       offsetX: 0.0,

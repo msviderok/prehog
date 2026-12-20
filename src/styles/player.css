@@ -661,19 +661,16 @@
 .player-hop-shadow {
   position: absolute;
   left: 50%;
-  top: 97.5cqw;
+  top: 92cqw;
   z-index: -1;
   width: 42cqw;
   height: 7cqw;
   border-radius: 50%;
-  background: color-mix(in oklch, var(--ph-pure-black) 22%, transparent);
+  background: var(--ph-pure-black);
   translate: -50% calc(-50% + var(--hop-lift, 0px));
   scale: var(--hop-shadow, 1);
-  opacity: calc(var(--hop-shadow, 1) * 1.4 - 0.4);
+  opacity: calc(var(--asset-shadow-rest-opacity, 0.235) * (var(--hop-shadow, 1) * 1.4 - 0.4));
   pointer-events: none;
-  display: none;
-}
-.player[data-hop-air='true'] > .player-hop-shadow {
   display: block;
 }
 

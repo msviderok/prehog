@@ -4,7 +4,6 @@ import { PopoverDescription, PopoverFooter, PopoverHeader, PopoverTitle } from '
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
 import { createEffect, on, onCleanup } from 'solid-js'
-import { Asset } from '../-components/Asset'
 import { useGlobalState } from '../-components/GlobalStateContext'
 import { PostHogImaginationDialog } from './-PostHogImaginationDialog'
 import { StageDialog } from './-StageDialog'
@@ -68,9 +67,8 @@ export const encounters = {
   door: (point) => (
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Preload.Route route="main" />
-      <InteractiveNode.Marker.Root {...point}>
-        <InteractiveNode.Marker.Pill label="Go back" goTo="main" />
-      </InteractiveNode.Marker.Root>
+      <InteractiveNode.Marker.Root {...point} />
+      <InteractiveNode.Hint choice={{ key: 'E', label: 'Go back', goTo: 'main' }} />
     </InteractiveNode.Root>
   ),
   ...Object.fromEntries(TOUR_STAGES.map((stage, index) => [
@@ -79,24 +77,16 @@ export const encounters = {
   stage5: Stage5,
 } satisfies EncounterRegistry
 
-function stageBehaviour(id: string, shadowY: number, shadowTxClass: string): Behaviour {
+function stageBehaviour(id: string): Behaviour {
   return {
     encounter: id,
     class: () => cn(isStageSceneAssetTransitioning(id) && '[view-transition-name:tour-stage-asset]'),
-    parts: () => <Asset
-      data-asset-shadow=""
-      routeId="/_authed/tour/"
-      asset="shadow.png"
-      y={shadowY}
-      class={shadowTxClass}
-      highlight={false}
-    />,
   }
 }
 
 export const behaviours: BehaviourRegistry = {
-  ...Object.fromEntries(TOUR_STAGES.map(({ id, asset }) => [id, stageBehaviour(id, asset.shadowY, asset.shadowTxClass)])),
-  stage5: stageBehaviour('stage5', 40, '[--tx:60px]'),
+  ...Object.fromEntries(TOUR_STAGES.map(({ id }) => [id, stageBehaviour(id)])),
+  stage5: stageBehaviour('stage5'),
 }
 
 function TourStage(props: { stage: TourStageConfig; index: number; point: EncounterElement }) {
