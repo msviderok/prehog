@@ -1,13 +1,12 @@
 import { SOUNDS } from '@/audio'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
-import { createPolygonClipPath, isMarkerAction, random } from '@/lib/utils'
+import { isMarkerAction, random } from '@/lib/utils'
 import type { Hotkey } from '@tanstack/solid-hotkeys'
 import { cn } from 'cn'
 import {
   createEffect,
   createMemo,
   createSignal,
-  Index,
   on,
   onCleanup,
   onMount,
@@ -21,9 +20,12 @@ import { useInteractiveNode } from './context'
 import { zFor, type Rect } from '../scene-geometry'
 import { useSceneChange } from './useSceneChange'
 
-const POLYGON_SIDES = 14
-const POLYGON_ARR = Array.from({ length: POLYGON_SIDES }, (_, i) => i)
-const POLYGON_BOTTOM_PLANE_CLIP_PATH = createPolygonClipPath(POLYGON_SIDES)
+const NEAR_DISTANCE_PX = 230
+
+function star4Path(cx: number, cy: number, r: number) {
+  const k = r * 0.19
+  return `M${cx} ${cy - r}Q${cx + k} ${cy - k} ${cx + r} ${cy}Q${cx + k} ${cy + k} ${cx} ${cy + r}Q${cx - k} ${cy + k} ${cx - r} ${cy}Q${cx - k} ${cy - k} ${cx} ${cy - r}Z`
+}
 
 export function Root(props: ParentProps<{ x: number; y: number; trigger: Rect; id: string; pip?: boolean }>) {
   const { id, node } = useInteractiveNode<'popover'>()
@@ -53,7 +55,13 @@ export function Root(props: ParentProps<{ x: number; y: number; trigger: Rect; i
   gameState.scene(sceneName).nodes.registerSlot(id, 'marker', () => (
     <Show
       when={props.pip}
-      fallback={<EventMarker {...props} worldUnitY={gameState.scene(sceneName).static.worldUnitY} />}
+      fallback={
+        <EventMarker
+          {...props}
+          worldUnitX={gameState.scene(sceneName).static.worldUnitX}
+          worldUnitY={gameState.scene(sceneName).static.worldUnitY}
+        />
+      }
     >
       {props.children}
     </Show>
@@ -61,7 +69,7 @@ export function Root(props: ParentProps<{ x: number; y: number; trigger: Rect; i
   return null
 }
 
-function EventMarker(props: ParentProps<{ id: string; worldUnitY: number }>) {
+function EventMarker(props: ParentProps<{ id: string; worldUnitX: number; worldUnitY: number }>) {
   const { interaction, player } = useGlobalState()
   const { id, node } = useInteractiveNode<'popover'>()
   const delay = random(1, 10)
@@ -89,6 +97,20 @@ function EventMarker(props: ParentProps<{ id: string; worldUnitY: number }>) {
     return node.collided() && data.nodeId === id ? data : undefined
   })
 
+  const near = createMemo(() => {
+    if (node.collided() || offscreen()) return false
+    const dx = Math.abs((player.floorPosition().x - node.data.marker.x) * props.worldUnitX)
+    return dx < NEAR_DISTANCE_PX
+  })
+
+  const orbTranslate = createMemo(() => {
+    if (!node.collided()) return undefined
+    const pos = player.floorPosition()
+    const dx = (pos.x - node.data.marker.x) * props.worldUnitX
+    const dy = (pos.y - node.data.marker.y) * props.worldUnitY
+    return `${dx.toFixed(1)}px ${dy.toFixed(1)}px 0px`
+  })
+
   return (
     <div
       ref={rootRef}
@@ -97,6 +119,7 @@ function EventMarker(props: ParentProps<{ id: string; worldUnitY: number }>) {
       data-layout-id={props.id}
       data-delay={delay}
       data-collided={+node.collided()}
+      data-near={+near()}
       data-offscreen={+offscreen()}
       data-locked={+player.isLocked()}
       data-node-tx={node.data.marker.reactive.hitbox().x1}
@@ -105,12 +128,132 @@ function EventMarker(props: ParentProps<{ id: string; worldUnitY: number }>) {
       data-node-height={node.data.marker.reactive.size().height}
     >
       <div
-        class={cn('marker-polygons', action()?.type === 'marker-enter' && 'marker-enter-anchor')}
+        class={cn('marker-stage', action()?.type === 'marker-enter' && 'marker-enter-anchor')}
         data-anchor-node-id={id}
-        data-len={POLYGON_SIDES}
-        data-bottom-clip-path={POLYGON_BOTTOM_PLANE_CLIP_PATH}
+        aria-hidden="true"
       >
-        <Index each={POLYGON_ARR}>{(_, idx) => <span style={{ '--i': `${idx}` }} />}</Index>
+        <div class="marker-floor">
+          <div class="marker-spotlight">
+            <div class="marker-spotlight-core" />
+            <div class="marker-spotlight-edge" />
+            <div class="marker-spotlight-ray-a" />
+            <div class="marker-spotlight-ray-b" />
+          </div>
+          <div class="marker-pool" />
+          <svg class="marker-rim" viewBox="0 0 184 58" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse class="marker-rim-inner" cx="92" cy="29" rx="72" ry="18.5" fill="var(--ph-mustard-yellow)" />
+            <g class="marker-rim-ring">
+              <path
+                d="M16 30C15 16 49 8 93 9c44 1 75 9 74 20-1 12-34 21-77 20-42-1-73-9-74-19Z"
+                stroke="var(--notebook-bg)"
+                stroke-width="6.5"
+                opacity=".9"
+              />
+              <path
+                d="M19 29C18 17 51 10 92 11c42 1 73 8 72 18-1 11-33 19-74 18-40-1-70-8-71-18Z"
+                stroke="var(--ph-mustard-yellow)"
+                stroke-width="4.2"
+              />
+              <path
+                d="M14 31C13 15 48 6 94 7c46 1 77 10 76 22-1 13-35 22-79 21-43-1-76-9-77-19Z"
+                stroke="var(--marker-ink)"
+                stroke-width="2.7"
+                stroke-dasharray="22 8 10 6 30 8"
+              />
+            </g>
+          </svg>
+          <div class="marker-void" />
+          <svg
+            class="marker-starburst"
+            viewBox="0 0 260 100"
+            stroke="var(--marker-ink)"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          >
+            <path d={star4Path(32, 46, 9)} fill="var(--ph-mustard-yellow)" stroke-width="2.4" />
+            <path d={star4Path(228, 46, 9)} fill="var(--ph-mustard-yellow)" stroke-width="2.4" />
+            <path d={star4Path(74, 18, 6.5)} fill="var(--notebook-bg)" stroke-width="2" />
+            <path d={star4Path(186, 18, 6.5)} fill="var(--primary)" stroke-width="2" />
+            <path d={star4Path(82, 82, 6)} fill="var(--notebook-bg)" stroke-width="2" />
+            <path d={star4Path(178, 82, 6)} fill="var(--ph-mustard-yellow)" stroke-width="2" />
+            <g stroke-width="3.2">
+              <path d="M18 52l-10 2M242 52l10 2M52 24l-8-6M208 24l8-6M52 76l-8 6M208 76l8 6" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="marker-motes">
+          <svg viewBox="0 0 180 180" stroke="var(--marker-ink)" stroke-linejoin="round">
+            <path
+              class="marker-mote marker-mote-1"
+              d={star4Path(88, 122, 16)}
+              fill="var(--ph-mustard-yellow)"
+              stroke-width="3"
+            />
+            <path
+              class="marker-mote marker-mote-2"
+              d={star4Path(56, 134, 10.5)}
+              fill="var(--notebook-bg)"
+              stroke-width="2.4"
+            />
+            <path
+              class="marker-mote marker-mote-3"
+              d={star4Path(122, 132, 9.5)}
+              fill="var(--primary)"
+              stroke-width="2.3"
+            />
+            <circle
+              class="marker-mote marker-mote-4"
+              cx="72"
+              cy="144"
+              r="4.5"
+              fill="var(--notebook-bg)"
+              stroke-width="2"
+            />
+            <circle
+              class="marker-mote marker-mote-5"
+              cx="108"
+              cy="142"
+              r="4"
+              fill="var(--ph-mustard-yellow)"
+              stroke-width="2"
+            />
+          </svg>
+        </div>
+
+        <div class="marker-orb marker-orb-1" style={{ translate: orbTranslate() }}>
+          <div class="marker-orb-vis">
+            <div class="marker-orb-x">
+              <div class="marker-orb-y">
+                <svg width="36" height="36" viewBox="-18 -18 36 36" stroke="var(--marker-ink)" stroke-linejoin="round">
+                  <path d={star4Path(0, 0, 14)} fill="var(--ph-mustard-yellow)" stroke-width="2.8" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="marker-orb marker-orb-2" style={{ translate: orbTranslate() }}>
+          <div class="marker-orb-vis">
+            <div class="marker-orb-x">
+              <div class="marker-orb-y">
+                <svg width="28" height="28" viewBox="-14 -14 28 28" stroke="var(--marker-ink)" stroke-linejoin="round">
+                  <path d={star4Path(0, 0, 10.5)} fill="var(--notebook-bg)" stroke-width="2.4" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="marker-orb marker-orb-3" style={{ translate: orbTranslate() }}>
+          <div class="marker-orb-vis">
+            <div class="marker-orb-x">
+              <div class="marker-orb-y">
+                <svg width="24" height="24" viewBox="-12 -12 24 24" stroke="var(--marker-ink)" stroke-linejoin="round">
+                  <path d={star4Path(0, 0, 8.5)} fill="var(--primary)" stroke-width="2.2" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
       {props.children}
     </div>
