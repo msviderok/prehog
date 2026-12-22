@@ -1,7 +1,9 @@
 import { Button } from '@/components/ui/button'
+import { steering } from '@/lib/steering'
 import { followRing, stickSpeed } from '@/lib/touch-physics'
 import { clamp } from '@/lib/utils'
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { framing, TOUCH_ONLY } from './framing/framing'
 import { useGlobalState } from './GlobalStateContext'
 
 const IGNORE =
@@ -39,6 +41,7 @@ export function TouchControls() {
   function releaseStick() {
     if (!stick()) return
     setStick(null)
+    steering.drop('stick')
     player.setTouchInput(null)
   }
 
@@ -69,13 +72,17 @@ export function TouchControls() {
       // Storage can be disabled.
     }
 
-    const media = matchMedia('(hover: none) and (pointer: coarse)')
+    const media = matchMedia(TOUCH_ONLY)
     const updateCoarse = () => setCoarse(media.matches)
     updateCoarse()
+    // Below the street there is a place for the thumb only while somebody uses it.
+    createEffect(() => framing.useThumbs(visible()))
     media.addEventListener('change', updateCoarse)
 
     function start(event: PointerEvent) {
-      if (event.pointerType === 'touch') setTouchSeen(true)
+      const onControl = event.target instanceof Element && event.target.closest(IGNORE) !== null
+      // Not for a tap on a button: the controls that come in would push it away from under the finger.
+      if (event.pointerType === 'touch' && !onControl) setTouchSeen(true)
       if (!visible() || player.isLocked() || stick()) return
       const active = document.activeElement
       if (
@@ -84,7 +91,7 @@ export function TouchControls() {
         (active instanceof HTMLElement && active.isContentEditable)
       )
         return
-      if (event.target instanceof Element && event.target.closest(IGNORE)) return
+      if (onControl || !steering.take('stick')) return
 
       const point = { x: event.clientX, y: event.clientY }
       latest = point
@@ -185,7 +192,8 @@ export function TouchControls() {
           style={{ '--kx': `${knob('x')}`, '--ky': `${knob('y')}` }}
         />
       </div>
-      {visible() && !player.isLocked() && (
+      {/* The console below the street has its own. */}
+      {visible() && !player.isLocked() && framing.layout()?.frame !== 'deck' && (
         <Button
           variant="keycap"
           size="keycap"

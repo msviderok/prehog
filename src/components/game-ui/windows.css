@@ -1,0 +1,1113 @@
+/* Open chats and calls: a handheld with a bright screen, an earpiece, a lamp and rubber buttons. The colors of it, and
+   the buttons, are in `chrome.css`, because the list of chats is made of the same stuff. */
+
+/* The room windows can be dragged in. `EDGE` in `openWindows.ts` is the same distance. */
+.open-windows {
+  position: fixed;
+  z-index: calc(var(--z-hud) + 1);
+  inset: 12px;
+  isolation: isolate;
+  pointer-events: none;
+}
+
+.open-window {
+  position: fixed;
+  top: 0;
+  left: 0;
+  max-width: calc(100vw - 24px);
+  border-radius: var(--radius-lg);
+  pointer-events: auto;
+
+  /* The aerial. Behind the shell. */
+  &:not([data-docked])::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: -20px;
+    right: 34px;
+    width: 18px;
+    height: 34px;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 9px 9px 0 0;
+    background: linear-gradient(var(--primary) 0 9px, var(--ph-pure-black) 9px 12px, var(--shell-edge) 12px);
+  }
+
+  /* On screens that are taller than wide: a sheet. Below the street, or over the whole screen. */
+  &[data-docked] {
+    top: var(--sheet-top);
+    left: 50%;
+    display: flex;
+    width: calc(100vw - 12px);
+    max-width: none;
+    height: calc(var(--sheet-end) - var(--sheet-top));
+    translate: -50% 0;
+  }
+  &[data-size='full'] {
+    width: 100vw;
+  }
+  /* A call always stays in reach: over the whole screen, or as a strip above whatever is open. */
+  &[data-docked][data-kind='rtc'] {
+    z-index: 1000 !important;
+    top: var(--strip-top);
+    height: var(--strip-height);
+  }
+  &[data-docked][data-kind='rtc'][data-size='full'] {
+    top: var(--visible-top);
+    height: var(--visible-height);
+  }
+  &[data-behind] {
+    visibility: hidden;
+  }
+}
+
+/* Where the sheets go. `GameUI` says what is open, and what part of the screen the keyboard leaves. */
+html[data-frame='deck'] {
+  --strip-top: calc(var(--deck-top) + 6px);
+  --sheet-top: calc(var(--deck-top) + 6px);
+  --sheet-end: calc(100dvh - var(--safe-bottom) - 6px);
+  /* What a strip above a sheet takes. */
+  --slim: 0px;
+
+  &[data-chat][data-call='pip'] {
+    --strip-height: 62px;
+    --slim: 68px;
+    --sheet-top: calc(var(--strip-top) + var(--slim));
+  }
+  /* The keyboard covers the bottom half. The sheet moves up over the street until it is gone. */
+  &[data-chat='split'][data-keyboard] {
+    --sheet-end: calc(var(--visible-top) + var(--visible-height) - 6px);
+    --strip-top: max(
+      var(--visible-top) + 6px,
+      min(var(--deck-top) + 6px, var(--sheet-end) - 270px - var(--slim))
+    );
+    --sheet-top: calc(var(--strip-top) + var(--slim));
+  }
+  &[data-chat='full'] {
+    --strip-top: calc(var(--visible-top) + var(--safe-top) + 6px);
+    --sheet-top: var(--visible-top);
+    --sheet-end: calc(var(--visible-top) + var(--visible-height));
+  }
+  &[data-chat='full'][data-call='pip'] {
+    --sheet-top: calc(var(--strip-top) + var(--slim));
+  }
+  /* The conversation with a hog lies above all of this otherwise. */
+  &:is([data-chat='full'], [data-call='full']) [data-encounter-ui] {
+    display: none;
+  }
+}
+
+.ink-window {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  border: 3px solid var(--ph-pure-black);
+  border-radius: 26px 26px 38px 38px;
+  background: var(--shell);
+  box-shadow: var(--rim), var(--shadow-sm);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  opacity: 1;
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  /* The one you work in lies a bit higher. */
+  .open-window:is(:focus-within, [data-dnd-dragging]) & {
+    box-shadow: var(--rim), var(--shadow-md);
+  }
+  .open-window[data-docked] & {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    border-radius: 26px;
+    box-shadow: var(--rim);
+  }
+  .open-window[data-size='pip'] & {
+    border-radius: 24px;
+  }
+  /* A part of the console, not something that lies on it. */
+  html:not([data-chat]) .open-window[data-size='pip'] & {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+  .open-window[data-docked]:not([data-size='full']) & {
+    @starting-style {
+      transform: translateY(20px);
+    }
+  }
+  /* Edge to edge, clear of the notch and the bar at the bottom. */
+  .open-window[data-size='full'] & {
+    padding: var(--safe-top) 0 var(--safe-bottom);
+    border-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  html[data-keyboard] .open-window[data-size='full'] & {
+    padding-bottom: 0;
+  }
+  /* The strip with the call is up there already. */
+  html[data-call='pip'] .open-window[data-kind='chat'][data-size='full'] & {
+    padding-top: 0;
+    border-top-width: 3px;
+  }
+}
+.chat-window {
+  width: 360px;
+  height: 480px;
+}
+.call-window {
+  width: 400px;
+}
+
+.window-bar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 70px;
+  padding: 20px 12px 8px;
+  user-select: none;
+
+  /* The earpiece. */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 64px;
+    height: 7px;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: 9px;
+    background: radial-gradient(circle, var(--ph-pure-black) 1.4px, transparent 1.8px) 0 0 / 6px 3px var(--shell-edge);
+    translate: -50% 0;
+  }
+
+  .open-window:not([data-docked]) & {
+    cursor: grab;
+    touch-action: none;
+  }
+  .open-window[data-dnd-dragging] & {
+    cursor: grabbing;
+  }
+  /* Below the street every line counts. */
+  .open-window[data-size='split'] & {
+    min-height: 58px;
+    padding-block: 15px 5px;
+  }
+  .open-window[data-size='split'] &::before {
+    top: 5px;
+    height: 6px;
+  }
+  /* Back to the list, with a face on it. */
+  .back {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 1px;
+    margin-left: -8px;
+    border-radius: var(--radius-base);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .back::before {
+    content: '';
+    position: absolute;
+    inset: -6px -4px -6px 0;
+  }
+  .back > svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 3;
+  }
+  .back:active {
+    transform: translateX(-2px);
+  }
+  .back:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  [data-slot='avatar'] {
+    top: 0;
+    width: 36px;
+    height: 36px;
+  }
+  .who {
+    flex: 1;
+    min-width: 0;
+  }
+  h2 {
+    overflow: hidden;
+    font: 700 17px/1.25 var(--font-display);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .presence,
+  .state {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  .state {
+    font-variant-numeric: tabular-nums;
+  }
+  /* A lamp with a bezel. */
+  .presence::before {
+    content: '';
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 5px;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: 50%;
+    background: var(--shell-edge);
+    vertical-align: -1px;
+  }
+  .presence[data-online]::before {
+    background: var(--ph-mustard-yellow);
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--ph-mustard-yellow), transparent 45%);
+  }
+  .phone {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: 50%;
+    background: var(--rubber);
+
+    svg {
+      width: 18px;
+      height: 18px;
+      stroke-width: 2.5;
+    }
+  }
+  .buttons {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    cursor: default;
+  }
+}
+
+.window-button {
+  --key: var(--notebook-bg);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2.5px solid var(--ph-pure-black);
+  border-radius: 99px;
+  background: var(--key);
+  box-shadow:
+    inset 0 -4px 0 color-mix(in oklch, var(--key), black 20%),
+    0 2px 0 var(--ph-pure-black);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+
+  /* 44px for a thumb, without touching the next one. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+    margin-bottom: 3px;
+    stroke-width: 2.5;
+  }
+  &.call {
+    --key: var(--rubber);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: color-mix(in oklch, var(--key), white 30%);
+    }
+  }
+  &:active,
+  &[aria-pressed='true'] {
+    transform: translateY(1px);
+    box-shadow:
+      inset 0 3px 0 color-mix(in oklch, var(--key), black 20%),
+      0 1px 0 var(--ph-pure-black);
+  }
+  &:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --- Chat --- */
+
+/* The screen. */
+.messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 0;
+  margin: 0 10px;
+  padding: 14px 12px;
+  border: 3px solid var(--ph-pure-black);
+  border-radius: 16px;
+  background: var(--glass);
+  box-shadow: inset 0 4px 0 color-mix(in oklch, var(--glass), var(--ph-dark-cornflower-blue) 22%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+
+  &:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: -3px;
+  }
+  .empty {
+    margin: auto;
+    color: var(--muted-foreground);
+    font: 600 17px var(--font-display);
+  }
+}
+
+.message {
+  flex: none;
+  max-width: 85%;
+  padding: 8px 14px 6px;
+  border-radius: 20px;
+  background: var(--chat-their);
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+
+  & + & {
+    margin-top: 12px;
+  }
+  /* Several in a row belong together. */
+  &[data-whos='mine'] + &[data-whos='mine'],
+  &[data-whos='their'] + &[data-whos='their'] {
+    margin-top: 5px;
+  }
+  &[data-whos='mine'] {
+    align-self: flex-end;
+    border-bottom-right-radius: 6px;
+    background: var(--chat-mine);
+    color: var(--ph-pure-white);
+  }
+  &[data-whos='their'] {
+    border-bottom-left-radius: 6px;
+  }
+  p {
+    white-space: pre-wrap;
+  }
+  a {
+    color: var(--ph-dark-cornflower-blue);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 2px;
+  }
+  a:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  time {
+    display: block;
+    color: color-mix(in oklch, var(--muted-foreground), black 15%);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+  &[data-whos='mine'] time {
+    text-align: right;
+  }
+  &[data-whos='mine'] :is(a, time) {
+    color: color-mix(in oklch, var(--ph-light-cornflower-blue), white 55%);
+  }
+  /* A call is something that happened, not something that was said. */
+  &[data-type='system'] {
+    align-self: center;
+    padding: 4px 14px;
+    border-radius: 99px;
+    background: color-mix(in oklch, var(--ph-light-cornflower-blue), white 25%);
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  &[data-type='system'] :is(p, time) {
+    display: inline;
+    color: var(--foreground);
+  }
+  &[data-type='system'] time {
+    margin-left: 5px;
+    opacity: 0.8;
+  }
+  p > svg {
+    display: inline;
+    width: 15px;
+    height: 15px;
+    margin: -3px 3px 0 0;
+    stroke-width: 2.5;
+  }
+}
+
+.composer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px 17px;
+
+  [role='alert'] {
+    flex: 1 0 100%;
+    padding: 4px 12px;
+    border-radius: 99px;
+    background: var(--glass);
+    color: var(--destructive-text);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  textarea {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    max-height: 124px;
+    padding: 8px 16px;
+    overflow-y: auto;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 22px;
+    background: var(--glass);
+    color: var(--ph-pure-black);
+    /* iOS zooms in on anything smaller. */
+    font-size: 16px;
+    line-height: 1.4;
+    resize: none;
+    field-sizing: content;
+    scrollbar-width: thin;
+  }
+  textarea::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+  textarea:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 0;
+  }
+  .ink-button {
+    margin-bottom: 1px;
+  }
+}
+
+/* The other buttons get smaller on a phone. These are the ones that matter here. */
+.composer,
+.controls {
+  .ink-button {
+    height: 44px;
+    font-size: 16px;
+  }
+}
+.controls .ink-button {
+  height: 52px;
+  padding-inline: 18px;
+}
+
+/* Below the street: the messages get what there is. */
+.open-window[data-size='split'] {
+  .messages {
+    padding-block: 10px;
+  }
+  .composer {
+    padding: 7px 10px 12px;
+  }
+}
+
+/* --- Call --- */
+
+/* The picture is the screen here. */
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 110px;
+  aspect-ratio: 16 / 10;
+  container-type: inline-size;
+  margin: 0 10px;
+  overflow: hidden;
+  border: 3px solid var(--ph-pure-black);
+  border-radius: 18px;
+  background: color-mix(in oklch, var(--ph-very-dark-cornflower-blue), var(--ph-dark-cornflower-blue) 30%);
+  color: var(--notebook-bg);
+
+  video,
+  .no-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  video {
+    object-fit: cover;
+  }
+  .no-video {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: inherit;
+  }
+  .view[data-whos='them-view'] {
+    position: absolute;
+    inset: 0;
+    background: inherit;
+  }
+  .view[data-whos='my-view'] {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    width: 104px;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 12px;
+    background: var(--ph-dark-cornflower-blue);
+    /* Without this the frame would drown in the navy. */
+    outline: 2px solid var(--notebook-bg);
+  }
+
+  .face {
+    --face: 88px;
+    position: relative;
+    display: grid;
+    width: var(--face);
+    height: var(--face);
+  }
+  .face [data-slot='avatar'] {
+    top: 0;
+    width: 100%;
+    height: 100%;
+    outline: 3px solid var(--ph-pure-black);
+    box-shadow: 0 0 0 5px var(--notebook-bg);
+  }
+  .face [data-slot='avatar-fallback'] {
+    color: var(--ph-pure-black);
+    font: 700 calc(var(--face) * 0.36) / 1 var(--font-sans);
+  }
+  /* Ringing. */
+  .face[data-ringing]::before,
+  .face[data-ringing]::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border: 3px solid var(--ph-mustard-yellow);
+    border-radius: 50%;
+    opacity: 0;
+    animation: call-ring 1.8s var(--ease-out) infinite;
+  }
+  .face[data-ringing]::after {
+    animation-delay: 0.45s;
+  }
+  .caption {
+    overflow: hidden;
+    font: 600 16px/1.25 var(--font-display);
+  }
+  /* In the corner, clear of your own picture in the other one. */
+  .view[data-whos='them-view'] .caption {
+    position: absolute;
+    bottom: 10px;
+    left: 13px;
+    max-width: calc(100% - 144px);
+    text-wrap: balance;
+  }
+  .view[data-whos='my-view'] {
+    .no-video {
+      gap: 5px;
+    }
+    .face {
+      --face: 34px;
+    }
+    .face [data-slot='avatar'] {
+      outline-width: 2px;
+      box-shadow: none;
+    }
+    .caption {
+      font: 600 12px/1.2 var(--font-sans);
+    }
+  }
+
+  /* A phone: both pictures get smaller, and theirs moves up, so they don't touch. */
+  @container (width < 350px) {
+    .view[data-whos='my-view'] {
+      width: 80px;
+    }
+    .view[data-whos='them-view'] .face {
+      --face: 64px;
+    }
+    .view[data-whos='them-view'] .no-video {
+      padding-bottom: 34px;
+    }
+    .view[data-whos='my-view'] .face {
+      --face: 28px;
+    }
+  }
+
+  .muted {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--ph-pure-black);
+
+    svg {
+      width: 16px;
+      height: 16px;
+      stroke-width: 2.5;
+    }
+  }
+  .view[data-whos='my-view'] .muted {
+    top: 4px;
+    left: 4px;
+    width: 22px;
+    height: 22px;
+
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+}
+
+@keyframes call-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+.blocked {
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.controls {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 12px 22px;
+
+  /* Two buttons, one piece: the line between them is shared. */
+  .split {
+    display: flex;
+  }
+  .split > .ink-button:first-child {
+    padding-inline: 18px 13px;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .split > .caret {
+    min-width: 34px;
+    margin-left: -3px;
+    padding-inline: 5px 11px;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+  .split > .ink-button.gold + .caret {
+    --key: var(--rubber);
+  }
+  .split > :is(:focus-visible, :active) {
+    z-index: 1;
+  }
+  .caret svg {
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+  .caret[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  /* Pressed in, it would come off the other half. */
+  .caret[aria-expanded='true'] {
+    transform: none;
+  }
+}
+
+/* The whole screen: a big picture, and buttons for a thumb. */
+.open-window[data-kind='rtc'][data-size='full'] {
+  .stage {
+    aspect-ratio: auto;
+    container-type: size;
+  }
+  .view[data-whos='them-view'] .face {
+    --face: clamp(96px, 38cqmin, 190px);
+  }
+  .view[data-whos='them-view'] .no-video {
+    gap: 26px;
+    padding-bottom: 12cqh;
+  }
+  /* Right below the face: there is room, and it is read together with it. */
+  .view[data-whos='them-view'] .caption {
+    position: static;
+    max-width: 80%;
+    font-size: 20px;
+    text-align: center;
+  }
+  .view[data-whos='my-view'] {
+    right: 12px;
+    bottom: 12px;
+    width: clamp(84px, 27cqw, 150px);
+    aspect-ratio: 3 / 4;
+  }
+  .view[data-whos='my-view'] .face {
+    --face: 44px;
+  }
+  .controls {
+    gap: 12px;
+    padding: 14px 10px 20px;
+  }
+  .controls .ink-button {
+    font-size: 17px;
+  }
+  .controls .split > .ink-button:first-child:not(:has(.label)) {
+    min-width: 58px;
+  }
+  /* A small phone. Your own picture and the words below the face would meet. */
+  @container (height < 440px) {
+    .view[data-whos='them-view'] .face {
+      --face: 96px;
+    }
+    .view[data-whos='them-view'] .no-video {
+      gap: 20px;
+      padding-bottom: 25cqh;
+    }
+    .view[data-whos='them-view'] .caption {
+      font-size: 18px;
+    }
+    .view[data-whos='my-view'] {
+      width: 72px;
+    }
+    .view[data-whos='my-view'] .face {
+      --face: 36px;
+    }
+  }
+  @media (max-width: 340px) {
+    .controls {
+      gap: 7px;
+    }
+    .controls .ink-button {
+      font-size: 16px;
+    }
+    .controls .ink-button:not(.caret) {
+      padding-inline: 13px 10px;
+    }
+    .controls .split > .ink-button:first-child:not(:has(.label)) {
+      min-width: 48px;
+    }
+    .controls .split > .caret {
+      min-width: 32px;
+      padding-inline: 4px;
+    }
+  }
+}
+
+/* Below the street: the picture on the left, the name and one row of buttons next to it. */
+.open-window[data-size='pip'] {
+  .call-window {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(84px, 1fr) minmax(196px, auto);
+    column-gap: 8px;
+    padding: 5px 8px 5px 5px;
+  }
+  .stage {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    min-height: 0;
+    aspect-ratio: auto;
+    margin: 2px 0 5px 2px;
+    border-width: 2px;
+    border-radius: 16px;
+  }
+  .window-bar {
+    grid-row: 1;
+    grid-column: 2;
+    min-height: 0;
+    padding: 3px 4px 0;
+  }
+  .window-bar::before {
+    content: none;
+  }
+  .window-bar .phone,
+  .window-bar .buttons,
+  .stage .caption,
+  .blocked,
+  .controls .caret {
+    display: none;
+  }
+  .window-bar .who {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    width: 0;
+  }
+  .window-bar h2 {
+    font-size: 16px;
+  }
+  .window-bar .state {
+    flex: none;
+    white-space: nowrap;
+  }
+  .controls {
+    grid-row: 2;
+    grid-column: 2;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 5px;
+    padding: 0 0 7px;
+  }
+  .controls > * {
+    flex: 1;
+  }
+  .controls .ink-button {
+    height: 44px;
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .controls .split > .ink-button:first-child {
+    flex: 1;
+    padding-inline: 0;
+    border-radius: 99px;
+  }
+  .controls .ink-button::before {
+    content: none;
+  }
+  .controls .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .view[data-whos='them-view'] .no-video {
+    padding: 0;
+  }
+  .view[data-whos='them-view'] .face {
+    --face: 52px;
+  }
+  .view[data-whos='them-view'] .face [data-slot='avatar'] {
+    outline-width: 2px;
+    box-shadow: 0 0 0 4px var(--notebook-bg);
+  }
+  /* Your own picture is worth the room only while there is one. */
+  .view[data-whos='my-view'] {
+    right: 4px;
+    bottom: 4px;
+    width: 34px;
+    border-width: 2px;
+    outline-width: 1px;
+  }
+  .view[data-whos='my-view']:has(.no-video) {
+    display: none;
+  }
+  .muted {
+    top: 4px;
+    left: 4px;
+    width: 22px;
+    height: 22px;
+    border-width: 2px;
+  }
+  .muted svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+@media (min-height: 761px) {
+  html:not([data-chat]) .open-window[data-size='pip'] {
+    .view[data-whos='them-view'] .face {
+      --face: 72px;
+    }
+    .window-bar .who {
+      display: block;
+    }
+    .window-bar h2 {
+      font-size: 18px;
+    }
+    .controls .ink-button {
+      height: 50px;
+    }
+  }
+}
+/* Wide enough for wide buttons instead of a very wide picture. */
+@media (min-width: 500px) {
+  .open-window[data-size='pip'] .call-window {
+    grid-template-columns: minmax(84px, 2fr) minmax(196px, 3fr);
+    column-gap: 14px;
+  }
+}
+/* With a chat below it there is only one row left. The name is what the chat, or a tap, tells. */
+html[data-chat] .open-window[data-size='pip'] {
+  .call-window {
+    grid-template: minmax(0, 1fr) / minmax(44px, 1fr) auto minmax(188px, auto);
+    align-items: center;
+    column-gap: 6px;
+    padding-block: 3px;
+  }
+  .stage {
+    grid-row: 1;
+    align-self: stretch;
+  }
+  .window-bar {
+    grid-row: 1;
+  }
+  .window-bar .who {
+    display: block;
+    width: auto;
+  }
+  .window-bar h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .controls {
+    grid-row: 1;
+    grid-column: 3;
+    gap: 4px;
+    padding-bottom: 4px;
+  }
+  .view[data-whos='them-view'] .face {
+    --face: 32px;
+  }
+}
+
+@media (min-width: 500px) {
+  html[data-chat] .open-window[data-size='pip'] .call-window {
+    grid-template-columns: minmax(44px, 2fr) auto minmax(188px, 3fr);
+  }
+}
+
+/* --- The list of chats as a sheet, in the same place as the chats --- */
+html[data-frame='deck'] .chrome-panel {
+  top: var(--sheet-top);
+  left: 6px;
+  width: calc(100vw - 12px);
+  height: calc(var(--sheet-end) - var(--sheet-top));
+  max-height: none;
+  padding-bottom: 13px;
+  box-shadow: var(--rim);
+  transform: translateY(20px);
+
+  &:popover-open {
+    transform: none;
+  }
+  @starting-style {
+    &:popover-open {
+      transform: translateY(20px);
+    }
+  }
+  [data-slot='tabs-list'] {
+    flex: none;
+    min-height: 50px;
+    align-items: stretch;
+    padding-inline: 8px 6px;
+  }
+  [data-slot='tabs-trigger'] {
+    padding-top: 6px;
+  }
+  .close {
+    display: grid;
+    align-self: center;
+    margin-left: auto;
+  }
+}
+html[data-frame='deck'][data-chat='full'] .chrome-panel {
+  left: 0;
+  width: 100vw;
+  padding: var(--safe-top) 10px calc(var(--safe-bottom) + 10px);
+  border-width: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.chrome-panel .close {
+  display: none;
+}
+
+/* `.ink-window` would cut the menu off, so it lives outside of it. */
+.device-menu[data-slot='dropdown-menu-content'] {
+  width: max-content;
+  max-width: min(300px, 100vw - 24px);
+  padding: 6px;
+  border: 3px solid var(--ph-pure-black);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-sans);
+
+  [data-slot='dropdown-menu-label'] {
+    color: var(--foreground);
+    font: 700 15px var(--font-display);
+  }
+  [data-slot='dropdown-menu-radio-item'] {
+    min-height: 36px;
+    cursor: pointer;
+  }
+  [data-slot='dropdown-menu-separator'] {
+    height: 2px;
+    margin: 6px -6px;
+    background: var(--ph-pure-black);
+  }
+  .none {
+    padding: 4px 8px 8px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+  }
+  @media (pointer: coarse) {
+    [data-slot='dropdown-menu-radio-item'] {
+      min-height: 44px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-window,
+  .window-button,
+  .controls .caret svg {
+    transition: none;
+  }
+  .stage .face[data-ringing]::before {
+    opacity: 1;
+    animation: none;
+  }
+  .stage .face[data-ringing]::after {
+    content: none;
+  }
+}

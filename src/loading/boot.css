@@ -54,9 +54,10 @@
 #boot.stopped .hog {
   animation-play-state: paused !important;
 }
+/* In percent of the box, so the frames stay lined up while the hedgehog changes size on its walk. */
 @keyframes boot-sheet {
   to {
-    background-position-x: calc(-1 * var(--steps) * var(--hog));
+    background-position-x: calc(100% * var(--steps) / (var(--steps) - 1));
   }
 }
 #boot h1 {
@@ -313,12 +314,17 @@
 #boot .shutter button {
   margin-top: 16px;
 }
-#boot.done .shutter .door {
+#boot:is(.opening, .done) .shutter .door {
   transform: translateY(-105cqh);
 }
-#boot.done .shutter .floor {
+#boot:is(.opening, .done) .shutter .floor {
   opacity: 0;
 }
+/* The street shows before the hedgehog gets there, so keep the real one out of sight until then. */
+body:has(> #boot.opening) .player[data-me='true'] {
+  opacity: 0;
+}
+/* Only for when there is no player to walk to: the walk sets its own transition. */
 #boot .shutter + .hog {
   transition: opacity 200ms ease;
 }

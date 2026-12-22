@@ -4,7 +4,7 @@ html {
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Full street and framed window. Classic keeps every rule it had. */
+/* Full street and split screen. Classic keeps every rule it had. */
 html:is([data-framing='b'], [data-framing='c']) {
   [data-game-frame] > main {
     align-items: flex-start;
@@ -94,84 +94,48 @@ html:is([data-framing='b'], [data-framing='c']) {
   }
 }
 
-/* C: the street behind a window, framed like the marquee signs that hang on it. */
+/* C: the street in a window, framed like the marquee signs that hang on it. The console below it
+   is in `deck-controls.css`, the chats and calls on top of that in `windows.css`. */
 html[data-frame='deck'] {
   --frame-navy: oklch(0.31 0.071 227);
   --stage-inset: var(--safe-top);
   --stage-bottom: calc(var(--stage-inset) + var(--stage-y) + var(--stage-height));
+  --deck-top: calc(var(--stage-bottom) + 7px);
+  /* A call that goes on while you walk. */
+  --strip-height: 138px;
 
   [data-game-frame] > main {
     background: var(--frame-navy);
   }
   [data-viewport] {
-    border-radius: var(--radius-base);
+    border-radius: 4px;
     box-shadow:
-      0 0 0 3px var(--ph-pure-black),
-      0 0 0 7px var(--ph-mustard-yellow),
-      0 0 0 10px var(--ph-pure-black);
+      0 0 0 2px var(--ph-pure-black),
+      0 0 0 5px var(--ph-mustard-yellow),
+      0 0 0 7px var(--ph-pure-black);
   }
   /* On the road, above the controls it talks about. */
   .tc-hint {
-    top: calc(var(--stage-bottom) - 50px);
-  }
-  .tc > button {
-    right: 30px;
-    bottom: calc((100dvh - var(--stage-bottom) - 58px - 72px + var(--safe-bottom)) / 2) !important;
-    height: 72px;
-    min-width: 108px;
+    top: calc(var(--stage-bottom) - 46px);
   }
 }
-
-/* Everything below the little street, down to the bottom of the screen. */
-.deck {
-  position: fixed;
-  inset: calc(var(--stage-bottom) + 58px) 0 var(--safe-bottom);
-  pointer-events: none;
-
-  .pad {
-    position: absolute;
-    top: calc(50% - 62px);
-    left: 28px;
-    width: 124px;
-    height: 124px;
-    border: 3px dashed color-mix(in oklch, var(--notebook-bg), transparent 45%);
-    border-radius: 50%;
-  }
-  .pad::before {
-    content: '';
-    position: absolute;
-    inset: 34px;
-    border: 3px solid var(--ph-pure-black);
-    border-radius: 50%;
-    background: var(--notebook-bg);
-    box-shadow: 0 4px 0 var(--ph-pure-black);
-  }
-  /* The real stick takes over under the thumb. */
-  .pad {
-    transition: opacity var(--duration-fast) var(--ease-out);
-  }
-  html:has(.tc-stick[data-active]) & .pad {
-    opacity: 0;
-  }
-  @media not (any-pointer: coarse) {
-    .pad {
-      display: none;
-    }
+/* The list of chats hangs in the console, but it can also be opened from a chat on top of it. */
+html[data-frame='deck'] .chrome-panel {
+  visibility: visible;
+}
+@media (max-height: 760px) {
+  html[data-frame='deck'] {
+    --strip-height: 100px;
   }
 }
 
 .street-map {
-  position: fixed;
-  z-index: var(--z-hud);
-  top: calc(var(--stage-bottom) + 23px);
-  left: 50%;
+  position: relative;
   display: flex;
-  width: calc(var(--stage-width) - 4px);
-  height: 28px;
+  height: 26px;
   border: 3px solid var(--ph-pure-black);
   border-radius: var(--radius-base);
   background: var(--ph-light-beige);
-  translate: -50% 0;
   container-type: inline-size;
   pointer-events: none;
 
@@ -212,7 +176,7 @@ html[data-frame='deck'] {
   .view {
     position: absolute;
     transform: translateX(var(--x));
-    inset-block: -7px;
+    inset-block: -6px;
     border: 3px solid var(--notebook-bg);
     border-radius: var(--radius-base);
     outline: 2px solid var(--ph-pure-black);
@@ -230,12 +194,6 @@ html[data-frame='deck'] {
   background: var(--notebook-bg);
   box-shadow: 0 2px 0 var(--ph-pure-black);
   color: var(--ph-pure-black);
-
-  /* Between the thumbs. */
-  @media (max-aspect-ratio: 1/1) {
-    left: 50%;
-    translate: -50% 0;
-  }
 
   button {
     position: relative;

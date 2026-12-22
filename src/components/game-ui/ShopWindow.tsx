@@ -1,7 +1,8 @@
 import { guest } from '@/lib/guest'
 import { signInPrompt } from '@/lib/signInPrompt'
+import { framing } from '@/routes/_authed/-components/framing/framing'
 import { useClerk, useUser } from 'clerk-solidjs-tanstack-start'
-import { MessageSquareIcon } from 'lucide-solid'
+import { MessageSquareIcon, UserIcon } from 'lucide-solid'
 import { Show } from 'solid-js'
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar'
 import { ChatsButton } from './ChatsButton'
@@ -11,21 +12,39 @@ import './shop-window.css'
 
 /**
  * The empty window of the brown building at the start of `main`: the signs behind the glass are the game's own
- * controls. They are part of the street, so they come and go with it.
+ * controls. They are part of the street, so they come and go with it. On a screen that is taller than wide they are
+ * below the street instead, see `DeckControls`.
  */
 export function ShopWindow() {
   return (
-    <div class="shop-window" data-surface="scenery" data-interactive="true" role="group" aria-label="Chats and account">
-      <Show when={!guest.playing()} fallback={<GuestSigns />}>
-        <ChatsButton class="window-sign" />
-        <AccountSign />
-      </Show>
-      <PingButton scene="main" note="above" class="window-sign" />
-    </div>
+    <Show when={framing.layout()?.frame !== 'deck'}>
+      <div
+        class="shop-window"
+        data-surface="scenery"
+        data-interactive="true"
+        role="group"
+        aria-label="Chats and account"
+      >
+        <GameControls scene="main" class="window-sign" />
+      </div>
+    </Show>
   )
 }
 
-function AccountSign() {
+/** Chats, account and "Ping me", for whoever is playing. `class` says what they are made of. */
+export function GameControls(props: { scene: CurrentScene; class: string }) {
+  return (
+    <>
+      <Show when={!guest.playing()} fallback={<GuestControls class={props.class} />}>
+        <ChatsButton class={props.class} />
+        <AccountButton class={props.class} />
+      </Show>
+      <PingButton scene={props.scene} note="above" class={props.class} />
+    </>
+  )
+}
+
+function AccountButton(props: { class: string }) {
   const user = useUser()
   const clerk = useClerk()
   return (
@@ -33,25 +52,27 @@ function AccountSign() {
       type="button"
       aria-label="Your account"
       title="Your account"
-      class="window-sign portrait"
+      class={`${props.class} portrait`}
       onClick={() => clerk()?.openUserProfile()}
     >
       <Avatar>
         <AvatarImage src={user.user()?.imageUrl} alt="" />
-        <AvatarFallback fullName={user.user()?.fullName} />
+        <AvatarFallback fullName={user.user()?.fullName}>
+          {user.user()?.fullName ? undefined : <UserIcon aria-hidden="true" />}
+        </AvatarFallback>
       </Avatar>
     </button>
   )
 }
 
 /** Chats are there for guests too, but locked. */
-function GuestSigns() {
+function GuestControls(props: { class: string }) {
   return (
     <>
       <button
         type="button"
         aria-label="Chats and calls. Sign in to unlock."
-        class="window-sign"
+        class={props.class}
         onClick={() => signInPrompt.open('chat')}
       >
         <MessageSquareIcon aria-hidden="true" />
@@ -70,7 +91,7 @@ function GuestSigns() {
           <path d="M36 54v9" stroke-width="10" stroke-linecap="round" />
         </svg>
       </button>
-      <button type="button" class="window-sign gold" onClick={() => signInPrompt.open('account')}>
+      <button type="button" class={`${props.class} gold`} onClick={() => signInPrompt.open('account')}>
         Sign in
       </button>
     </>

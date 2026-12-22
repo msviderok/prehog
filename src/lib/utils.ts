@@ -47,15 +47,6 @@ export function getLSKey(name: string) {
   return `prehog:${name}`
 }
 
-const RTC_PANEL_WIDTH = 400
-const RTC_PANEL_HEIGHT = 320
-export function getNewPanelPosition(target: Element | EventTarget | null) {
-  if (target == null) return { x: 0, y: 0 }
-  const x = Math.round(window.innerWidth / 2 - RTC_PANEL_WIDTH / 2)
-  const y = Math.round(window.innerHeight / 2 - RTC_PANEL_HEIGHT / 2)
-  return { x, y }
-}
-
 export function fastRound(n: number) {
   return Math.round((n + Number.EPSILON) * 100) / 100
 }

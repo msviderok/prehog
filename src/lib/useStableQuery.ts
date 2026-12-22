@@ -25,14 +25,19 @@ interface QueryReturn<T, HasInitialData extends boolean> {
   refetch: () => void
 }
 
+/** A query without arguments has the type of an object that takes no keys at all, so `reconcileKey` replaces it. */
+type StableArgs<Query extends FunctionReference<'query'>> = (FunctionArgs<Query> extends Record<string, never>
+  ? unknown
+  : FunctionArgs<Query>) & { reconcileKey?: string | undefined }
+
 export function useStableQuery<Query extends FunctionReference<'query'>>(
   query: Query,
-  args: FunctionArgs<Query> & { reconcileKey?: string | undefined },
+  args: StableArgs<Query>,
   options: QueryOptionsWithInitialData<FunctionReturnType<Query>>,
 ): QueryReturn<FunctionReturnType<Query>, true>
 export function useStableQuery<Query extends FunctionReference<'query'>>(
   query: Query,
-  args?: FunctionArgs<Query> & { reconcileKey?: string | undefined },
+  args?: StableArgs<Query>,
   options?: QueryOptions<FunctionReturnType<Query>>,
 ): QueryReturn<FunctionReturnType<Query>, false>
 export function useStableQuery<Query extends FunctionReference<'query'>>(

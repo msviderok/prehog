@@ -11,6 +11,7 @@
   const SPOT_KEY = 'prehog:loader-spot'
   const RUN_MS = 1100 // Even an instant load plays the whole run.
   const HOLD_MS = 300
+  const PLAYER_WAIT_MS = 1000
   const REVEAL_MS = 950
   const STALL_MS = 8000
   const WAVE_EVERY_MS = 14000
@@ -392,18 +393,25 @@
     paint(now)
     if (state === 'failed') return
     if (shown < 1) frame = requestAnimationFrame(tick)
-    else timer = setTimeout(join, HOLD_MS)
+    else timer = setTimeout(() => join(), HOLD_MS)
   }
 
   // The game is running underneath. Walk over to the real player if we aren't there already.
-  function join() {
+  function join(waited = 0) {
     const live = player()
+    // On a busy device the player can mount a moment after the scene.
+    if (!live && waited < PLAYER_WAIT_MS) {
+      timer = setTimeout(() => join(waited + 50), 50)
+      return
+    }
     if (!live) return reveal()
     const to = measure(live)
     const far = Math.hypot(to.x - spot.x, to.feet - spot.feet)
     if (far < 2 && Math.abs(to.size - spot.size) < 2) return reveal(live)
-    // In front of the shutter the hedgehog belongs to the picture: it fades while the door rolls up.
-    if (variant === 'shutter') return reveal()
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      stand(to)
+      return reveal(live)
+    }
     const ms = clamp(250, far * 1.6, 1100)
     dress('walk', outfit(live, 'walk'))
     const hog = $('.hog')
@@ -411,7 +419,10 @@
     stand({ ...to, dir: Math.abs(to.x - spot.x) < 4 ? to.dir : Math.sign(to.x - spot.x) })
     root.style.setProperty('--x', `${to.x}px`)
     root.style.setProperty('--feet', `${to.feet}px`)
+    // The door rolls up during the walk, so the hedgehog never stands on a shut door.
+    root.classList.toggle('opening', variant === 'shutter')
     timer = setTimeout(() => {
+      root.classList.remove('opening')
       hog.style.transition = 'none'
       reveal(live)
     }, ms)
@@ -460,7 +471,7 @@
     state = 'loading'
     lastFrame = lastProgressAt = movedAt = performance.now()
     root.hidden = false
-    root.classList.remove('done')
+    root.classList.remove('done', 'opening')
     render()
     frame = requestAnimationFrame(tick)
   }

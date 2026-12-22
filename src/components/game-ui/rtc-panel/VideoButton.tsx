@@ -1,66 +1,25 @@
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
-import { ButtonGroup, ButtonGroupText, ButtonGroupWrapper } from '@/components/ui/button-group'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { api } from '@/convex/api'
-import { useQuery } from 'convex-solidjs'
-import { ChevronUpIcon, LoaderCircleIcon } from 'lucide-solid'
-import { For, type ParentProps } from 'solid-js'
+import type { ParentProps } from 'solid-js'
+import { DeviceList, DeviceMenu } from './DeviceMenu'
 
-export function VideoButton(props: ParentProps<{ label: string; class?: string }>) {
+/** A button with the choice of camera attached to it. */
+export function VideoButton(props: ParentProps) {
   const { rtc } = useGlobalState()
-  const { data: callStatus } = useQuery(api.activeCall.status, {})
-
   return (
-    <ButtonGroupWrapper class={props.class}>
-      <ButtonGroup>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            variant="outline"
-            size="icon"
-            class="h-10"
-            disabled={rtc.videoPermissions() === 'denied'}
-            onClick={async () => {
-              await rtc.checkVideoPermissions()
-            }}
-          >
-            {rtc.devices.loading ? <LoaderCircleIcon class="animate-spin" /> : <ChevronUpIcon />}
-          </DropdownMenuTrigger>
-
-          <DropdownMenuContent class="w-max" side="top" align="start">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Video Device</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={rtc.selectedVideoInputValue()}
-                onValueChange={async (value) => {
-                  if (callStatus() == null) return
-
-                  if (callStatus() === 'in-progress') {
-                    await rtc.setDevice('videoinput', value)
-                  } else {
-                    await rtc.updateSelectedDeviceValue('videoinput', value)
-                  }
-                }}
-              >
-                <For each={rtc.devices().dropdown.videoinput ?? []}>
-                  {(device) => <DropdownMenuRadioItem value={device.deviceId}>{device.label}</DropdownMenuRadioItem>}
-                </For>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {props.children}
-      </ButtonGroup>
-
-      <ButtonGroupText>{props.label}</ButtonGroupText>
-    </ButtonGroupWrapper>
+    <div class="split" role="group">
+      {props.children}
+      <DeviceMenu
+        label="Choose camera"
+        disabled={rtc.videoPermissions() === 'denied'}
+        onOpen={rtc.checkVideoPermissions}
+      >
+        <DeviceList
+          label="Camera"
+          kind="videoinput"
+          value={rtc.selectedVideoInputValue()}
+          devices={rtc.devices.latest?.dropdown.videoinput}
+        />
+      </DeviceMenu>
+    </div>
   )
 }
