@@ -30,15 +30,22 @@
     margin-top: -3px;
     stroke-width: 2.75;
   }
-  &.gold {
+  &.gold,
+  &[aria-pressed='true'] {
     background: var(--ph-mustard-yellow);
+  }
+  &.coral {
+    background: var(--primary);
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover {
       background: var(--ph-light-beige);
     }
-    &.gold:hover {
+    &:is(.gold, [aria-pressed='true']):hover {
       background: color-mix(in oklch, var(--ph-mustard-yellow), white 25%);
+    }
+    &.coral:hover {
+      background: color-mix(in oklch, var(--primary), white 25%);
     }
   }
   &:active,
@@ -52,9 +59,54 @@
     outline-offset: 2px;
     box-shadow: 0 0 0 7px var(--notebook-bg);
   }
-  &[aria-disabled='true'] {
+  &[aria-disabled='true'],
+  &:disabled {
     background: var(--ph-light-beige);
     cursor: default;
+  }
+  &:disabled {
+    color: color-mix(in oklch, var(--ph-pure-black), var(--ph-light-beige) 40%);
+  }
+}
+
+/* On the handheld they are rubber: round, with a soft edge below that goes in when you press it. The question behind
+   "Ping me" is a sign, even where the button is not. */
+:is(.open-window, .chrome-panel, .console) .ink-button:not(:where(.ping-ask *)) {
+  --key: var(--notebook-bg);
+  padding-block: 0 3px;
+  border-radius: 99px;
+  box-shadow:
+    inset 0 -4px 0 color-mix(in oklch, var(--key), black 20%),
+    0 2px 0 var(--ph-pure-black);
+
+  &,
+  &:hover {
+    background: var(--key);
+  }
+  svg {
+    margin-top: 0;
+  }
+  &.gold,
+  &[aria-pressed='true'] {
+    --key: var(--rubber);
+  }
+  &.coral {
+    --key: var(--primary);
+  }
+  &:is(:disabled, [aria-disabled='true']) {
+    --key: color-mix(in oklch, var(--shell), var(--notebook-bg) 45%);
+    color: color-mix(in oklch, var(--ph-pure-black), var(--shell) 18%);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:not(:disabled, [aria-disabled='true']):hover {
+      background: color-mix(in oklch, var(--key), white 30%);
+    }
+  }
+  &:active {
+    transform: translateY(1px);
+    box-shadow:
+      inset 0 3px 0 color-mix(in oklch, var(--key), black 20%),
+      0 1px 0 var(--ph-pure-black);
   }
 }
 
@@ -139,19 +191,37 @@
   }
 }
 
-/* Chats: a paper panel. It lives in the top layer too. */
+/* Chats, calls and the console below the street are one chunky handheld: a bright screen in a sage shell. */
+.console,
+.open-window,
+.chrome-panel {
+  --shell: color-mix(in oklab, var(--ph-soft-green), var(--ph-grey) 38%);
+  --shell-edge: color-mix(in oklab, var(--shell), black 38%);
+  --glass: color-mix(in oklch, var(--ph-light-cornflower-blue), white 72%);
+  --rubber: color-mix(in oklch, var(--ph-mustard-yellow), var(--ph-warm-pink) 12%);
+  /* Light from above, thick below. Thinner in a sheet, where every line counts. */
+  --rim: inset 0 3px 0 color-mix(in oklch, var(--shell), white 45%), inset 0 -7px 0 var(--shell-edge);
+
+  &.console,
+  &[data-docked],
+  html[data-frame='deck'] &.chrome-panel {
+    --rim: inset 0 3px 0 color-mix(in oklch, var(--shell), white 45%), inset 0 -5px 0 var(--shell-edge);
+  }
+}
+
+/* The list of chats. It lives in the top layer too. */
 .chrome-panel {
   position: fixed;
   inset: auto;
   width: min(360px, 100vw - 24px);
   max-height: min(430px, 100dvh - 24px);
   margin: 0;
-  padding: 0;
+  padding: 0 10px 17px;
   overflow: hidden;
   border: 3px solid var(--ph-pure-black);
-  border-radius: var(--radius-lg);
-  background: var(--notebook-bg);
-  box-shadow: var(--shadow-md);
+  border-radius: 26px;
+  background: var(--shell);
+  box-shadow: var(--rim), var(--shadow-sm);
   color: var(--ph-pure-black);
   opacity: 0;
   transform: scale(0.95);
@@ -183,17 +253,119 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 16px;
+    background: var(--glass);
   }
   [data-slot='tabs'] {
     min-height: 0;
     gap: 0;
   }
   [data-slot='tabs-list'] {
-    border-bottom: 3px solid var(--ph-pure-black);
+    align-items: center;
+    padding: 9px 2px 8px;
+    border-bottom: 0;
   }
   [data-slot='tabs-trigger'] {
-    border-bottom-width: 4px;
+    height: 34px;
+    padding: 2px 15px 0;
+    border: 2.5px solid transparent;
+    border-radius: 99px;
+    color: var(--foreground);
     font: 700 16px var(--font-display);
+  }
+  [data-slot='tabs-trigger'][data-selected] {
+    border-color: var(--ph-pure-black);
+    background: var(--glass);
+  }
+  /* Somebody in the list. */
+  .person {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    column-gap: 11px;
+    width: 100%;
+    min-height: 60px;
+    padding: 8px 12px;
+    font-family: var(--font-sans);
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .person + .person {
+    border-top: 2px solid var(--ph-light-cornflower-blue);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .person:hover {
+      background: var(--row-wash);
+    }
+  }
+  .person:active {
+    background: var(--row-wash);
+  }
+  .person:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: -3px;
+  }
+  .person [data-slot='avatar'] {
+    top: 0;
+    grid-row: span 2;
+    width: 34px;
+    height: 34px;
+  }
+  .person .name,
+  .person .preview {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .person .name {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .person .name:last-child {
+    grid-column: 2 / -1;
+    grid-row: span 2;
+  }
+  .person time {
+    justify-self: end;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .person .preview {
+    grid-column: 2;
+    color: var(--muted-foreground);
+    font-size: 14px;
+  }
+  .person .preview:last-child {
+    grid-column: 2 / -1;
+  }
+  .person .preview b,
+  .person .preview[data-new] {
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .person .preview svg {
+    display: inline;
+    width: 13px;
+    height: 13px;
+    margin-top: -2px;
+    stroke-width: 2.5;
+  }
+  .person .typing {
+    color: var(--status-online);
+    font-weight: 600;
+  }
+  .person .new {
+    padding: 1px 7px;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: 99px;
+    background: var(--rubber);
+    color: var(--ph-pure-black);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
   }
   .empty {
     display: flex;
@@ -211,7 +383,8 @@
 /* Shared by the chat list and the chat windows: colors that were picked for a dark panel. */
 .on-paper {
   --status-online: oklch(0.5 0.13 235);
-  --chat-mine: color-mix(in oklch, var(--ph-mustard-yellow), white 45%);
+  --row-wash: var(--ph-light-cornflower-blue);
+  --chat-mine: var(--ph-dark-cornflower-blue);
   --chat-their: var(--ph-pure-white);
 
   [data-slot='avatar'] {

@@ -672,6 +672,47 @@
   html[data-frame='deck'] & .hint {
     bottom: 12px;
   }
+
+  /* Short phones: the street is under 380px tall there. Smaller talk keeps the player in sight. */
+  @media (max-height: 700px) {
+    html[data-frame='deck'] & .dlg {
+      top: 56px;
+      padding: 14px 12px 9px;
+      font-size: 15px;
+      line-height: 1.28;
+    }
+    html[data-frame='deck'] & .dlg .portrait {
+      top: -46px;
+      width: 54px;
+      height: 54px;
+      border-width: 3px;
+    }
+    html[data-frame='deck'] & .dlg .name {
+      left: 72px;
+      max-width: calc(100% - 78px);
+      font-size: 14px;
+    }
+    html[data-frame='deck'] & .dlg .choices {
+      margin-top: 6px;
+    }
+    html[data-frame='deck'] & .balloon {
+      padding: 9px 12px 6px;
+      font-size: 15px;
+      line-height: 1.25;
+    }
+    html[data-frame='deck'] & .balloon h3 {
+      font-size: 15px;
+    }
+    html[data-frame='deck'] & .balloon .choices {
+      gap: 6px;
+      margin-top: 6px;
+    }
+    html[data-frame='deck'] & .balloon .choice:not(.mute) {
+      padding-inline: 8px;
+      border-width: 3px;
+      font-size: 13.5px;
+    }
+  }
 }
 
 /* Words on the scenery itself. They follow the size of the piece they are written on. */

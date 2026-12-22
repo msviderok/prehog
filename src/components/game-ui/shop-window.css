@@ -23,6 +23,15 @@
     display: none;
   }
 
+  /* The list hangs over "Ping me". Its edge would stick out from under the paper like a second border. */
+  > span {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+  > .chrome-panel[data-side='bottom']:popover-open ~ span {
+    opacity: 0;
+    pointer-events: none;
+  }
+
   /* What became of a ping: a big note over the other two signs. */
   [role='status'] > span {
     right: 0;
@@ -101,6 +110,21 @@
     cursor: default;
   }
 
+  /* Somebody is there, or wrote something. */
+  .news {
+    position: absolute;
+    top: -16px;
+    right: -16px;
+    width: 38px;
+    height: 38px;
+    border: 6px solid var(--ph-pure-black);
+    border-radius: 50%;
+    background: var(--status-online);
+  }
+  .news[data-kind='message'] {
+    background: var(--primary);
+  }
+
   .lock {
     position: absolute;
     right: -14px;
@@ -134,7 +158,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .window-sign {
+  .window-sign,
+  .shop-window > span {
     transition: none;
   }
 }

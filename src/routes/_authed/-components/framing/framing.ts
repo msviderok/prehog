@@ -1,19 +1,19 @@
 import { COMMON_SCENE_HEIGHT } from '@/lib/constants'
-import { createSignal } from 'solid-js'
+import { createSignal, untrack } from 'solid-js'
 
 /**
  * How much of the screen the street gets, and how far away the camera is. Visitors pick one with the switcher.
  * - `a`: Classic. The scene is as tall as the screen, up to 1080px, and floats in the middle beyond that.
  * - `b`: Full street. The camera steps back on phones; sky and road fill whatever is left.
- * - `c`: Framed window. The street behind a frame, with the controls below it instead of on top of it.
- *   Only on screens that are taller than wide: a wide one has no room to give away below the street.
+ * - `c`: Split screen. The street in a window in the top half, a handheld console with the controls in the bottom half.
+ *   Only on screens that are taller than wide, and the only thing they offer: a wide one has no room to give away.
  */
 export type FramingVariant = 'a' | 'b' | 'c'
 export type FramingShape = 'narrow' | 'wide'
 
 /** What each shape of screen offers, best first. The first one is what a new visitor gets. */
 export const FRAMING_CHOICES = {
-  narrow: ['c', 'b', 'a'],
+  narrow: ['c'],
   wide: ['b', 'a'],
 } as const satisfies Record<FramingShape, readonly FramingVariant[]>
 
@@ -22,6 +22,8 @@ export interface FramingLayout {
   variant: FramingVariant
   /** `deck` puts a frame around the street and the controls below it. */
   frame: 'none' | 'deck'
+  /** What the deck is steered with: phones have the stick under the thumb, everything else has a cross to press. */
+  pad: 'stick' | 'cross'
   scale: number
   /** The part of the screen that shows the street, in CSS px. */
   stage: { x: number; y: number; width: number; height: number }
@@ -30,11 +32,15 @@ export interface FramingLayout {
   road: number
 }
 
-const STREET_ON_A_PHONE = { b: 820, c: 1000 }
-/** The frame around the street in `c`. `map` is the strip with the little street, `controls` holds the thumbs. */
-const DECK = { side: 11, top: 12, map: 58, controls: 176, controlsWithoutTouch: 46 }
-/** The street never gets more sky and road than this, however tall the screen is. The thumbs get the rest. */
-const TALLEST_STAGE = 1.7
+/** How much of the street there is to see from left to right, at least. */
+const STREET = { b: 820, c: 1000 }
+/**
+ * `frame` is how thick the frame around the street is. `share` goes to the street, always, so that nothing that opens
+ * below it can move it. Only on tiny screens it gives way, because the deck never gets less than `controls`.
+ */
+const SPLIT = { frame: 7, share: 0.52, controls: 236 }
+/** From here on a touch screen is a tablet. */
+const TABLET_WIDTH = 600
 /** On very tall screens the scene grows after all, instead of drowning in sky. */
 const MOST_HEIGHT = 1500
 
@@ -45,30 +51,41 @@ export function layoutFraming(
   chosen: FramingVariant,
   width: number,
   height: number,
-  { touch = true, notch = 0 } = {},
+  { notch = 0, thumbs = false } = {},
 ): FramingLayout {
   const shape = framingShape(width, height)
   const variant = shape === 'wide' && chosen === 'c' ? 'b' : chosen
+  const pad = thumbs && width < TABLET_WIDTH ? 'stick' : 'cross'
   if (variant === 'a') {
     const scale = Math.min(height / COMMON_SCENE_HEIGHT, 1)
     const sceneHeight = COMMON_SCENE_HEIGHT * scale
     const y = (height - sceneHeight) / 2
-    return { shape, variant, frame: 'none', scale, stage: { x: 0, y, width, height: sceneHeight }, sky: 0, road: 0 }
+    return {
+      shape,
+      variant,
+      frame: 'none',
+      pad,
+      scale,
+      stage: { x: 0, y, width, height: sceneHeight },
+      sky: 0,
+      road: 0,
+    }
   }
 
   if (variant === 'c') {
-    const stageWidth = width - DECK.side * 2
-    const room = height - notch - DECK.top - DECK.map - (touch ? DECK.controls : DECK.controlsWithoutTouch)
-    const scale = Math.min(stageWidth / STREET_ON_A_PHONE.c, room / COMMON_SCENE_HEIGHT)
-    const sceneHeight = COMMON_SCENE_HEIGHT * scale
-    const stageHeight = Math.min(room, sceneHeight * TALLEST_STAGE)
-    const spare = Math.max(0, stageHeight - sceneHeight)
+    const { frame, share, controls } = SPLIT
+    const usable = height - notch
+    const stageWidth = width - frame * 2
+    const stageHeight = Math.min(usable * share, usable - frame * 2 - controls)
+    const scale = Math.min(stageWidth / STREET.c, stageHeight / COMMON_SCENE_HEIGHT)
+    const spare = Math.max(0, stageHeight - COMMON_SCENE_HEIGHT * scale)
     return {
       shape,
       variant,
       frame: 'deck',
+      pad,
       scale,
-      stage: { x: DECK.side, y: DECK.top, width: stageWidth, height: stageHeight },
+      stage: { x: frame, y: frame, width: stageWidth, height: stageHeight },
       sky: spare * 0.72,
       road: spare * 0.28,
     }
@@ -77,15 +94,15 @@ export function layoutFraming(
   const stage = { x: 0, y: 0, width, height }
   const scale = Math.min(
     height / COMMON_SCENE_HEIGHT,
-    width / STREET_ON_A_PHONE.b,
+    width / STREET.b,
     Math.max(1, height / MOST_HEIGHT),
   )
   const spare = Math.max(0, height - COMMON_SCENE_HEIGHT * scale)
   const road = spare * (shape === 'narrow' ? 0.42 : 0.34)
-  return { shape, variant, frame: 'none', scale, stage, sky: spare - road, road }
+  return { shape, variant, frame: 'none', pad, scale, stage, sky: spare - road, road }
 }
 
-/** Each shape remembers its own choice, so turning a phone doesn't lose the framed window. */
+/** Each shape remembers its own choice. A tall screen has nothing to choose right now. */
 const KEYS = { narrow: 'prehog:framing', wide: 'prehog:framing-wide' } as const satisfies Record<FramingShape, string>
 
 function saved(shape: FramingShape): FramingVariant {
@@ -105,10 +122,28 @@ const [chosen, setChosen] = createSignal<Record<FramingShape, FramingVariant>>({
 })
 const [layout, setLayout] = createSignal<FramingLayout>()
 
+/** Nothing to point with but fingers. Anybody else gets the thumb controls when they first touch the street. */
+export const TOUCH_ONLY = '(hover: none) and (pointer: coarse)'
+let thumbs = typeof window !== 'undefined' && matchMedia(TOUCH_ONLY).matches
+
+/** The engine editor brings its own frame, so it always gets the plain layout. */
+function fit(): FramingLayout {
+  const frame = document.querySelector<HTMLElement>('[data-game-frame]')
+  const editing = document.documentElement.hasAttribute('data-engine')
+  const width = frame?.clientWidth || window.innerWidth
+  const height = frame?.clientHeight || window.innerHeight
+  const style = getComputedStyle(document.documentElement)
+  const inset = (side: string) => Number.parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0
+  return layoutFraming(editing ? 'a' : untrack(chosen)[framingShape(width, height)], width, height, {
+    thumbs,
+    notch: inset('top') + inset('bottom'),
+  })
+}
+
 export const framing = {
   /** What is on screen right now. */
   layout,
-  /** The variants this screen can show. */
+  /** The variants this screen can show. With only one there is nothing to switch. */
   choices: (): readonly FramingVariant[] => FRAMING_CHOICES[layout()?.shape ?? 'wide'],
   /** Remembers the choice for screens of this shape. */
   choose(variant: FramingVariant) {
@@ -118,19 +153,16 @@ export const framing = {
       localStorage.setItem(KEYS[shape], variant)
     } catch {}
   },
-  /** Measures the screen again. The engine editor brings its own frame, so it always gets the plain layout. */
+  /** Measures the screen again. */
   measure() {
-    const frame = document.querySelector<HTMLElement>('[data-game-frame]')
-    const editing = document.documentElement.hasAttribute('data-engine')
-    const width = frame?.clientWidth || window.innerWidth
-    const height = frame?.clientHeight || window.innerHeight
-    const style = getComputedStyle(document.documentElement)
-    const inset = (side: string) => Number.parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0
-    const next = layoutFraming(editing ? 'a' : chosen()[framingShape(width, height)], width, height, {
-      touch: matchMedia('(any-pointer: coarse)').matches,
-      notch: inset('top') + inset('bottom'),
-    })
+    const next = fit()
     setLayout(next)
     return next
+  },
+  /** Somebody walks with their thumbs, or stopped to. That changes the pad on a phone, never the street. */
+  useThumbs(use: boolean) {
+    if (thumbs === use) return
+    thumbs = use
+    if (untrack(layout)) framing.measure()
   },
 }

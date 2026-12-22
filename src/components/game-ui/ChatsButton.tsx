@@ -1,26 +1,57 @@
 import { api } from '@/convex/api'
 import type { Doc } from '@/convex/dataModel'
-import { getNewPanelPosition } from '@/lib/utils'
+import { useCurrentUser } from '@/routes/-components/ConvexClerkProvider'
+import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
+import { framing } from '@/routes/_authed/-components/framing/framing'
 import { useMutation, useQuery } from 'convex-solidjs'
-import { MessageSquareIcon, MessageSquarePlusIcon } from 'lucide-solid'
-import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js'
+import { MessageSquareIcon, MessageSquarePlusIcon, XIcon } from 'lucide-solid'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  mapArray,
+  on,
+  onCleanup,
+  Show,
+  type Accessor,
+} from 'solid-js'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
-import { Toggle } from '../ui/toggle'
+import { CHATS_LIST, chatsListAnchor } from './chatsList'
 import './chrome.css'
+import { newWindowSpot, openWindows } from './openWindows'
 import { placePopover } from './placePopover'
+import { seenMessages } from './seenMessages'
 import { UserCard } from './UserCard'
 
-/** The "Chats" button and the paper panel it opens. The panel is a native popover, so no scene can cut it off. */
+const NEWS = { message: 'New message', online: 'Someone you know is online' }
+
+/**
+ * The "Chats" button and the paper panel it opens. The panel is a native popover, so no scene can cut it off. There is
+ * one of these at a time: on the street, or below it on a screen that is taller than wide.
+ */
 export function ChatsButton(props: { class?: string }) {
-  const id = createUniqueId()
   const [open, setOpen] = createSignal(false)
   const [activeTab, setActiveTab] = createSignal<'chats' | 'users'>('chats')
   const usersWithChat = useQuery(api.users.usersWithChat, {}, { keepPreviousData: true })
   const unconnectedUsers = useQuery(api.users.unconnectedUsers, {}, { keepPreviousData: true })
 
+  const news = useChatNews(usersWithChat.data)
+
   let button!: HTMLButtonElement
   let panel!: HTMLElement
-  const place = () => placePopover(button, panel, 'below')
+  function place() {
+    // On the console it is a sheet with a place of its own, see `windows.css`.
+    if (framing.layout()?.frame === 'deck') {
+      panel.removeAttribute('style')
+      delete panel.dataset.side
+    } else placePopover(chatsListAnchor.get() ?? button, panel, 'below')
+  }
+  function close() {
+    panel.hidePopover()
+    // Otherwise Space would press the sign again instead of jumping.
+    button.blur()
+  }
 
   createEffect(() => {
     if (!open()) return
@@ -30,16 +61,15 @@ export function ChatsButton(props: { class?: string }) {
       event.stopImmediatePropagation()
       event.preventDefault()
       panel.hidePopover()
-      button.focus()
+      ;(chatsListAnchor.get() ?? button).focus()
     }
     // The lists arrive later and change its height.
     const observer = new ResizeObserver(place)
     observer.observe(panel)
-    window.addEventListener('resize', place)
+    createEffect(on(framing.layout, () => requestAnimationFrame(place)))
     window.addEventListener('keydown', onKeyDown, true)
     onCleanup(() => {
       observer.disconnect()
-      window.removeEventListener('resize', place)
       window.removeEventListener('keydown', onKeyDown, true)
     })
   })
@@ -52,14 +82,22 @@ export function ChatsButton(props: { class?: string }) {
         class={props.class}
         aria-haspopup="dialog"
         aria-expanded={open()}
-        popovertarget={id}
+        popovertarget={CHATS_LIST}
+        onClick={(event) => chatsListAnchor.set(event.currentTarget)}
       >
         <MessageSquareIcon aria-hidden="true" />
         Chats
+        <Show when={news()}>
+          {(kind) => (
+            <span class="news" data-kind={kind()} title={NEWS[kind()]}>
+              <span class="sr-only">. {NEWS[kind()]}</span>
+            </span>
+          )}
+        </Show>
       </button>
       <section
         ref={panel}
-        id={id}
+        id={CHATS_LIST}
         popover="auto"
         role="dialog"
         aria-label="Chats and people"
@@ -76,6 +114,10 @@ export function ChatsButton(props: { class?: string }) {
           <TabsList>
             <TabsTrigger value="chats">Chats</TabsTrigger>
             <TabsTrigger value="users">New people</TabsTrigger>
+            {/* Only where the panel is a sheet: there is little left to tap next to it. */}
+            <button type="button" class="window-button close" aria-label="Close" onClick={close}>
+              <XIcon aria-hidden="true" />
+            </button>
           </TabsList>
 
           <TabsContent value="chats">
@@ -91,7 +133,7 @@ export function ChatsButton(props: { class?: string }) {
                 </div>
               }
             >
-              <For each={usersWithChat.data()}>{(user) => <UserListItem {...user} />}</For>
+              <For each={usersWithChat.data()}>{(user) => <UserListItem user={user} onPick={close} />}</For>
             </Show>
           </TabsContent>
           <TabsContent value="users">
@@ -99,7 +141,9 @@ export function ChatsButton(props: { class?: string }) {
               when={unconnectedUsers.data()?.length}
               fallback={<div class="empty">You already know everyone here. Impressive!</div>}
             >
-              <For each={unconnectedUsers.data()}>{(user) => <UnconnectedUserListItem {...user} />}</For>
+              <For each={unconnectedUsers.data()}>
+                {(user) => <UnconnectedUserListItem user={user} onPick={close} />}
+              </For>
             </Show>
           </TabsContent>
         </Tabs>
@@ -108,43 +152,70 @@ export function ChatsButton(props: { class?: string }) {
   )
 }
 
-function UserListItem(props: Doc<'users'>) {
-  let ref!: HTMLButtonElement
+function UserListItem(props: { user: Doc<'users'>; onPick: () => void }) {
   const openChat = useMutation(api.chats.openChat)
-  const { data: chat } = useQuery(api.chats.findByUserId, { userId: props._id })
+  const { data: chat } = useQuery(api.chats.findByUserId, () => ({ userId: props.user._id }))
   const { data: floatingPanel } = useQuery(
     api.floatingPanels.byType,
     () => ({ params: { type: 'chat' as const, chatId: chat()?._id as any } }),
     () => ({ enabled: chat()?._id != null }),
   )
 
-  const isChatOpen = createMemo(() => !!floatingPanel())
-
   return (
-    <Toggle
-      ref={ref}
-      pressed={isChatOpen()}
-      onPressedChange={(pressed) => {
-        if (!pressed) return
-        if (!chat()?._id) throw new Error('Chat not found')
-        openChat.mutate({ ...getNewPanelPosition(ref), userId: props._id })
+    <UserCard
+      user={props.user}
+      chat={chat()}
+      onClick={() => {
+        const id = chat()?._id
+        if (!id) return
+        // Measured before the panel closes, so the window opens next to it and not where it is.
+        const spot = newWindowSpot('chat')
+        props.onPick()
+        if (floatingPanel()) openWindows.show(id)
+        else void openChat.mutate({ ...spot, userId: props.user._id })
       }}
-      render={(p) => <UserCard {...p} user={props} isLoading={openChat.isLoading()} />}
     />
   )
 }
 
-function UnconnectedUserListItem(props: Doc<'users'>) {
-  let ref!: HTMLDivElement
+function UnconnectedUserListItem(props: { user: Doc<'users'>; onPick: () => void }) {
   const initChat = useMutation(api.chats.initChat)
   return (
     <UserCard
-      ref={ref}
-      user={props}
-      isLoading={initChat.isLoading()}
-      onClick={async () => {
-        initChat.mutate({ ...getNewPanelPosition(ref), userId: props._id })
+      user={props.user}
+      onClick={() => {
+        const spot = newWindowSpot('chat')
+        props.onPick()
+        void initChat.mutate({ ...spot, userId: props.user._id })
       }}
     />
   )
+}
+
+/** What the dot on the sign means: a message that came in since the page opened, or somebody to talk to. */
+function useChatNews(people: Accessor<Doc<'users'>[] | undefined>) {
+  const me = useCurrentUser()
+  const { otherPlayersIds } = useGlobalState()
+  const isOnline = createMemo(() => people()?.some((user) => otherPlayersIds().includes(user._id)) ?? false)
+  // The list below asks for the same things, so none of this is fetched twice.
+  const news = mapArray(people, (user) => {
+    const { data: chat } = useQuery(api.chats.findByUserId, { userId: user._id })
+    const { data: last } = useQuery(
+      api.chats.lastMessage,
+      () => ({ chatId: chat()?._id as any }),
+      () => ({ enabled: chat()?._id != null }),
+    )
+    createEffect(() => {
+      const [id, message] = [chat()?._id, last()]
+      if (id && message !== undefined) seenMessages.start(id, message)
+    })
+    return () => {
+      const id = chat()?._id
+      return !!id && seenMessages.isNew(id, last(), me()?._id)
+    }
+  })
+  return createMemo(() => {
+    if (news().some((isNew) => isNew())) return 'message' as const
+    return isOnline() ? ('online' as const) : undefined
+  })
 }

@@ -1,19 +1,27 @@
 import { api } from '@/convex/api'
 import type { Id } from '@/convex/dataModel'
 import { guest } from '@/lib/guest'
-import { FramingChrome, FramingSwitcher } from '@/routes/_authed/-components/framing/FramingChrome'
+import { framing } from '@/routes/_authed/-components/framing/framing'
+import { FramingSwitcher } from '@/routes/_authed/-components/framing/FramingChrome'
+import { Minimap } from '@/routes/_authed/-components/framing/Minimap'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { SnapModifier } from '@dnd-kit/abstract/modifiers'
-import { Feedback, PointerSensor } from '@dnd-kit/dom'
-import { RestrictToWindow } from '@dnd-kit/dom/modifiers'
+import { Accessibility, Feedback, PointerSensor } from '@dnd-kit/dom'
+import { RestrictToElement } from '@dnd-kit/dom/modifiers'
 import { DragDropProvider } from '@dnd-kit/solid'
 import { useMutation } from 'convex-solidjs'
-import { For, Show } from 'solid-js'
+import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
+import { Portal } from 'solid-js/web'
+import { DeckControls } from './DeckControls'
 import { FloatingPanel } from './FloatingPanel'
+import { CALL, openWindows } from './openWindows'
 import { SignInModal } from './SignInModal'
 import { useArrivalPing } from './useArrivalPing'
 
-/** What floats over the game. Chats, account and pings are painted on a shop window, see `ShopWindow`. */
+/**
+ * What floats over the game. Chats, account and pings are signs in a shop window on the street (`ShopWindow`), or on the
+ * console below it (`DeckControls`).
+ */
 export function GameUI() {
   useArrivalPing()
   return (
@@ -21,8 +29,9 @@ export function GameUI() {
       <Show when={!guest.playing()}>
         <OpenChats />
       </Show>
-      <FramingChrome />
+      <DeckControls />
       <FramingSwitcher />
+      <Minimap />
       <SignInModal />
     </>
   )
@@ -30,32 +39,108 @@ export function GameUI() {
 
 /** The windows of the chats and calls somebody has open. They need an account. */
 function OpenChats() {
-  const floatingPanels = useStableQuery(api.users.floatingPanels, {}, { initialData: [] })
+  // By id, not by place: closing a chat must not rebuild the call next to it, because that hangs up its media.
+  const floatingPanels = useStableQuery(api.users.floatingPanels, { reconcileKey: '_id' }, { initialData: [] })
   const updatePosition = useMutation(api.floatingPanels.updatePosition)
+  const [screen, setScreen] = createSignal(measureScreen())
+  let area!: HTMLDivElement
 
-  function updatePanelPosition(id: Id<'floating_panels_position'>, rect: Pick<DOMRect, 'left' | 'top'>) {
-    void updatePosition.mutate({ id, x: Math.round(rect.left), y: Math.round(rect.top) })
+  onMount(() => {
+    const measure = () => setScreen(measureScreen())
+    window.addEventListener('resize', measure)
+    // The keyboard of a phone only changes this one.
+    window.visualViewport?.addEventListener('resize', measure)
+    window.visualViewport?.addEventListener('scroll', measure)
+    onCleanup(() => {
+      window.removeEventListener('resize', measure)
+      window.visualViewport?.removeEventListener('resize', measure)
+      window.visualViewport?.removeEventListener('scroll', measure)
+    })
+  })
+  useSheets(screen)
+
+  async function drop(id: Id<'floating_panels_position'>, rect: Pick<DOMRect, 'left' | 'top'>) {
+    const spot = { x: Math.round(rect.left), y: Math.round(rect.top) }
+    openWindows.drop(id, spot)
+    try {
+      await updatePosition.mutateAsync({ id, ...spot })
+      // Dragged again in the meantime: that place counts.
+      const latest = openWindows.dropped(id)
+      if (latest?.x === spot.x && latest.y === spot.y) openWindows.drop(id, undefined)
+    } catch (error) {
+      console.warn('Could not save where the window is', error)
+    }
   }
 
   return (
-    <DragDropProvider
-      modifiers={[SnapModifier.configure({ size: 1 }), RestrictToWindow]}
-      plugins={(defaults) => [...defaults, Feedback.configure({ feedback: 'move' })]}
-      sensors={[
-        PointerSensor.configure({
-          preventActivation(e) {
-            return e.target instanceof Element && e.target.closest('[data-no-drag]') !== null
-          },
-        }),
-      ]}
-      onDragEnd={(e) => {
-        if (!e.operation.shape || !e.operation.source) return
-        const { source, shape } = e.operation
-
-        updatePanelPosition(source.id as Id<'floating_panels_position'>, shape.current.boundingRectangle)
-      }}
-    >
-      <For each={floatingPanels.data()}>{(panel) => <FloatingPanel id={panel._id} />}</For>
-    </DragDropProvider>
+    <Portal>
+      <DragDropProvider
+        modifiers={[SnapModifier.configure({ size: 1 }), RestrictToElement.configure({ element: () => area })]}
+        plugins={(defaults) => [
+          // It turns the title bar into one big button, with the real buttons inside.
+          ...defaults.filter((plugin) => plugin !== Accessibility),
+          Feedback.configure({ feedback: 'move', dropAnimation: null }),
+        ]}
+        sensors={[
+          PointerSensor.configure({
+            preventActivation(e) {
+              return e.target instanceof Element && e.target.closest('[data-no-drag]') !== null
+            },
+          }),
+        ]}
+        onDragEnd={(e) => {
+          if (!e.operation.shape || !e.operation.source) return
+          const { source, shape } = e.operation
+          void drop(source.id as Id<'floating_panels_position'>, shape.current.boundingRectangle)
+        }}
+      >
+        <div ref={area} class="open-windows">
+          <For each={floatingPanels.data()}>{(panel) => <FloatingPanel id={panel._id} screen={screen()} />}</For>
+        </div>
+      </DragDropProvider>
+    </Portal>
   )
+}
+
+/** Tells the styles which sheets are open, and how much of the screen the keyboard leaves. */
+function useSheets(screen: () => ReturnType<typeof measureScreen>) {
+  const root = document.documentElement
+  const docked = () => framing.layout()?.frame === 'deck'
+  const chat = () => (docked() && openWindows.frontChat() ? (openWindows.isFull('chat') ? 'full' : 'split') : undefined)
+  const call = () => (docked() && openWindows.hasCall() ? (openWindows.isFull(CALL) ? 'full' : 'pip') : undefined)
+  const mark = (name: 'chat' | 'call' | 'keyboard', value: string | undefined) => {
+    if (value === undefined) delete root.dataset[name]
+    else root.dataset[name] = value
+  }
+  createEffect(() => mark('chat', chat()))
+  createEffect(() => mark('call', call()))
+  createEffect(() => {
+    root.style.setProperty('--visible-top', `${screen().visibleTop}px`)
+    root.style.setProperty('--visible-height', `${screen().visibleHeight}px`)
+    mark('keyboard', screen().height - screen().visibleHeight > 120 ? '' : undefined)
+  })
+  // Nothing on the street can be seen then, so nothing on it should get the focus.
+  createEffect(() => {
+    const street = document.querySelector<HTMLElement>('[data-game-frame] > main')
+    if (street) street.inert = chat() === 'full' || call() === 'full'
+  })
+  onCleanup(() => {
+    mark('chat', undefined)
+    mark('call', undefined)
+    mark('keyboard', undefined)
+    const street = document.querySelector<HTMLElement>('[data-game-frame] > main')
+    if (street) street.inert = false
+  })
+}
+
+function measureScreen() {
+  const { innerWidth: width, innerHeight: height, visualViewport: visual } = window
+  // Zoomed in with two fingers: that is not a keyboard.
+  const zoomed = !visual || visual.scale > 1.01
+  return {
+    width,
+    height,
+    visibleTop: zoomed ? 0 : Math.round(visual.offsetTop),
+    visibleHeight: zoomed ? height : Math.round(visual.height),
+  }
 }

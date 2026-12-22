@@ -1,0 +1,109 @@
+/* The street map of wide screens. In one row with the view switcher, which is 62px wide. */
+.minimap {
+  --row: 30px;
+  position: fixed;
+  z-index: var(--z-hud);
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  left: calc(80px + env(safe-area-inset-left));
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  color: var(--ph-pure-black);
+
+  html[data-engine] & {
+    display: none;
+  }
+
+  .chip {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: var(--row);
+    padding-inline: 8px 5px;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: var(--radius-base);
+    background: var(--notebook-bg);
+    box-shadow: 0 2px 0 var(--ph-pure-black);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  /* The area that takes the tap is taller than what you see. */
+  .chip::before {
+    content: '';
+    position: absolute;
+    inset: -10px -4px -8px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .chip:hover {
+      background: var(--ph-light-beige);
+    }
+  }
+  &[data-open] .chip {
+    background: var(--ph-mustard-yellow);
+  }
+  .chip:focus-visible {
+    outline: 3px solid var(--ph-dark-cornflower-blue);
+    outline-offset: 2px;
+  }
+  .chip svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 2.25;
+  }
+  kbd {
+    display: grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    border: 2px solid currentColor;
+    border-radius: var(--radius-sm);
+    background: var(--ph-pure-white);
+    font: 700 12px/1 var(--font-display);
+    padding-top: 2px;
+  }
+  @media not (any-pointer: fine) {
+    .chip {
+      padding-inline-end: 8px;
+    }
+    kbd {
+      display: none;
+    }
+  }
+
+  /* How far down the street you are. */
+  .way {
+    position: relative;
+    width: 44px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in oklch, var(--ph-pure-black), var(--notebook-bg) 55%);
+    container-type: inline-size;
+  }
+  .way i {
+    position: absolute;
+    top: -3px;
+    left: -5px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: 50%;
+    background: var(--primary);
+    transform: translateX(var(--x));
+    will-change: transform;
+  }
+
+  .street-map {
+    flex: none;
+    width: clamp(240px, 100vw - 330px, 620px);
+    height: 38px;
+    margin-bottom: 2px;
+    box-shadow: 0 3px 0 var(--ph-pure-black);
+  }
+}
+
+/* Somebody is talking at the bottom of the street. Their card is more important than the map. */
+html:has([data-encounter-ui] > .lit > .dlg) .minimap .street-map {
+  visibility: hidden;
+}

@@ -80,9 +80,9 @@ Prehog uses **three explicit surfaces**. Every container declares or inherits on
 
 | Surface | `data-surface` | Where used | Ground / Ink / Border |
 | --- | --- | --- | --- |
-| **HUD** (default) | `hud` (or omitted on `:root`) | RTC panel, debug tools, DropdownMenu, Inputs, standard Dialogs | Dark charcoal (`--background` / `--card`), near-white ink (`--foreground`), crisp `1px` dark/subtle borders, `Space Grotesk` (`13–14px`) |
-| **Paper / Notebook** | `paper` / `notebook` | `StageDialog`, reading cards, `Prose` (`.typeset`), application notes | Warm paper (`--notebook-bg` / `--ph-light-beige`), ink-black text, `2px` dark borders, hard-offset shadows (`--shadow-sm` / `--shadow-md`) |
-| **Scenery** | `scenery` | World Popovers, Markers, Keycap prompts, scene tooltips, and the game's own controls (`ShopWindow`, `ChatsButton`, `PingButton`; shared styles in `game-ui/chrome.css`) | Hand-inked storybook placards: warm notebook cream (`--notebook-bg`), mustard-yellow title ribbon (`--ph-mustard-yellow`), `3px` ink-black borders, hard-offset shadows (`--shadow-md`), `Grandstander` titles + `Space Grotesk` copy + 3D tactile keycaps |
+| **HUD** (default) | `hud` (or omitted on `:root`) | Debug tools, DropdownMenu, Inputs, standard Dialogs | Dark charcoal (`--background` / `--card`), near-white ink (`--foreground`), crisp `1px` dark/subtle borders, `Space Grotesk` (`13–14px`) |
+| **Paper / Notebook** | `paper` / `notebook` | `StageDialog`, reading cards, `Prose` (`.typeset`), application notes. Open chats and calls (`ChatPanel`, `RtcPanel`) use its text colors, but have their own look, see [Chats and calls](#chats-and-calls) | Warm paper (`--notebook-bg` / `--ph-light-beige`), ink-black text, `2px` dark borders, hard-offset shadows (`--shadow-sm` / `--shadow-md`) |
+| **Scenery** | `scenery` | World Popovers, Markers, Keycap prompts, scene tooltips, and the game's own controls (`ShopWindow`, `ChatsButton`, `PingButton` where they hang on the street; shared styles in `game-ui/chrome.css`) | Hand-inked storybook placards: warm notebook cream (`--notebook-bg`), mustard-yellow title ribbon (`--ph-mustard-yellow`), `3px` ink-black borders, hard-offset shadows (`--shadow-md`), `Grandstander` titles + `Space Grotesk` copy + 3D tactile keycaps |
 
 ---
 
@@ -101,7 +101,27 @@ StageDialog spreads the narrative and project dossier across two columns when th
 
 Nothing floats in the corners of the street. On `main`, chats, account and ping are signs in the first building's window (`ShopWindow`). The hogs with tips are pieces of the scene layout (`helperPieces.ts`), and only their speech is an overlay.
 
-Three views fit the street to the screen (`framing.ts`), picked by the shape of the viewport and not by the device. Taller than wide offers Framed window, Full street and Classic; anything else offers Full street and Classic. The small view switcher is always there, and each shape remembers its own choice.
+Three views fit the street to the screen (`framing.ts`), picked by the shape of the viewport and not by the device. Taller than wide is always **Split screen**: the street in a framed window with the controls (the deck) below it, and nothing can switch it. Anything else offers Full street and Classic in the small view switcher and remembers the choice.
+
+The street always gets 52% of a tall screen, and the deck the rest. Nothing that opens on the deck changes the size of the street, on any device. Only very small screens give the street less, because the deck needs at least 236px.
+
+The deck is a **handheld console** (`DeckControls`), made of the same sage plastic as the chats and calls. From top to bottom:
+
+1. **Display:** the little street (`StreetMap`) with roofs, windows and a pavement, in a dark bezel with a red lamp. The bracket is the part on screen, the coral dot is the player. Both move with `transform` only.
+2. **Buttons:** Chats, Sign in or avatar, and Ping me, as rubber pills. `ShopWindow` has no buttons there.
+3. **Pad:** phones (touch, under 600px wide) have the place for the thumb stick, and Jump. Everything else has a cross (`DPad`) and two round buttons on a slant.
+   - **Cross:** hold to walk, slide to turn, two arms at once to walk diagonally. Shift or two taps run. It stops when the finger lifts or slips off, and when the window loses the focus. Only the stick or the cross can steer at one time (`lib/steering.ts`).
+   - **A** jumps when it goes down, not when it comes up. **B** is the `E` key and turns mustard next to somebody or something. No button on the pad takes the focus from the keyboard.
+
+A dialog of the street takes the whole screen, so the console steps aside. Touch targets are at least 44px and fit a width of 320px. What does not fit is left out in this order: the speaker, the name, the words below A and B. Nothing on the console moves by itself. On screens up to 700px tall, conversations on the street get smaller type so that the player stays visible.
+
+Open chats and calls depend on the same shape:
+
+- **Wide:** windows that can be dragged and stacked. They never leave the screen.
+- **Split screen, list of chats and chat:** a sheet that covers the console exactly, with the street still visible. A chat can go full screen and back. It moves up with the keyboard.
+- **Split screen, call:** full screen first. It shrinks into the top of the console, in place of the little street where there is no room for both, with one row of buttons: microphone, camera, full screen, end. The device menus are only in the full size. With a chat open below it, it is a strip of its own, one row tall.
+
+On wide screens the map (`Minimap`) starts as a small chip next to the view switcher. A click or `M` opens it. `M` does nothing while somebody types, while a dialog is open, or together with Ctrl, Cmd or Alt.
 
 ## Elevation & Depth
 
@@ -132,6 +152,17 @@ Three views fit the street to the screen (`framing.ts`), picked by the shape of 
 | Input | Use semantic input and focus colors on the current surface. |
 | Card | Keep reading cards on Paper and operational cards on HUD. |
 | Dialog and popover | Set the intended surface on the popup so its tokens survive portaling. |
+
+### Chats and calls
+
+One look everywhere, windows, sheets and the console below the street alike: a chunky **handheld**. It is the choice out of three (`paper`, `handheld`, `bulletin`), and there is no switcher anymore.
+
+- **Shell:** sage plastic (`--shell`) with a `3px` ink border, round corners (`26px`), light from above and a thick edge below (`--rim`). Windows have an aerial, title bars an earpiece.
+- **Screen:** messages, the list, text fields and the picture of a call are set into the shell. Pale blue (`--glass`) with ink text. Your own messages are white on `--ph-dark-cornflower-blue`.
+- **Buttons:** round rubber (`--key`) that goes in when pressed. `--rubber` for the main action, `--primary` to hang up.
+- **Lamp:** mustard when somebody is online. The word next to it says the same.
+- The tokens and the buttons are in `game-ui/chrome.css`, the rest is in `game-ui/windows.css`. The console adds `game-ui/deck-controls.css`. These radii and colors belong to chats, calls and the console only. The controls on the street stay inked signs, and so does the question behind Ping me.
+- Text has at least `4.5:1` in every state. The lowest is `4.55:1`.
 
 ### Layer Boundary
 
