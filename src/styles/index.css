@@ -273,3 +273,13 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Layers that only group things in 3D. Without this they catch the clicks meant for whatever is further away. */
+@layer base {
+  .pass-pointer {
+    pointer-events: none;
+  }
+  .pass-pointer > * {
+    pointer-events: auto;
+  }
+}

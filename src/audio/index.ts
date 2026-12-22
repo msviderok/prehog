@@ -1,4 +1,5 @@
 import { Howl, Howler } from 'howler'
+import { SOUND_ENABLED } from './enabled'
 import { createHoverWhooshLoop, createWhooshSound } from './whoosh'
 import accept from './files/accept.m4a'
 import call from './files/call.m4a'
@@ -101,17 +102,17 @@ if (globalSoundsHolder.__PREHOG_SOUNDS_MUTED__ === undefined) {
   globalSoundsHolder.__PREHOG_SOUNDS_MUTED__ = loadInitialMuted()
 }
 if (typeof window !== 'undefined') {
-  Howler.mute(globalSoundsHolder.__PREHOG_SOUNDS_MUTED__)
+  Howler.mute(isSoundsMuted())
 }
 
 export function isSoundsMuted(): boolean {
-  return globalSoundsHolder.__PREHOG_SOUNDS_MUTED__ ?? false
+  return !SOUND_ENABLED || (globalSoundsHolder.__PREHOG_SOUNDS_MUTED__ ?? false)
 }
 
 export function setSoundsMuted(muted: boolean): void {
   globalSoundsHolder.__PREHOG_SOUNDS_MUTED__ = muted
   if (typeof window !== 'undefined') {
-    Howler.mute(muted)
+    Howler.mute(isSoundsMuted())
     try {
       window.localStorage.setItem(MUTE_STORAGE_KEY, String(muted))
     } catch {
@@ -119,7 +120,7 @@ export function setSoundsMuted(muted: boolean): void {
     }
   }
   for (const listener of muteListeners) {
-    listener(muted)
+    listener(isSoundsMuted())
   }
 }
 

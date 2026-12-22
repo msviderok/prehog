@@ -105,11 +105,17 @@ export function ConvexClerkProvider(props: ParentProps<{ onAuthChanged?: () => v
     }
 
     if (!isSignedIn || bindingKey === 'signed-out') {
+      if (currentBindingKey === 'signed-out') return
       batch(() => {
         releaseAuthBinding?.()
         releaseAuthBinding = undefined
         currentBindingKey = 'signed-out'
-        authClient.clearAuth()
+        // `expectAuth` holds the connection until it hears about a token. "There is none" counts,
+        // `clearAuth` does not, and guests need the connection for everything public.
+        authClient.setAuth(
+          async () => null,
+          () => {},
+        )
         setIsConvexAuthenticated(false)
         setHasResolvedInitialAuth(true)
         props.onAuthChanged?.()

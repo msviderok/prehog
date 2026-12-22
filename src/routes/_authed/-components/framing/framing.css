@@ -1,0 +1,287 @@
+/* Resolved here, so `framing.measure()` can read them as plain lengths. */
+html {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Full street and framed window. Classic keeps every rule it had. */
+html:is([data-framing='b'], [data-framing='c']) {
+  [data-game-frame] > main {
+    align-items: flex-start;
+  }
+  [data-viewport] {
+    margin-top: calc(var(--stage-y) + var(--stage-inset, 0px));
+  }
+  /* The scene's edges are antialiased. Let the street behind them show instead of the page. */
+  [data-layout-backdrop] {
+    background: transparent;
+  }
+  /* Dialogs keep the size they had, however far away the camera is. */
+  [data-dialog-slot] {
+    --scale: var(--ui-scale);
+    top: 0;
+    height: 100%;
+  }
+}
+
+.beyond {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+
+  &.sky {
+    bottom: calc(100% - 8px);
+    height: calc(var(--scene-sky) / var(--scale) + 8px);
+    background: #cfe6ff;
+  }
+  &.road {
+    top: calc(100% - 8px);
+    height: calc(var(--scene-road) / var(--scale) + 8px);
+    /* The pavement's exact color, so there is no seam. */
+    background: #c7b7b1;
+  }
+  .clouds {
+    position: absolute;
+    bottom: 225px;
+    left: 0;
+    fill: white;
+  }
+  .roof {
+    position: absolute;
+    bottom: 0;
+    background: var(--wall);
+  }
+  /* Drawn over the picture, so the wall ends in one line. */
+  .roof::after {
+    content: '';
+    position: absolute;
+    inset: 0 -4px calc(100% - 84px);
+    border-inline: 8px solid var(--ph-pure-black);
+  }
+  .roof::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0 -14px auto;
+    height: 38px;
+    border: 8px solid var(--ph-pure-black);
+    border-radius: 3px;
+    background: color-mix(in oklch, var(--wall), black 22%);
+  }
+  /* The top row of the street's picture, drawn upwards: the windows just turn out taller. */
+  .windows {
+    position: absolute;
+    inset: 84px 0 0;
+    border-top: 8px solid var(--ph-pure-black);
+    background-repeat: no-repeat;
+    background-size: 9785px 100%;
+  }
+  .curb {
+    position: absolute;
+    inset: 44px 0 auto;
+    height: 42px;
+    border-block: 8px solid var(--ph-pure-black);
+    background: #ded1cb;
+  }
+  .asphalt {
+    position: absolute;
+    inset: 86px 0 0;
+    background:
+      repeating-linear-gradient(90deg, var(--ph-light-beige) 0 150px, transparent 150px 270px) 0 96px / 100% 16px
+        no-repeat,
+      #575a66;
+  }
+}
+
+/* C: the street behind a window, framed like the marquee signs that hang on it. */
+html[data-frame='deck'] {
+  --frame-navy: oklch(0.31 0.071 227);
+  --stage-inset: var(--safe-top);
+  --stage-bottom: calc(var(--stage-inset) + var(--stage-y) + var(--stage-height));
+
+  [data-game-frame] > main {
+    background: var(--frame-navy);
+  }
+  [data-viewport] {
+    border-radius: var(--radius-base);
+    box-shadow:
+      0 0 0 3px var(--ph-pure-black),
+      0 0 0 7px var(--ph-mustard-yellow),
+      0 0 0 10px var(--ph-pure-black);
+  }
+  /* On the road, above the controls it talks about. */
+  .tc-hint {
+    top: calc(var(--stage-bottom) - 50px);
+  }
+  .tc > button {
+    right: 30px;
+    bottom: calc((100dvh - var(--stage-bottom) - 58px - 72px + var(--safe-bottom)) / 2) !important;
+    height: 72px;
+    min-width: 108px;
+  }
+}
+
+/* Everything below the little street, down to the bottom of the screen. */
+.deck {
+  position: fixed;
+  inset: calc(var(--stage-bottom) + 58px) 0 var(--safe-bottom);
+  pointer-events: none;
+
+  .pad {
+    position: absolute;
+    top: calc(50% - 62px);
+    left: 28px;
+    width: 124px;
+    height: 124px;
+    border: 3px dashed color-mix(in oklch, var(--notebook-bg), transparent 45%);
+    border-radius: 50%;
+  }
+  .pad::before {
+    content: '';
+    position: absolute;
+    inset: 34px;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 50%;
+    background: var(--notebook-bg);
+    box-shadow: 0 4px 0 var(--ph-pure-black);
+  }
+  /* The real stick takes over under the thumb. */
+  .pad {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+  html:has(.tc-stick[data-active]) & .pad {
+    opacity: 0;
+  }
+  @media not (any-pointer: coarse) {
+    .pad {
+      display: none;
+    }
+  }
+}
+
+.street-map {
+  position: fixed;
+  z-index: var(--z-hud);
+  top: calc(var(--stage-bottom) + 23px);
+  left: 50%;
+  display: flex;
+  width: calc(var(--stage-width) - 4px);
+  height: 28px;
+  border: 3px solid var(--ph-pure-black);
+  border-radius: var(--radius-base);
+  background: var(--ph-light-beige);
+  translate: -50% 0;
+  container-type: inline-size;
+  pointer-events: none;
+
+  i {
+    height: 100%;
+  }
+  i:first-child {
+    border-radius: 3px 0 0 3px;
+  }
+  i:not(:first-child) {
+    border-left: 2px solid var(--ph-pure-black);
+  }
+  .stop,
+  .me {
+    position: absolute;
+    top: 50%;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: 50%;
+    translate: -50% -50%;
+  }
+  .stop {
+    width: 9px;
+    height: 9px;
+    background: var(--ph-mustard-yellow);
+  }
+  /* These two follow the player. Moving them with `left` would lay the page out again on every frame. */
+  .me,
+  .view {
+    left: 0;
+    will-change: transform;
+  }
+  .me {
+    transform: translateX(var(--x));
+    width: 17px;
+    height: 17px;
+    background: var(--primary);
+  }
+  .view {
+    position: absolute;
+    transform: translateX(var(--x));
+    inset-block: -7px;
+    border: 3px solid var(--notebook-bg);
+    border-radius: var(--radius-base);
+    outline: 2px solid var(--ph-pure-black);
+  }
+}
+
+.framing-switcher {
+  position: fixed;
+  z-index: var(--z-hud);
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  left: calc(8px + env(safe-area-inset-left));
+  display: flex;
+  border: 2px solid var(--ph-pure-black);
+  border-radius: var(--radius-base);
+  background: var(--notebook-bg);
+  box-shadow: 0 2px 0 var(--ph-pure-black);
+  color: var(--ph-pure-black);
+
+  /* Between the thumbs. */
+  @media (max-aspect-ratio: 1/1) {
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 26px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  /* The area that takes the tap is taller than what you see. */
+  button::before {
+    content: '';
+    position: absolute;
+    inset: -12px 0 -8px;
+  }
+  button:first-child {
+    border-radius: 3px 0 0 3px;
+  }
+  button:last-child {
+    border-radius: 0 3px 3px 0;
+  }
+  button + button {
+    border-left: 2px solid var(--ph-pure-black);
+  }
+  button[aria-pressed='true'] {
+    background: var(--ph-mustard-yellow);
+  }
+  button:focus-visible {
+    outline: 3px solid var(--ph-dark-cornflower-blue);
+    outline-offset: 2px;
+  }
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .ground {
+    fill: color-mix(in oklch, var(--ph-pure-black), transparent 78%);
+    stroke: none;
+  }
+  html[data-engine] & {
+    display: none;
+  }
+}

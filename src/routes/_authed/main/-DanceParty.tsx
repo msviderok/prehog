@@ -1,4 +1,5 @@
 import { SOUNDS } from '@/audio'
+import { SOUND_ENABLED } from '@/audio/enabled'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { Prose } from '@/components/Prose'
 import { DialogClose, DialogTitle } from '@/components/ui/dialog'
@@ -227,7 +228,8 @@ class PartySynthEngine {
       this.ctx = new AudioCtx()
       this.masterGain = this.ctx.createGain()
       this.masterGain.gain.setValueAtTime(this.volume * 0.35, this.ctx.currentTime)
-      this.masterGain.connect(this.ctx.destination)
+      // The lights follow this clock, so it runs even when nothing may be heard.
+      if (SOUND_ENABLED) this.masterGain.connect(this.ctx.destination)
       this.noiseBuffer = this.createNoiseBuffer(this.ctx)
     } else if (this.ctx.state === 'suspended') {
       void this.ctx.resume()

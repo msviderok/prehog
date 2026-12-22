@@ -16,7 +16,6 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 it.each([
-  ['Experience', SIGN.cx1],
   ['Application', SIGN.application],
   ['Café', SIGN.cafe],
   ['Wardrobe', () => SIGN.wardrobe('var(--face)', 'var(--edge)', 'Wardrobe', 'tea')],

@@ -37,6 +37,7 @@ export type FloorEdges = { left: number; right: number; top: number; bottom: num
 export type AssetElement = {
   kind: 'asset'
   name?: string
+  behaviour?: string
   disabled?: boolean
   depthY?: number
   id: string
@@ -205,6 +206,7 @@ export function validateSnapshot(key: LayoutKey, snapshot: Snapshot, allowPendin
           obstacle,
         } = element
         if (
+          (element.behaviour !== undefined && (!element.behaviour.trim() || element.behaviour.length > 100)) ||
           (element.depthY !== undefined && !unit(element.depthY)) ||
           (element.disabled !== undefined && typeof element.disabled !== 'boolean') ||
           !validUpload(element, allowPending) ||

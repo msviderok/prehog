@@ -51,12 +51,12 @@ export function StageAudio() {
 
 export function Introduction() {
   return (
-        <div class="absolute top-10 left-20 translate-x-(--scene-tx)">
+        <div class="absolute top-10 left-20">
           <div class="flex max-w-200 flex-col gap-4 text-3xl leading-snug text-ph-light-beige">
             <p class="text-[6rem] leading-none comic">Experience</p>
             <p>
-              So here is my journey. Feel free to roam around to check out my evolution from being a PHP dev working to
-              whatever I am today.
+              Welcome to the walkthrour (walkthrough + tour, get it?). Feel free to roam around to check out my
+              evolution from being a PHP dev working to whatever I am today.
             </p>
           </div>
         </div>
@@ -211,7 +211,7 @@ function Stage5(point: EncounterElement) {
 function Period(props: { from: string | number; to?: string | number; x: number; y: number }) {
   return (
     <div
-      class="absolute z-2 flex translate-x-(--scene-tx) game-transform items-center gap-1 text-2xl font-bold tracking-wider text-black select-none"
+      class="absolute z-2 flex game-transform items-center gap-1 text-2xl font-bold tracking-wider text-black select-none"
       style={{ left: `${props.x}%`, top: `${props.y}%` }}
     >
       <span>{props.from}</span>

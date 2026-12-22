@@ -30,6 +30,12 @@ export default defineSchema({
     revision: v.number(),
     snapshot,
   }).index('by_key', ['key']),
+  /** How often each visitor pinged me on Telegram, see `model/pings.ts`. */
+  ping_cooldowns: defineTable({
+    key: v.string(),
+    startedAt: v.number(),
+    count: v.number(),
+  }).index('by_key', ['key']),
   touch_physics_settings: defineTable({ settings: touchPhysicsSettings, updatedAt: v.number() }),
   application_walkthrough: defineTable({
     userId: v.id('users'),

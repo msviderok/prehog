@@ -98,7 +98,7 @@ export function EngineToggle() {
       releaseScope?.()
     }
     const engine: EngineHost = {
-      ...layoutSurface(gameState, scene, player),
+      ...layoutSurface(gameState, player),
       backend: layoutBackend(client),
       layout(next) {
         layout(next)

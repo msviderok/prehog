@@ -2,6 +2,10 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { api } from '@/convex/api'
 import { env } from '@/env'
 import { authClerkServerFn } from '@/lib/server.functions'
+import { boot } from '@/lib/boot'
+import { guest } from '@/lib/guest'
+import { sceneTravel } from '@/lib/sceneTravel'
+import { BootScreen } from '@/loading/BootScreen'
 import { assets } from '@/routeAssets.gen'
 import { ClerkProvider } from '@/routes/-components/ClerkProvider'
 import { ConvexClerkProvider } from '@/routes/-components/ConvexClerkProvider'
@@ -25,23 +29,42 @@ export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpCl
    *  - Clerk JWT token
    *  - User's data present in Convex
    */
-  async beforeLoad({ matches }) {
+  async beforeLoad({ matches, location }) {
     const isDevGallery = import.meta.env.DEV && matches.some((m) => m.routeId === '/design-system')
     if (isDevGallery) return
 
+    // Walking through a door: we already know who this is, so don't make them wait for it again.
+    const travelling = sceneTravel.client()
+    if (travelling) return { convexHttpClient: travelling }
+
+    boot.step('spot', 0, 3)
     const clerkAuth = await authClerkServerFn()
     const isCurrentPathLogin = matches.some((m) => m.routeId === '/login')
 
     /** If there's no Clerk JWT token – redirect to login  */
     if (clerkAuth == null) {
       /** Unless the current path is '/login' – redirect to it */
-      if (isCurrentPathLogin == false) throw redirect({ to: '/login' })
-      return
+      if (isCurrentPathLogin) return
+      // Google and GitHub send people back to the page they left. Only the sign-in page can finish that.
+      if (location.hash.includes('sso-callback')) throw redirect({ href: `/login#${location.hash}` })
+      if (!guest.hasPass()) throw redirect({ to: '/login' })
+      guest.start()
+      boot.step('spot', 1, 3)
+      return { convexHttpClient: setupConvexHttp(env.VITE_CONVEX_URL) }
     }
 
     const convexHttpClient = setupConvexHttp(env.VITE_CONVEX_URL)
     convexHttpClient.setAuth(clerkAuth.token)
     await convexHttpClient.mutation(api.users.ensureCurrent, { clerkUserId: clerkAuth.userId })
+    boot.step('spot', 1, 3)
+    sceneTravel.remember(convexHttpClient)
+    // Signed in over a running guest game: that game takes it from here, see `useGuestUpgrade`.
+    if (!guest.playing()) {
+      guest.end()
+      await guest
+        .claimLook((look) => convexHttpClient.mutation(api.gameState.updateVisuals, look))
+        .catch((error: unknown) => console.warn('Could not bring the guest outfit along', error))
+    }
     return { convexHttpClient }
   },
   shellComponent() {
@@ -52,9 +75,10 @@ export const Route = createRootRouteWithContext<{ convexHttpClient: ConvexHttpCl
           <HeadContent />
         </head>
         <body
-          class="font-sans font-base text-foreground bg-background size-full bg-size-[100px] bg-repeat"
+          class="size-full bg-background bg-size-[100px] bg-repeat font-sans font-base text-foreground"
           style={{ 'background-image': `url(${assets['//']['bg_pattern.png'].src})` }}
         >
+          <BootScreen />
           <Suspense>
             <ClientOnly>
               <PosthogProvider>

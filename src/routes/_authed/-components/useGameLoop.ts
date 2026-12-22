@@ -2,8 +2,9 @@ import { api } from '@/convex/api'
 import type { Doc } from '@/convex/dataModel'
 import { INTERPOLATION_DELAY_MS } from '@/lib/constants'
 import { createRAFLoop } from '@/lib/createRAFLoop'
+import { guest } from '@/lib/guest'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
-import { fastRound, lerp } from '@/lib/utils'
+import { lerp } from '@/lib/utils'
 import { useMutation } from 'convex-solidjs'
 import { createRenderEffect, on, onMount } from 'solid-js'
 import { useGlobalState } from './GlobalStateContext'
@@ -14,9 +15,12 @@ export function useGameLoop() {
   const { player, scene, gameState, popover, touchPhysics } = useGlobalState()
   const sendBatch = useMutation(api.gameState.sendMyBatch)
   const updateMyPosition = useSingleFlightMutation(api.gameState.updateMyPosition)
+  const touchFirst = matchMedia('(hover: none) and (pointer: coarse)')
   let eventBatch: Doc<'game_event_batches'>['batch'] = []
   let sceneCache: SceneCache
   let lastSample: Point
+  let paintedPlayer: HTMLElement | undefined
+  let paintedCollided: boolean | undefined
 
   createRenderEffect(
     on(
@@ -33,10 +37,12 @@ export function useGameLoop() {
     autostart: true,
     fn: (_timestamp, dt, samplingTick, batchingTick, msSinceBatchStart, debugTick, offlinePositionUpdateTick) => {
       if (player.__gameloop.paused) return
+      const root = document.documentElement
+      if (root.hasAttribute('data-engine') && !root.hasAttribute('data-engine-playing')) return
       movePlayerAndCamera(dt)
       moveOtherPlayers()
 
-      if (document.documentElement.hasAttribute('data-engine')) {
+      if (root.hasAttribute('data-engine')) {
         eventBatch = []
         lastSample = { x: player.x, y: player.y }
         checkCollisions()
@@ -50,8 +56,6 @@ export function useGameLoop() {
       processMyOfflineMovement(offlinePositionUpdateTick)
       checkCollisions()
       popover.updatePosition?.(_timestamp)
-
-      player.ref?.setAttribute('content', `${fastRound(player.x)}`)
     },
   })
 
@@ -62,13 +66,14 @@ export function useGameLoop() {
   })
 
   function updatePos() {
-    if (document.documentElement.hasAttribute('data-engine')) return
+    if (guest.playing() || document.documentElement.hasAttribute('data-engine')) return
     void updateMyPosition.mutate({ x: player.x, y: player.y })
   }
 
   function movePlayerAndCamera(dt: number) {
     if (player.__gameloop.isHijacked) return
-    player.floorStep(dt * touchPhysics.settings().basePxPerSec, sceneCache)
+    const { basePxPerSec, mobileMod } = touchPhysics.settings()
+    player.floorStep(dt * basePxPerSec * (touchFirst.matches ? mobileMod : 1), sceneCache)
     scene.centerCameraAtPlayer(player, sceneCache)
   }
 
@@ -86,14 +91,16 @@ export function useGameLoop() {
       const { geometry, worldUnitX } = sceneCache.static
       const spawnY = geometry.spawn().y
       const { data, hitbox } = otherPlayer
-      const point = geometry.move({
-        x: lerp(a.x, b.x, alpha),
-        y: lerp(a.y ?? spawnY, b.y ?? spawnY, alpha),
-      }, { x: 0, y: 0 })
+      const point = geometry.move(
+        {
+          x: lerp(a.x, b.x, alpha),
+          y: lerp(a.y ?? spawnY, b.y ?? spawnY, alpha),
+        },
+        { x: 0, y: 0 },
+      )
       Object.assign(data, point)
       Object.assign(hitbox, geometry.footBox(data))
-      const paintX = Math.round(data.x * worldUnitX)
-      paintPlayer(data.ref, data.slot, data, `calc(${paintX}px + var(--scene-tx, 0px))`, sceneCache.static)
+      paintPlayer(data.ref, data.slot, data, `${Math.round(data.x * worldUnitX)}px`, sceneCache.static)
     }
   }
 
@@ -131,6 +138,9 @@ export function useGameLoop() {
       if (nodeCollided) collided = true
     }
 
+    if (player.ref === paintedPlayer && collided === paintedCollided) return
+    paintedPlayer = player.ref
+    paintedCollided = collided
     player.ref?.style.setProperty('--collided', collided ? '1' : '0')
   }
 }

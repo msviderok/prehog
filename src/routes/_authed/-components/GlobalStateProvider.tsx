@@ -12,6 +12,9 @@ import {
   PLAYER_MARKER_VOID_OPEN_MS,
 } from '@/lib/constants'
 import { jumpPose, jumpTotal, resolveMovement, startHop, type HopState, type MoveInput } from '@/lib/touch-physics'
+import { boot } from '@/lib/boot'
+import { guest } from '@/lib/guest'
+import { useAudioManager } from '@/audio/context'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { Dialog as DialogPrimitive } from '@msviderok/base-ui-solid/dialog'
 import { Popover as PopoverPrimitive } from '@msviderok/base-ui-solid/popover'
@@ -45,17 +48,28 @@ import { sceneGeometry, type Point } from './scene-geometry'
 import type { SceneRevisions } from './liveScene'
 import { useGameLoop } from './useGameLoop'
 import { createTouchPhysics } from './useTouchPhysics'
+import { useWarmScenes } from './useWarmScenes'
+import { useGuestUpgrade } from './useGuestUpgrade'
 import { useWatchPresence } from './useWatchPresence'
 
 type InitialState = FunctionReturnType<typeof api.gameState.getMyInitialState>
 
+function guestInitialState(): InitialState {
+  const { skin, hat } = guest.look() ?? { skin: 0, hat: 0 }
+  return { x: null, y: null, isWalking: false, direction: 'right', skin, hat, scene: 'main' }
+}
+
 export function GameEngine(props: ParentProps) {
   const touchPhysics = createTouchPhysics()
-  const { data: myPlayerInitialState } = useQuery(api.gameState.getMyInitialState, {})
+  const { data: savedInitialState } = useQuery(api.gameState.getMyInitialState, {}, () => ({
+    enabled: !guest.playing(),
+  }))
+  const myPlayerInitialState = () => (guest.playing() ? guestInitialState() : savedInitialState())
   const matches = useMatches()
   const [arePlayerSkinsReady, setPlayerSkinsReady] = createSignal(false)
 
   onMount(() => {
+    boot.filesIn()
     let mounted = true
     onCleanup(() => {
       mounted = false
@@ -72,7 +86,10 @@ export function GameEngine(props: ParentProps) {
     const revisions = matches()
       .map((match) => (match.loaderData as { revisions?: SceneRevisions } | undefined)?.revisions)
       .find((revisions) => revisions?.layout.snapshot.scene === state?.scene)
-    if (state && revisions && arePlayerSkinsReady()) setInitial({ state, revisions })
+    if (state && revisions && arePlayerSkinsReady()) {
+      boot.step('spot', 3, 3)
+      setInitial({ state, revisions })
+    }
   })
 
   return (
@@ -80,9 +97,10 @@ export function GameEngine(props: ParentProps) {
       fallback={(err, _reset) => {
         console.log('🔴')
         console.error(err)
+        boot.fail()
       }}
     >
-      <Show when={initial()} fallback={<Loading type="convex" />}>
+      <Show when={initial()} fallback={<Loading />}>
         <GlobalStateProvider
           initialState={initial()!.state}
           revisions={initial()!.revisions}
@@ -118,7 +136,16 @@ function GlobalStateProvider(
     exitMarker: async () => {},
   }
   const interaction = createInteraction({ player, dialog, animations })
-  const { data: otherPlayersIds } = useStableQuery(api.users.listOnlineUsers, {}, { initialData: [] })
+  const { data: otherPlayersIds } = useStableQuery(
+    api.users.listOnlineUsers,
+    {},
+    {
+      initialData: [],
+      get enabled() {
+        return !guest.playing()
+      },
+    },
+  )
   const gameState = new GameState({
     globalState: { player, scene },
     initialState: props.initialState,
@@ -153,10 +180,10 @@ function GlobalStateProvider(
             {props.children}
             {/*<GameUI />*/}
             <TouchControls />
-            <Show when={import.meta.env.DEV || touchPhysics.canEdit()}>
+            <Show when={!guest.playing() && (import.meta.env.DEV || touchPhysics.canEdit())}>
               <DebugPanel />
             </Show>
-            <Show when={import.meta.env.DEV || player.isAdmin()}>
+            <Show when={!guest.playing() && (import.meta.env.DEV || player.isAdmin())}>
               <EngineToggle />
             </Show>
           </GameInnerImplementaion>
@@ -168,7 +195,9 @@ function GlobalStateProvider(
 
 function GameInnerImplementaion(props: ParentProps) {
   useGameLoop()
+  useGuestUpgrade()
   useWatchPresence()
+  useWarmScenes()
   useKeyboardManager()
   useAnimationManager()
 
@@ -260,12 +289,14 @@ function createPlayer(
       const { geometry, worldUnitX } = sceneCache.static
       const point = { x: player.x, y }
       Object.assign(player.__gameloop.hitbox, geometry.footBox(point))
-      player.__gameloop.tx = (player.x - getCameraOffset(player, sceneCache)) * worldUnitX
+      const cameraX = getCameraOffset(player, sceneCache) * worldUnitX
+      player.__gameloop.tx = player.x * worldUnitX - cameraX
       paintPlayer(
         player.ref,
         renderedSlotRef(),
         point,
-        `var(--editor-player-x, ${Math.round(player.__gameloop.tx)}px)`,
+        // Rounded in two steps, like the camera. Otherwise the player shakes by 1px while the camera follows.
+        `var(--editor-player-x, ${Math.round(player.__gameloop.tx) + Math.round(cameraX)}px)`,
         sceneCache.static,
       )
       if (floorPosition().x !== point.x || floorPosition().y !== point.y) setFloorPosition(point)
@@ -293,24 +324,33 @@ function createPlayer(
     }),
   )
 
-  const { data: currentHat } = useQuery(api.gameState.getMyHat, {}, { initialData: initialState.hat })
+  const { data: currentHat } = useQuery(api.gameState.getMyHat, {}, () => ({
+    initialData: initialState.hat,
+    enabled: !guest.playing(),
+  }))
   createEffect(
     on(currentHat, (h) => {
       if (h != null && h !== player.hat()) setHat(h)
     }),
   )
 
-  const { data: currentSkin } = useQuery(api.gameState.getMySkin, {}, { initialData: initialState.skin })
+  const { data: currentSkin } = useQuery(api.gameState.getMySkin, {}, () => ({
+    initialData: initialState.skin,
+    enabled: !guest.playing(),
+  }))
   createEffect(
     on(currentSkin, (s) => {
       if (s != null && s !== player.skin()) setSkin(s)
     }),
   )
 
-  const { data: shouldSendBatches } = useQuery(api.gameState.shouldSendRealTimeMovement, {}, { initialData: false })
+  const { data: shouldSendBatches } = useQuery(api.gameState.shouldSendRealTimeMovement, {}, () => ({
+    initialData: false,
+    enabled: !guest.playing(),
+  }))
   createEffect(
     on(shouldSendBatches, (shouldSend) => {
-      player.__gameloop.shouldSendBatches = shouldSend!
+      player.__gameloop.shouldSendBatches = shouldSend ?? false
     }),
   )
 
@@ -429,6 +469,8 @@ declare global {
 
 function createScene(): GlobalState['scene'] {
   const [viewportRef, setViewportRef] = createSignal<HTMLDivElement>()
+  let paintedRef: HTMLElement | undefined
+  let paintedTransform: string | undefined
   const scene: GlobalState['scene'] = {
     ref: null as unknown as HTMLElement,
     popupContainerRef: null as unknown as HTMLElement,
@@ -440,7 +482,12 @@ function createScene(): GlobalState['scene'] {
     centerCameraAtPlayer(player: MyPlayer, sceneCache: SceneCache) {
       const cameraLeftX = getCameraOffset(player, sceneCache)
       scene.tx = cameraLeftX * sceneCache.static.worldUnitX
-      scene.ref.style.setProperty('--scene-tx', `${-Math.round(scene.tx)}px`)
+      // One transform moves the whole scene. Never pass this down as a CSS variable: every asset, marker and sign
+      // would restyle on every frame.
+      const transform = `translate3d(${-Math.round(scene.tx)}px, 0px, 0px)`
+      if (transform === paintedTransform && scene.ref === paintedRef) return
+      scene.ref.style.transform = paintedTransform = transform
+      paintedRef = scene.ref
     },
   }
   return scene
@@ -463,6 +510,7 @@ function createMovement(
   const updateIsWalking = useMutation(api.gameState.setIsWalking)
   const updateIsRunning = useMutation(api.gameState.setIsRunning)
   const updateDirection = useMutation(api.gameState.setDirection)
+  const { setGuestSteps } = useAudioManager()
   const heldKeys = createHeldKeys()
   const [hasMoved, setHasMoved] = createSignal(false)
   const stopped: MoveInput = { direction: 0, speed: 0 }
@@ -527,6 +575,10 @@ function createMovement(
       player.__gameloop.speed = speed
     })
 
+    if (guest.playing()) {
+      if (prevWalking !== walking || prevRunning !== running) setGuestSteps({ walking, running })
+      return
+    }
     if (prevWalking !== walking) void updateIsWalking.mutate({ isWalking: walking })
     if (prevRunning !== running) void updateIsRunning.mutate({ isRunning: running })
     if (direction !== 0 && prevDirection !== direction) void updateDirection.mutate({ direction })
@@ -973,7 +1025,7 @@ function useAnimationManager() {
       const root = document.documentElement
 
       player.setLocked(true)
-      root.style.setProperty('--marker-exit-tx', `${Math.round(player.__gameloop.tx)}px`)
+      root.style.setProperty('--marker-exit-tx', `${Math.round(player.x * gameState.sceneCacheForGameLoop().static.worldUnitX)}px`)
       root.classList.add('marker-exit')
       root.dataset.markerExitPhase = 'open'
       SOUNDS.effects.teleportExit.play()

@@ -1,5 +1,5 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
-import { type ParentProps, createSignal, For, onCleanup, Show } from "solid-js";
+import { type ParentProps, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { Button } from "./components/ui/Button";
 import { Select } from "./components/ui/Controls";
 import type { LayoutEditor } from "./layout-editor";
@@ -33,7 +33,11 @@ export function createCamera(engine: EngineHost, e: LayoutEditor, root: HTMLElem
     enabled = false,
     space = false,
     locked = false,
-    timer = 0;
+    shift = false,
+    timer = 0,
+    lastPanTime = 0,
+    panDirty = false;
+  const heldPan = new Set<string>();
   let drag: AbortController | undefined;
   let before: State | undefined;
   const events = new AbortController();
@@ -66,16 +70,22 @@ export function createCamera(engine: EngineHost, e: LayoutEditor, root: HTMLElem
         : [],
     );
   }
-  const origin = () => ({
-    x: gutter() + area().width / 2 - camera().x * camera().zoom,
-    y: gutter() + area().height / 2 - camera().y * camera().zoom,
+  const origin = (c = camera()) => ({
+    x: gutter() + area().width / 2 - c.x * c.zoom,
+    y: gutter() + area().height / 2 - c.y * c.zoom,
   });
   let lastTransform = "";
-  function paint() {
-    const p = origin();
-    const transform = `translate(${p.x}px,${p.y}px) scale(${camera().zoom})`;
-    if (transform !== lastTransform) {
-      game.style.setProperty("--editor-camera", transform);
+  let sceneLayer: HTMLElement | null = null;
+  function getSceneLayer() {
+    if (!sceneLayer?.isConnected) sceneLayer = game.querySelector("[data-scrollable-scene]");
+    return sceneLayer;
+  }
+  function paint(c = camera()) {
+    const p = origin(c);
+    const transform = `translate3d(${p.x}px,${p.y}px,0) scale(${c.zoom})`;
+    const layer = getSceneLayer();
+    if (layer && transform !== lastTransform) {
+      layer.style.transform = transform;
       lastTransform = transform;
     }
   }
@@ -88,11 +98,43 @@ export function createCamera(engine: EngineHost, e: LayoutEditor, root: HTMLElem
     scheduleSave();
   }
   window.addEventListener("pagehide", save, { signal });
+  function stopPan() {
+    heldPan.clear();
+    shift = false;
+    lastPanTime = 0;
+    if (panDirty) {
+      panDirty = false;
+      scheduleSave();
+    }
+  }
+  function stepPan() {
+    if (!heldPan.size) {
+      lastPanTime = 0;
+      return;
+    }
+    if (locked || drag) {
+      stopPan();
+      return;
+    }
+    const now = performance.now();
+    const dt = lastPanTime ? Math.min(0.05, (now - lastPanTime) / 1000) : 1 / 60;
+    lastPanTime = now;
+    const dirX = (heldPan.has("KeyD") ? 1 : 0) - (heldPan.has("KeyA") ? 1 : 0);
+    const dirY = (heldPan.has("KeyS") ? 1 : 0) - (heldPan.has("KeyW") ? 1 : 0);
+    if (!dirX && !dirY) return;
+    const len = Math.hypot(dirX, dirY);
+    const speed = shift ? 3600 : 1400;
+    const next = logicalPan(camera(), (dirX / len) * speed * dt, (dirY / len) * speed * dt);
+    setCamera(next);
+    panDirty = true;
+    return next;
+  }
   function stop() {
     drag?.abort();
     drag = undefined;
     before = undefined;
     space = false;
+    stopPan();
     if (!signal.aborted) setPanning(false);
   }
   function reset() {
@@ -100,7 +142,8 @@ export function createCamera(engine: EngineHost, e: LayoutEditor, root: HTMLElem
     stop();
     save();
     game.removeAttribute("data-camera");
-    game.style.removeProperty("--editor-camera");
+    sceneLayer?.style.removeProperty("transform");
+    sceneLayer = null;
     game.style.removeProperty("--editor-player-x");
     lastTransform = "";
   }
@@ -117,12 +160,13 @@ export function createCamera(engine: EngineHost, e: LayoutEditor, root: HTMLElem
     if (area().width !== width || area().height !== height) setArea({ width, height });
     const next = cameraKey(e.scene());
     if (next !== key) restore(next, { width, height });
+    const current = stepPan();
     const x = players.find((p) => p.me)?.foot.x ?? 50;
     const playerX = px((x * e.host.dimensions().width) / 100);
     if (game.style.getPropertyValue("--editor-player-x") !== playerX)
       game.style.setProperty("--editor-player-x", playerX);
     if (x !== player()) setPlayer(x);
-    paint();
+    paint(current);
   }
   function layout(edit: boolean, frame: Size) {
     if (signal.aborted) return;
@@ -180,6 +224,18 @@ export function createCamera(engine: EngineHost, e: LayoutEditor, root: HTMLElem
         space = true;
         setPanning(true);
       }
+    } else if (
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      ["KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)
+    ) {
+      if (locked || drag) return false;
+      shift = event.shiftKey;
+      if (!heldPan.has(event.code)) {
+        if (!heldPan.size) lastPanTime = performance.now();
+        heldPan.add(event.code);
+      }
     } else if (event.shiftKey && event.code === "Digit1") fit();
     else if (event.shiftKey && event.code === "Digit2") fit(true);
     else if ((event.metaKey || event.ctrlKey) && event.code === "Digit0") zoom(1);
@@ -189,11 +245,28 @@ export function createCamera(engine: EngineHost, e: LayoutEditor, root: HTMLElem
     return true;
   }
   window.addEventListener(
+    "keydown",
+    (ev) => {
+      shift = ev.shiftKey;
+    },
+    { capture: true, signal },
+  );
+  window.addEventListener(
     "keyup",
     (ev) => {
+      shift = ev.shiftKey;
       if (ev.code === "Space") {
         space = false;
         if (!drag) setPanning(false);
+      } else if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(ev.code)) {
+        heldPan.delete(ev.code);
+        if (!heldPan.size) {
+          lastPanTime = 0;
+          if (panDirty) {
+            panDirty = false;
+            scheduleSave();
+          }
+        }
       }
     },
     { capture: true, signal },
@@ -325,7 +398,12 @@ export function createCamera(engine: EngineHost, e: LayoutEditor, root: HTMLElem
         <Show when={rulers()}>
           <For each={["x", "y"] as const}>
             {(axis) => {
-              const pos = () => origin()[axis];
+              const start = () => -origin()[axis] / camera().zoom;
+              const length = () => (axis === "x" ? area().width + 20 : area().height + 20);
+              const values = createMemo(
+                () => ticks(start(), length(), camera().zoom).map((t) => t.value),
+                { equals: (a, b) => a.length === b.length && a.every((v, i) => v === b[i]) },
+              );
               return (
                 <div
                   class={"cam-ruler cam-" + axis}
@@ -336,18 +414,22 @@ export function createCamera(engine: EngineHost, e: LayoutEditor, root: HTMLElem
                   }
                   onPointerDown={(ev) => guide(ev, axis === "x" ? "y" : "x")}
                 >
-                  <For
-                    each={ticks(
-                      -pos() / camera().zoom,
-                      axis === "x" ? area().width + 20 : area().height + 20,
-                      camera().zoom,
-                    )}
-                  >
-                    {(t) => (
-                      <span style={axis === "x" ? { left: px(t.px) } : { top: px(t.px) }}>
-                        {t.value}
-                      </span>
-                    )}
+                  <For each={values()}>
+                    {(value) => {
+                      const offsetPx = () => (value - start()) * camera().zoom;
+                      return (
+                        <span
+                          style={{
+                            transform:
+                              axis === "x"
+                                ? `translate3d(${offsetPx()}px,0,0)`
+                                : `translate3d(0,${offsetPx()}px,0)`,
+                          }}
+                        >
+                          {value}
+                        </span>
+                      );
+                    }}
                   </For>
                 </div>
               );

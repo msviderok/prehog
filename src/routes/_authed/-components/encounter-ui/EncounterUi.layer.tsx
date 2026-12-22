@@ -3,6 +3,7 @@ import { Dynamic, Portal } from 'solid-js/web'
 import { useGlobalState } from '../GlobalStateContext'
 import { EncounterUiContext, InteractiveNodeContext } from '../interactive-layer/context'
 import { useSceneContext } from '../Scene.context'
+import { framing } from '../framing/framing'
 import './encounter-ui.css'
 
 export function EncounterUiLayer() {
@@ -16,7 +17,9 @@ export function EncounterUiLayer() {
   onMount(() => {
     const viewport = anchor.closest('[data-viewport]')
     if (!viewport) return
+    // Conversations happen on top of the street, never on top of the controls below it.
     const update = () => setRect(viewport.getBoundingClientRect())
+    createEffect(on(framing.layout, () => requestAnimationFrame(update)))
     const observer = new ResizeObserver(update)
     observer.observe(viewport)
     window.addEventListener('resize', update)

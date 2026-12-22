@@ -318,6 +318,21 @@ export const assets = {
       size: { width: 273 as number, height: 72 as number },
       src: globPaths['/_authed/main/']['/src/routes/_authed/main/-assets/sign.png']!,
     },
+    'street_classroom.png': {
+      name: 'street_classroom.png',
+      size: { width: 253 as number, height: 227 as number },
+      src: globPaths['/_authed/main/']['/src/routes/_authed/main/-assets/street_classroom.png']!,
+    },
+    'street_painter.png': {
+      name: 'street_painter.png',
+      size: { width: 325 as number, height: 244 as number },
+      src: globPaths['/_authed/main/']['/src/routes/_authed/main/-assets/street_painter.png']!,
+    },
+    'street_placard.png': {
+      name: 'street_placard.png',
+      size: { width: 230 as number, height: 299 as number },
+      src: globPaths['/_authed/main/']['/src/routes/_authed/main/-assets/street_placard.png']!,
+    },
     'table.png': {
       name: 'table.png',
       size: { width: 204 as number, height: 230 as number },

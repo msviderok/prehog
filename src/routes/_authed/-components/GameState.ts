@@ -1,4 +1,5 @@
 import type { LayoutKey, Snapshot } from '../../../../engine-bridge/layout'
+import { framing, layoutFraming } from './framing/framing'
 import { sceneGeometry, type SceneGeometry } from './scene-geometry'
 import footprints from './scene-geometry/footprints.gen.json'
 import type { SceneRevisions } from './liveScene'
@@ -6,7 +7,6 @@ import type { EncounterElement } from './scene-geometry'
 import { paintPlayer } from './paintPlayer'
 import { api } from '@/convex/api'
 import {
-  COMMON_SCENE_HEIGHT,
   EVENT_MARKER_SIZE,
   GAME_CONTENT_HEIGHT_RATIO,
   PLAYER_HITBOX_SIZE,
@@ -22,6 +22,7 @@ import {
   PLAYER_SIZE,
   SCENE,
 } from '@/lib/constants'
+import { guest } from '@/lib/guest'
 import { clamp } from '@/lib/utils'
 import { useQuery } from 'convex-solidjs'
 import type { FunctionReturnType } from 'convex/server'
@@ -84,8 +85,7 @@ interface _SceneCache {
   }
   scaled: {
     /**
-     * Scale of the scene calculated by the formula:
-     * Math.min(gameContentHeight / COMMON_SCENE_HEIGHT, 1)
+     * Scale of the scene, see `layoutFraming`.
      */
     scale: number
     width: number
@@ -160,6 +160,7 @@ export class GameState {
 
   constructor(props: { globalState: _PartialGlobalState; initialState: InitialState; revisions: SceneRevisions }) {
     this.#revisions[1]({ [props.initialState.scene]: props.revisions })
+    framing.measure()
     for (const scene of SCENE_NAMES) {
       const geometry = createMemo(() => {
         const revisions = this.#revisions[0]()[scene]
@@ -276,7 +277,7 @@ export class GameState {
       const point = geometry.move(data, { x: 0, y: 0 })
       Object.assign(data, point)
       Object.assign(hitbox, geometry.footBox(point))
-      paintPlayer(data.ref, data.slot, point, `calc(${Math.round(point.x * worldUnitX)}px + var(--scene-tx, 0px))`, cache.static)
+      paintPlayer(data.ref, data.slot, point, `${Math.round(point.x * worldUnitX)}px`, cache.static)
     }
   }
 
@@ -290,6 +291,11 @@ export class GameState {
   public initiateSceneChange(newScene: CurrentScene) {
     this.#lastKnownXPosition.set(this.currentScene(), this.#globalState.player.x)
     this.#setNextScene(newScene)
+  }
+
+  /** The next scene never arrived: stay where we are. */
+  public cancelSceneChange() {
+    this.#setNextScene(null)
   }
 
   public sceneChangeSettled() {
@@ -312,10 +318,23 @@ export class GameState {
     root.style.setProperty('--scale', `${cache.scaled.scale}`)
     root.style.setProperty('--real-scene-width', `${cache.scaled.width}px`)
     root.style.setProperty('--real-scene-height', `${cache.scaled.height}px`)
+    const { variant, frame, stage, sky, road } = framing.layout() ?? framing.measure()
+    root.dataset.framing = variant
+    root.dataset.frame = frame
+    root.style.setProperty('--stage-y', `${stage.y}px`)
+    root.style.setProperty('--stage-width', `${stage.width}px`)
+    root.style.setProperty('--stage-height', `${stage.height}px`)
+    root.style.setProperty('--scene-sky', `${sky}px`)
+    root.style.setProperty('--scene-road', `${road}px`)
+    root.style.setProperty('--ui-scale', `${layoutFraming('a', window.innerWidth, window.innerHeight).scale}`)
   }
 
   #registerLastKnownXPositionsListener(initialState: InitialState) {
-    const { data: lastKnownX } = useQuery(api.gameState.getLastKnownXPositions, {})
+    const { data: lastKnownX } = useQuery(
+      api.gameState.getLastKnownXPositions,
+      {},
+      () => ({ enabled: !guest.playing() }),
+    )
     this.#lastKnownXPosition.set(initialState.scene, initialState.x ?? undefined)
 
     createEffect(
@@ -332,6 +351,7 @@ export class GameState {
   }
 
   public resizeFrame() {
+    framing.measure()
     for (const scene of SCENE_NAMES) {
       const cache = this.scene(scene)
       cache.scaled = createSceneScaled(cache.static)
@@ -403,12 +423,10 @@ function createSceneStatic(scene: CurrentScene, geometry: () => SceneGeometry): 
 }
 
 function createSceneScaled(staticCache: SceneCache['static']): SceneCache['scaled'] {
-  const frame = document.querySelector<HTMLElement>('[data-game-frame]')
-  const gameContentHeight = (frame?.clientHeight || window.innerHeight) * GAME_CONTENT_HEIGHT_RATIO
-  const scale = Math.min(gameContentHeight / COMMON_SCENE_HEIGHT, 1)
+  const { scale, stage } = framing.layout() ?? framing.measure()
   const scaledWidth = staticCache.originalSceneWidth * scale
   const scaledHeight = staticCache.originalSceneHeight * scale
-  const s50PX = Math.min(frame?.clientWidth || window.innerWidth, scaledWidth) / 2
+  const s50PX = Math.min(stage.width, scaledWidth) / 2
   const s50WU = (s50PX / scaledWidth) * 100
   return {
     scale,
@@ -421,6 +439,6 @@ function createSceneScaled(staticCache: SceneCache['static']): SceneCache['scale
   }
 }
 
-export function getCameraOffset(player: MyPlayer, sceneCache: SceneCache) {
+export function getCameraOffset(player: { x: number }, sceneCache: SceneCache) {
   return clamp(0, player.x - sceneCache.scaled.s50WU, sceneCache.scaled.cameraEndTravelAtX - sceneCache.scaled.s50WU)
 }

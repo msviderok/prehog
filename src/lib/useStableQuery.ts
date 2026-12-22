@@ -43,7 +43,12 @@ export function useStableQuery<Query extends FunctionReference<'query'>>(
   const [state, setState] = createStore({ data: options?.initialData })
   const mergedOptions = defaultProps(options ?? {}, { keepPreviousData: true, initialData: options?.initialData })
   const [customArgs, queryArgs] = splitProps(args ?? ({} as NonNullable<typeof args>), ['reconcileKey'])
-  const { data: originalData, ...result } = useQuery(query, () => queryArgs, mergedOptions)
+  const { data: originalData, ...result } = useQuery(
+    query,
+    () => queryArgs,
+    // Read here, so a query can be switched on later: `{ get enabled() { … } }`.
+    () => ({ ...mergedOptions }),
+  )
 
   createEffect(
     on(originalData, (data) => {

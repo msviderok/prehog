@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Experience door</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" />
+<style>
+:root {
+  --bg: url(%BG%);
+  --ink: oklch(0.16 0.01 285);
+  --mustard: oklch(0.78 0.141 73.61);
+  --mustard-hi: color-mix(in oklch, var(--mustard), white 40%);
+  --mustard-lo: oklch(0.6 0.12 66);
+  --paper: oklch(0.979 0.0123 81.52);
+  --navy: oklch(0.31 0.071 227);
+  --bulb: oklch(0.974 0.124 99);
+  --bulb-off: oklch(0.66 0.06 72);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 16px 24px; background: oklch(0.2 0.012 260); color: oklch(0.95 0.01 260); font: 14px/1.45 'Space Grotesk', sans-serif; }
+button { font: inherit; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding-bottom: 12px; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.bar button { min-height: 34px; padding: 5px 11px; border: 1px solid oklch(1 0 0 / .18); border-radius: 6px; background: oklch(1 0 0 / .06); color: inherit; cursor: pointer; }
+.bar button[aria-pressed='true'] { background: var(--mustard); border-color: var(--ink); color: var(--ink); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--mustard-hi); outline-offset: 2px; }
+.note { max-width: 78ch; margin: 12px 0 0; }
+
+.viewport { position: relative; overflow: hidden; border-radius: 8px; background: var(--ink); touch-action: manipulation; }
+.world { position: absolute; left: 0; top: 0; width: 1350px; height: 732px; transform-origin: 0 0; background: var(--bg) 0 0 / 1350px 732px; overflow: hidden; }
+svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+
+/* sign: one board, one arrow. Everything is at scene ink weight. */
+.sign { z-index: 3; stroke-linejoin: round; stroke-linecap: round; }
+.sign text { font-family: Grandstander, sans-serif; }
+.sign .bulb { fill: var(--bulb-off); stroke: var(--ink); stroke-width: 3.5; transition: fill 120ms ease; }
+.sign .gold { stroke: oklch(0.72 0.115 71); transition: stroke 200ms ease; }
+.sign .goldf { fill: oklch(0.72 0.115 71); transition: fill 200ms ease; }
+.sign .face { fill: oklch(0.29 0.045 235); transition: fill 200ms ease; }
+.lit .sign .gold { stroke: var(--mustard); }
+.lit .sign .goldf { fill: var(--mustard); }
+.lit .sign .face { fill: var(--navy); }
+.lit .sign .bulb { fill: var(--bulb); transition-delay: calc(var(--i) * 32ms); }
+
+/* prompts: each is part of the building, never a card on top of it */
+.key { display: grid; place-items: center; padding-top: 3px; border: 4px solid var(--ink); border-radius: 9px; background: var(--mustard); color: var(--ink); font: 800 24px/1 Grandstander, sans-serif; box-shadow: 0 4px 0 var(--ink); }
+.going .key { transform: translateY(4px) !important; box-shadow: 0 0 0 var(--ink); transition: transform 80ms var(--ease-out) !important; }
+.phone .key { font-size: 17px; }
+
+/* painted on the glass, in the shaded strip above the shopkeeper */
+.valance { position: absolute; z-index: 4; left: 462px; top: 273px; width: 389px; height: 52px; display: flex; align-items: center; justify-content: center; gap: 11px; cursor: pointer; visibility: hidden; color: var(--paper); font: 800 25px/1 Grandstander, sans-serif; white-space: nowrap; clip-path: inset(-6px 100% -8px -6px); transition: clip-path 120ms var(--ease-out), visibility 0s 120ms; }
+.lit .valance { clip-path: inset(-6px -6px -8px -6px); visibility: visible; transition: clip-path 420ms var(--ease-out) 380ms, visibility 0s; }
+.valance .key { min-width: 42px; height: 40px; padding-inline: 6px; }
+.valance span { padding-top: 5px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+
+/* the whole doorway is the click and tap target */
+.hit { position: absolute; z-index: 7; left: 200px; top: 170px; width: 262px; height: 540px; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; visibility: hidden; }
+.lit .hit { visibility: visible; }
+
+/* B: the door */
+.doorway { position: absolute; z-index: 2; left: 213px; top: 243px; width: 174px; height: 329px; overflow: hidden; perspective: 760px; perspective-origin: 50% 45%; clip-path: path('M2 329 V52 Q3 14 30 0 H144 Q171 14 172 52 V329Z'); opacity: 0; transition: opacity 0s 200ms; }
+.lit .doorway { opacity: 1; transition: opacity 0s; }
+.leaf { position: absolute; inset: 0; transform-origin: 0 50%; transition: transform 200ms var(--ease-out); }
+.lit .leaf { transform: rotateY(74deg); transition: transform 520ms var(--ease-in-out) 200ms; }
+.going .leaf { transform: rotateY(84deg); transition: transform 180ms var(--ease-out); }
+/* the shop's own OPEN plate, cropped from the art; it rides on the door */
+.cord, .open { position: absolute; background: var(--bg) 0 0 / 1350px 732px; }
+.cord { left: 60px; top: 38px; width: 50px; height: 37px; background-position: -273px -281px; }
+.open { left: 51px; top: 73px; width: 68px; height: 34px; background-position: -264px -316px; }
+.spill { z-index: 2; opacity: 0; transition: opacity 120ms ease; }
+.lit .spill { opacity: 1; transition: opacity 260ms ease 380ms; }
+
+/* marker stand-in; the real spotlight is not being redesigned here */
+.ring { position: absolute; z-index: 3; left: 232px; top: 664px; width: 136px; height: 34px; border: 4px dashed var(--ink); border-radius: 50%; background: var(--mustard-hi); }
+.player { position: absolute; z-index: 5; width: 240px; height: 240px; image-rendering: pixelated; background-repeat: no-repeat; pointer-events: none; }
+
+.iris { position: absolute; z-index: 20; left: 300px; top: 470px; width: 2400px; height: 2400px; margin: -1200px 0 0 -1200px; border-radius: 50%; box-shadow: 0 0 0 1600px var(--ink); pointer-events: none; visibility: hidden; }
+.going .iris { visibility: visible; transform: scale(0); transition: transform 420ms var(--ease-in-out) 80ms; }
+.arrived { position: absolute; z-index: 21; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; background: var(--ink); color: var(--paper); font: 700 26px/1.3 Grandstander, sans-serif; opacity: 0; visibility: hidden; }
+.arrived.on { opacity: 1; visibility: visible; transition: opacity 160ms ease; }
+
+.rm .world *, .rm .world { transition-duration: 0s !important; transition-delay: 0s !important; }
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Mockup controls">
+  <div class="group" data-k="w"><button data-x="desk">Desktop</button><button data-x="phone">Phone</button></div>
+  <div class="group" data-k="m"><button data-x="full">Full motion</button><button data-x="reduced">Reduced</button></div>
+  <button id="replay">Replay walk-up</button>
+</div>
+<div class="viewport" id="vp" tabindex="0" aria-label="Street scene. Walk with arrow keys or A and D, press E at the door.">
+  <div class="world" id="world">
+    <div class="doorway">
+      <svg width="174" height="329" viewBox="0 0 174 329">
+        <rect width="174" height="329" fill="oklch(.86 .12 80)"/>
+        <path d="M58 0H174V329H20Z" fill="oklch(.92 .1 88)"/><path d="M88 0H152L174 150V329H70Z" fill="oklch(.975 .06 95)"/>
+      </svg>
+      <div class="leaf"><svg width="174" height="329" viewBox="0 0 174 329" stroke="var(--ink)" stroke-width="5">
+        <path d="M2 329V52Q3 14 30 0H144Q171 14 172 52V329Z" fill="#eda840"/>
+        <path d="M4 84V52Q5 16 31 2H143Q169 16 170 52V84Z" fill="#b58031" stroke="none"/>
+        <path d="M2 329V52Q3 14 30 0H144Q171 14 172 52V329Z" fill="none"/>
+        <rect x="127" y="194" width="36" height="9" fill="#607b9d" stroke-width="4"/>
+      </svg><div class="cord"></div><div class="open"></div></div>
+    </div>
+    <svg class="spill" width="1350" height="732"><path d="M216 574H385L452 732H176Z" fill="oklch(.9 .085 86 / .75)"/></svg>
+    <div class="ring"></div>
+
+    <svg class="sign" width="1350" height="732" viewBox="0 0 1350 732">
+      <!-- posts stand on the awning's front lip -->
+      <g stroke="var(--ink)" stroke-width="4.5" fill="#465a78">
+        <path d="M402 160H420V212H402Z M686 160H704V212H686Z"/>
+        <path d="M388 208H434V222H388Z M672 208H718V222H672Z"/>
+      </g>
+      <path d="M346 72L768 66L762 184L350 180Z" transform="translate(5 8)" fill="var(--ink)" stroke="var(--ink)" stroke-width="5"/>
+      <path class="face" d="M346 72L768 66L762 184L350 180Z" stroke="var(--ink)" stroke-width="5"/>
+      <text x="557" y="150" text-anchor="middle" font-size="70" font-weight="800" fill="var(--paper)" textLength="378" lengthAdjust="spacingAndGlyphs">Experience</text>
+      <g fill="none">
+        <path d="M305 57H742" stroke="var(--ink)" stroke-width="46"/>
+        <path d="M300 49H740" stroke="var(--ink)" stroke-width="46"/>
+        <path class="gold" d="M300 49H740" stroke-width="36"/>
+      </g>
+      <g id="topbulbs"></g>
+      <g class="arm">
+        <path d="M280 49V188H242L304 276L364 188H322V49Z" fill="var(--ink)" stroke="var(--ink)" stroke-width="5"/>
+        <path class="goldf" d="M279 49V180H238L300 268L362 180H321V49Q320 28 300 28Q280 28 279 49Z" stroke="var(--ink)" stroke-width="5"/>
+        <path d="M283 52V66Q300 72 317 66V52Z" class="goldf" stroke="none"/>
+        <g id="armbulbs"></g>
+      </g>
+    </svg>
+
+    <div class="valance" aria-hidden="true"><div class="key"></div><span>to see where I’ve worked</span></div>
+    <button class="hit" aria-label="See Myroslav’s work history"></button>
+    <div class="player" id="player"></div>
+    <div class="iris"></div>
+  </div>
+  <div class="arrived" id="arrived" role="status"></div>
+</div>
+<p class="note">Walk with the arrow keys or A and D. Press E, or click the door or the lettering, at any point: one press always takes you in. The mockup then resets.</p>
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)]
+const q = new URLSearchParams(location.search)
+const st = { w: q.get('w') || (innerWidth < 600 ? 'phone' : 'desk'), m: q.get('m') || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full') }
+const vp = $('#vp'), world = $('#world'), pl = $('#player')
+const bulb = (x, y, i) => `<circle class="bulb" cx="${x}" cy="${y}" r="8.5" style="--i:${i}"/><circle cx="${x - 3}" cy="${y - 3}" r="2.4" fill="white"/>`
+$('#topbulbs').innerHTML = Array.from({ length: 8 }, (_, i) => bulb(728 - i * 53, 49, i)).join('')
+$('#armbulbs').innerHTML = [49, 97, 145, 193].map((y, i) => `<g class="${i === 3 ? 'lastbulb' : ''}">${bulb(300, y, 8 + i)}</g>`).join('')
+
+const p = { x: q.has('x') ? +q.get('x') : 620, dir: -1, frame: 0, anim: '', auto: !q.has('x') }
+const SHEET = { idle: ['url(%IDLE%)', 86], walk: ['url(%WALK%)', 11] }
+const keys = new Set()
+let inside = false, busy = false, scale = 1
+function sync() {
+    $$('.key').forEach((k) => (k.textContent = st.w === 'phone' ? 'Tap' : 'E'))
+  document.body.classList.toggle('rm', st.m === 'reduced'); document.body.classList.toggle('phone', st.w === 'phone')
+  for (const g of $$('.group')) for (const b of g.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.x === st[g.dataset.k])
+  history.replaceState(null, '', '?' + new URLSearchParams(st)); fit()
+}
+function fit() {
+  const room = document.body.clientWidth - 32, w = Math.min(room, st.w === 'phone' ? 390 : 1350)
+  scale = st.w === 'phone' ? .58 : w / 1350
+  vp.style.width = w + 'px'; vp.style.height = 732 * scale + 'px'
+}
+function replay() { p.x = 620; p.dir = -1; p.auto = true; vp.focus({ preventScroll: true }) }
+for (const g of $$('.group')) g.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; st[g.dataset.k] = b.dataset.x; sync(); replay() }
+$('#replay').onclick = replay
+addEventListener('resize', fit)
+function go() {
+  if (!inside || busy) return
+  busy = true; keys.clear()
+  world.classList.add('going')
+  const slow = st.m === 'full'
+  setTimeout(() => { $('#arrived').textContent = 'You’re in: the work history tour starts here.'; $('#arrived').classList.add('on') }, slow ? 520 : 0)
+  setTimeout(() => { $('#arrived').classList.remove('on'); world.classList.remove('going'); busy = false; replay() }, 2000)
+}
+$('.hit').onclick = $('.valance').onclick = go
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) { e.preventDefault(); p.auto = false; keys.add(e.code) }
+  if (e.code === 'KeyE' && !e.repeat) go()
+})
+addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear())
+let last = performance.now()
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now
+  let dx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0)
+  if (p.auto) { if (p.x > 302) dx = -1; else p.auto = false }
+  if (busy) dx = 0
+  if (dx) { p.dir = dx; p.x = Math.max(60, Math.min(1290, p.x + dx * 260 * dt)) }
+  const a = dx ? 'walk' : 'idle'
+  if (a !== p.anim) { p.anim = a; p.frame = 0; pl.style.backgroundImage = SHEET[a][0]; pl.style.backgroundSize = SHEET[a][1] * 240 + 'px 240px' }
+  p.frame = (p.frame + dt * (a === 'walk' ? 14 : 11)) % SHEET[a][1]
+  pl.style.backgroundPositionX = -Math.floor(p.frame) * 240 + 'px'
+  pl.style.transform = `translate(${p.x - 120}px, 458px) scaleX(${p.dir})`
+  const cam = st.w === 'phone' ? Math.max(0, Math.min(1350 - vp.clientWidth / scale, p.x + 231 - vp.clientWidth / scale / 2)) : 0
+  world.style.transform = `scale(${scale}) translateX(${-cam}px)`
+  inside = Math.abs(p.x - 300) < 72
+  world.classList.toggle('lit', inside)
+  requestAnimationFrame(tick)
+}
+sync(); requestAnimationFrame(tick); vp.focus({ preventScroll: true })
+</script>
+</body>
+</html>

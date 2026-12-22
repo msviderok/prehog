@@ -5,6 +5,7 @@ export interface AudioManagerState {
   setVolume: Setter<number>
   bgMusic: Accessor<boolean>
   setBgMusic: Setter<boolean>
+  setGuestSteps: Setter<{ walking: boolean; running: boolean }>
 }
 
 export const AudioManagerContext = createContext<AudioManagerState>()

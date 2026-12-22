@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Game loading screen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@500..800&family=Space+Grotesk:wght@400..700&display=swap" />
+<style>
+:root {
+  --ink: oklch(0.16 0.01 285.49);
+  --paper: oklch(0.979 0.0123 81.52);
+  --mustard: oklch(0.78 0.141 73.61);
+  --floor: oklch(0.7911 0.0202 41.77);
+  --navy: oklch(0.31 0.071 227);
+  --bulb: oklch(0.974 0.124 99);
+  --bulb-off: oklch(0.66 0.06 72);
+  --hud: oklch(0.207 0.01 285.49);
+  --pencil: oklch(0.7 0.012 81);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 12px 16px 24px; background: oklch(0.26 0.012 260); color: oklch(0.95 0.01 260); font: 14px/1.45 'Space Grotesk', sans-serif; }
+button, input { font: inherit; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding-bottom: 12px; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.bar button { min-height: 34px; padding: 5px 11px; border: 1px solid oklch(1 0 0 / .18); border-radius: 6px; background: oklch(1 0 0 / .06); color: inherit; cursor: pointer; }
+.bar button[aria-pressed='true'] { background: var(--mustard); border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.bar input { width: 160px; accent-color: var(--mustard); }
+:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+
+.stage { container-type: size; position: relative; overflow: hidden; margin: auto; width: 100%; height: calc(100dvh - 120px); min-height: 480px; background: var(--ink); }
+.game { position: absolute; inset: 0; background: url(%STREET%) 38% 0 / auto 100% no-repeat; }
+.game .hog { left: 50%; bottom: 6%; }
+.loader { position: absolute; inset: 0; color: var(--ink); font-family: Grandstander, sans-serif; }
+.hog { position: absolute; width: var(--hog, 120px); aspect-ratio: 1; background: url(%WALK%) 0 0 / 1100% 100%; image-rendering: pixelated; translate: -50% 0; animation: walk 900ms steps(11) infinite; }
+.wave { background: url(%WAVE%) 0 0 / 2600% 100%; animation: wave 2200ms steps(26) infinite; }
+@keyframes walk { to { background-position-x: calc(-11 * var(--hog, 120px)); } }
+@keyframes wave { to { background-position-x: calc(-26 * var(--hog, 120px)); } }
+.is-stopped .hog { animation-play-state: paused; }
+h1 { margin: 0; font-weight: 800; line-height: 1.05; text-wrap: balance; letter-spacing: -.01em; }
+p { margin: 0; }
+.count { font-weight: 600; font-variant-numeric: tabular-nums; }
+.retry { min-height: 48px; padding: 8px 22px; border: 3px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); font: 700 20px/1 Grandstander, sans-serif; box-shadow: 0 5px 0 var(--ink); cursor: pointer; transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out); }
+.retry:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+
+/* 1. street: a pencil street gets painted as the hedgehog walks it */
+.street { background: var(--paper); --hog: clamp(84px, 17cqh, 150px); --ground: 22cqh; transition: opacity 450ms ease, transform 700ms var(--ease-in-out); transform-origin: 50% 80%; }
+.street .words { position: absolute; left: 6cqw; right: 6cqw; top: clamp(28px, 8cqh, 80px); }
+.street h1 { font-size: clamp(38px, 7cqw, 84px); }
+.street .count { margin-top: 10px; font-size: clamp(19px, 2.2cqw, 27px); }
+.street .retry { margin-top: 18px; }
+.street svg { position: absolute; left: 0; bottom: var(--ground); width: 100%; height: 40cqh; overflow: visible; }
+.street .floor { position: absolute; inset: auto 0 0; height: var(--ground); border-top: 4px solid var(--ink); background: var(--floor); }
+.street .floor.pencil-floor { background: var(--paper); border-top: 4px dashed var(--pencil); }
+.street .painted { position: absolute; inset: 0; }
+.street .line * { stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke: var(--ink); stroke-width: 4; }
+.street .pencil * { fill: none !important; stroke: var(--pencil); stroke-width: 2.5; stroke-dasharray: 9 8; }
+.street .hog { bottom: calc(var(--ground) - var(--hog) * .62); left: 0; }
+.street.done { opacity: 0; transform: scale(1.35); }
+
+/* 2. sign: the marquee from Experience, one bulb per few percent */
+.sign { background: var(--hud) url(%PATTERN%) 0 0 / 100px; --hog: clamp(100px, 20cqh, 170px); }
+.sign .ground { position: absolute; inset: auto 0 0; height: 17cqh; background: var(--floor); border-top: 4px solid var(--ink); filter: brightness(.55); }
+.sign svg { position: absolute; left: 50%; top: 7cqh; translate: -50% 0; width: min(92cqw, 105cqh); overflow: visible; }
+.sign .bulb { fill: var(--bulb-off); stroke: var(--ink); stroke-width: 4; transition: fill 160ms ease; }
+.sign .bulb.on { fill: var(--bulb); }
+.sign .board-text { position: absolute; left: 50%; top: 7cqh; translate: -50% 0; width: min(92cqw, 105cqh); aspect-ratio: 700 / var(--board); display: grid; place-content: center; justify-items: center; text-align: center; padding: 0 10%; color: var(--paper); --u: min(92cqw, 105cqh); }
+.sign h1 { font-size: calc(var(--u) * .066); text-wrap: nowrap; }
+.sign.tall h1 { font-size: calc(var(--u) * .078); }
+.sign.tall .pct { font-size: calc(var(--u) * .26); }
+.sign .pct { font-weight: 800; font-size: calc(var(--u) * .15); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sign .count { font-size: max(16px, calc(var(--u) * .034)); margin-top: 2px; text-wrap: balance; }
+.sign .retry { margin-top: 10px; }
+.sign .beam { position: absolute; left: 50%; bottom: 6cqh; translate: -50% 0; width: calc(var(--hog) * 1.9); height: 42cqh; background: linear-gradient(transparent, oklch(0.9 0.11 90 / .75)); clip-path: polygon(40% 0, 60% 0, 100% 94%, 82% 100%, 18% 100%, 0 94%); }
+.sign .hog { left: 50%; bottom: 7cqh; }
+.sign.done { mask: radial-gradient(circle at 50% 84%, transparent var(--iris), #000 calc(var(--iris) + 1px)); animation: iris 800ms var(--ease-in-out) forwards; }
+@property --iris { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes iris { from { --iris: 0px; } to { --iris: 2200px; } }
+
+/* 3. shutter: the shop is shut, and rolls open once everything is in */
+.shutter { --hog: clamp(100px, 20cqh, 170px); --ground: 13cqh; }
+.shutter .step { position: absolute; inset: auto 0 0; height: var(--ground); background: var(--floor); }
+.shutter .hog { left: 50%; bottom: calc(var(--ground) - var(--hog) * .5); transition: opacity 250ms ease; }
+.shutter .door { position: absolute; inset: -4px 0 var(--ground); background: repeating-linear-gradient(to top, oklch(0.62 0.125 256) 0 14px, oklch(0.7 0.115 256) 14px 40px, var(--ink) 40px 43px); transition: transform 900ms var(--ease-in-out); }
+.shutter .rail { position: absolute; inset: auto 0 0; height: 38px; border-block: 4px solid var(--ink); background: oklch(0.42 0.06 256); overflow: hidden; }
+.shutter .fill { position: absolute; inset: 0; background: var(--mustard); transform-origin: 0 50%; }
+.shutter .words { position: absolute; left: 6cqw; right: 6cqw; top: clamp(28px, 9cqh, 90px); color: var(--paper); }
+.shutter .words > :not(button) { paint-order: stroke; -webkit-text-stroke: 10px var(--ink); stroke-linejoin: round; }
+.shutter h1 { font-size: clamp(42px, 8.4cqw, 104px); }
+.shutter .count { margin-top: 8px; font-size: clamp(20px, 2.4cqw, 30px); }
+.shutter .retry { margin-top: 16px; }
+.shutter.done .door { transform: translateY(-105cqh); }
+.shutter.done .step, .shutter.done .hog { opacity: 0; }
+.shutter .step { transition: opacity 300ms ease; }
+
+.rm .hog { animation: none; }
+.rm .loader, .rm .door { transition: opacity 200ms ease !important; transform: none; }
+.rm .loader.done { opacity: 0; transform: none; animation: none; mask: none; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="group" id="variants" aria-label="Variant"></div>
+  <div class="group" id="widths" aria-label="Width"></div>
+  <div class="group" id="modes" aria-label="Situation"></div>
+  <label class="group">Progress <input id="scrub" type="range" min="0" max="1000" /></label>
+  <button id="rm" aria-pressed="false">Reduced motion</button>
+</div>
+<div class="stage" id="stage"></div>
+<script>
+const Q = new URLSearchParams(location.search)
+const S = { v: Q.get('v') ?? 'street', w: Q.get('w') ?? 'full', mode: Q.get('mode') ?? 'slow', p: 0, rm: Q.has('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches }
+const stage = document.getElementById('stage')
+
+// Counts are the real ones measured in the repo. `share` is that step's slice of the bar.
+const STEPS = [
+  { title: 'Unpacking the game', unit: 'files', total: 776, mb: 1.7, share: 0.6 },
+  { title: 'Finding your spot', share: 0.06 },
+  { title: 'Dressing the hedgehogs', unit: 'outfits', total: 17, share: 0.1 },
+  { title: 'Hanging up the street', unit: 'pictures', total: 23, share: 0.24 },
+]
+function describe(p) {
+  let from = 0
+  for (const step of STEPS) {
+    if (p < from + step.share - 1e-6) {
+      const k = (p - from) / step.share
+      if (!step.unit) return { title: step.title, count: 'Checking where you left off' }
+      const mb = step.mb ? `, ${(k * step.mb).toFixed(1)} MB` : ''
+      return { title: step.title, count: `${Math.floor(k * step.total)} of ${step.total} ${step.unit}${mb}` }
+    }
+    from += step.share
+  }
+  return { title: 'Ready', count: 'Everything is here' }
+}
+
+const WALLS = ['oklch(.8 .06 130)', 'oklch(.76 .085 256)', 'oklch(.83 .08 300)', 'oklch(.9 .07 75)', 'oklch(.55 .12 33)', 'oklch(.86 .06 245)']
+const AWN = ['oklch(.57 .09 130)', 'oklch(.65 .14 256)', 'oklch(.62 .12 300)', 'oklch(.78 .141 73.61)', 'oklch(.42 .1 30)', 'oklch(.6 .1 230)']
+function facade(i) {
+  const x = i * 200, h = [286, 300, 270, 292, 300, 278][i], t = 300 - h, flip = i % 2
+  const door = x + (flip ? 22 : 128), win = x + (flip ? 88 : 20)
+  return `<path d="M${x} 300V${t}H${x + 200}V300Z" fill="${WALLS[i]}"/>
+  <rect x="${x + 34}" y="${t + 22}" width="52" height="60" fill="oklch(.95 .03 245)"/><rect x="${x + 114}" y="${t + 22}" width="52" height="60" fill="oklch(.95 .03 245)"/>
+  <path d="M${x + 60} ${t + 22}v60M${x + 140} ${t + 22}v60M${x + 26} ${t + 86}h148" fill="none"/>
+  <rect x="${win}" y="182" width="92" height="78" rx="7" fill="oklch(.96 .03 80)"/>
+  <path d="M${door} 300V200q0-18 25-18t25 18v100Z" fill="oklch(.75 .12 70)"/><path d="M${door + 35} 246h7" fill="none"/>
+  <path d="M${x + 22} 118h156l16 46v12h-188v-12Z" fill="${AWN[i]}"/><path d="M${x + 6} 164h188" fill="none"/>`
+}
+const wide = () => stage.clientWidth > 640
+const views = {
+  street() {
+    const n = wide() ? 6 : 3
+    const art = [...Array(n).keys()].map(facade).join('')
+    const svg = (c) => `<svg class="line ${c}" viewBox="0 0 ${n * 200} 300" preserveAspectRatio="none" aria-hidden="true">${art}</svg>`
+    return `<div class="floor pencil-floor"></div>${svg('pencil')}
+      <div class="painted" data-painted><div class="floor"></div>${svg('')}</div>
+      <div class="hog" data-hog></div><div class="words"><h1 data-title></h1><p class="count" data-count></p><button class="retry" data-retry hidden>Try again</button></div>`
+  },
+  sign() {
+    const H = wide() ? 340 : 520, rows = wide() ? 5 : 8, pts = []
+    const [L, T, R, B] = [26, 28, 674, H - 26]
+    for (let i = 0; i < 10; i++) pts.push([L + ((R - L) * i) / 10, T])
+    for (let i = 0; i < rows; i++) pts.push([R, T + ((B - T) * i) / rows])
+    for (let i = 0; i < 10; i++) pts.push([R - ((R - L) * i) / 10, B])
+    for (let i = 0; i < rows; i++) pts.push([L, B - ((B - T) * i) / rows])
+    return `<div class="ground"></div><div class="beam"></div>
+      <svg viewBox="0 0 700 ${H + 80}" aria-hidden="true" stroke-linejoin="round" stroke="var(--ink)" stroke-width="6">
+        <path d="M150 0V-200M550 0V-200" stroke-width="9"/>
+        <path d="M318 ${H - 10}h64v26h36l-68 66-68-66h36Z" fill="var(--mustard)"/>
+        <path d="M6 14 694 6l4 ${H - 12}L2 ${H}Z" fill="var(--ink)" transform="translate(5 9)"/>
+        <path d="M6 10 694 4l3 ${H - 8}L3 ${H}Z" fill="var(--mustard)"/>
+        <path d="M52 54 648 50l2 ${H - 102}L50 ${H - 50}Z" fill="var(--navy)"/>
+        ${pts.map(([x, y]) => `<circle class="bulb" cx="${x}" cy="${y}" r="11"/>`).join('')}
+      </svg>
+      <div class="board-text" style="--board:${H}"><h1 data-title></h1><div class="pct" data-pct></div><p class="count" data-count></p><button class="retry" data-retry hidden>Try again</button></div>
+      <div class="hog wave"></div>`
+  },
+  shutter: () => `<div class="step"></div>
+    <div class="door"><div class="words"><h1 data-title></h1><p class="count" data-count></p><button class="retry" data-retry hidden>Try again</button></div><div class="rail"><div class="fill" data-fill></div></div></div>
+    <div class="hog wave"></div>`,
+}
+
+let el, raf, timer
+const $ = (s) => el.querySelector(s)
+function paint() {
+  const p = S.p, d = describe(p), stalled = S.mode === 'stalled' && S.halt, failed = S.mode === 'failed' && S.halt
+  $('[data-title]').textContent = failed ? 'Something got lost' : d.title
+  $('[data-count]').textContent = failed ? '3 files never arrived. Check your connection.' : stalled ? `${d.count}. Slow connection, still going.` : d.count
+  $('[data-retry]').hidden = !failed
+  el.setAttribute('aria-valuenow', Math.round(p * 100)); el.setAttribute('aria-valuetext', `${$('[data-title]').textContent}. ${$('[data-count]').textContent}`)
+  el.classList.toggle('is-stopped', failed)
+  if (S.v === 'street') {
+    const x = 5 + p * 90
+    $('[data-hog]').style.transform = `translateX(${(x / 100) * stage.clientWidth}px)`
+    $('[data-painted]').style.clipPath = `inset(0 ${p >= 1 ? 0 : 100 - x}% 0 0)`
+  }
+  if (S.v === 'sign') { const b = el.querySelectorAll('.bulb'); b.forEach((n, i) => n.classList.toggle('on', i < Math.round(p * b.length))); $('[data-pct]').textContent = Math.round(p * 100) + '%'; $('[data-pct]').hidden = failed }
+  if (S.v === 'shutter') { $('[data-fill]').style.transform = `scaleX(${p})` }
+  document.getElementById('scrub').value = p * 1000
+}
+function mount() {
+  stage.innerHTML = `<div class="game"><div class="hog wave"></div></div><div class="loader ${S.v} ${wide() ? '' : 'tall'}" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100">${views[S.v]()}</div>`
+  el = stage.querySelector('.loader'); $('[data-retry]').onclick = () => { S.mode = 'slow'; bar(); play(S.p) }
+  stage.classList.toggle('rm', S.rm); paint()
+}
+function play(from = 0) {
+  cancelAnimationFrame(raf); clearTimeout(timer); S.halt = false; S.p = from; mount()
+  const ms = S.mode === 'fast' ? 1800 : 16000; let last = performance.now()
+  const stop = { stalled: 0.34, failed: 0.47 }[S.mode]
+  const tick = (now) => {
+    // Files arrive in bursts, so the bar does too.
+    S.p = Math.min(1, S.p + ((now - last) / ms) * (0.35 + 1.3 * Math.abs(Math.sin(now / 420)))); last = now
+    if (stop && S.p >= stop) { S.p = stop; S.halt = true; return paint() }
+    paint()
+    if (S.p < 1) raf = requestAnimationFrame(tick); else finish()
+  }
+  raf = requestAnimationFrame(tick)
+}
+function finish() { timer = setTimeout(() => { el.classList.add('done'); timer = setTimeout(() => play(), 3200) }, S.mode === 'fast' ? 80 : 350) }
+function group(id, items, get, set) {
+  const g = document.getElementById(id); g.innerHTML = ''
+  for (const [k, label] of items) { const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', get() === k); b.onclick = () => { set(k); bar(); play() }; g.append(b) }
+}
+function bar() {
+  group('variants', [['street', 'A. Painted street'], ['sign', 'B. Marquee sign'], ['shutter', 'C. Shop shutter']], () => S.v, (k) => (S.v = k))
+  group('widths', [['full', 'Desktop'], ['600', '600'], ['390', 'Phone']], () => S.w, (k) => (S.w = k))
+  group('modes', [['slow', 'Slow phone'], ['fast', 'Fast'], ['stalled', 'Stalled'], ['failed', 'Failed']], () => S.mode, (k) => (S.mode = k))
+  document.getElementById('rm').setAttribute('aria-pressed', S.rm)
+  stage.style.width = S.w === 'full' ? '100%' : S.w + 'px'; stage.style.maxHeight = S.w === '390' ? '844px' : ''
+}
+document.getElementById('rm').onclick = () => { S.rm = !S.rm; bar(); play() }
+document.getElementById('scrub').oninput = (e) => { cancelAnimationFrame(raf); clearTimeout(timer); S.halt = false; S.p = e.target.value / 1000; el.classList.remove('done'); paint() }
+bar()
+if (Q.has('p')) { S.p = +Q.get('p'); S.halt = S.mode === 'stalled' || S.mode === 'failed'; mount(); if (Q.has('done')) el.classList.add('done') } else play()
+</script>
+</body>
+</html>

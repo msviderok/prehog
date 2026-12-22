@@ -1,13 +1,10 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { changeSummary } from "../../engine-bridge/revision";
 import type { LayoutKey } from "../../engine-bridge/layout";
 import { Button } from "./components/ui/Button";
-import { EditorInput } from "./components/ui/Field";
 import { Segments } from "./components/ui/Controls";
-import { Popover } from "./components/ui/Popover";
 import type { LayoutEditor } from "./layout-editor";
-import { draftLabels, type DraftSession } from "./logic/draft-status";
+import { type DraftSession } from "./logic/draft-status";
 import { scope, timeline, type Filter } from "./logic/revision-diff";
 
 function scopeName(key: LayoutKey) {
@@ -21,105 +18,39 @@ function ready(draft: DraftSession) {
 
 export function Publish(props: { editor: LayoutEditor }) {
   const e = props.editor;
-  const [key, setKey] = createSignal<LayoutKey>(e.scene());
-  const [note, setNote] = createSignal("");
-  let trigger: HTMLElement | undefined;
-  const draft = () => e.session(key());
-  const open = () => !!draft().confirm && (key() === "perspective" || key() === e.scene());
-  function choose(next: DraftSession) {
-    draft().setConfirm(null);
-    setKey(next.key);
-    setNote("");
-    next.setConfirm({ kind: "publish" });
-  }
-  const cancel = () => draft().setConfirm(null);
-  const pending = () => {
-    const snapshot = draft().snapshot;
+  const target = () => (ready(e.active()) ? e.active() : e.drafts().find(ready));
+  const pending = (draft: DraftSession) => {
+    const snapshot = draft.snapshot;
     return snapshot && "scene" in snapshot
       ? snapshot.elements.filter(
           (a) => a.kind === "asset" && a.upload && !a.upload.credit.confirmed,
         ).length
       : 0;
   };
+  const blocked = () => {
+    const draft = target();
+    return draft ? pending(draft) : 0;
+  };
+  const publishing = () => e.drafts().some((d) => d.busy);
   return (
-    <>
-      <Button
-        ref={(node) => {
-          trigger = node;
-        }}
-        class="button lo-publish-trigger"
-        data-variant="primary"
-        aria-haspopup="dialog"
-        aria-expanded={open() ? "true" : "false"}
-        disabled={!e.drafts().some(ready) || !!e.gesture()}
-        onClick={() => {
-          if (open()) return cancel();
-          const target = ready(e.active()) ? e.active() : e.drafts().find(ready);
-          if (target) choose(target);
-        }}
-      >
-        Publish
-      </Button>
-      <Popover open={open()} trigger={() => trigger} onCancel={cancel}>
-        <strong id="lo-publish-question">
-          Publish {scopeName(key())} r{draft().revision + 1} to every player?
-        </strong>
-        <For each={e.drafts()}>
-          {(session) => {
-            const current = () => e.session(session.key);
-            return (
-              <Button
-                class="lo-publish-scope"
-                aria-pressed={key() === session.key ? "true" : "false"}
-                disabled={!ready(current())}
-                onClick={() => {
-                  if (key() !== session.key) choose(session);
-                }}
-              >
-                <b>{scopeName(session.key)}</b>
-                <span>
-                  {current().snapshot && current().status === "differs"
-                    ? changeSummary(current().live, current().snapshot!)
-                    : draftLabels[current().status]}
-                </span>
-              </Button>
-            );
-          }}
-        </For>
-        <Show
-          when={pending()}
-          fallback={
-            <label>
-              Description (optional)
-              <EditorInput
-                class="input"
-                autofocus
-                maxlength={280}
-                value={note()}
-                onInput={(event) => setNote(event.currentTarget.value)}
-              />
-            </label>
-          }
-        >
-          <span role="alert">
-            {pending() === 1 ? "One asset needs" : pending() + " assets need"} credit review. Remove
-            pending assets to publish.
-          </span>
-        </Show>
-        <div class="lo-acts">
-          <Button onClick={cancel}>Cancel</Button>
-          <Button
-            data-variant="primary"
-            disabled={!ready(draft()) || pending() > 0}
-            onClick={() => {
-              if (!pending()) void draft().confirmChange(note());
-            }}
-          >
-            Publish {scope(key())}
-          </Button>
-        </div>
-      </Popover>
-    </>
+    <Button
+      class="button lo-publish-trigger"
+      data-variant="primary"
+      disabled={!target() || blocked() > 0 || !!e.gesture()}
+      title={
+        blocked() > 0
+          ? `${blocked() === 1 ? "One asset needs" : blocked() + " assets need"} credit review before publishing.`
+          : undefined
+      }
+      onClick={() => {
+        const draft = target();
+        if (!draft || pending(draft) > 0) return;
+        draft.setConfirm({ kind: "publish" });
+        void draft.confirmChange();
+      }}
+    >
+      {publishing() ? "Publishing…" : "Publish"}
+    </Button>
   );
 }
 

@@ -5,8 +5,7 @@ import { encounters } from './-scenery'
 
 export const Route = createFileRoute('/_authed/pet/')({
   staticData: { scene: 'pet' },
-  loader: ({ context, route }) => loadScene(context, 'pet', route.id),
-  head: ({ loaderData }) => ({ links: loaderData!.links }),
+  loader: ({ context }) => loadScene(context, 'pet'),
   component() {
     const loaded = Route.useLoaderData()
     return (

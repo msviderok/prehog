@@ -1,3 +1,4 @@
+import { SOUND_ENABLED } from '@/audio/enabled'
 import { createSignal, Show, type JSX } from 'solid-js'
 import { Icon } from './Icon'
 import type { MediaSlot } from './types'
@@ -15,20 +16,22 @@ function Video(props: { src: string; caption: string }) {
   return (
     <>
       <video style={fill} src={props.src} autoplay loop muted={muted()} playsinline aria-label={props.caption} />
-      <button
-        type="button"
-        class="hb-nb"
-        style={{
-          position: 'absolute',
-          right: '8px',
-          bottom: '8px',
-          width: 'auto',
-          padding: '0 8px',
-        }}
-        onClick={() => setMuted(!muted())}
-      >
-        {muted() ? 'Unmute' : 'Mute'}
-      </button>
+      <Show when={SOUND_ENABLED}>
+        <button
+          type="button"
+          class="hb-nb"
+          style={{
+            position: 'absolute',
+            right: '8px',
+            bottom: '8px',
+            width: 'auto',
+            padding: '0 8px',
+          }}
+          onClick={() => setMuted(!muted())}
+        >
+          {muted() ? 'Unmute' : 'Mute'}
+        </button>
+      </Show>
     </>
   )
 }

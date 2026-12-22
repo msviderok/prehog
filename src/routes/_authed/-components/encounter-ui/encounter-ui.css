@@ -52,20 +52,6 @@
   --sign-exit-face: oklch(0.58 0.14 150);
   --sign-exit-edge: oklch(0.4 0.1 150);
   --sign-exit-panel: oklch(0.3 0.07 150);
-  --sign-stage-rust: oklch(0.43 0.133 27);
-  --sign-stage-bronze: oklch(0.53 0.118 53);
-  --sign-stage-panel: oklch(0.31 0.071 227);
-  .tilt {
-    position: absolute;
-    inset: 0;
-    transform-origin: 50% 100%;
-    transform: rotateX(24deg);
-    transition: transform 180ms ease;
-  }
-  &.lit .tilt {
-    transform: rotateX(0);
-    transition: transform 380ms var(--spring);
-  }
   svg {
     position: absolute;
     inset: 0;
@@ -113,7 +99,6 @@
   &.lit .sk-spark {
     animation: sk-wink 6400ms linear var(--when) infinite backwards;
   }
-  /* cx1 lives in its own scope; make it dim when idle like the kit */
   .ext {
     position: absolute;
     inset: 0;
@@ -137,54 +122,6 @@
   &.closet .flipper {
     transform: rotateY(180deg);
   }
-
-  [data-sv='cx1'] {
-    --cx-gold: oklch(0.67 0.112 65);
-    --cx-red: oklch(0.55 0.143 22);
-    --cx-glass: oklch(0.73 0.04 70);
-    --cx-light: oklch(0.974 0.124 99);
-  }
-  &.lit [data-sv='cx1'] {
-    --cx-gold: var(--mustard);
-    --cx-red: var(--coral);
-  }
-  [data-sv='cx1'] .cx-panel,
-  [data-sv='cx1'] .cx-glyph,
-  [data-sv='cx1'] .cx-spark {
-    transform-box: fill-box;
-    transform-origin: center;
-    scale: 1;
-    translate: 0;
-  }
-  [data-sv='cx1'] .cx-beam,
-  [data-sv='cx1'] .cx-front,
-  [data-sv='cx1'] .cx-spark {
-    opacity: 0;
-  }
-  &.lit [data-sv='cx1'] .cx-beam,
-  &.lit [data-sv='cx1'] .cx-front,
-  &.lit [data-sv='cx1'] .cx-spark {
-    opacity: 1;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    &.lit [data-sv='cx1'] .cx-beam {
-      animation:
-        cx1-switch 85ms var(--ease-out) var(--when) backwards,
-        cx1-flash 380ms linear 880ms;
-    }
-    &.lit [data-sv='cx1'] .cx-panel {
-      animation: cx1-pop 290ms var(--ease-out) 895ms;
-    }
-    &.lit [data-sv='cx1'] .cx-glyph {
-      animation: cx1-lift 270ms var(--ease-out) var(--when);
-    }
-    &.lit [data-sv='cx1'] .cx-front {
-      animation: cx1-switch 95ms var(--ease-out) var(--when) backwards;
-    }
-    &.lit [data-sv='cx1'] .cx-spark {
-      animation: cx1-wink 6400ms linear var(--when) infinite backwards;
-    }
-  }
 }
 
 [data-encounter-ui] {
@@ -192,7 +129,7 @@
     position: absolute;
     z-index: 10;
     left: 50%;
-    bottom: -24px;
+    bottom: calc(28px + var(--safe-bottom));
     width: min(950px, 100% - 32px);
     min-height: 150px;
     padding: 24px 30px 20px 196px;
@@ -396,298 +333,116 @@
       scale 260ms var(--spring);
   }
 
-  .helper {
+  /* What a hog on the street says, right next to it. */
+  .speech {
     position: absolute;
     z-index: 12;
-    right: 18px;
-    bottom: 0;
-    display: flex;
-    align-items: flex-end;
-    gap: 0;
-    pointer-events: none;
+    top: 0;
+    left: 0;
+    width: max-content;
+    max-width: min(336px, 100% - 20px);
   }
-  .helper > * {
-    pointer-events: auto;
-  }
-  .helper .who {
-    position: relative;
-    translate: 0 110%;
-    transition: translate 160ms ease-in;
-  }
-  .lit .helper .who {
-    translate: 0 0;
-    transition: translate 520ms var(--spring) 1050ms;
-  }
-  .lit .helper .who {
-    animation: wobble 900ms ease-in-out 1570ms 1;
-  }
-  .helper .who img {
-    display: block;
-  }
-
-  /* XP-ish balloon, redrawn in ink */
   .balloon {
     position: relative;
-    align-self: center;
-    margin-right: -6px;
-    margin-bottom: 120px;
-    width: 360px;
-    padding: 14px 18px 16px;
-    background: var(--xp-yellow);
+    padding: 13px 16px 14px;
+    background: var(--paper);
     color: var(--ink);
     border: 4px solid var(--ink);
-    border-radius: 14px;
-    box-shadow: 5px 6px 0 var(--ink);
+    border-radius: 16px 18px 15px 17px;
+    box-shadow: 4px 5px 0 var(--ink);
     font:
-      500 17px/1.38 Grandstander,
+      500 17px/1.32 Grandstander,
       sans-serif;
+  }
+  .speech > * {
     opacity: 0;
-    scale: 0.7;
-    transform-origin: 100% 60%;
+    scale: 0.92;
+    transform-origin: 50% 100%;
     transition:
       opacity 120ms,
       scale 120ms;
   }
-  .lit .balloon {
+  .speech[data-side='left'] > * {
+    transform-origin: 100% var(--tail);
+  }
+  .speech[data-side='right'] > * {
+    transform-origin: 0 var(--tail);
+  }
+  .lit .speech > * {
     opacity: 1;
     scale: 1;
     transition:
-      opacity 200ms 1350ms,
-      scale 380ms var(--spring) 1350ms;
+      opacity 160ms 90ms,
+      scale 280ms var(--spring) 90ms;
   }
   .balloon::after {
     content: '';
     position: absolute;
-    right: -18px;
-    top: 46%;
-    width: 26px;
-    height: 26px;
-    background: var(--xp-yellow);
-    border-right: 4px solid var(--ink);
-    border-top: 4px solid var(--ink);
-    rotate: 45deg;
-    transform: skew(8deg, 8deg);
+    width: 20px;
+    height: 20px;
+    background: inherit;
+    border: solid var(--ink);
+    border-width: 0 4px 4px 0;
   }
-  .balloon .x {
-    position: absolute;
-    right: 8px;
-    top: 6px;
-    width: 24px;
-    height: 24px;
-    display: grid;
-    place-items: center;
-    border: 3px solid var(--ink);
-    border-radius: 6px;
-    background: var(--paper);
-    font:
-      800 13px/1 Grandstander,
-      sans-serif;
-    cursor: pointer;
-    padding: 0;
-    color: var(--ink);
+  .speech[data-side='top'] .balloon::after {
+    left: calc(var(--tail) - 4px);
+    bottom: -14px;
+    translate: -50% 0;
+    rotate: 45deg;
+  }
+  .speech[data-side='left'] .balloon::after {
+    right: -14px;
+    top: calc(var(--tail) - 4px);
+    translate: 0 -50%;
+    rotate: -45deg;
+  }
+  .speech[data-side='right'] .balloon::after {
+    left: -14px;
+    top: calc(var(--tail) - 4px);
+    translate: 0 -50%;
+    rotate: 135deg;
   }
   .balloon h3 {
-    margin: 0 26px 4px 0;
+    margin: 0 0 2px;
     font:
-      800 17px Grandstander,
+      800 17px/1.2 Grandstander,
       sans-serif;
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .balloon h3 .i {
-    display: inline-grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    border: 3px solid var(--ink);
-    background: var(--cornflower);
-    color: white;
-    font: 800 12px Grandstander;
+    text-wrap: balance;
   }
   .balloon p {
     margin: 0;
+    text-wrap: pretty;
   }
   .balloon .choices {
-    flex-direction: column;
-    gap: 8px;
+    gap: 8px 14px;
     margin-top: 10px;
   }
   .balloon .choice {
-    align-self: flex-start;
-    font-size: 17px;
+    font-size: 16px;
   }
-  .balloon :is(.k, :is(.choice, button.hint) > span:first-child) {
-    min-width: 32px;
-    height: 30px;
+  .balloon .choice .arrow {
+    display: none;
+  }
+  .balloon :is(.k, .choice > span:first-child) {
+    min-width: 30px;
+    height: 29px;
     font-size: 15px;
   }
   .balloon .choice.mute {
-    font-weight: 500;
-    opacity: 0.8;
-  }
-
-  /* placard overlay */
-  .who.placard {
-    width: 280px;
-  }
-  .placard .sign-text {
-    position: absolute;
-    left: 24px;
-    top: 16px;
-    width: 163px;
-    height: 64px;
-    display: grid;
-    place-items: center;
-    text-align: center;
-    font:
-      800 21px/1.05 Grandstander,
-      sans-serif;
-    color: var(--ink);
-    rotate: -1deg;
-  }
-  .placard .sign-text span {
-    display: block;
-    opacity: 0;
-    scale: 0.6;
-  }
-  .lit .placard .sign-text span {
-    opacity: 1;
-    scale: 1;
-    transition:
-      opacity 120ms 1500ms,
-      scale 300ms var(--spring) 1500ms;
-  }
-
-  /* teacher window (XP dialog parody) */
-  .who.teacher {
-    width: 540px;
-    margin-bottom: 16px;
-    margin-right: 8px;
-    border: 4px solid var(--ink);
-    border-radius: 12px 12px 8px 8px;
-    background: oklch(0.93 0.02 85);
-    box-shadow: 6px 7px 0 var(--ink);
-    overflow: hidden;
-  }
-  .teacher .titlebar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px 6px 12px;
-    background: var(--teacher-titlebar);
-    border-bottom: 4px solid var(--ink);
-    color: white;
-    font:
-      800 16px Grandstander,
-      sans-serif;
-    text-shadow: 1px 1px 0 var(--ink);
-  }
-  .teacher .titlebar .t {
-    flex: 1;
-  }
-  .teacher .titlebar .x {
-    width: 26px;
-    height: 24px;
-    display: grid;
-    place-items: center;
-    border: 3px solid var(--ink);
-    border-radius: 6px;
-    background: var(--coral);
-    color: white;
-    font: 800 13px Grandstander;
-    cursor: pointer;
-    padding: 0;
-  }
-  .teacher .shot {
-    position: relative;
-    margin: 10px;
-    border: 3px solid var(--ink);
-    border-radius: 6px;
-    overflow: hidden;
-  }
-  .teacher .shot img {
-    display: block;
-  }
-  .teacher .chalk {
-    position: absolute;
-    left: 27.5%;
-    top: 9.5%;
-    width: 66%;
-    height: 52%;
-    padding: 8px 12px;
-    color: oklch(0.96 0.01 90 / 0.92);
-    font:
-      600 21px/1.25 Grandstander,
-      sans-serif;
-    letter-spacing: 0.02em;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 4px;
-  }
-  .teacher .chalk .ln {
-    clip-path: inset(0 100% 0 0);
-  }
-  .lit .teacher .chalk .ln {
-    clip-path: inset(0 0 0 0);
-    transition: clip-path 700ms linear calc(1500ms + var(--l) * 650ms);
-  }
-  .teacher .chalk .ln.small {
-    font-size: 16px;
-    opacity: 0.8;
-  }
-  .teacher .buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    justify-content: flex-end;
-    padding: 0 12px 12px;
-  }
-  .teacher .buttons .choice {
-    padding: 5px 12px 5px 6px;
-    border: 3px solid var(--ink);
-    border-radius: 8px;
-    background: var(--paper);
-    box-shadow: 0 3px 0 var(--ink);
-    font-size: 16px;
-  }
-  .teacher .buttons :is(.k, :is(.choice, button.hint) > span:first-child) {
-    min-width: 30px;
-    height: 28px;
-    font-size: 14px;
-  }
-
-  /* painter */
-  .who.painter {
-    width: 390px;
-  }
-  .painter svg.canvas {
-    position: absolute;
-    inset: 0;
     width: 100%;
-    height: 100%;
-    overflow: visible;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 600;
   }
-  .painter .pict path,
-  .painter .pict circle,
-  .painter .pict rect {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-  }
-  .lit .painter .pict path,
-  .lit .painter .pict circle,
-  .lit .painter .pict rect {
-    stroke-dashoffset: 0;
-    transition: stroke-dashoffset 520ms ease-in-out calc(1550ms + var(--s) * 380ms);
-  }
-  .painter .wipe {
-    opacity: 0;
-  }
-  .lit .painter .wipe {
-    opacity: 1;
-    transition: opacity 200ms 1350ms;
+  .balloon .choice.mute > span:first-child {
+    min-width: 0;
+    height: 22px;
+    padding-inline: 6px;
+    border-width: 2.5px;
+    border-radius: 6px;
+    background: var(--paper-2);
+    box-shadow: 0 2px 0 var(--ink);
+    font-size: 12px;
   }
 
   /* minimal hint (tips off / doors) */
@@ -728,19 +483,11 @@
 
   .lit .dlg,
   .lit .hint,
-  .lit .helper > * {
+  .lit .balloon {
     pointer-events: auto;
   }
-  .helper {
-    visibility: hidden;
-    transition: visibility 0s 160ms;
-  }
-  .lit .helper {
-    visibility: visible;
-    transition: visibility 0s;
-  }
-  .helper > * {
-    pointer-events: none;
+  .speech .hint {
+    position: static;
   }
   .choice:active {
     scale: 0.97;
@@ -784,41 +531,15 @@
   .term .mnote {
     z-index: 1;
   }
-  .who img {
-    max-width: none;
-  }
-  .helper-crop {
-    position: relative;
-    overflow: hidden;
-  }
-  .helper-crop img {
-    position: absolute;
-  }
 
   @starting-style {
     .lit .dlg {
       opacity: 0;
       translate: -50% 40px;
     }
-    .lit .helper .who {
-      translate: 0 110%;
-    }
-    .lit .balloon {
+    .lit .speech > * {
       opacity: 0;
-      scale: 0.7;
-    }
-    .lit .placard .sign-text span {
-      opacity: 0;
-      scale: 0.6;
-    }
-    .lit .teacher .chalk .ln {
-      clip-path: inset(0 100% 0 0);
-    }
-    .lit .painter .pict :is(path, circle, rect) {
-      stroke-dashoffset: 1;
-    }
-    .lit .painter .wipe {
-      opacity: 0;
+      scale: 0.92;
     }
     .lit .hint {
       opacity: 0;
@@ -835,29 +556,105 @@
       box-shadow: 0 4px 0 var(--ink);
       min-height: 52px;
     }
-    .choice > span:first-child {
+    button.choice > span:first-child {
       display: none;
     }
 
     .term kbd {
       display: none;
     }
+    .balloon .choice {
+      min-height: 44px;
+      padding: 5px 14px 3px;
+    }
+    .balloon .choice.mute {
+      width: auto;
+      border: 0;
+      padding: 4px 4px 0;
+      background: none;
+      box-shadow: none;
+      text-decoration: underline 2px;
+      text-underline-offset: 3px;
+    }
+  }
+
+  /* The card gets close to the view switcher in the corner here. Leave it some air. */
+  @media (max-width: 1180px) {
+    .dlg {
+      bottom: calc(50px + var(--safe-bottom));
+    }
+  }
+
+  /* Phones, upright or on their side: smaller type, tighter spacing. */
+  @media (max-width: 640px), (max-height: 560px) {
+    .dlg {
+      min-height: 0;
+      border-width: 4px;
+      font-size: 16px;
+      line-height: 1.35;
+    }
+    .dlg .name {
+      border-width: 3px;
+      font-size: 15px;
+    }
+    .dlg .choices {
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .dlg .choice {
+      min-height: 42px;
+      padding: 5px 14px 4px 12px;
+      font-size: 15px;
+    }
+    .term .mnote {
+      font-size: 14px;
+    }
+    .hint {
+      right: 16px;
+      bottom: 16px;
+      font-size: 15px;
+    }
+  }
+
+  @media (max-height: 560px) and (min-width: 641px) {
+    /* Slim enough to fit beside the hog. Above it there is no room. */
+    .speech {
+      max-width: 250px;
+    }
+    .dlg {
+      min-height: 84px;
+      padding: 18px 18px 14px 134px;
+    }
+    .dlg .portrait {
+      width: 104px;
+      height: 104px;
+      left: 14px;
+      top: -32px;
+      border-width: 4px;
+    }
+    .dlg .name {
+      left: 130px;
+      top: -20px;
+    }
   }
 
   @media (max-width: 640px) {
     .dlg {
-      padding: 24px 14px 16px;
+      padding: 18px 12px 13px;
     }
     .dlg .portrait {
-      width: 96px;
-      height: 96px;
-      left: 12px;
-      top: -88px;
+      width: 80px;
+      height: 80px;
+      left: 10px;
+      top: -74px;
+      border-width: 4px;
     }
     .dlg .name {
-      left: 110px;
-      top: -23px;
-      max-width: calc(100% - 116px);
+      left: 98px;
+      /* Long names wrap. They grow upwards, away from the text. */
+      top: auto;
+      bottom: calc(100% - 8px);
+      max-width: calc(100% - 104px);
       white-space: normal;
     }
     .term .mnote {
@@ -865,19 +662,54 @@
       width: min(260px, calc(100vw - 48px));
       translate: -20% 0;
     }
-    .helper {
-      scale: 0.7;
-      transform-origin: bottom right;
-    }
-    .helper .balloon {
-      width: min(360px, calc((100vw - 30px) / 0.7 - 274px));
-    }
-    .who.painter {
-      zoom: 0.63;
-    }
-    .who.teacher {
-      width: min(540px, calc((100vw - 36px) / 0.7 - 8px));
-    }
+  }
+
+  /* The thumbs and Jump have their own place below the street. Talk happens in its sky, clear of them and the player. */
+  html[data-frame='deck'] & .dlg {
+    top: 88px;
+    bottom: auto;
+  }
+  html[data-frame='deck'] & .hint {
+    bottom: 12px;
+  }
+}
+
+/* Words on the scenery itself. They follow the size of the piece they are written on. */
+.street-lettering {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+  image-rendering: auto;
+
+  span {
+    position: absolute;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    font:
+      800 11.4cqw/1.02 Grandstander,
+      sans-serif;
+    white-space: nowrap;
+  }
+  &.placard span {
+    left: 1.5%;
+    top: 2%;
+    width: 71%;
+    height: 21.5%;
+    color: var(--ph-pure-black);
+    rotate: -1deg;
+  }
+  &.chalk span {
+    left: 47%;
+    top: 10%;
+    width: 50%;
+    height: 46%;
+    color: oklch(0.96 0.01 90 / 0.92);
+    font-size: 14cqw;
+    font-weight: 600;
+    rotate: -3deg;
   }
 }
 
@@ -894,12 +726,11 @@
   }
 }
 
-[data-layout-id='sign']:has(> [data-marquee='cx1'])::after {
+[data-layout-element].asset:has(> [data-marquee])::after {
   opacity: 0;
 }
 
 /* Preserve the original bitmap compositing for buildings whose glow was removed. */
-[data-layout-element].asset:has(> [data-marquee]:not([data-marquee='cx1']))::after,
 [data-layout-id='intro'].asset::after {
   will-change: filter;
 }
@@ -951,69 +782,6 @@
 }
 
 @keyframes sk-wink {
-  0%,
-  7%,
-  100% {
-    opacity: 0;
-    scale: 0.94;
-  }
-  2.6% {
-    opacity: 1;
-    scale: 1.17;
-  }
-  4% {
-    opacity: 1;
-    scale: 1;
-  }
-}
-
-@keyframes cx1-switch {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes cx1-flash {
-  0%,
-  45%,
-  100% {
-    opacity: 1;
-  }
-  12%,
-  26%,
-  63%,
-  77% {
-    opacity: 0;
-  }
-}
-
-@keyframes cx1-pop {
-  22% {
-    scale: 1.018 0.935;
-  }
-  55% {
-    scale: 0.983 1.055;
-  }
-  82% {
-    scale: 1.006 0.988;
-  }
-}
-
-@keyframes cx1-lift {
-  34% {
-    scale: 1.1 1.16;
-    translate: 0 -4px;
-  }
-  68% {
-    scale: 1.035 0.965;
-    translate: 0 1px;
-  }
-}
-
-@keyframes cx1-wink {
   0%,
   7%,
   100% {

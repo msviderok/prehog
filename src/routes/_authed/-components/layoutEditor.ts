@@ -6,6 +6,7 @@ import { createRenderEffect, createRoot } from 'solid-js'
 import type { LayoutBackend, LayoutHost } from '../../../../engine-bridge/layout'
 import type { AssetElement, CurrentScene } from '../../../../engine-bridge/layout-types'
 import type { GameState } from './GameState'
+import { withHelperPieces } from './helperPieces'
 import { sceneGeometry, sceneFootprint, type SpriteFootprints } from './scene-geometry'
 import footprints from './scene-geometry/footprints.gen.json'
 import ghost from '../-assets/skin_default_idle.png?url'
@@ -19,8 +20,14 @@ export function layoutBackend(client: ConvexClient): LayoutBackend {
   const publishing = api.layoutPublishing
   return {
     dev: import.meta.env.DEV,
-    live: (key) => client.query(publishing.live, { key }),
-    state: (key) => client.query(publishing.state, { key }),
+    async live(key) {
+      const live = await client.query(publishing.live, { key })
+      return live && { ...live, snapshot: withHelperPieces(live.snapshot) }
+    },
+    async state(key) {
+      const { draft, head } = await client.query(publishing.state, { key })
+      return { draft: draft && { ...draft, snapshot: withHelperPieces(draft.snapshot) }, head }
+    },
     async history(key, before) {
       const rows = await client.query(publishing.history, { key, ...(before === undefined ? {} : { before }) })
       return rows.map(({ summary, changes, ...row }) => ({
@@ -28,7 +35,10 @@ export function layoutBackend(client: ConvexClient): LayoutBackend {
         summary: changes ?? (summary.kind === 'layout' ? `${summary.elementCount} elements` : 'Perspective'),
       }))
     },
-    revision: async (key, revision) => (await client.query(publishing.revision, { key, revision }))?.snapshot ?? null,
+    async revision(key, revision) {
+      const past = await client.query(publishing.revision, { key, revision })
+      return past ? withHelperPieces(past.snapshot) : null
+    },
     saveDraft: (key, snapshot, expectedDraft, expectedHead) =>
       client.mutation(publishing.saveDraft, {
         key,
@@ -51,7 +61,6 @@ export function layoutBackend(client: ConvexClient): LayoutBackend {
 
 export function layoutSurface(
   game: GameState,
-  scene: GlobalState['scene'],
   player: Pick<GlobalState['player'], 'x' | 'y'>,
 ) {
   const current = () => game.renderedLayout()
@@ -89,15 +98,8 @@ export function layoutSurface(
     dimensions: () => SCENE[current()?.layout.snapshot.scene ?? game.currentScene()],
     frame() {
       const node = root()
-      const rect = node?.getBoundingClientRect()
-      if (!rect || !node?.offsetWidth) return new DOMRect()
-      if (node.closest('[data-camera]')) return rect
-      return new DOMRect(
-        rect.left - (Math.round(scene.tx) * rect.width) / node.offsetWidth,
-        rect.top,
-        rect.width,
-        rect.height,
-      )
+      // Moves with the camera, both the game's and the editor's.
+      return node?.offsetWidth ? node.getBoundingClientRect() : new DOMRect()
     },
     preview: (key, draft) => game.previewLayout(key, draft),
     elementsAt(x, y) {

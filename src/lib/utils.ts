@@ -86,14 +86,6 @@ export function random(min: number, max: number) {
   return Math.floor(Math.random() * (max - min + 1)) + min
 }
 
-export function preloadAssets<T extends string>(routeId: T) {
-  const images = Object.values(assets[routeId as keyof typeof assets] ?? {})
-  return images.map(({ src }): JSX.LinkHTMLAttributes<HTMLLinkElement> => {
-    if (typeof Image !== 'undefined') new Image().src = src
-    return { rel: 'preload', as: 'image', href: src }
-  })
-}
-
 export function preloadAsset<K extends keyof Assets, A extends keyof Assets[K]>(props: Asset<K, A>) {
   new Image().src = (assets[props.routeId][props.asset] as any).src
 }

@@ -222,3 +222,22 @@ html:active-view-transition-type(warp-backwards) {
     animation: none !important;
   }
 }
+
+/* Set by useSceneChange while the next scene is still downloading. */
+html[data-travel-note] body::after {
+  content: attr(data-travel-note);
+  position: fixed;
+  inset: auto 0 clamp(16px, 8dvh, 72px);
+  z-index: var(--z-hud);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin-inline: auto;
+  padding: 8px 16px;
+  border: 3px solid var(--ph-pure-black);
+  border-radius: 6px;
+  background: var(--notebook-bg);
+  color: var(--ph-pure-black);
+  box-shadow: 0 5px 0 var(--ph-pure-black);
+  font: 700 18px/1.3 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}

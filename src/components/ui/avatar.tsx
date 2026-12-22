@@ -42,8 +42,18 @@ function Avatar(props: AvatarPrimitive.Root.Props & AvatarVariants & { isLoading
 }
 
 function AvatarImage(props: AvatarPrimitive.Image.Props) {
-  const [local, rest] = splitProps(props, ['class'])
-  return <AvatarPrimitive.Image data-slot="avatar-image" class={cn(avatarVariants().image(), local.class)} {...rest} />
+  const [local, rest] = splitProps(props, ['class', 'src'])
+  // Clerk replaces the whole user when it refreshes the session. The same picture must not load again then,
+  // because the initials show until it has.
+  const src = createMemo(() => local.src)
+  return (
+    <AvatarPrimitive.Image
+      data-slot="avatar-image"
+      class={cn(avatarVariants().image(), local.class)}
+      src={src()}
+      {...rest}
+    />
+  )
 }
 
 function AvatarFallback(props: AvatarPrimitive.Fallback.Props & { fullName?: string | null }) {

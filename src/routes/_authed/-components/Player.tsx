@@ -10,6 +10,7 @@ import { createEffect, createMemo, on, onMount, type ComponentProps, type Parent
 import { Portal } from 'solid-js/web'
 import { useGlobalState } from './GlobalStateContext'
 import { paintPlayer } from './paintPlayer'
+import { PlayerBehind } from './PlayerBehind'
 import { useSceneContext } from './Scene.context'
 import { createInteractiveNode } from './interactive-layer/createInteractiveNode'
 
@@ -44,7 +45,9 @@ export const Player = {
     const { player, interaction } = useGlobalState()
     return (
       <Portal mount={interaction.hostRef() ?? player.renderedSlotRef()} ref={(el) => el.classList.add('transform-3d')}>
-        <PlayerDiv myPlayer ref={player.ref} player={player} />
+        <PlayerDiv myPlayer ref={player.ref} player={player}>
+          <PlayerBehind />
+        </PlayerDiv>
       </Portal>
     )
   },
@@ -91,8 +94,7 @@ export const Player = {
         const point = geometry.move({ x: s.x ?? geometry.spawn().x, y: s.y ?? geometry.spawn().y }, { x: 0, y: 0 })
         Object.assign(data, point)
         Object.assign(hitbox, geometry.footBox(point))
-        const paintX = Math.round(point.x * worldUnitX)
-        paintPlayer(data.ref, data.slot, point, `calc(${paintX}px + var(--scene-tx, 0px))`, staticCache)
+        paintPlayer(data.ref, data.slot, point, `${Math.round(point.x * worldUnitX)}px`, staticCache)
       })
     })
 
@@ -112,7 +114,7 @@ export const Player = {
           </TooltipPortal>
         </Tooltip>
 
-        <div class="transform-3d" data-player-slot ref={(el) => (otherPlayer.data.slot = el)}>
+        <div class="pass-pointer transform-3d" data-player-slot ref={(el) => (otherPlayer.data.slot = el)}>
           <PlayerDiv ref={(el) => (otherPlayer.data.ref = el)} player={otherPlayer.data} />
         </div>
       </>

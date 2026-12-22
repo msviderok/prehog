@@ -1,5 +1,5 @@
 [data-marker-pip] {
-  --px: calc(var(--scene-tx, 0px) + var(--pip-x) * var(--wux));
+  --px: calc(var(--pip-x) * var(--wux));
   --view-width: min(var(--original-scene-width), 100vw / var(--scale));
   position: absolute;
   left: var(--px);
@@ -52,7 +52,8 @@
   width: max-content;
   gap: 6px;
   padding: 4px 8px;
-  translate: clamp(8px - var(--px), -50%, var(--view-width) - var(--px) - 100% - 8px) 0;
+  --view-x: calc(var(--px) - var(--camera-x, 0px));
+  translate: clamp(8px - var(--view-x), -50%, var(--view-width) - var(--view-x) - 100% - 8px) 0;
   background: var(--notebook-bg);
   border: 3px solid currentColor;
   border-radius: var(--radius-sm);

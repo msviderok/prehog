@@ -1,7 +1,10 @@
+import { guest } from '@/lib/guest'
+import { signInPrompt } from '@/lib/signInPrompt'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
-import { cn } from 'cn'
 import { useInteractiveNode } from '../-components/interactive-layer/context'
 import { encounterPrefs } from '../-components/encounter-ui/encounterPrefs'
+import { ExperienceDoor } from '../-components/encounter-ui/ExperienceDoor'
+import { ChalkText, PlacardText } from '../-components/encounter-ui/Helper'
 import { MarqueeSign } from '../-components/encounter-ui/MarqueeSign'
 import { useGlobalState } from '../-components/GlobalStateContext'
 import type { EncounterElement } from '../-components/scene-geometry'
@@ -18,11 +21,12 @@ const portrait = (asset: string, x: number, y: number, size: number) =>
     crop: { x, y, size },
   }) as const
 
-const mute = {
-  key: 'Escape',
-  label: "Don't show me this tip again",
-  onInteract: encounterPrefs.hideTips,
-} satisfies InteractiveNode.Choice
+const hideTip = (nodeId: string) =>
+  ({
+    key: 'Escape',
+    label: "Don't show me this tip again",
+    onInteract: () => encounterPrefs.hideTip(nodeId),
+  }) satisfies InteractiveNode.Choice
 
 function WardrobeEncounter(props: { point: EncounterElement; second?: boolean }) {
   const { interaction } = useGlobalState()
@@ -39,7 +43,7 @@ function WardrobeEncounter(props: { point: EncounterElement; second?: boolean })
       },
       onInteract: encounterPrefs.toggleCloset,
     },
-    mute,
+    hideTip(props.point.id),
     {
       key: 'Shift+[KeyE]',
       label: 'Try stuff on dramatically',
@@ -65,22 +69,15 @@ function WardrobeEncounter(props: { point: EncounterElement; second?: boolean })
       'Free of charge! Would you like help?'
     )
   }
-  const placard = () => {
-    if (props.second) return encounterPrefs.closet() ? ['STILL A', 'CLOSET'] : ['STILL', 'FREE →']
-    return encounterPrefs.closet() ? ['FREEDOM', 'OUTFITS →'] : ['FREE', 'OUTFITS →']
-  }
   return (
     <InteractiveNode.Root id={props.point.id}>
       <InteractiveNode.Preload.Asset routeId="/_authed/" asset="skin_dyno_idle.png" />
       <InteractiveNode.Preload.Asset routeId="/_authed/" asset="skin_dyno_walk.png" />
       <InteractiveNode.Marker.Root {...props.point} />
       <InteractiveNode.Helper
-        kind="placard"
+        piece={props.second ? 'helper_wardrobe2' : 'helper_wardrobe'}
         head={props.second ? 'Another wardrobe!' : "It looks like you're trying to change clothes."}
         line={line()}
-        placard={placard()}
-        chalk={props.second ? ['Wardrobe №2.', 'Same deal.'] : ['Wardrobe: change clothes,', 'free of charge!']}
-        pict="hanger"
         choices={choices}
       />
       <InteractiveNode.Dialog class="gap-0 p-5">
@@ -91,12 +88,7 @@ function WardrobeEncounter(props: { point: EncounterElement; second?: boolean })
 }
 
 export const SIGN_BOXES = {
-  experience: { inset: 0 },
-  application: { left: '15%', top: '1%', width: '70%' },
-  personal: { left: '18%', top: '1%', width: '64%' },
-  wardrobe: { left: '10%', top: '4%', width: '80%' },
-  wardrobe2: { left: '10%', top: '4%', width: '80%' },
-  drawboard: { left: '22%', top: '2%', width: '70%' },
+  host: { inset: 0, width: '100%', height: '100%' },
   exit: { left: '50%', top: '50%', width: '220px', transform: 'translate(-50%, calc(-100% - var(--exit-lift)))' },
 } as const
 
@@ -125,27 +117,23 @@ export const encounters = {
   experience: (point) => (
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Preload.Route route="tour" />
-      <InteractiveNode.Marker.Root {...point} />
-      <InteractiveNode.Talk
-        portrait={portrait('main.png', 722, 318, 190)}
-        name="Shopkeeper"
-        sub="Experience"
-        choices={[{ key: 'E', label: 'Step inside', goTo: 'tour' }]}
-      >
-        Here you can take a{' '}
-        <InteractiveNode.Term label="walkthrour">
-          It's <i>walkthrough</i> + <i>tour</i>, get it? You get it, right?..
-        </InteractiveNode.Term>{' '}
-        of my professional experience.
-      </InteractiveNode.Talk>
+      <InteractiveNode.Marker.Root {...point} locked={guest.playing()} />
     </InteractiveNode.Root>
   ),
   wardrobe: (point) => <WardrobeEncounter point={point} />,
   wardrobe2: (point) => <WardrobeEncounter point={point} second />,
   pet: (point) => (
     <InteractiveNode.Root id={point.id}>
-      <InteractiveNode.Marker.Root {...point} />
-      <InteractiveNode.Talk portrait={portrait('pet.png', 20, 10, 230)} name="Personal Projects">
+      <InteractiveNode.Marker.Root {...point} locked={guest.playing()} />
+      <InteractiveNode.Talk
+        portrait={portrait('pet.png', 20, 10, 230)}
+        name="Personal Projects"
+        choices={
+          guest.playing()
+            ? [{ key: 'E', label: 'Sign in to see them', onInteract: () => signInPrompt.open('pet') }]
+            : undefined
+        }
+      >
         This should list all of my (a single one lol) personal projects to show off.
       </InteractiveNode.Talk>
     </InteractiveNode.Root>
@@ -153,12 +141,12 @@ export const encounters = {
   application: (point) => (
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Preload.Route route="application" />
-      <InteractiveNode.Marker.Root {...point} />
+      <InteractiveNode.Marker.Root {...point} locked={guest.playing()} />
       <InteractiveNode.Talk
         portrait={portrait('application.png', 510, 280, 200)}
         name="Clerk"
         sub="My Job Application for PostHog"
-        choices={[{ key: 'E', label: 'Read it', goTo: 'application' }]}
+        choices={[{ key: 'E', label: guest.playing() ? 'Sign in to read it' : 'Read it', goTo: 'application' }]}
       >
         This is my job application for the PostHog Product Engineer position.
       </InteractiveNode.Talk>
@@ -170,19 +158,16 @@ export const encounters = {
       <InteractiveNode.Root id={point.id}>
         <InteractiveNode.Marker.Root {...point} />
         <InteractiveNode.Helper
-          kind="painter"
+          piece="helper_drawboard"
           head="It looks like you're trying to make art."
           line="Local-only graffiti wall. Stays in your browser."
-          placard={['DRAW', 'HERE ✎']}
-          chalk={['Graffiti wall.', 'Stays in your browser.']}
-          pict="spray"
           choices={[
             {
               key: 'E',
               label: 'Grab a spray can',
               onInteract: () => interaction.start({ type: 'marker-enter', nodeId: point.id, isDrama: false }),
             },
-            mute,
+            hideTip(point.id),
           ]}
         />
         <InteractiveNode.Dialog class="gap-0 p-5">
@@ -194,12 +179,12 @@ export const encounters = {
   personal: (point) => (
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Preload.Route route="personal" />
-      <InteractiveNode.Marker.Root {...point} />
+      <InteractiveNode.Marker.Root {...point} locked={guest.playing()} />
       <InteractiveNode.Talk
         portrait={portrait('personal.png', 380, 260, 200)}
         name="Barista"
         sub="Personal Stuff"
-        choices={[{ key: 'E', label: 'Grab a seat', goTo: 'personal' }]}
+        choices={[{ key: 'E', label: guest.playing() ? 'Sign in to grab a seat' : 'Grab a seat', goTo: 'personal' }]}
       >
         Here you can get to know me better.
       </InteractiveNode.Talk>
@@ -241,14 +226,10 @@ export const encounters = {
         <ExitSign />
       </InteractiveNode.Marker.Root>
       <InteractiveNode.Helper
-        kind="teacher"
-        title="Last door"
+        piece="helper_last_door"
         head="It looks like you're trying to leave."
         line="This is the end, my friend. You can proceed with your life."
-        placard={['THE', 'END']}
-        chalk={['This is the end, my friend.', 'You can proceed with your life.']}
-        pict="door"
-        choices={[mute]}
+        choices={[hideTip(point.id)]}
       />
     </InteractiveNode.Root>
   ),
@@ -256,50 +237,67 @@ export const encounters = {
 
 export const behaviours = {
   experience: { encounter: 'intro' },
-  intro: { encounter: 'experience', highlight: false },
+  intro: {
+    encounter: 'experience',
+    highlight: false,
+    parts: (props) => <ExperienceDoor active={props.active} />,
+  },
   sign: {
     encounter: 'experience',
     highlight: false,
-    class: (_element, active) =>
-      cn(
-        // Transition only the tilt and stretch: transform also carries the camera X and depth Z,
-        // which must never animate (the sign would trail the camera and pass behind the backdrop).
-        'group origin-bottom transition-[--rx,--sy] [--pp:500px] [--tz:100px] [&>img]:opacity-0',
-        active ? '[--sy:1.3]' : '[--rx:30deg]',
-      ),
-    parts: (props) => <MarqueeSign kind="cx1" active={props.active} box={SIGN_BOXES.experience} />,
+    class: () => 'after:opacity-0',
   },
-  building_3: {
+  sign_wardrobe: {
     encounter: 'wardrobe',
     highlight: false,
-    parts: (props) => <MarqueeSign kind="wardrobe" tone="purple" active={props.active} box={SIGN_BOXES.wardrobe} />,
+    parts: (props) => <MarqueeSign kind="wardrobe" tone="purple" active={props.active} box={SIGN_BOXES.host} />,
   },
-  pet: { encounter: 'pet' },
-  application: {
+  sign_application: {
     encounter: 'application',
     highlight: false,
-    parts: (props) => <MarqueeSign kind="application" active={props.active} box={SIGN_BOXES.application} />,
+    parts: (props) => <MarqueeSign kind="application" active={props.active} box={SIGN_BOXES.host} />,
   },
-  building_5: {
+  sign_wardrobe2: {
     encounter: 'wardrobe2',
     highlight: false,
-    parts: (props) => <MarqueeSign kind="wardrobe" tone="blue" active={props.active} box={SIGN_BOXES.wardrobe2} />,
+    parts: (props) => <MarqueeSign kind="wardrobe" tone="blue" active={props.active} box={SIGN_BOXES.host} />,
   },
+  sign_drawboard: {
+    encounter: 'drawboard',
+    highlight: false,
+    parts: (props) => <MarqueeSign kind="drawboard" active={props.active} box={SIGN_BOXES.host} />,
+  },
+  sign_personal: {
+    encounter: 'personal',
+    highlight: false,
+    parts: (props) => <MarqueeSign kind="cafe" active={props.active} box={SIGN_BOXES.host} />,
+  },
+  helper_wardrobe: {
+    encounter: 'wardrobe',
+    highlight: false,
+    parts: () => <PlacardText lines={encounterPrefs.closet() ? ['FREEDOM', 'OUTFITS →'] : ['FREE', 'OUTFITS →']} />,
+  },
+  helper_wardrobe2: {
+    encounter: 'wardrobe2',
+    highlight: false,
+    parts: () => <PlacardText lines={encounterPrefs.closet() ? ['STILL A', 'CLOSET →'] : ['STILL', 'FREE →']} />,
+  },
+  helper_drawboard: { encounter: 'drawboard', highlight: false },
+  helper_last_door: {
+    encounter: 'last-door',
+    highlight: false,
+    parts: () => <ChalkText lines={['The', 'end']} />,
+  },
+  building_3: { encounter: 'wardrobe', highlight: false },
+  pet: { encounter: 'pet' },
+  application: { encounter: 'application', highlight: false },
+  building_5: { encounter: 'wardrobe2', highlight: false },
   building_1: {
     encounter: 'drawboard',
     highlight: false,
-    parts: (props) => (
-      <>
-        <DrawboardWallOverlay />
-        <MarqueeSign kind="drawboard" active={props.active} box={SIGN_BOXES.drawboard} />
-      </>
-    ),
+    parts: () => <DrawboardWallOverlay />,
   },
-  personal: {
-    encounter: 'personal',
-    highlight: false,
-    parts: (props) => <MarqueeSign kind="cafe" active={props.active} box={SIGN_BOXES.personal} />,
-  },
+  personal: { encounter: 'personal', highlight: false },
   temp1_with_table: { encounter: 'temp1' },
   temp2: { encounter: 'temp2' },
 } satisfies BehaviourRegistry

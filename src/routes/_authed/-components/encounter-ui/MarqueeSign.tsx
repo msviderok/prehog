@@ -30,17 +30,12 @@ export function MarqueeSign(
 
   return (
     <div data-marquee={props.kind} classList={{ lit: props.active, closet: encounterPrefs.closet() }} style={props.box}>
-      <div class="tilt">
-        <Show
-          when={props.kind === 'wardrobe'}
-          fallback={<div class="ext" data-sv={props.kind} innerHTML={faces()[0] ?? ''} />}
-        >
-          <div class="flipper">
-            <div class="face front" aria-hidden={encounterPrefs.closet()} innerHTML={faces()[0] ?? ''} />
-            <div class="face back" aria-hidden={!encounterPrefs.closet()} innerHTML={faces()[1] ?? ''} />
-          </div>
-        </Show>
-      </div>
+      <Show when={props.kind === 'wardrobe'} fallback={<div class="ext" innerHTML={faces()[0] ?? ''} />}>
+        <div class="flipper">
+          <div class="face front" aria-hidden={encounterPrefs.closet()} innerHTML={faces()[0] ?? ''} />
+          <div class="face back" aria-hidden={!encounterPrefs.closet()} innerHTML={faces()[1] ?? ''} />
+        </div>
+      </Show>
     </div>
   )
 }

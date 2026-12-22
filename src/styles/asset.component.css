@@ -23,12 +23,18 @@
 @layer components {
   .asset {
     @apply absolute top-0 left-0 origin-center game-transform;
+    /* Only the camera moves. With the hint, Chrome keeps every picture at full size in GPU memory however far away
+       the camera is. Phones run out of it, which leaves holes in the street. Computers have plenty, and shrinking the
+       full-size picture looks smoother there. */
+    @media (pointer: coarse) {
+      will-change: auto;
+    }
     --attr-w: attr(data-width type(<number>), var(--w));
     --attr-h: attr(data-height type(<number>), var(--h));
     --attr-x: attr(data-x type(<number>), var(--x, 0));
     --attr-y: attr(data-y type(<number>), var(--y, 0));
     --attr-rotate: attr(data-rotate type(<number>), 0);
-    --tx: calc(var(--scene-tx, 0) + var(--dtx, 0) + (var(--attr-x) * var(--wux)));
+    --tx: calc(var(--dtx, 0) + (var(--attr-x) * var(--wux)));
     --ty: calc(var(--dty, 0) + var(--attr-y) * var(--wuy));
     width: calc(var(--dw, var(--attr-w)) * 1px);
     height: calc(var(--dh, var(--attr-h)) * 1px);

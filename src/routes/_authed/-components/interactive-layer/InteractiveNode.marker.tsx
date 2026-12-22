@@ -14,6 +14,9 @@ import {
   type JSX,
   type ParentProps,
 } from 'solid-js'
+import { LockTag } from '../encounter-ui/LockTag'
+import { framing } from '../framing/framing'
+import { getCameraOffset } from '../GameState'
 import { useGlobalState } from '../GlobalStateContext'
 import { useSceneContext } from '../Scene.context'
 import { useInteractiveNode } from './context'
@@ -27,7 +30,17 @@ function star4Path(cx: number, cy: number, r: number) {
   return `M${cx} ${cy - r}Q${cx + k} ${cy - k} ${cx + r} ${cy}Q${cx + k} ${cy + k} ${cx} ${cy + r}Q${cx - k} ${cy + k} ${cx - r} ${cy}Q${cx - k} ${cy - k} ${cx} ${cy - r}Z`
 }
 
-export function Root(props: ParentProps<{ x: number; y: number; trigger: Rect; id: string; pip?: boolean }>) {
+export function Root(
+  props: ParentProps<{
+    x: number
+    y: number
+    trigger: Rect
+    id: string
+    pip?: boolean
+    /** This visitor can't go in yet: a dull ring with a padlock lying in it. */
+    locked?: boolean
+  }>,
+) {
   const { id, node } = useInteractiveNode<'popover'>()
   const { gameState } = useGlobalState()
   const sceneName = useSceneContext()
@@ -69,7 +82,9 @@ export function Root(props: ParentProps<{ x: number; y: number; trigger: Rect; i
   return null
 }
 
-function EventMarker(props: ParentProps<{ id: string; worldUnitX: number; worldUnitY: number }>) {
+function EventMarker(
+  props: ParentProps<{ id: string; worldUnitX: number; worldUnitY: number; locked?: boolean }>,
+) {
   const { interaction, player } = useGlobalState()
   const { id, node } = useInteractiveNode<'popover'>()
   const delay = random(1, 10)
@@ -122,6 +137,7 @@ function EventMarker(props: ParentProps<{ id: string; worldUnitX: number; worldU
       data-near={+near()}
       data-offscreen={+offscreen()}
       data-locked={+player.isLocked()}
+      data-disabled={props.locked ? '' : undefined}
       data-node-tx={node.data.marker.reactive.hitbox().x1}
       data-node-ty={node.data.marker.reactive.hitbox().y1}
       data-node-width={node.data.marker.reactive.size().width}
@@ -162,6 +178,9 @@ function EventMarker(props: ParentProps<{ id: string; worldUnitX: number; worldU
               />
             </g>
           </svg>
+          <Show when={props.locked}>
+            <LockTag />
+          </Show>
           <div class="marker-void" />
           <svg
             class="marker-starburst"
@@ -288,6 +307,12 @@ export function Pip(props: {
   const near = createMemo(
     () => node.collided() && !busy() && (!props.preferNearest || isNearest(node, player.floorPosition().x, scene)),
   )
+  // Keeps the label on screen. It stays put while it fades out.
+  const cameraX = createMemo((previous: number) => {
+    framing.layout()
+    if (!near()) return previous
+    return Math.round(getCameraOffset(player.floorPosition(), scene) * scene.static.worldUnitX)
+  }, 0)
   const activate = () => {
     if (!near()) return
     if (props.goTo) void sceneChange({ nodeId: id, goTo: props.goTo, fromScene })
@@ -304,6 +329,7 @@ export function Pip(props: {
       style={{
         '--pip-x': String(props.x),
         '--pip-y': String(props.y),
+        '--camera-x': `${cameraX()}px`,
         translate: `0 0 ${zFor({ footY: props.y, worldUnitY: scene.static.worldUnitY })}px`,
         '--chip-lift': String(scene.static.playerHeight),
       }}

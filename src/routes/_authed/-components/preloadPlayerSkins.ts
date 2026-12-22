@@ -1,3 +1,5 @@
+import { boot } from '@/lib/boot'
+
 // These are the action sheets used by player.css, including the ghost's shared walk sheet.
 const playerSkinUrls = Object.values(
   import.meta.glob<string>('../-assets/skin_*_{idle,walk,jump,wave}.png', {
@@ -20,6 +22,8 @@ async function decodeSkinImage(url: string) {
 export async function preloadPlayerSkins() {
   if (typeof Image === 'undefined') return
 
+  let ready = 0
+  boot.step('outfits', 0, playerSkinUrls.length)
   await Promise.all(
     playerSkinUrls.map((url) => {
       let pending = playerSkinImages.get(url)
@@ -31,7 +35,7 @@ export async function preloadPlayerSkins() {
         })
         playerSkinImages.set(url, pending)
       }
-      return pending
+      return pending.then(() => boot.step('outfits', ++ready, playerSkinUrls.length))
     }),
   )
 }
