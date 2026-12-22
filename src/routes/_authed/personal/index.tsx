@@ -16,8 +16,7 @@ const encounters = {
 
 export const Route = createFileRoute('/_authed/personal/')({
   staticData: { scene: 'personal' },
-  loader: ({ context, route }) => loadScene(context, 'personal', route.id),
-  head: ({ loaderData }) => ({ links: loaderData!.links }),
+  loader: ({ context }) => loadScene(context, 'personal'),
   component() {
     const loaded = Route.useLoaderData()
     return (

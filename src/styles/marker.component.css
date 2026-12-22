@@ -8,7 +8,7 @@
     --node-width: attr(data-node-width type(<number>), 0);
     --node-height: attr(data-node-height type(<number>), 0);
 
-    --marker-x: calc(var(--node-tx) * var(--wux) + var(--scene-tx));
+    --marker-x: calc(var(--node-tx) * var(--wux));
     --marker-y: calc(var(--node-ty) * var(--wuy));
     --marker-width: calc(var(--node-width) * var(--wux));
     --marker-height: calc(var(--node-height) * var(--wuy));
@@ -52,9 +52,9 @@
     height: var(--marker-height);
     transform: translate3d(var(--marker-x), var(--marker-y), var(--depth-z));
 
-    &[data-offscreen='1'] .marker-stage,
-    &[data-offscreen='1'] .marker-stage * {
-      animation-play-state: paused !important;
+    /* Each animated part is its own GPU layer, even while paused. */
+    &[data-offscreen='1'] .marker-stage {
+      display: none;
     }
   }
 
@@ -518,6 +518,67 @@
     }
   }
 
+  /* 5. Locked for this visitor: no light, no sparks. Just a dull dashed ring with a padlock lying in it. */
+  .marker[data-disabled] {
+    --marker-lock-face: color-mix(in oklch, var(--ph-mustard-yellow), var(--ph-light-beige) 45%);
+    --marker-lock-side: color-mix(in oklch, var(--marker-lock-face), var(--ph-pure-black) 38%);
+
+    & .marker-spotlight,
+    & .marker-motes,
+    & .marker-starburst,
+    & .marker-orb {
+      display: none;
+    }
+
+    & .marker-pool {
+      animation: none;
+      opacity: 0.5;
+      background: radial-gradient(
+        ellipse,
+        color-mix(in oklch, var(--marker-ink), transparent 62%) 0%,
+        color-mix(in oklch, var(--marker-ink), transparent 74%) 60%,
+        transparent 100%
+      );
+    }
+
+    & .marker-rim-ring {
+      animation: none;
+    }
+    & .marker-rim-ring path {
+      stroke: none;
+    }
+    & .marker-rim-inner {
+      fill: color-mix(in oklch, var(--ph-light-beige), var(--marker-ink) 18%);
+      fill-opacity: 0.72;
+      stroke: color-mix(in oklch, var(--marker-ink), var(--ph-light-beige) 22%);
+      stroke-width: 3.4;
+      stroke-dasharray: 13 9;
+    }
+
+    &[data-near='1'] .marker-rim,
+    &[data-near='1'] .marker-pool {
+      transform: none;
+    }
+    /* Standing on it only firms up the line and nudges the lock. */
+    &[data-collided='1'] .marker-rim-inner {
+      fill-opacity: 0.92;
+      stroke: var(--marker-ink);
+    }
+    &[data-collided='1'] .marker-lock {
+      transform: var(--lie-flat) translateY(-5px);
+    }
+  }
+
+  .marker-lock {
+    /* The ring is a circle seen at this slant. The lock is turned on the ground first, then slanted the same way. */
+    --lie-flat: translate(-50%, -54%) scaleY(0.5) rotate(-24deg) skewX(-6deg);
+    width: 66px;
+    height: 77px;
+    overflow: visible;
+    transform: var(--lie-flat);
+    transition: transform 260ms var(--marker-spring);
+  }
+
   .marker-floating-action {
     @apply absolute top-0 left-1/2 isolate -z-1 flex -translate-x-1/2 game-transform flex-col items-center gap-4 transition-opacity;
     opacity: var(--collided, 0);
@@ -819,6 +880,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .marker-lock {
+    transition: none;
+  }
+
   .marker-stage,
   .marker-stage * {
     animation: none !important;

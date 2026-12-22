@@ -11,6 +11,7 @@ import { Textarea } from '../ui/textarea'
 import { Toggle } from '../ui/toggle'
 import { ChatMessages } from './ChatMessages'
 import { useFloatingContext } from './FloatingContext'
+import './chrome.css'
 import { UserCard } from './UserCard'
 
 export function ChatPanel(props: { chatId: Id<'chats'> }) {
@@ -45,7 +46,10 @@ function ChatPanelContent(props: { chat: Doc<'chats'>; user: Doc<'users'> }) {
   })
 
   return (
-    <Card class="w-[calc(100vw-1rem)] max-w-100">
+    <Card
+      surface="paper"
+      class="on-paper w-[calc(100vw-1rem)] max-w-100 rounded-lg border-[3px] **:data-whos:border **:data-whos:border-border"
+    >
       <CardHeader
         ref={floatingContext.handleRef}
         class="flex cursor-move items-center justify-between border-b-2 border-border py-0 pl-1"

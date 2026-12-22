@@ -2,6 +2,7 @@ export type TouchUiMode = 'auto' | 'on' | 'off'
 
 export interface TouchPhysics {
   basePxPerSec: number // scene px/s at 1× (was PLAYER_BASE_SPEED_PX_PER_SEC)
+  mobileMod: number // all movement × on touch-first devices
   shiftRunMod: number // keyboard Shift speed (was hard-coded 2)
   ringPx: number // stick ring diameter, px
   knobPx: number // knob diameter, px
@@ -24,6 +25,7 @@ export interface TouchPhysics {
 
 export const TOUCH_PHYSICS_DEFAULTS: TouchPhysics = {
   basePxPerSec: 1000,
+  mobileMod: 0.65,
   shiftRunMod: 2,
   ringPx: 120,
   knobPx: 52,
@@ -55,6 +57,7 @@ export const TOUCH_PHYSICS_FIELDS = [
     step: 10,
     unit: '',
   },
+  { group: 'Movement', key: 'mobileMod', label: 'On phones', min: 0.3, max: 1, step: 0.05, unit: 'x' },
   {
     group: 'Movement',
     key: 'shiftRunMod',

@@ -141,4 +141,9 @@ describe('touch physics', () => {
     })
     expect(sanitizeTouchPhysics(null)).toEqual(defaults)
   })
+
+  it('slows phones down even when the saved settings predate that field', () => {
+    const { mobileMod: _, ...saved } = defaults
+    expect(sanitizeTouchPhysics(saved).mobileMod).toBe(0.65)
+  })
 })

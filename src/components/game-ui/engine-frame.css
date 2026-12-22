@@ -37,15 +37,37 @@ html[data-engine][data-engine-playing] [data-game-frame] {
 }
 [data-game-frame][data-camera] [data-scrollable-scene] {
   scale: none;
-  transform: var(--editor-camera);
   transform-origin: 0 0;
+  will-change: transform;
 }
 [data-game-frame][data-camera] [data-scene] {
-  /* The game loop writes this inline every frame, including while editing. */
-  --scene-tx: 0px !important;
+  /* The game's own camera. The game loop writes it inline, including while editing. */
+  transform: none !important;
 }
 [data-game-frame][data-camera] [data-dialog-slot] {
   visibility: hidden;
+}
+html[data-engine]:not([data-engine-playing]) [data-encounter-ui],
+html[data-engine]:not([data-engine-playing]) [data-slot='popover-positioner'],
+html[data-engine]:not([data-engine-playing]) [data-slot='popover-backdrop'],
+html[data-engine]:not([data-engine-playing]) [data-slot='dialog-overlay'],
+html[data-engine]:not([data-engine-playing]) [data-slot='dialog-content'] {
+  display: none !important;
+}
+[data-game-frame][data-camera] .asset[data-highlight='true']::before {
+  opacity: 0;
+}
+[data-game-frame][data-camera] .asset[data-highlight='true']::after {
+  filter: none !important;
+}
+[data-game-frame][data-camera]
+  .asset[data-highlight='true'][data-asset-float='true']:has(> [data-asset-shadow])::before,
+[data-game-frame][data-camera] .asset[data-highlight='true'][data-asset-float='true']:has(> [data-asset-shadow]):after,
+[data-game-frame][data-camera]
+  .asset[data-highlight='true'][data-asset-float='true']:has(> [data-asset-shadow])
+  > [data-asset-shadow]::after {
+  animation: none !important;
+  translate: 0 0 !important;
 }
 [data-game-frame][data-camera] {
   background: var(--background);

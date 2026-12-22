@@ -19,6 +19,7 @@ export const walkthroughStopId = v.union(
 
 export const touchPhysicsSettings = v.object({
   basePxPerSec: v.number(),
+  mobileMod: v.optional(v.number()), // absent in settings saved before it existed
   shiftRunMod: v.number(),
   ringPx: v.number(),
   knobPx: v.number(),

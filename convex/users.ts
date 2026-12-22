@@ -1,7 +1,13 @@
-import { v } from 'convex/values'
+import { v, type Infer } from 'convex/values'
+import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
-import { action, env, mutation, query } from './_generated/server'
+import { action, env, mutation, query, type ActionCtx } from './_generated/server'
+import { badData } from './errors'
+import { sceneSchema } from './fields'
+import { sendMessageToBot } from './helpers'
 import * as Chats from './model/chats'
+import * as Pings from './model/pings'
+import type { PingLimit } from './model/pings'
 import * as Users from './model/users'
 import { asyncMap, pick, pruneNull } from 'convex-helpers'
 
@@ -166,15 +172,65 @@ export const floatingPanels = query({
   },
 })
 
+const pingResult = v.union(
+  v.object({ ok: v.literal(true) }),
+  v.object({ ok: v.literal(false), reason: v.literal('cooldown'), retryAfter: v.number() }),
+  v.object({ ok: v.literal(false), reason: v.union(v.literal('not_configured'), v.literal('failed')) }),
+)
+
+/** The limit under `limits[0]` belongs to this visitor alone, and is given back if nothing was sent. */
+async function ping(
+  ctx: ActionCtx,
+  limits: [PingLimit, ...PingLimit[]],
+  lines: string[],
+): Promise<Infer<typeof pingResult>> {
+  if (!env.TG_BOT_TOKEN || !env.TG_BOT_CHAT_ID) return { ok: false, reason: 'not_configured' }
+  const retryAfter: number = await ctx.runMutation(internal.pings.take, { limits })
+  if (retryAfter > 0) return { ok: false, reason: 'cooldown', retryAfter }
+
+  const outcome = await sendMessageToBot(lines.join('\n'))
+  if (outcome === 'sent') return { ok: true }
+  await ctx.runMutation(internal.pings.forget, { key: limits[0].key })
+  return { ok: false, reason: outcome }
+}
+
+/** The "Ping me" button. Works signed out too, so who is asking comes from their session, never from the arguments. */
 export const pingAdmin = action({
+  args: {
+    clientKey: v.string(),
+    scene: v.optional(v.union(sceneSchema, v.literal('login'))),
+  },
+  returns: pingResult,
+  handler: async (ctx, { clientKey, scene }) => {
+    const identity = await ctx.auth.getUserIdentity()
+    const where = scene ? [scene === 'login' ? 'At the sign-in screen' : `In the "${scene}" scene`] : []
+    if (identity) {
+      return ping(
+        ctx,
+        [{ key: `user:${identity.tokenIdentifier}`, ...Pings.MANUAL_PING }],
+        ['🔔 Ping!', ...Pings.describeUser(identity), ...where],
+      )
+    }
+    if (!/^[\w-]{8,64}$/.test(clientKey)) badData()
+    return ping(
+      ctx,
+      [{ key: `guest:${clientKey}`, ...Pings.MANUAL_PING }, Pings.ALL_GUESTS],
+      ['🔔 Ping!', `Guest ${clientKey.slice(0, 4)}`, ...where],
+    )
+  },
+})
+
+/** Sent by the game itself when someone from PostHog lands in it. Everyone else is ignored. */
+export const announceArrival = action({
+  args: {},
+  returns: v.union(pingResult, v.null()),
   handler: async (ctx) => {
-    const data = await fetch(`https://api.telegram.org/bot${encodeURIComponent(env.TG_BOT_TOKEN!)}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: env.TG_BOT_CHAT_ID,
-        text: 'Convex msg',
-      }),
-    })
+    const identity = await ctx.auth.getUserIdentity()
+    if (!identity || !Pings.verifiedPosthogEmail(identity)) return null
+    return ping(
+      ctx,
+      [{ key: `arrival:${identity.tokenIdentifier}`, ...Pings.ARRIVAL_PING }],
+      ['👋 Someone from PostHog is in the game', ...Pings.describeUser(identity)],
+    )
   },
 })

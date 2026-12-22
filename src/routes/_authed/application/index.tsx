@@ -7,8 +7,7 @@ import { WalkthroughContext, createWalkthrough } from './-walkthrough/store'
 
 export const Route = createFileRoute('/_authed/application/')({
   staticData: { scene: 'application' },
-  loader: ({ context, route }) => loadScene(context, 'application', route.id),
-  head: ({ loaderData }) => ({ links: loaderData!.links }),
+  loader: ({ context }) => loadScene(context, 'application'),
   component() {
     const loaded = Route.useLoaderData()
     const walkthrough = createWalkthrough()

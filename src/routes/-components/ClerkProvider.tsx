@@ -7,9 +7,20 @@ export function ClerkProvider(props: ParentProps) {
   return (
     <BaseClerkProvider
       publishableKey={env.VITE_CLERK_PUBLISHABLE_KEY}
+      signInUrl="/login"
+      localization={{
+        formButtonPrimary: 'Go',
+        formFieldInputPlaceholder__emailAddress: 'you@posthog.com',
+        signIn: {
+          start: { ...welcome, titleCombined: welcome.title, subtitleCombined: welcome.subtitle },
+          emailCode: checkEmail,
+        },
+        signUp: { start: welcome, emailCode: checkEmail },
+      }}
       appearance={{
         theme: neobrutalism,
-        layout: { unsafe_disableDevelopmentModeWarnings: true },
+        // Email first: it is the one way in that works for every @posthog.com address.
+        layout: { unsafe_disableDevelopmentModeWarnings: true, socialButtonsPlacement: 'bottom' },
         ...elements,
       }}
     >
@@ -17,6 +28,12 @@ export function ClerkProvider(props: ParentProps) {
     </BaseClerkProvider>
   )
 }
+
+const welcome = {
+  title: 'Built for PostHog recruiters',
+  subtitle: 'Sign in with @posthog.com so I can hop in live. Any account works.',
+}
+const checkEmail = { title: 'Check your email', subtitle: 'Enter the code I just sent you' }
 
 const elements: any = {
   // elements: {

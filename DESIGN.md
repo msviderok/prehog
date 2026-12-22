@@ -66,7 +66,7 @@ components:
 
 **Creative North Star: "A playable field notebook"**
 
-The world invites exploration through hand-inked placards and tactile keycaps. Exhibits open into paper stories and project notes. Everyday controls stay compact on charcoal HUD surfaces.
+The world invites exploration through hand-inked placards and tactile keycaps. Exhibits open into paper stories and project notes. The controls that float over the street are inked like the signs in it; dense tools stay on charcoal HUD surfaces.
 
 **Key Characteristics:**
 
@@ -80,9 +80,9 @@ Prehog uses **three explicit surfaces**. Every container declares or inherits on
 
 | Surface | `data-surface` | Where used | Ground / Ink / Border |
 | --- | --- | --- | --- |
-| **HUD** (default) | `hud` (or omitted on `:root`) | ActionBar, Chat, RTC panel, DropdownMenu, Inputs, standard Dialogs | Dark charcoal (`--background` / `--card`), near-white ink (`--foreground`), crisp `1px` dark/subtle borders, `Space Grotesk` (`13–14px`) |
+| **HUD** (default) | `hud` (or omitted on `:root`) | RTC panel, debug tools, DropdownMenu, Inputs, standard Dialogs | Dark charcoal (`--background` / `--card`), near-white ink (`--foreground`), crisp `1px` dark/subtle borders, `Space Grotesk` (`13–14px`) |
 | **Paper / Notebook** | `paper` / `notebook` | `StageDialog`, reading cards, `Prose` (`.typeset`), application notes | Warm paper (`--notebook-bg` / `--ph-light-beige`), ink-black text, `2px` dark borders, hard-offset shadows (`--shadow-sm` / `--shadow-md`) |
-| **Scenery** | `scenery` | World Popovers, Markers, Keycap prompts, scene tooltips | Hand-inked storybook placards: warm notebook cream (`--notebook-bg`), mustard-yellow title ribbon (`--ph-mustard-yellow`), `3px` ink-black borders, hard-offset shadows (`--shadow-md`), `Grandstander` titles + `Space Grotesk` copy + 3D tactile keycaps |
+| **Scenery** | `scenery` | World Popovers, Markers, Keycap prompts, scene tooltips, and the game's own controls (`ShopWindow`, `ChatsButton`, `PingButton`; shared styles in `game-ui/chrome.css`) | Hand-inked storybook placards: warm notebook cream (`--notebook-bg`), mustard-yellow title ribbon (`--ph-mustard-yellow`), `3px` ink-black borders, hard-offset shadows (`--shadow-md`), `Grandstander` titles + `Space Grotesk` copy + 3D tactile keycaps |
 
 ---
 
@@ -99,13 +99,17 @@ Only **two web fonts** plus system monospace:
 
 StageDialog spreads the narrative and project dossier across two columns when the notebook container has room. At narrower widths they stack in reading order. Keep longer content in the scrollable reading region.
 
+Nothing floats in the corners of the street. On `main`, chats, account and ping are signs in the first building's window (`ShopWindow`). The hogs with tips are pieces of the scene layout (`helperPieces.ts`), and only their speech is an overlay.
+
+Three views fit the street to the screen (`framing.ts`), picked by the shape of the viewport and not by the device. Taller than wide offers Framed window, Full street and Classic; anything else offers Full street and Classic. The small view switcher is always there, and each shape remembers its own choice.
+
 ## Elevation & Depth
 
 - **Hard-offset Shadows:** `--shadow-2xs` (`1px`) through `--shadow-2xl` (`16px`), reserved primarily for tactile `paper` cards, `keycap` controls, and `scenery` callouts.
 - **Z-Index Layers:**
   - `--z-scene: 10` — world scenery & players
   - `--z-marker: 20` — interactive world markers
-  - `--z-hud: 40` — floating HUD panels & ActionBar
+  - `--z-hud: 40` — floating HUD panels & the view switcher
   - `--z-popover: 50` — popovers & dropdowns
   - `--z-modal: 60` — dialogs & backdrops
   - `--z-tooltip: 70` — tooltips
@@ -132,7 +136,7 @@ StageDialog spreads the narrative and project dossier across two columns when th
 ### Layer Boundary
 
 - **`src/components/ui/`** — Pure, stateless, accessible UI primitives only. **Zero** imports from `game-ui/`, **zero** audio/hotkey hooks, **zero** Convex queries, **zero** `useGlobalState`, **zero** `useFloatingContext`, **zero** scene-specific dimensions unless exposed as an explicit variant (`variant="scenery"`).
-- **`src/components/game-ui/`** — Game-coupled wrappers (`UserAvatar`, `KeycapButton`, `KeycapTabs`, `ActionBar`, `ChatPanel`, `RtcPanel`, `FloatingPanel`, `UserCard`) that connect Convex/global state, hotkeys, and audio to `ui/` primitives.
+- **`src/components/game-ui/`** — Game-coupled wrappers (`UserAvatar`, `KeycapButton`, `KeycapTabs`, `ShopWindow`, `ChatsButton`, `ChatPanel`, `RtcPanel`, `FloatingPanel`, `UserCard`) that connect Convex/global state, hotkeys, and audio to `ui/` primitives.
 - **`src/routes/_authed/-components/interactive-layer/`** — Scene-coupled world layers (`Dialog.layer`, `Popover.layer`, `Markers.layer`, `Slot.layer`).
 
 ---
@@ -146,5 +150,6 @@ StageDialog spreads the narrative and project dossier across two columns when th
 
 ### Verification
 
+- **Phones:** At `max-width: 640px` or `max-height: 560px`, chrome, sign-in cards and scene dialogs use smaller type (`13–16px`) and tighter padding. Text fields stay at `16px`, because iOS zooms in on anything smaller, and small buttons keep a larger invisible tap area.
 - **Automated checks:** Run `pnpm verify:ds` (`scripts/verify-design-system.mjs`) to enforce WCAG AA contrast ratios across HUD/Paper/Scenery, `[data-surface='hud']` token reset completeness, overlay `data-surface` contracts, font role tokens, `ui/` layer boundary purity, and reduced-motion/transition hygiene.
 - **Dev component gallery:** Visit `/design-system` in `pnpm dev` (`src/routes/design-system.tsx`, gated behind `import.meta.env.DEV`) to visually inspect HUD, Paper, Notebook, Scenery, nested surface resets, typography, interactive states, and overlays.

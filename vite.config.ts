@@ -7,6 +7,9 @@ import { fmt } from './fmt.config'
 import solidPlugin from 'vite-plugin-solid'
 import { routeAssetsPlugin } from './assets.plugin.ts'
 import { debugDefaultsPlugin } from './debug-defaults.plugin.ts'
+import { devCompressPlugin } from './dev-compress.plugin.ts'
+import { devReconnectPlugin } from './dev-reconnect.plugin.ts'
+import { lucidePlugin } from './lucide.plugin.ts'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -156,6 +159,9 @@ export default defineConfig(({ mode }) => {
       tsconfigPaths: true,
     },
     plugins: [
+      devCompressPlugin(),
+      devReconnectPlugin(),
+      lucidePlugin(),
       enginePlugin(),
       engineBuildPlugin(),
       nitro(),

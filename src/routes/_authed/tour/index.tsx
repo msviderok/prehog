@@ -5,8 +5,7 @@ import { behaviours, encounters, Introduction, StageAudio } from './-scenery'
 
 export const Route = createFileRoute('/_authed/tour/')({
   staticData: { scene: 'tour' },
-  loader: ({ context, route }) => loadScene(context, 'tour', route.id),
-  head: ({ loaderData }) => ({ links: loaderData!.links }),
+  loader: ({ context }) => loadScene(context, 'tour'),
   component() {
     const loaded = Route.useLoaderData()
     return (

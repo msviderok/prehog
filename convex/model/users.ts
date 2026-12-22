@@ -14,12 +14,16 @@ export async function getCurrentUser(ctx: QueryCtx) {
   return user
 }
 
-/** Get a user by their external ID (Clerk subject) */
-export async function getUserByExternalId(ctx: QueryCtx, externalId: string) {
-  const user = await ctx.db
+export function findUserByExternalId(ctx: QueryCtx, externalId: string) {
+  return ctx.db
     .query('users')
     .withIndex('by_clerkId', (q) => q.eq('externalId', externalId))
     .unique()
+}
+
+/** Get a user by their external ID (Clerk subject) */
+export async function getUserByExternalId(ctx: QueryCtx, externalId: string) {
+  const user = await findUserByExternalId(ctx, externalId)
   if (user == null) authMismtach()
   return user
 }

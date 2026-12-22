@@ -2,12 +2,25 @@ import { SOUNDS } from '@/audio'
 import { KeycapButton, KeycapDown, KeycapLeft, KeycapRight, KeycapUp } from '@/components/game-ui/KeycapButton'
 import { DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/convex/api'
+import { guest } from '@/lib/guest'
+import { signInPrompt } from '@/lib/signInPrompt'
 import { HAT_INDEX, HATS_BY_INDEX, SKIN_INDEX, SKINS_BY_INDEX } from '@/lib/constants'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
 import { cn } from 'cn'
 import useEmblaCarousel from 'embla-carousel-solid'
-import { DicesIcon } from 'lucide-solid'
-import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
+import { DicesIcon, LockIcon } from 'lucide-solid'
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  type ParentProps,
+} from 'solid-js'
 import { useGlobalState } from '../-components/GlobalStateContext'
 
 const HATS = Object.values(HAT_INDEX) as number[]
@@ -52,13 +65,28 @@ export function WardrobeDialog() {
   const [saveError, setSaveError] = createSignal<string | null>(null)
 
   const hats = createMemo(() => (player.isAdmin() ? HATS : HATS.filter((i) => i !== HAT_INDEX.admin)))
-  const initialData = {
+  const worn = () => ({
     hat: player.hat() ?? HAT_INDEX.painter,
     skin: player.skin() ?? SKIN_INDEX.hog,
-  }
+  })
+  const [saved, setSaved] = createSignal(worn())
 
-  const [draftSkin, setDraftSkin] = createSignal<number>(initialData.skin)
-  const [draftHat, setDraftHat] = createSignal<number>(initialData.hat)
+  const [draftSkin, setDraftSkin] = createSignal<number>(saved().skin)
+  const [draftHat, setDraftHat] = createSignal<number>(saved().hat)
+
+  // Signed in from this very dialog: unlock it with whatever they wear now.
+  createEffect(
+    on(
+      guest.playing,
+      () => {
+        const look = worn()
+        setSaved(look)
+        setDraftSkin(look.skin)
+        setDraftHat(look.hat)
+      },
+      { defer: true },
+    ),
+  )
 
   const currentSkin = draftSkin
   const currentHat = draftHat
@@ -66,7 +94,9 @@ export function WardrobeDialog() {
   const currentHatName = createMemo(() => HATS_BY_INDEX[currentHat()] ?? 'painter')
   const currentSkinPos = createMemo(() => Math.max(0, SKINS.indexOf(currentSkin())))
   const currentHatPos = createMemo(() => Math.max(0, hats().indexOf(currentHat())))
-  const hasChanges = createMemo(() => currentSkin() !== initialData.skin || currentHat() !== initialData.hat)
+  const hasChanges = createMemo(
+    () => !guest.playing() && (currentSkin() !== saved().skin || currentHat() !== saved().hat),
+  )
   const nickname = createMemo(() => `${formatName(currentHatName())} ${formatName(currentSkinName())}`)
 
   const selectSkin = (skinId: number, silent = false) => {
@@ -106,6 +136,12 @@ export function WardrobeDialog() {
       setDraftSkin(nextSkin)
       setDraftHat(nextHat)
       setDiceSpins((n) => n + 1)
+      // Guests can only roll the dice, so there is nothing to confirm: they wear it right away.
+      if (guest.playing()) {
+        player.setSkin(nextSkin)
+        player.setHat(nextHat)
+        guest.saveLook({ skin: nextSkin, hat: nextHat })
+      }
     })
     playHatSound()
   }
@@ -189,21 +225,21 @@ export function WardrobeDialog() {
             class="h-9 gap-1.5 px-3 text-xs"
             onPress={discardLook}
           >
-            <span class="text-xs font-extrabold text-muted-foreground">Discard</span>
+            <span class="text-xs font-extrabold text-muted-foreground">{guest.playing() ? 'Done' : 'Discard'}</span>
           </KeycapButton.Keycap>
 
-          <KeycapButton.Keycap
-            size="sm"
-            hotkey="Mod+Enter"
-            label="⌘↵"
-            disabled={saving()}
-            class="h-9 gap-1.5 bg-ph-mustard-yellow px-3.5 text-xs hover:bg-ph-mustard-yellow/90"
-            onPress={() => void confirmLook()}
-          >
-            <span class="text-xs font-extrabold text-ph-pure-black">
-              {saving() ? 'Saving…' : 'Save look'}
-            </span>
-          </KeycapButton.Keycap>
+          <Show when={!guest.playing()}>
+            <KeycapButton.Keycap
+              size="sm"
+              hotkey="Mod+Enter"
+              label="⌘↵"
+              disabled={saving()}
+              class="h-9 gap-1.5 bg-ph-mustard-yellow px-3.5 text-xs hover:bg-ph-mustard-yellow/90"
+              onPress={() => void confirmLook()}
+            >
+              <span class="text-xs font-extrabold text-ph-pure-black">{saving() ? 'Saving…' : 'Save look'}</span>
+            </KeycapButton.Keycap>
+          </Show>
         </div>
       </header>
 
@@ -220,12 +256,16 @@ export function WardrobeDialog() {
 
       {/* Main Stage: Vertical Skin Carousel + Cornflower Spotlight Mirror */}
       <div class="grid min-h-0 flex-1 grid-cols-[118px_minmax(0,1fr)] gap-3">
-        <SkinVerticalCarousel
-          currentSkin={currentSkin()}
-          skinPos={currentSkinPos()}
-          onSelect={(id) => selectSkin(id)}
-          onStep={stepSkin}
-        />
+        <Lockable label="Sign in to pick">
+          <SkinVerticalCarousel
+            locked={guest.playing()}
+            class="h-full"
+            currentSkin={currentSkin()}
+            skinPos={currentSkinPos()}
+            onSelect={(id) => selectSkin(id)}
+            onStep={stepSkin}
+          />
+        </Lockable>
 
         {/* Cornflower Fitting-Room Mirror */}
         <div class="relative flex min-h-56 items-center justify-center overflow-hidden rounded-lg border-2 border-ph-pure-black bg-ph-very-dark-cornflower-blue text-ph-pure-white shadow-sm">
@@ -308,44 +348,74 @@ export function WardrobeDialog() {
       </div>
 
       {/* Bottom Hat Carousel Tray (Single-column label/keycaps + smoothly centered Embla carousel) */}
-      <div
-        data-surface="notebook"
-        class="flex shrink-0 items-center gap-3 rounded-lg border-2 border-ph-pure-black bg-notebook-bg notebook px-3.5 py-2.5 shadow-sm"
-      >
-        {/* Single column: Hats counter on top, A/D keycaps below */}
-        <div class="flex w-[104px] shrink-0 flex-col items-center gap-1.5">
-          <div class="flex items-baseline gap-1">
-            <span class="text-xs font-extrabold text-ph-pure-black">Hats</span>
-            <span class="text-[11px] font-bold text-ph-warm-red tabular-nums">
-              {currentHatPos() + 1}/{hats().length}
-            </span>
+      <Lockable label="Sign in to pick exact skin & hat">
+        <div
+          data-surface="notebook"
+          class="flex shrink-0 items-center gap-3 rounded-lg border-2 border-ph-pure-black bg-notebook-bg notebook px-3.5 py-2.5 shadow-sm"
+        >
+          {/* Single column: Hats counter on top, A/D keycaps below */}
+          <div class="flex w-[104px] shrink-0 flex-col items-center gap-1.5">
+            <div class="flex items-baseline gap-1">
+              <span class="text-xs font-extrabold text-ph-pure-black">Hats</span>
+              <span class="text-[11px] font-bold text-ph-warm-red tabular-nums">
+                {currentHatPos() + 1}/{hats().length}
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <KeycapLeft
+                size="sm"
+                aria-label="Previous hat"
+                disabled={guest.playing()}
+                sound={{ keydown: null, keyup: null }}
+                onPress={() => stepHat(-1)}
+                onHold={() => stepHat(-1)}
+              />
+              <KeycapRight
+                size="sm"
+                aria-label="Next hat"
+                disabled={guest.playing()}
+                sound={{ keydown: null, keyup: null }}
+                onPress={() => stepHat(1)}
+                onHold={() => stepHat(1)}
+              />
+            </div>
           </div>
-          <div class="flex items-center gap-1.5">
-            <KeycapLeft
-              size="sm"
-              aria-label="Previous hat"
-              sound={{ keydown: null, keyup: null }}
-              onPress={() => stepHat(-1)}
-              onHold={() => stepHat(-1)}
-            />
-            <KeycapRight
-              size="sm"
-              aria-label="Next hat"
-              sound={{ keydown: null, keyup: null }}
-              onPress={() => stepHat(1)}
-              onHold={() => stepHat(1)}
-            />
-          </div>
-        </div>
 
-        {/* Smoothly centered horizontal Embla Hat Carousel */}
-        <HatHorizontalCarousel
-          hats={hats()}
-          currentHat={currentHat()}
-          onSelect={(id) => selectHat(id)}
-          onStep={stepHat}
-        />
+          {/* Smoothly centered horizontal Embla Hat Carousel */}
+          <HatHorizontalCarousel
+            hats={hats()}
+            currentHat={currentHat()}
+            onSelect={(id) => selectHat(id)}
+            onStep={stepHat}
+          />
+        </div>
+      </Lockable>
+    </div>
+  )
+}
+
+/** Guests see what they could choose from, dimmed, with the way to unlock it on top. */
+function Lockable(props: ParentProps<{ label: string }>) {
+  return (
+    <div class="relative min-h-0 shrink-0">
+      <div
+        inert={guest.playing()}
+        class={cn('h-full transition-opacity duration-200 ease-out', guest.playing() && 'opacity-35')}
+      >
+        {props.children}
       </div>
+      <Show when={guest.playing()}>
+        <div class="absolute inset-0 grid place-items-center p-2">
+          <button
+            type="button"
+            class="flex cursor-pointer items-center justify-center gap-2 rounded-base border-2 border-ph-pure-black bg-ph-mustard-yellow px-3 py-2 text-center font-display text-sm leading-tight font-extrabold text-ph-pure-black shadow-xs transition-transform duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden active:scale-[0.97]"
+            onClick={() => signInPrompt.open('wardrobe')}
+          >
+            <LockIcon aria-hidden="true" class="size-4 shrink-0" />
+            {props.label}
+          </button>
+        </div>
+      </Show>
     </div>
   )
 }
@@ -355,6 +425,7 @@ export function WardrobeDialog() {
  * ============================================================================ */
 function SkinVerticalCarousel(props: {
   class?: string
+  locked: boolean
   currentSkin: number
   skinPos: number
   onSelect: (skinId: number) => void
@@ -424,6 +495,7 @@ function SkinVerticalCarousel(props: {
         <KeycapUp
           size="sm"
           aria-label="Previous skin"
+          disabled={props.locked}
           sound={{ keydown: null, keyup: null }}
           onPress={() => props.onStep(-1)}
           onHold={() => props.onStep(-1)}
@@ -474,6 +546,7 @@ function SkinVerticalCarousel(props: {
         <KeycapDown
           size="sm"
           aria-label="Next skin"
+          disabled={props.locked}
           sound={{ keydown: null, keyup: null }}
           onPress={() => props.onStep(1)}
           onHold={() => props.onStep(1)}
@@ -542,7 +615,7 @@ function HatHorizontalCarousel(props: {
       role="group"
       aria-label="Hats"
       onWheel={handleWheel}
-      class="relative min-w-0 flex-1 overflow-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+      class="relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)] py-1"
     >
       <div class="flex items-center">
         <For each={props.hats}>

@@ -22,10 +22,8 @@ import {
 } from 'lucide-solid'
 import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
 import { useGlobalState } from '../-components/GlobalStateContext'
+import { loadSavedStrokes, saveStrokes, VIEWBOX_HEIGHT, VIEWBOX_WIDTH, type Point, type Stroke } from './-savedStrokes'
 
-const STORAGE_KEY = 'prehog:drawboard:v2'
-const VIEWBOX_WIDTH = 1094
-const VIEWBOX_HEIGHT = 516
 const BOARD_SURFACE_COLOR = '#fbe1ca'
 const BOARD_BEVEL_COLOR = '#c0ac9a'
 const BOARD_BEVEL_HEIGHT = 22 // 4.3% of 516px, matching building_1.png top inner bevel
@@ -44,18 +42,6 @@ export interface DrawboardDialogProps {
 }
 
 type ToolMode = 'draw' | 'erase'
-
-interface Point {
-  x: number
-  y: number
-}
-
-interface Stroke {
-  id: string
-  color: string
-  size: number
-  points: Point[]
-}
 
 const PALETTE: readonly { id: string; label: string; hex: string; isLight?: boolean }[] = [
   { id: 'black', label: 'Pure Black', hex: '#151515' },
@@ -85,67 +71,6 @@ function clamp(value: number, min: number, max: number): number {
 
 function createStrokeId(): string {
   return `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
-}
-
-function loadSavedStrokes(): Stroke[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    const valid: Stroke[] = []
-    for (const item of parsed) {
-      if (!item || typeof item !== 'object') continue
-      const candidate = item as Record<string, unknown>
-      if (
-        typeof candidate.id !== 'string' ||
-        typeof candidate.color !== 'string' ||
-        typeof candidate.size !== 'number' ||
-        !Number.isFinite(candidate.size) ||
-        candidate.size <= 0 ||
-        !Array.isArray(candidate.points)
-      ) {
-        continue
-      }
-      const points: Point[] = []
-      for (const pt of candidate.points) {
-        if (
-          pt &&
-          typeof pt === 'object' &&
-          typeof (pt as Point).x === 'number' &&
-          typeof (pt as Point).y === 'number' &&
-          Number.isFinite((pt as Point).x) &&
-          Number.isFinite((pt as Point).y)
-        ) {
-          points.push({
-            x: clamp((pt as Point).x, 0, VIEWBOX_WIDTH),
-            y: clamp((pt as Point).y, 0, VIEWBOX_HEIGHT),
-          })
-        }
-      }
-      if (points.length > 0) {
-        valid.push({
-          id: candidate.id,
-          color: candidate.color,
-          size: candidate.size,
-          points,
-        })
-      }
-    }
-    return valid
-  } catch {
-    return []
-  }
-}
-
-function saveStrokes(strokes: Stroke[]): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(strokes))
-  } catch {
-    // Ignore quota or private-browsing storage errors
-  }
 }
 
 function ensureStrokesHydrated(): void {

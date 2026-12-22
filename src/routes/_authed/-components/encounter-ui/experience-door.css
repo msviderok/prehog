@@ -1,0 +1,300 @@
+.experience-door {
+  --ink: oklch(0.16 0.01 285);
+  --mustard: oklch(0.78 0.141 73.61);
+  --mustard-hi: color-mix(in oklch, var(--mustard), white 40%);
+  --paper: oklch(0.979 0.0123 81.52);
+  --navy: oklch(0.31 0.071 227);
+  --bulb: oklch(0.974 0.124 99);
+  --bulb-off: oklch(0.66 0.06 72);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --leaf-fill: #eda840;
+  --leaf-shade: #b58031;
+  --handle: #607b9d;
+  --post: #465a78;
+  --door-light-edge: oklch(0.86 0.12 80);
+  --door-light-mid: oklch(0.92 0.1 88);
+  --door-light-center: oklch(0.975 0.06 95);
+  --spill-fill: oklch(0.9 0.085 86 / 0.75);
+
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+
+  /* Mockup coordinates begin 67px left and 1px below the shop image origin. */
+  .door-art,
+  .door-controls {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 900px;
+    height: 580px;
+    transform-origin: top left;
+    transform: scale(calc(100cqw / 900px), calc(100cqh / 580px)) translate(-67px, 1px);
+  }
+
+  svg {
+    position: absolute;
+    inset: 0 auto auto 0;
+    overflow: visible;
+  }
+  /* sign: one board, one arrow. Everything is at scene ink weight. */
+  .sign {
+    z-index: 3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .sign text {
+    font-family: Grandstander, sans-serif;
+  }
+  .sign .bulb {
+    fill: var(--bulb-off);
+    stroke: var(--ink);
+    stroke-width: 3.5;
+    transition: fill 120ms ease;
+  }
+  .sign .gold {
+    stroke: oklch(0.72 0.115 71);
+    transition: stroke 200ms ease;
+  }
+  .sign .goldf {
+    fill: oklch(0.72 0.115 71);
+    transition: fill 200ms ease;
+  }
+  .sign .face {
+    fill: oklch(0.29 0.045 235);
+    transition: fill 200ms ease;
+  }
+  &.lit .sign .gold {
+    stroke: var(--mustard);
+  }
+  &.lit .sign .goldf {
+    fill: var(--mustard);
+  }
+  &.lit .sign .face {
+    fill: var(--navy);
+  }
+  &.lit .sign .bulb {
+    fill: var(--bulb);
+    transition-delay: calc(var(--i) * 32ms);
+  }
+
+  /* prompts: each is part of the building, never a card on top of it */
+  .key {
+    display: grid;
+    place-items: center;
+    padding-top: 3px;
+    border: 4px solid var(--ink);
+    border-radius: 9px;
+    background: var(--mustard);
+    color: var(--ink);
+    font:
+      800 24px/1 Grandstander,
+      sans-serif;
+    box-shadow: 0 4px 0 var(--ink);
+    transition:
+      transform 80ms var(--ease-out),
+      box-shadow 80ms var(--ease-out);
+  }
+  .hit[data-pressed='true'] .key,
+  .hit:active .key {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 var(--ink);
+  }
+
+  /* painted on the glass, in the shaded strip above the shopkeeper */
+  .valance {
+    position: absolute;
+    z-index: 4;
+    left: 249px;
+    top: 30px;
+    width: 389px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+    /* Painted on the shop window next door, which doesn't open anything. */
+    pointer-events: none;
+    visibility: hidden;
+    color: var(--paper);
+    font:
+      800 25px/1 Grandstander,
+      sans-serif;
+    white-space: nowrap;
+    clip-path: inset(-6px 100% -8px -6px);
+    transition:
+      clip-path 120ms var(--ease-out),
+      visibility 0s 120ms;
+  }
+  &.lit .valance {
+    clip-path: inset(-6px -6px -8px -6px);
+    visibility: visible;
+    transition:
+      clip-path 420ms var(--ease-out) 380ms,
+      visibility 0s;
+  }
+  .valance .key {
+    min-width: 42px;
+    height: 40px;
+    padding-inline: 6px;
+  }
+  .valance .lettering {
+    padding-top: 5px;
+    -webkit-text-stroke: 5px var(--ink);
+    paint-order: stroke fill;
+  }
+
+  /* the last bulb on the arrow turns into the key; only on narrow screens, see below */
+  .tip {
+    position: absolute;
+    left: 63px;
+    top: -59px;
+    display: none;
+    visibility: hidden;
+    opacity: 0;
+    transform: scale(0.9);
+    transition:
+      opacity 100ms ease,
+      transform 100ms var(--ease-out),
+      visibility 0s 100ms;
+  }
+  &.lit .tip {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 80ms ease 380ms,
+      transform 340ms cubic-bezier(0.34, 1.4, 0.64, 1) 380ms;
+  }
+  .tip .key {
+    width: 48px;
+    height: 44px;
+    background: var(--bulb);
+  }
+
+  /* The click and tap target is the door, exactly as big as it is drawn. See .doorway. */
+  .hit {
+    position: absolute;
+    z-index: 7;
+    left: 213px;
+    top: 243px;
+    width: 174px;
+    min-width: 0;
+    height: 329px;
+    padding: 0;
+    border: 0;
+    border-radius: 44px 44px 0 0 / 52px 52px 0 0;
+    background: transparent;
+    box-shadow: none;
+    translate: none;
+    opacity: 1;
+    pointer-events: auto;
+    overflow: visible;
+    cursor: pointer;
+    visibility: hidden;
+  }
+  &.lit .hit:not(:disabled) {
+    visibility: visible;
+  }
+
+  /* B: the door */
+  .doorway {
+    position: absolute;
+    z-index: 2;
+    left: 213px;
+    top: 243px;
+    width: 174px;
+    height: 329px;
+    overflow: hidden;
+    perspective: 760px;
+    perspective-origin: 50% 45%;
+    clip-path: path('M2 329 V52 Q3 14 30 0 H144 Q171 14 172 52 V329Z');
+    opacity: 0;
+    transition: opacity 0s 200ms;
+  }
+  &.lit:not(.locked) .doorway {
+    opacity: 1;
+    transition: opacity 0s;
+  }
+  .leaf {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 50%;
+    transition: transform 200ms var(--ease-out);
+  }
+  &.lit:not(.locked) .leaf {
+    transform: rotateY(74deg);
+    transition: transform 520ms var(--ease-in-out) 200ms;
+  }
+  /* the shop's own OPEN plate, cropped from the art; it rides on the door */
+  .cord,
+  .open {
+    position: absolute;
+    background: var(--asset-url) 0 0 / 900px 580px;
+  }
+  .cord {
+    left: 60px;
+    top: 38px;
+    width: 50px;
+    height: 37px;
+    background-position: -206px -282px;
+  }
+  .open {
+    left: 51px;
+    top: 73px;
+    width: 68px;
+    height: 34px;
+    background-position: -197px -317px;
+  }
+  .spill {
+    z-index: 2;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  &.lit:not(.locked) .spill {
+    opacity: 1;
+    transition: opacity 260ms ease 380ms;
+  }
+
+  .hit:focus-visible {
+    outline: 3px solid var(--mustard-hi);
+    outline-offset: 2px;
+  }
+
+  .touch-key {
+    display: none;
+  }
+
+  /* The scene fills the height, so a narrower screen cuts the window lettering off beside the door. */
+  @media (max-aspect-ratio: 3/2) {
+    .valance,
+    .last-bulb {
+      display: none;
+    }
+    .tip {
+      display: block;
+    }
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .key {
+      font-size: 17px;
+    }
+    .desktop-key {
+      display: none;
+    }
+    .touch-key {
+      display: inline;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & *,
+    &.lit * {
+      transition-duration: 0s !important;
+      transition-delay: 0s !important;
+    }
+  }
+}

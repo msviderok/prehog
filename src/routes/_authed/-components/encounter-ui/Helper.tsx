@@ -1,177 +1,167 @@
-import { For, Index, Show, createEffect, createSignal, onCleanup, type JSX } from 'solid-js'
-import placardImage from '../../main/-assets/helper_placard.png?url'
-import teacherImage from '../../main/-assets/helper_teacher.jpg?url'
-import painterImage from '../../main/-assets/helper_painter.png?url'
-import { ChoiceRow, useChoiceAction, type Choice } from './Choice'
-import { registerEncounterSlot, useEncounterUi } from '../interactive-layer/context'
+import { createEffect, createMemo, createSignal, For, Index, onCleanup, Show, type JSX } from 'solid-js'
+import { assets, type RouteAsset } from '@/routeAssets.gen'
+import { framing } from '../framing/framing'
+import { getCameraOffset } from '../GameState'
+import { useGlobalState } from '../GlobalStateContext'
+import { registerEncounterSlot, useEncounterUi, useInteractiveNode } from '../interactive-layer/context'
+import { useSceneContext } from '../Scene.context'
+import { ChoiceRow, type Choice } from './Choice'
 import { encounterPrefs } from './encounterPrefs'
 import { HintView } from './Hint'
-
-const PICT = {
-  hanger:
-    '<path d="M50 30 V24 Q50 14 58 14 Q66 14 66 22" /><path d="M50 30 L14 54 H86 Z" /><path d="M28 58 L24 90 H76 L72 58" />',
-  spray:
-    '<rect x="34" y="34" width="32" height="56" rx="6" /><path d="M42 34 V24 H58 V34" /><path d="M66 22 Q78 18 84 10 M66 26 Q82 26 90 22 M66 30 Q80 34 88 36" />',
-  door: '<rect x="26" y="14" width="40" height="76" rx="4" /><circle cx="56" cy="54" r="3" /><path d="M72 52 H94 M86 44 L94 52 L86 60" />',
-}
+import { placeSpeech } from './placeSpeech'
 
 type HelperProps = {
-  kind: 'placard' | 'teacher' | 'painter'
-  title?: string
+  /** The behaviour of the layout element that is talking, see `helperPieces.ts`. */
+  piece: string
   head: string
   line: JSX.Element
-  placard: readonly string[]
-  chalk: readonly string[]
-  pict: keyof typeof PICT
   choices: readonly Choice[]
 }
 
+const catalog: Record<string, Record<string, RouteAsset>> = assets
+/** Turning a tip off right after it appears is always an accident. */
+const SETTLE_MS = 400
+/** The height the view switcher takes, in px. */
+const SWITCHER = 40
+
+/** What a hog on the street says when the player comes by. The hog itself is part of the scene's layout. */
 export function Helper(props: HelperProps) {
+  const { id } = useInteractiveNode()
   return registerEncounterSlot('helper', () => (
-    <Show
-      when={!encounterPrefs.tipsOff()}
-      fallback={
-        <>
-          <HintView
-            choice={props.choices.find((choice) => !choice.hidden && choice.key !== 'Escape' && choice.key !== 'Q')}
-          />
-          <For each={props.choices.filter((choice) => choice.hidden)}>{(choice) => <ChoiceRow choice={choice} />}</For>
-        </>
-      }
-    >
-      <HelperView {...props} />
-    </Show>
+    <SpeechBubble piece={props.piece}>
+      <Show when={!encounterPrefs.tipHidden(id)} fallback={<Reminder {...props} />}>
+        <Tip {...props} />
+      </Show>
+    </SpeechBubble>
   ))
 }
 
-function HelperView(props: HelperProps) {
-  const { active, reduced } = useEncounterUi()
-  const action = useChoiceAction()
-  const [visible, setVisible] = createSignal(false)
+function Tip(props: HelperProps) {
+  const { active } = useEncounterUi()
+  const [settled, setSettled] = createSignal(false)
   createEffect(() => {
-    setVisible(false)
+    setSettled(false)
     if (!active()) return
-    if (reduced()) setVisible(true)
-    else {
-      const timer = setTimeout(() => setVisible(true), props.kind === 'teacher' ? 1050 : 1350)
-      onCleanup(() => clearTimeout(timer))
-    }
+    const timer = setTimeout(() => setSettled(true), SETTLE_MS)
+    onCleanup(() => clearTimeout(timer))
   })
-
-  const choices = () => (
-    <For each={props.choices}>
-      {(choice, index) => (
-        <ChoiceRow
-          choice={choice}
-          index={index()}
-          enabled={(choice.key !== 'Q' && choice.key !== 'Escape') || visible()}
-        />
-      )}
-    </For>
-  )
-  const close = () => (
-    <button
-      type="button"
-      class="x"
-      aria-label="Close"
-      disabled={!visible() || action.disabled()}
-      onClick={(event) => {
-        const escape = props.choices.find((choice) => choice.key === 'Escape')
-        if (escape) action.press(escape, event)
-      }}
-    >
-      ✕
-    </button>
-  )
-
   return (
-    <div class="helper" classList={{ ready: active() }}>
-      <Show when={props.kind !== 'teacher'}>
-        <div class="balloon">
-          {close()}
-          <h3>
-            <span class="i">i</span>
-            {props.head}
-          </h3>
-          <p class="hl">{props.line}</p>
-          <div class="choices">{choices()}</div>
-        </div>
-      </Show>
-      <Show when={props.kind === 'placard'}>
-        <div class="who placard">
-          <Crop src={placardImage} alt="Helper hog holding a sign" source={[1080, 1080]} crop={[290, 220, 560, 640]} />
-          <div class="sign-text">
-            <Index each={props.placard}>{(line) => <span>{line()}</span>}</Index>
-          </div>
-        </div>
-      </Show>
-      <Show when={props.kind === 'painter'}>
-        <div class="who painter">
-          <Crop src={painterImage} alt="Painter hog at an easel" source={[1080, 1080]} crop={[130, 340, 780, 600]} />
-          <svg class="canvas" viewBox="0 0 390 300" aria-hidden="true">
-            <polygon class="wipe" points="30,52 124,31 146,170 54,187" fill="white" stroke="none" />
-            <g
-              class="pict"
-              transform="matrix(.98 -.21 .24 1.38 30 52)"
-              fill="none"
-              stroke="var(--coral)"
-              stroke-width="5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              innerHTML={PICT[props.pict].replace(
-                /<(path|rect|circle)/g,
-                (match, _tag, offset) => `${match} pathLength="1" style="--s:${offset % 7}"`,
-              )}
+    <div class="balloon ready" role="note">
+      <h3>{props.head}</h3>
+      <p>{props.line}</p>
+      <div class="choices">
+        <For each={props.choices}>
+          {(choice, index) => (
+            <ChoiceRow
+              choice={choice}
+              index={index()}
+              enabled={(choice.key !== 'Q' && choice.key !== 'Escape') || settled()}
             />
-          </svg>
-        </div>
-      </Show>
-      <Show when={props.kind === 'teacher'}>
-        <div class="who teacher" role="dialog" aria-label="Hog Help">
-          <div class="titlebar">
-            <span>🦔</span>
-            <span class="t">Hog Help: {props.title}</span>
-            {close()}
-          </div>
-          <div class="shot">
-            <Crop
-              src={teacherImage}
-              alt="Teacher hog at a chalkboard"
-              source={[1920, 1080]}
-              crop={[470, 30, 1300, 770]}
-            />
-            <div class="chalk">
-              <For each={props.chalk}>
-                {(line, i) => (
-                  <div class="ln" classList={{ small: i() > 0 }} style={{ '--l': i() }}>
-                    {line}
-                  </div>
-                )}
-              </For>
-            </div>
-          </div>
-          <div class="buttons">{choices()}</div>
-        </div>
-      </Show>
+          )}
+        </For>
+      </div>
     </div>
   )
 }
 
-function Crop(props: { src: string; alt: string; source: [number, number]; crop: [number, number, number, number] }) {
-  const [x, y, width, height] = props.crop
-  const [sourceWidth, sourceHeight] = props.source
+/** They know the tip already: only the key is left. */
+function Reminder(props: HelperProps) {
   return (
-    <div class="helper-crop" style={{ 'aspect-ratio': `${width}/${height}` }}>
-      <img
-        src={props.src}
-        alt={props.alt}
-        style={{
-          width: `${(sourceWidth / width) * 100}%`,
-          height: `${(sourceHeight / height) * 100}%`,
-          left: `${(-x / width) * 100}%`,
-          top: `${(-y / height) * 100}%`,
-        }}
+    <>
+      <HintView
+        choice={props.choices.find((choice) => !choice.hidden && choice.key !== 'Escape' && choice.key !== 'Q')}
       />
+      <For each={props.choices.filter((choice) => choice.hidden)}>{(choice) => <ChoiceRow choice={choice} />}</For>
+    </>
+  )
+}
+
+/** Sits next to a piece of the scenery and follows it, wherever the layout editor puts it. */
+function SpeechBubble(props: { piece: string; children: JSX.Element }) {
+  const { gameState, player } = useGlobalState()
+  const { node } = useInteractiveNode<'popover'>()
+  const sceneName = useSceneContext()
+  const cache = gameState.scene(sceneName)
+  const { worldUnitX, worldUnitY, playerHeight } = cache.static
+  const [size, setSize] = createSignal<{ width: number; height: number }>()
+
+  /** In scene px. Without the piece, the player's own spot has to do. */
+  const speaker = createMemo(() => {
+    const element = gameState
+      .renderedLayout()
+      ?.layout.snapshot.elements.find(
+        (element) =>
+          element.kind === 'asset' && !element.disabled && (element.behaviour ?? element.id) === props.piece,
+      )
+    if (element?.kind === 'asset') {
+      const image = element.upload ?? catalog[element.routeId]?.[element.asset]?.size
+      if (image)
+        return {
+          x: element.x * worldUnitX,
+          y: element.y * worldUnitY,
+          width: (element.width ?? image.width) * element.scale,
+          height: (element.height ?? image.height) * element.scale,
+        }
+    }
+    const { x, y } = node.data.marker
+    return { x: x * worldUnitX - 60, y: (y - playerHeight) * worldUnitY, width: 120, height: playerHeight * worldUnitY }
+  })
+
+  // Plain numbers: nothing on the page is measured while the player walks.
+  const speech = createMemo(() => {
+    const layout = framing.layout()
+    const bubble = size()
+    if (!layout || !bubble) return undefined
+    const { scale, sky, stage } = layout
+    const camera = getCameraOffset(player.floorPosition(), cache) * worldUnitX
+    const { x, y, width, height } = speaker()
+    return placeSpeech(
+      { x: (x - camera) * scale, y: sky + y * scale, width: width * scale, height: height * scale },
+      (node.data.marker.x * worldUnitX - camera) * scale,
+      bubble,
+      // The view switcher sits at the bottom of the street, except in the deck view.
+      { width: stage.width, height: stage.height - (layout.variant === 'c' ? 0 : SWITCHER) },
+    )
+  })
+
+  return (
+    <div
+      class="speech"
+      data-side={speech()?.side}
+      style={{
+        visibility: speech() ? undefined : 'hidden',
+        transform: `translate(${Math.round(speech()?.x ?? 0)}px, ${Math.round(speech()?.y ?? 0)}px)`,
+        '--tail': `${Math.round(speech()?.tail ?? 0)}px`,
+      }}
+      ref={(el) => {
+        const observer = new ResizeObserver(() => setSize({ width: el.offsetWidth, height: el.offsetHeight }))
+        observer.observe(el)
+        onCleanup(() => observer.disconnect())
+      }}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/** The words on the sign a hog holds up. */
+export function PlacardText(props: { lines: readonly string[] }) {
+  return (
+    <div class="street-lettering placard" aria-hidden="true">
+      <span>
+        <Index each={props.lines}>{(line) => <b>{line()}</b>}</Index>
+      </span>
+    </div>
+  )
+}
+
+/** The words on the blackboard of the last house. */
+export function ChalkText(props: { lines: readonly string[] }) {
+  return (
+    <div class="street-lettering chalk" aria-hidden="true">
+      <span>
+        <Index each={props.lines}>{(line) => <b>{line()}</b>}</Index>
+      </span>
     </div>
   )
 }

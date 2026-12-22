@@ -1,0 +1,400 @@
+/* The game loading screen. Inlined into the first HTML response, before any app code exists. */
+#boot {
+  --ink: oklch(0.16 0.01 285.49);
+  --paper: oklch(0.979 0.0123 81.52);
+  --mustard: oklch(0.78 0.141 73.61);
+  --floor: oklch(0.7911 0.0202 41.77);
+  --navy: oklch(0.31 0.071 227);
+  --bulb: oklch(0.974 0.124 99);
+  --bulb-off: oklch(0.66 0.06 72);
+  --pencil: oklch(0.7 0.012 81);
+  --boot-ease: cubic-bezier(0.77, 0, 0.175, 1);
+  container-type: size;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: Grandstander, sans-serif;
+  user-select: none;
+}
+#boot[hidden] {
+  display: none;
+}
+#boot.done {
+  pointer-events: none;
+}
+#boot [hidden] {
+  display: none;
+}
+#boot .loader {
+  position: absolute;
+  inset: 0;
+}
+/* On top of the picture and outside it: when the picture leaves, the hedgehog stays. */
+#boot .hog {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--hog);
+  aspect-ratio: 1;
+  container-type: inline-size;
+  background-size: auto 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+#boot .hog i {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+#boot.stopped .hog {
+  animation-play-state: paused !important;
+}
+@keyframes boot-sheet {
+  to {
+    background-position-x: calc(-1 * var(--steps) * var(--hog));
+  }
+}
+#boot h1 {
+  margin: 0;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+#boot p {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#boot button {
+  min-height: 48px;
+  padding: 8px 22px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    700 20px/1 Grandstander,
+    sans-serif;
+  box-shadow: 0 5px 0 var(--ink);
+  cursor: pointer;
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+#boot button:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+#boot button:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 3px;
+}
+
+/* A pencil street gets painted as the hedgehog walks it. */
+#boot .street {
+  background: var(--paper);
+  transform-origin: var(--x) var(--feet);
+  transition:
+    opacity 450ms ease,
+    transform 700ms var(--boot-ease);
+}
+#boot .street .words {
+  position: absolute;
+  left: 6cqw;
+  right: 6cqw;
+  top: clamp(28px, 8cqh, 80px);
+}
+#boot .street h1 {
+  font-size: clamp(38px, 7cqw, 84px);
+}
+#boot .street p {
+  margin-top: 10px;
+  font-size: clamp(19px, 2.2cqw, 27px);
+}
+#boot .street button {
+  margin-top: 18px;
+}
+#boot .street svg {
+  position: absolute;
+  left: 0;
+  bottom: var(--ground);
+  width: 166.67%;
+  height: 40cqh;
+  overflow: visible;
+}
+#boot .street .floor {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--ground);
+  border-top: 4px solid var(--ink);
+  background: var(--floor);
+}
+#boot .street .unpainted {
+  border-top: 4px dashed var(--pencil);
+  background: var(--paper);
+}
+#boot .street .painted {
+  position: absolute;
+  inset: 0;
+}
+#boot .street svg * {
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+#boot .street .pencil * {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 2.5;
+  stroke-dasharray: 9 8;
+}
+#boot.done .street {
+  opacity: 0;
+  transform: scale(1.35);
+}
+
+/* The marquee sign, lighting up bulb by bulb. Ends in an iris. */
+#boot .sign {
+  --shape: 0.86;
+  /* As big as fits above the hedgehog's head. */
+  --u: min(92cqw, 105cqh, max(230px, (var(--room) - 9cqh) / var(--shape)));
+  background: oklch(0.207 0.01 285.49);
+}
+#boot[data-wide='true'] .sign {
+  --shape: 0.6;
+}
+#boot .sign .ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--ground);
+  border-top: 4px solid var(--ink);
+  background: var(--floor);
+  filter: brightness(0.55);
+}
+#boot .sign svg {
+  position: absolute;
+  left: 50%;
+  top: 7cqh;
+  width: var(--u);
+  translate: -50% 0;
+  overflow: visible;
+}
+#boot .sign .bulb {
+  fill: var(--bulb-off);
+  stroke: var(--ink);
+  stroke-width: 4;
+  transition: fill 160ms ease;
+}
+#boot .sign .bulb.on {
+  fill: var(--bulb);
+}
+#boot .sign .words {
+  position: absolute;
+  left: 50%;
+  top: 7cqh;
+  translate: -50% 0;
+  width: var(--u);
+  aspect-ratio: 700 / var(--board);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 0 10%;
+  text-align: center;
+  color: var(--paper);
+}
+#boot .sign h1 {
+  font-size: calc(var(--u) * 0.066);
+  text-wrap: nowrap;
+}
+#boot .sign .percent {
+  font-weight: 800;
+  font-size: calc(var(--u) * 0.15);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+#boot .sign p {
+  margin-top: 2px;
+  font-size: max(16px, calc(var(--u) * 0.034));
+  text-wrap: balance;
+}
+#boot .sign button {
+  margin-top: 10px;
+}
+#boot .sign .beam {
+  position: absolute;
+  left: var(--x);
+  top: calc(var(--feet) - 40cqh);
+  translate: -50% 0;
+  width: calc(var(--hog) * 1.9);
+  height: 42cqh;
+  background: linear-gradient(transparent, oklch(0.9 0.11 90 / 0.75));
+  clip-path: polygon(40% 0, 60% 0, 100% 94%, 82% 100%, 18% 100%, 0 94%);
+}
+@property --boot-iris {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes boot-iris {
+  to {
+    --boot-iris: 150vmax;
+  }
+}
+#boot.done .sign {
+  mask: radial-gradient(
+    circle at var(--x) calc(var(--feet) - var(--hog) / 2),
+    transparent var(--boot-iris),
+    #000 calc(var(--boot-iris) + 1px)
+  );
+  animation: boot-iris 900ms var(--boot-ease) forwards;
+}
+
+/* The shop is shut, and rolls open once everything is in. */
+#boot .shutter .floor {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--ground);
+  background: var(--floor);
+  transition: opacity 300ms ease;
+}
+#boot .shutter .door {
+  position: absolute;
+  inset: -4px 0 var(--ground);
+  background: repeating-linear-gradient(
+    to top,
+    oklch(0.62 0.125 256) 0 14px,
+    oklch(0.7 0.115 256) 14px 40px,
+    var(--ink) 40px 43px
+  );
+  transition: transform 900ms var(--boot-ease);
+}
+#boot .shutter .rail {
+  position: absolute;
+  inset: auto 0 0;
+  height: 38px;
+  overflow: hidden;
+  border-block: 4px solid var(--ink);
+  background: oklch(0.42 0.06 256);
+}
+#boot .shutter .fill {
+  position: absolute;
+  inset: 0;
+  background: var(--mustard);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+#boot .shutter .words {
+  position: absolute;
+  left: 6cqw;
+  right: 6cqw;
+  top: clamp(28px, 9cqh, 90px);
+  color: var(--paper);
+}
+#boot .shutter .words > :not(button) {
+  paint-order: stroke;
+  -webkit-text-stroke: 10px var(--ink);
+  stroke-linejoin: round;
+}
+#boot .shutter h1 {
+  font-size: clamp(42px, 8.4cqw, 104px);
+}
+#boot .shutter p {
+  margin-top: 8px;
+  font-size: clamp(20px, 2.4cqw, 30px);
+}
+#boot .shutter button {
+  margin-top: 16px;
+}
+#boot.done .shutter .door {
+  transform: translateY(-105cqh);
+}
+#boot.done .shutter .floor {
+  opacity: 0;
+}
+#boot .shutter + .hog {
+  transition: opacity 200ms ease;
+}
+
+/* Room for the sign-in card, see signin.css. */
+#boot .sign :is(svg, .words) {
+  transition: width 600ms var(--boot-ease);
+}
+#boot[data-signin] .sign {
+  --u: min(92cqw, 66cqh);
+}
+#boot[data-signin] .sign :is(svg, .words) {
+  top: 5cqh;
+}
+#boot[data-signin] .sign .beam {
+  top: calc(var(--feet) - 25cqh);
+  height: 26cqh;
+}
+#boot[data-short='true'] .sign :is(svg, .words) {
+  top: 14px;
+}
+#boot[data-short='true'] .sign .percent {
+  font-size: calc(var(--u) * 0.085);
+}
+#boot[data-short='true'][data-signin] .sign :is(p, [data-arrow]) {
+  display: none;
+}
+@media (max-height: 560px) and (min-width: 641px) {
+  #boot[data-signin] .street h1 {
+    max-width: 34cqw;
+  }
+  #boot[data-signin] .sign {
+    --u: min(50cqw, 105cqh);
+  }
+  #boot[data-signin] .sign :is(svg, .words) {
+    left: 28%;
+  }
+  #boot[data-signin] .loader:not(.sign) h1 {
+    font-size: 4.6cqw;
+  }
+}
+@media (max-width: 640px) {
+  #boot[data-signin] .loader:not(.sign) h1 {
+    font-size: 8.2cqw;
+  }
+  #boot[data-signin] .loader:not(.sign) .words {
+    top: 5cqh;
+  }
+}
+@media (max-width: 640px) and (max-height: 620px) {
+  #boot[data-signin] .street p {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #boot .sign :is(svg, .words) {
+    transition: none;
+  }
+  #boot :is(.hog, .hog i) {
+    animation: none !important;
+    transition: none !important;
+  }
+  #boot .loader {
+    transition: opacity 200ms ease;
+  }
+  #boot .shutter .door {
+    transition: none;
+  }
+  #boot.done .loader {
+    opacity: 0;
+    transform: none;
+    animation: none;
+    mask: none;
+  }
+  #boot.done .shutter .door {
+    transform: none;
+  }
+}

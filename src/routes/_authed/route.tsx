@@ -1,5 +1,8 @@
 import { GameUI } from '@/components/game-ui/GameUI'
 import { api } from '@/convex/api'
+import { boot } from '@/lib/boot'
+import { guest } from '@/lib/guest'
+import { sceneTravel } from '@/lib/sceneTravel'
 import { Loading } from '@/routes/_authed/-components/Loading'
 import { createFileRoute, Outlet, redirect } from '@tanstack/solid-router'
 import { cn } from 'cn'
@@ -8,16 +11,24 @@ import { GameEngine } from './-components/GlobalStateProvider'
 export const Route = createFileRoute('/_authed')({
   staticData: { scene: null },
   async beforeLoad({ context, matches, location }) {
+    if (matches.some((m) => m.staticData.scene && m.staticData.scene === sceneTravel.to())) return
+
+    // Without an account there is only the street, whatever the address says.
+    if (guest.playing()) {
+      boot.step('spot', 2, 3)
+      if (!matches.some((m) => m.staticData.scene === 'main')) throw redirect({ to: '/main' })
+      return
+    }
+
     const { scene } = await context.convexHttpClient.query(api.gameState.currentScene)
+    boot.step('spot', 2, 3)
     const currentPage = matches.find((m) => m.staticData.scene === scene)
     if (!currentPage) {
       const keepEditor = import.meta.env.DEV && new URLSearchParams(location.searchStr).has('engine')
       throw redirect({ to: `/${scene}` as any, search: keepEditor ? true : undefined })
     }
   },
-  pendingComponent() {
-    return <Loading type="clerk" />
-  },
+  pendingComponent: Loading,
   component() {
     return (
       <GameEngine>

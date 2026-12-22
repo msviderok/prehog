@@ -1,20 +1,40 @@
 import { api } from '@/convex/api'
 import { useStableQuery } from '@/lib/useStableQuery'
-import { createEffect, createMemo, createSignal, on, onCleanup, type ParentProps } from 'solid-js'
+import { guest } from '@/lib/guest'
+import { useConvexClerkAuth } from '@/routes/-components/ConvexClerkProvider'
+import { createEffect, createMemo, createSignal, mergeProps, on, onCleanup, type ParentProps } from 'solid-js'
 import { getSoundBaseRate, SOUNDS } from '.'
 import { AudioManagerContext } from './context'
 
 export function AudioManagerProvider(props: ParentProps) {
   const [volume, setVolume] = createSignal(1)
-  const { data: isWalking } = useStableQuery(api.gameState.getMyIsWalking, {}, { initialData: false })
-  const { data: currentScene } = useStableQuery(api.gameState.currentScene)
+  const auth = useConvexClerkAuth()
+  const saved = {
+    get enabled() {
+      return auth.isAuthenticated() && !guest.playing()
+    },
+  }
+  // A guest's steps never reach Convex, so the game reports them here directly.
+  const [guestSteps, setGuestSteps] = createSignal({ walking: false, running: false })
+  const { data: savedIsWalking } = useStableQuery(
+    api.gameState.getMyIsWalking,
+    {},
+    mergeProps(saved, { initialData: false }),
+  )
+  const isWalking = createMemo(() => (guest.playing() ? guestSteps().walking : savedIsWalking()))
+  const { data: currentScene } = useStableQuery(api.gameState.currentScene, {}, saved)
   const soundWalking = createMemo(() => {
     const audio = currentScene()?.scene === 'tour' ? SOUNDS.footsteps.stone : SOUNDS.footsteps.concrete
     return { audio }
   })
   createEffect(on(isWalking, (val) => (val ? soundWalking().audio.play() : soundWalking().audio.pause())))
 
-  const { data: isRunning } = useStableQuery(api.gameState.getMyIsRunning, {}, { initialData: false })
+  const { data: savedIsRunning } = useStableQuery(
+    api.gameState.getMyIsRunning,
+    {},
+    mergeProps(saved, { initialData: false }),
+  )
+  const isRunning = createMemo(() => (guest.playing() ? guestSteps().running : savedIsRunning()))
   const soundFire = SOUNDS.effects.fire
   createEffect(
     on(isRunning, (val) => {
@@ -48,6 +68,7 @@ export function AudioManagerProvider(props: ParentProps) {
         setVolume,
         bgMusic,
         setBgMusic,
+        setGuestSteps,
       }}
     >
       {props.children}

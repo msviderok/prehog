@@ -346,6 +346,11 @@
     --is-admin: 1;
   }
 
+  /* The fire is invisible then. Don't keep repainting it. */
+  &:not([data-is-running='1'])::before {
+    animation: none;
+  }
+
   /* Shift grounded skins down so their lowest pixel aligns with the bottom collision edge. */
   &[data-skin='spidey'] {
     --skin-foot-pad: calc(var(--original-player-width) * 3 / 80);
@@ -672,6 +677,34 @@
   opacity: calc(var(--asset-shadow-rest-opacity, 0.235) * (var(--hop-shadow, 1) * 1.4 - 0.4));
   pointer-events: none;
   display: block;
+}
+
+/* What a prop in front of the player hides, see PlayerBehind.tsx. Shown on top of the prop, cut to its shape. */
+.player:has(> .player-behind) {
+  transform-style: preserve-3d;
+  /* `game-transform` looks from 500px away by default, and the outline floats higher than that. */
+  --pp: 1000000px;
+}
+.player-behind {
+  position: absolute;
+  inset: 0;
+  mask-repeat: no-repeat;
+  pointer-events: none;
+  /* The mask must not lean or turn around with the player, but the picture in it must. */
+  background-position: inherit;
+  transform-origin: center bottom;
+  transform: translateZ(2000px) scaleX(var(--facing-dir)) skewX(calc(var(--is-skewed) * var(--facing-dir) * 10deg));
+
+  > div {
+    position: absolute;
+    inset: 0;
+    background-position: inherit;
+    background-repeat: no-repeat;
+    background-size: cover;
+    image-rendering: pixelated;
+    transform-origin: center bottom;
+    transform: skewX(calc(var(--is-skewed) * var(--facing-dir) * -10deg)) scaleX(var(--facing-dir));
+  }
 }
 
 @utility player-with-hat {

@@ -139,7 +139,7 @@ export function ChatMessage(props: { type: MessageType; message: Doc<'chat_messa
                 <p>
                   <span class="flex gap-2 items-center relative">
                     <CallArrow callType={whos() === 'mine' ? 'outgoing' : 'incoming'} />
-                    <PhoneIcon class="size-3 relative -top-0.5 text-tint-muted/50" /> Call ended
+                    <PhoneIcon class="size-3 relative -top-0.5 text-muted-foreground" /> Call ended
                   </span>
                 </p>
               </Match>
@@ -148,7 +148,7 @@ export function ChatMessage(props: { type: MessageType; message: Doc<'chat_messa
                 <p>
                   <span class="flex gap-2 items-center relative">
                     <CallArrow callType={whos() === 'mine' ? 'outgoing' : 'incoming'} />
-                    <PhoneMissedIcon class="size-3 relative -top-0.5 text-tint-muted/50" /> Call declined
+                    <PhoneMissedIcon class="size-3 relative -top-0.5 text-muted-foreground" /> Call declined
                   </span>
                 </p>
               </Match>
@@ -164,14 +164,14 @@ function LastMessage(props: { whos: Whos; type: MessageType; message: Doc<'chat_
   return (
     <div class="flex items-center gap-1">
       <Show when={props.whos === 'mine'}>
-        <span class="text-blue-300">You:</span>
+        <span class="text-status-online">You:</span>
       </Show>
 
       <Show when={props.message.type === 'system'}>
         <CallArrow callType={props.whos === 'mine' ? 'outgoing' : 'incoming'} />
       </Show>
 
-      <p data-type={props.message.type} class="text-tint-muted/30 truncate data-[type=system]:italic">
+      <p data-type={props.message.type} class="truncate text-muted-foreground data-[type=system]:italic">
         {props.message.type === 'dm'
           ? props.message.body
           : props.message.body.status === 'declined'

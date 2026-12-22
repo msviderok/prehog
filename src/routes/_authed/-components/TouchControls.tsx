@@ -87,6 +87,7 @@ export function TouchControls() {
       if (event.target instanceof Element && event.target.closest(IGNORE)) return
 
       const point = { x: event.clientX, y: event.clientY }
+      latest = point
       lastStick = { id: event.pointerId, c: point, f: point }
       setStick(lastStick)
       player.setTouchInput({ direction: 0, speed: 0 })
@@ -95,10 +96,21 @@ export function TouchControls() {
       }
     }
 
+    // Screens can report touches more often than they draw. Only the last one before a frame matters.
+    let moveFrame: number | undefined
+    let latest: Coords = { x: 0, y: 0 }
+
     function move(event: PointerEvent) {
+      if (stick()?.id !== event.pointerId) return
+      latest = { x: event.clientX, y: event.clientY }
+      moveFrame ??= requestAnimationFrame(applyMove)
+    }
+
+    function applyMove() {
+      moveFrame = undefined
       const current = stick()
-      if (!current || current.id !== event.pointerId) return
-      const f = { x: event.clientX, y: event.clientY }
+      if (!current) return
+      const f = latest
       const c = followRing(current.c, f, radius())
       const next = { id: current.id, c, f }
       lastStick = next
@@ -121,6 +133,7 @@ export function TouchControls() {
     window.addEventListener('blur', releaseStick)
     document.addEventListener('visibilitychange', onVisibilityChange)
     onCleanup(() => {
+      if (moveFrame !== undefined) cancelAnimationFrame(moveFrame)
       media.removeEventListener('change', updateCoarse)
       window.removeEventListener('pointerdown', start)
       window.removeEventListener('pointermove', move)

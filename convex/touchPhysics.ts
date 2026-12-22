@@ -9,9 +9,11 @@ export const get = query({
   args: {},
   returns: v.object({ settings: v.union(touchPhysicsSettings, v.null()), canEdit: v.boolean() }),
   handler: async (ctx) => {
-    const user = await Users.getCurrentUser(ctx)
+    // Guests walk and jump with the same settings, so this one works signed out.
+    const identity = await ctx.auth.getUserIdentity()
+    const user = identity && (await Users.findUserByExternalId(ctx, identity.subject))
     const doc = await ctx.db.query('touch_physics_settings').first()
-    return { settings: doc?.settings ?? null, canEdit: user._id === env.ADMIN_ID }
+    return { settings: doc?.settings ?? null, canEdit: !!user && user._id === env.ADMIN_ID }
   },
 })
 

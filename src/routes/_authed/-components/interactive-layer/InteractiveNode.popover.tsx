@@ -39,7 +39,7 @@ export function Popover(
         '--node-anchor-y': `${props.anchorY}`,
       }}
       class={cn(
-        `absolute top-0 left-0 game-transform [--tx:calc(var(--scene-tx)+var(--node-anchor-x)*var(--wux))] [--ty:calc(var(--node-anchor-y)*var(--wuy))]`,
+        `absolute top-0 left-0 game-transform [--tx:calc(var(--node-anchor-x)*var(--wux))] [--ty:calc(var(--node-anchor-y)*var(--wuy))]`,
       )}
     />
   ))

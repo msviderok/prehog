@@ -10,7 +10,13 @@ export function copies(
   ids = items.map(() => crypto.randomUUID()),
 ) {
   return items.map((a, i) => {
-    const next = { ...a, id: ids[i]!, x: a.x + delta.x, y: a.y + delta.y };
+    const next = {
+      ...a,
+      id: ids[i]!,
+      behaviour: a.behaviour ?? a.id,
+      x: a.x + delta.x,
+      y: a.y + delta.y,
+    };
     if (a.obstacle?.box === "drawn") {
       const r = a.obstacle.rect;
       next.obstacle = {

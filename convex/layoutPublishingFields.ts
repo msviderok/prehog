@@ -43,6 +43,7 @@ export const uploadFields = v.object({
 const assetElement = point.extend({
   kind: v.literal('asset'),
   name: v.optional(v.string()),
+  behaviour: v.optional(v.string()),
   disabled: v.optional(v.boolean()),
   depthY: v.optional(v.number()),
   id: v.string(),

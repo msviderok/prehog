@@ -1,14 +1,16 @@
 import { createPolygonClipPath } from '@/lib/utils'
 import { api } from '@/convex/api'
+import { boot } from '@/lib/boot'
 import { assets, type Assets, type RouteAsset } from '@/routeAssets.gen'
 import { cn } from 'cn'
-import { createEffect, createMemo, For, Show, untrack, type JSX } from 'solid-js'
+import { createEffect, createMemo, For, on, onMount, Show, untrack, type JSX } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 import { useQuery } from 'convex-solidjs'
 import { Asset } from './Asset'
 import { useGlobalState } from './GlobalStateContext'
 import { Player } from './Player'
 import { SceneContext, useSceneContext } from './Scene.context'
+import { Beyond } from './framing/Beyond'
 import { EncounterUiLayer } from './encounter-ui/EncounterUi.layer'
 import { DialogLayer } from './interactive-layer/Dialog.layer'
 import { MarkersLayer } from './interactive-layer/Markers.layer'
@@ -17,24 +19,32 @@ import { zFor, type AssetElement, type EncounterElement, type SpriteFootprints }
 import { castsShadow } from '../../../../engine-bridge/asset-shadow'
 import { assetShadow } from './scene-geometry/assetShadow'
 import footprintsJson from './scene-geometry/footprints.gen.json'
+import { withHelperPieces } from './helperPieces'
 import type { SceneRevisions } from './liveScene'
 import { warnMissingEncounter, type BehaviourRegistry, type EncounterRegistry } from './sceneRegistry'
 import { SlotLayer } from './interactive-layer/Slot.layer'
 
 export function Root(props: { scene: CurrentScene; children: JSX.Element }) {
-  const { scene, interaction } = useGlobalState()
+  const { scene, interaction, player } = useGlobalState()
+  createEffect(on([player.skin, player.hat], () => requestAnimationFrame(() => void boot.rememberOutfit())))
+  // Two frames, so the street is painted before the loading screen starts to lift.
+  onMount(() => requestAnimationFrame(() => requestAnimationFrame(() => boot.finish())))
   return (
     <SceneContext.Provider value={props.scene}>
       <div
         data-viewport
-        class="relative box-content h-(--real-scene-height) w-min overflow-hidden [view-transition-name:scene]"
+        class="relative box-content h-(--stage-height) w-min max-w-(--stage-width) overflow-hidden [view-transition-name:scene]"
       >
-        <div data-scaled-box class="relative z-1 box-content h-(--real-scene-height) w-(--real-scene-width)">
+        <div
+          data-scaled-box
+          class="relative top-(--scene-sky) z-1 box-content h-(--real-scene-height) w-(--real-scene-width)"
+        >
           <div
             data-scrollable-scene
             class="h-(--original-scene-height) w-(--original-scene-width) origin-top-left scale-(--scale)"
           >
             <div data-scene ref={(el) => (scene.ref = el)} class="relative z-1 size-full">
+              <Beyond scene={props.scene} />
               {props.children}
             </div>
           </div>
@@ -57,7 +67,10 @@ export function Root(props: { scene: CurrentScene; children: JSX.Element }) {
 export function Elements(props: { children: JSX.Element }) {
   const { scene } = useGlobalState()
   return (
-    <div ref={(el) => (scene.elementsContainerRef = el)} class="absolute top-0 left-0 z-2 size-[inherit] transform-3d">
+    <div
+      ref={(el) => (scene.elementsContainerRef = el)}
+      class="pass-pointer absolute top-0 left-0 z-2 size-[inherit] transform-3d"
+    >
       {props.children}
     </div>
   )
@@ -85,7 +98,7 @@ export function Layout(props: {
     return gameState.withLayoutPreview({
       layout:
         layout && 'scene' in layout.snapshot
-          ? { revision: layout.revision, snapshot: layout.snapshot }
+          ? { revision: layout.revision, snapshot: withHelperPieces(layout.snapshot) }
           : props.revisions.layout,
       perspective:
         perspective && 'far' in perspective.snapshot
@@ -169,10 +182,9 @@ function LayoutAsset(props: { element: AssetElement; index: number; behaviours?:
       ? { name: asset, src: upload.url, size: { width: upload.width, height: upload.height } }
       : catalog[routeId]?.[asset]
   }
+  const behaviourKey = () => props.element.behaviour ?? props.element.id
   const behaviour = () =>
-    props.behaviours && Object.hasOwn(props.behaviours, props.element.id)
-      ? props.behaviours[props.element.id]
-      : undefined
+    props.behaviours && Object.hasOwn(props.behaviours, behaviourKey()) ? props.behaviours[behaviourKey()] : undefined
   const active = () => {
     const key = behaviour()?.encounter
     if (!key) return false
@@ -266,7 +278,7 @@ export function Players() {
         style={{ '--bottom-clip-path': EXIT_VOID_CLIP_PATH, '--depth-z': `${depth()}px` }}
         aria-hidden="true"
       />
-      <div class="transform-3d" data-player-slot ref={player.setRenderedSlotRef}>
+      <div class="pass-pointer transform-3d" data-player-slot ref={player.setRenderedSlotRef}>
         <Player.Me />
       </div>
       <MarkersLayer />

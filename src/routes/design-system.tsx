@@ -1,3 +1,4 @@
+import { boot } from '@/lib/boot'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,7 +51,7 @@ import { Toggle } from '@/components/ui/toggle'
 import { Tooltip, TooltipArrow, TooltipPopup, TooltipPortal, TooltipPositioner, TooltipTrigger } from '@/components/ui/tooltip'
 import { createFileRoute, redirect } from '@tanstack/solid-router'
 import { AlertTriangleIcon, BellIcon, CheckIcon, InfoIcon, LayersIcon, SparklesIcon, Trash2Icon } from 'lucide-solid'
-import { createSignal, For, Show } from 'solid-js'
+import { createSignal, For, Show, onMount } from 'solid-js'
 
 export const Route = createFileRoute('/design-system')({
   staticData: { scene: null },
@@ -70,6 +71,7 @@ const SURFACES: { id: SurfaceType; label: string; summary: string }[] = [
 ]
 
 function DesignSystemGalleryPage() {
+  onMount(boot.finish)
   const [activeSurface, setActiveSurface] = createSignal<'all' | SurfaceType>('all')
   const [hudTab, setHudTab] = createSignal('tokens')
   const [togglePressed, setTogglePressed] = createSignal(true)
@@ -388,7 +390,7 @@ function DesignSystemGalleryPage() {
               <Card surface="hud" class="p-5">
                 <CardHeader class="px-0 pt-0">
                   <CardTitle>HUD Line Tabs (`variant=&quot;line&quot;`)</CardTitle>
-                  <CardDescription>Used in compact HUD panels such as ActionBar.</CardDescription>
+                  <CardDescription>Used in compact panels such as Chats.</CardDescription>
                 </CardHeader>
                 <CardContent class="pt-3">
                   <Tabs variant="line" value={hudTab()} onValueChange={(v) => setHudTab(String(v))}>

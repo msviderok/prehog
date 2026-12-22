@@ -11,7 +11,7 @@ import { fmt as oxfmtConfig } from './fmt.config'
 
 const ASSET_RE = /\.(png|jpe?g|gif|webp|svg|avif)$/i
 const ASSETS_DIR = '-assets' as const
-// Encounter helpers are screen-space illustrations imported directly by Helper.
+// Full-size originals of the hogs in `street_*.png`. Only the cut-outs are used on the street.
 const ENCOUNTER_HELPERS = new Set(['helper_painter.png', 'helper_placard.png', 'helper_teacher.jpg'])
 
 export function routeAssetsPlugin(): Plugin {

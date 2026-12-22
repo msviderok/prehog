@@ -1,0 +1,654 @@
+/* The sign-in card. The loading screen's picture decides how it is mounted and what it is made of. */
+#signin {
+  --ink: oklch(0.16 0.01 285.49);
+  --paper: oklch(0.979 0.0123 81.52);
+  --mustard: oklch(0.78 0.141 73.61);
+  --navy: oklch(0.31 0.071 227);
+  --bulb: oklch(0.974 0.124 99);
+  container-type: size;
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--ink);
+}
+#signin .mount {
+  position: absolute;
+  left: 50%;
+  width: min(330px, 84cqw);
+  translate: -50% 0;
+  pointer-events: auto;
+  transition:
+    transform 500ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 200ms ease,
+    visibility 500ms;
+}
+#signin:not([data-open]) .mount {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Street: a billboard on two posts, planted in the pavement. */
+#signin[data-screen='street'] .mount {
+  bottom: 24cqh;
+}
+#signin[data-screen='street']:not([data-open]) .mount {
+  transform: translateY(40cqh);
+}
+#signin[data-screen='street'] .fixings {
+  position: absolute;
+  inset: 40% 23% -10cqh;
+  border: solid var(--ink);
+  border-width: 0 14px;
+}
+#signin[data-screen='street'] .fixings::before,
+#signin[data-screen='street'] .fixings::after {
+  content: '';
+  position: absolute;
+  inset-block: 0 4px;
+  left: -10px;
+  width: 6px;
+  background: oklch(0.599 0.08 65.29);
+}
+#signin[data-screen='street'] .fixings::after {
+  left: auto;
+  right: -10px;
+}
+
+/* Sign: a second board on chains under the marquee. */
+#signin[data-screen='sign'] .mount {
+  top: calc(5cqh + min(92cqw, 66cqh) * 0.5 + 26px);
+  transform-origin: 50% -30px;
+}
+#signin[data-screen='sign']:not([data-open]) .mount {
+  transform: translateY(-20cqh);
+}
+#signin[data-screen='sign'] .fixings {
+  position: absolute;
+  inset: -44px 18% auto;
+  height: 60px;
+  background:
+    radial-gradient(circle, transparent 3px, var(--mustard) 3.5px 5.5px, transparent 6px) 0 0 / 12px 10px repeat-y,
+    radial-gradient(circle, transparent 3px, var(--mustard) 3.5px 5.5px, transparent 6px) 100% 0 / 12px 10px repeat-y;
+}
+
+/* Shutter: taped to the closed shop. */
+#signin[data-screen='shutter'] .mount {
+  top: calc(27cqh - max(0px, 760px - 100cqh) * 0.23);
+  rotate: -1.5deg;
+}
+#signin[data-screen='shutter']:not([data-open]) .mount {
+  transform: translateY(24px) rotate(5deg);
+}
+#signin[data-screen='shutter'] .fixings {
+  position: absolute;
+  z-index: 1;
+  inset: -14px -16px auto;
+  height: 28px;
+  background:
+    linear-gradient(oklch(0.9 0.09 90 / 0.88) 0 0) 0 0 / 84px 100% no-repeat,
+    linear-gradient(oklch(0.9 0.09 90 / 0.88) 0 0) 100% 0 / 84px 100% no-repeat;
+}
+
+@media (min-width: 641px) {
+  #signin[data-screen='street'] .mount {
+    left: auto;
+    right: 18cqw;
+    bottom: 37cqh;
+    translate: none;
+  }
+  #signin[data-screen='street'] .fixings {
+    bottom: -18cqh;
+  }
+  #signin[data-screen='shutter'] .mount {
+    top: 34cqh;
+    left: auto;
+    right: 11cqw;
+    translate: none;
+    rotate: 2deg;
+  }
+}
+
+/* What Clerk draws, stripped back to its contents. Shared with the sign-in window in the game. */
+#signin .card {
+  position: relative;
+  isolation: isolate;
+  font-family: Grandstander, sans-serif;
+}
+:is(#signin, #signin-modal) {
+  .cl-rootBox,
+  .cl-cardBox {
+    width: 100%;
+    max-width: none;
+  }
+  :is(.cl-cardBox, .cl-card, .cl-footer, .cl-footer > *) {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :is(.cl-cardBox, .cl-card, .cl-header, .cl-footer, .cl-footer *) {
+    color: inherit;
+  }
+  .cl-card {
+    gap: 12px;
+    padding: 16px 18px 4px;
+  }
+  .cl-header {
+    gap: 0;
+  }
+  .cl-main {
+    gap: 12px;
+  }
+  :is(
+    .cl-headerTitle,
+    .cl-headerSubtitle,
+    .cl-socialButtonsBlockButtonText,
+    .cl-formButtonPrimary,
+    .cl-formFieldInput,
+    .cl-otpCodeFieldInput,
+    .cl-identityPreviewText,
+    .cl-identityPreviewEditButton,
+    .cl-formResendCodeLink,
+    .cl-backLink,
+    .cl-footerActionLink,
+    .cl-alternativeMethodsBlockButton
+  ) {
+    font-family: inherit;
+    letter-spacing: -0.01em;
+    color: inherit;
+  }
+  :is(.cl-formResendCodeLink, .cl-backLink, .cl-footerActionLink, .cl-identityPreviewEditButton) {
+    border: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .cl-otpCodeFieldInputs {
+    gap: 6px;
+  }
+  .cl-headerTitle {
+    font-size: 23px;
+    font-weight: 800;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .cl-headerSubtitle {
+    margin-top: 4px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  :is(.cl-formFieldErrorText, .cl-formFieldSuccessText, .cl-formFieldWarningText, .cl-formFieldInfoText) {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: inherit;
+  }
+
+  /* The first step is a single row: address, then go. */
+  .cl-signIn-start .cl-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: start;
+  }
+  .cl-signIn-start .cl-formFieldLabelRow {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .cl-dividerRow {
+    display: none;
+  }
+  .cl-buttonArrowIcon {
+    display: none;
+  }
+
+  .cl-formFieldInput,
+  .cl-otpCodeFieldInput {
+    height: 44px;
+    border: 3px solid var(--ink);
+    border-radius: 6px;
+    background: white;
+    color: var(--ink);
+    padding-inline: 10px;
+    /* Smaller text makes iOS zoom in on the field. */
+    font-size: 16px;
+    font-weight: 600;
+    box-shadow: none;
+  }
+  .cl-formFieldInput::placeholder {
+    color: oklch(0.45 0.01 285.49);
+    opacity: 1;
+  }
+  /* Clerk puts both providers in one row, or one per row once it knows which was used last. Fill the row either way. */
+  .cl-socialButtonsRoot,
+  .cl-socialButtons,
+  .cl-form,
+  .cl-otpCodeField,
+  .cl-otpCodeFieldInputs {
+    width: 100%;
+  }
+  .cl-socialButtonsRoot {
+    gap: 12px;
+  }
+  .cl-socialButtons {
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .cl-socialButtonsRoot:has(.cl-lastAuthenticationStrategyBadge) {
+    margin-top: 9px;
+  }
+  /* Sits on the button's top edge, inside its corners. */
+  .cl-lastAuthenticationStrategyBadge {
+    position: absolute;
+    top: -18px;
+    right: 8px;
+    left: auto;
+    height: auto;
+    margin: 0;
+    padding: 1px 7px;
+    border: 2px solid var(--ink);
+    border-radius: 4px;
+    background: var(--go);
+    box-shadow: none;
+    color: var(--go-ink);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 16px;
+    transform: none;
+  }
+  :is(.cl-socialButtonsBlockButton, .cl-formButtonPrimary),
+  .extra {
+    min-height: 44px;
+    border: 3px solid var(--ink);
+    border-radius: 6px;
+    background: var(--button);
+    color: var(--ink);
+    box-shadow: 0 4px 0 var(--ink);
+    transition:
+      transform 120ms ease-out,
+      box-shadow 120ms ease-out;
+  }
+  .cl-socialButtonsBlockButton {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding-inline: 4px;
+  }
+  .cl-otpCodeFieldInput {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    padding-inline: 0;
+  }
+  :not(.cl-signIn-start) > .cl-main .cl-formButtonPrimary {
+    width: 100%;
+  }
+  .cl-formButtonPrimary {
+    padding-inline: 14px;
+    background: var(--go);
+    color: var(--go-ink);
+    font-size: 16px;
+    font-weight: 700;
+    text-shadow: none;
+  }
+  :is(.cl-socialButtonsBlockButton, .cl-formButtonPrimary):active,
+  .extra:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--ink);
+  }
+  :is(
+    .cl-socialButtonsBlockButton,
+    .cl-formButtonPrimary,
+    .cl-formFieldInput,
+    .cl-otpCodeFieldInput,
+    .cl-formResendCodeLink,
+    .cl-backLink,
+    .cl-identityPreviewEditButton
+  ):focus-visible,
+  .extra:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .cl-socialButtonsBlockButtonText {
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .cl-footer > * {
+    padding: 2px 0 8px;
+  }
+}
+
+/* No account needed for these two. They hang on to the card, wherever it is. */
+#signin .extras {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+  font-family: Grandstander, sans-serif;
+}
+#signin .extra {
+  --button: var(--paper);
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 6px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#signin .extra:focus-visible {
+  --focus: var(--navy);
+  outline-color: var(--focus);
+  box-shadow: 0 0 0 6px var(--paper);
+}
+#signin .extra[aria-disabled='true'] {
+  background: color-mix(in oklch, var(--paper), var(--ink) 16%);
+}
+
+/* The sign-in window over the game. */
+#signin-modal {
+  --ink: oklch(0.16 0.01 285.49);
+  --paper: var(--notebook-bg);
+  --button: white;
+  --go: var(--ph-mustard-yellow);
+  --go-ink: var(--ink);
+  --focus: var(--ring);
+  width: min(400px, 100dvw - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-display);
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-normal) var(--ease-out);
+
+  &::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: oklch(0 0 0 / 0.5);
+  }
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  .panel {
+    padding: 20px;
+  }
+  header {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  h1 {
+    font-size: 24px;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -10px -10px 0 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .close svg {
+    width: 20px;
+  }
+  .close:hover {
+    background: var(--surface-hover);
+  }
+  .close:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  .panel > p {
+    margin-top: 8px;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  /* Clerk arrives a moment later. Keep its place, so the window doesn't jump. */
+  .form {
+    min-height: 100px;
+    margin-top: 16px;
+  }
+  .cl-card {
+    padding: 0 0 6px;
+  }
+  /* The "Last used" badge sticks out of the top. */
+  :is(.cl-cardBox, .cl-card) {
+    overflow: visible;
+  }
+  .cl-footer > * {
+    padding-bottom: 0;
+  }
+  /* The window has its own words for the first step. */
+  .cl-signIn-start .cl-header {
+    display: none;
+  }
+}
+
+/* Shutter: a plain paper sticker. */
+#signin[data-screen='shutter'] .card {
+  --button: white;
+  --go: var(--mustard);
+  --go-ink: var(--ink);
+  --focus: oklch(0.481 0.096 252.15);
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 5px 6px 0 var(--ink);
+}
+
+/* Street: a poster-sized ticket in the billboard's wooden frame. */
+#signin[data-screen='street'] .card {
+  --button: var(--paper);
+  --go: var(--navy);
+  --go-ink: var(--paper);
+  --focus: var(--navy);
+  padding: 9px;
+  border: 3px solid var(--ink);
+  border-radius: 3px;
+  background: oklch(0.599 0.08 65.29);
+  box-shadow: 5px 6px 0 var(--ink);
+}
+/* The pasted-up sheet behind the ticket. */
+#signin[data-screen='street'] .card::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  z-index: -1;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+}
+/* Punched edges can't carry a border, so the outline is drawn as shadows of the cut shape. */
+#signin[data-screen='street'] .stock {
+  position: absolute;
+  inset: 22px;
+  z-index: -1;
+  filter: drop-shadow(2.5px 0 0 var(--ink)) drop-shadow(-2.5px 0 0 var(--ink)) drop-shadow(0 2.5px 0 var(--ink))
+    drop-shadow(0 -2.5px 0 var(--ink));
+}
+#signin[data-screen='street'] .stock::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--mustard);
+  mask:
+    radial-gradient(circle at 0 50%, transparent 6px, #000 6.5px) 0 0 / 51% 22px no-repeat round,
+    radial-gradient(circle at 100% 50%, transparent 6px, #000 6.5px) 100% 0 / 51% 22px no-repeat round;
+}
+#signin[data-screen='street'] .cl-card {
+  padding: 24px 28px 2px;
+}
+#signin[data-screen='street'] .cl-header {
+  padding-bottom: 10px;
+  border-bottom: 3px dashed var(--ink);
+}
+#signin[data-screen='street'] .cl-footer {
+  padding-bottom: 12px;
+}
+
+/* Sign: painted like the marquee it hangs from. */
+#signin[data-screen='sign'] .card {
+  --button: var(--bulb);
+  --go: var(--mustard);
+  --go-ink: var(--ink);
+  --focus: var(--paper);
+  border: 11px solid var(--mustard);
+  border-radius: 3px;
+  outline: 3px solid var(--ink);
+  background: var(--navy);
+  color: var(--paper);
+  box-shadow:
+    inset 0 0 0 3px var(--ink),
+    5px 8px 0 3px var(--ink);
+}
+#signin[data-screen='sign'] .card .cl-footer {
+  color: var(--paper);
+}
+
+/* Phones, upright or on their side: smaller type, tighter spacing. Fields keep 16px, or iOS zooms in. */
+@media (max-width: 640px), (max-height: 560px) {
+  :is(#signin, #signin-modal) {
+    .cl-headerTitle {
+      font-size: 19px;
+    }
+    .cl-headerSubtitle {
+      margin-top: 3px;
+      font-size: 13px;
+    }
+    .cl-main {
+      gap: 9px;
+    }
+    .cl-socialButtonsRoot {
+      gap: 10px;
+    }
+    :is(.cl-socialButtonsBlockButton, .cl-formButtonPrimary, .cl-formFieldInput, .cl-otpCodeFieldInput),
+    .extra {
+      min-height: 40px;
+    }
+    :is(.cl-formFieldInput, .cl-otpCodeFieldInput) {
+      height: 40px;
+    }
+    .cl-socialButtonsBlockButtonText,
+    .cl-formButtonPrimary {
+      font-size: 14px;
+    }
+    .cl-lastAuthenticationStrategyBadge {
+      top: -15px;
+      padding-block: 0;
+      font-size: 11px;
+      line-height: 15px;
+    }
+    .cl-footer > * {
+      padding-bottom: 5px;
+    }
+  }
+  #signin .cl-card {
+    gap: 9px;
+    padding: 12px 14px 2px;
+  }
+  #signin[data-screen='street'] .cl-card {
+    padding: 18px 25px 0;
+  }
+  #signin[data-screen='street'] .cl-header {
+    padding-bottom: 8px;
+  }
+  #signin .extras {
+    margin-top: 11px;
+  }
+  #signin .extra {
+    font-size: 14px;
+  }
+  #signin-modal {
+    .panel {
+      padding: 16px;
+    }
+    h1 {
+      font-size: 20px;
+    }
+    .panel > p {
+      margin-top: 6px;
+      font-size: 14px;
+    }
+    .form {
+      margin-top: 12px;
+    }
+  }
+}
+
+/* A phone on its side gets the card next to the picture. */
+@media (max-height: 560px) and (min-width: 641px) {
+  #signin[data-screen] .mount {
+    inset: 50% 4cqw auto auto;
+    translate: 0 -50%;
+  }
+  /* Clear of the hedgehog, who stands on the right. */
+  #signin[data-screen='street'] .mount {
+    right: 19cqw;
+  }
+  #signin:not([data-screen='shutter']) .fixings {
+    display: none;
+  }
+}
+
+/* Small phones. The marquee turns slim here too, see boot.js. */
+@media (max-width: 640px) and (max-height: 759px) {
+  #signin[data-screen='sign'] .mount {
+    top: calc(min(92cqw, 66cqh) * 0.33 + 30px);
+  }
+  #signin[data-screen='sign'] .fixings {
+    inset-block-start: -22px;
+    height: 34px;
+  }
+  #signin[data-screen='street'] .mount {
+    bottom: 22cqh;
+  }
+}
+
+@media (max-width: 360px) {
+  /* The ticket is the tightest card, and the title already says it. */
+  #signin[data-screen='street'] .cl-cardBox:not(.cl-signIn-start, .cl-signUp-start) .cl-headerSubtitle {
+    display: none;
+  }
+  #signin[data-screen='street'] .cl-otpCodeFieldInputs {
+    gap: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #signin .mount {
+    transition: opacity 200ms ease;
+  }
+  #signin:not([data-open]) .mount {
+    transform: none !important;
+  }
+}

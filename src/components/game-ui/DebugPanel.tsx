@@ -7,6 +7,7 @@ import {
   subscribeSoundsMuted,
   type DebugSoundEntry,
 } from '@/audio'
+import { SOUND_ENABLED } from '@/audio/enabled'
 import { api } from '@/convex/api'
 import {
   PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS,
@@ -17,6 +18,7 @@ import {
 } from '@/lib/constants'
 import { TOUCH_PHYSICS_FIELDS } from '@/lib/touch-physics'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
+import { encounterPrefs } from '@/routes/_authed/-components/encounter-ui/encounterPrefs'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { useLocation, useNavigate } from '@tanstack/solid-router'
 import { cn } from 'cn'
@@ -942,6 +944,10 @@ export function DebugPanel() {
                   </span>
                 </div>
 
+                <Button variant="outline" size="xs" onClick={encounterPrefs.showAllTips}>
+                  Show hidden tips again
+                </Button>
+
                 {/* Room teleport */}
                 <div class="flex flex-col gap-1.5">
                   <span class="font-mono text-[11px] font-semibold text-muted-foreground">Teleport Room</span>
@@ -1023,11 +1029,12 @@ export function DebugPanel() {
                     <Show when={soundsMuted()} fallback={<Volume2Icon class="size-3.5 text-muted-foreground" />}>
                       <VolumeXIcon class="size-3.5 text-destructive" />
                     </Show>
-                    Mute all sounds
+                    {SOUND_ENABLED ? 'Mute all sounds' : 'Sounds are off (audio/enabled.ts)'}
                   </span>
                   <input
                     type="checkbox"
                     checked={soundsMuted()}
+                    disabled={!SOUND_ENABLED}
                     onChange={(e) => toggleSoundsMuted(e.currentTarget.checked)}
                     class="size-3.5 accent-accent"
                   />

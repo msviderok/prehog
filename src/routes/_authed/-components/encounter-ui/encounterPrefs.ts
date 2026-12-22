@@ -1,8 +1,12 @@
 import { createSignal } from 'solid-js'
 
 const PREFIX = 'prehog:encounter:'
+const HIDDEN_TIPS_KEY = 'prehog:hidden-tips'
+/** An older version hid every tip at once with this one. Those visitors get their tips back. */
+const LEGACY_TIPS_KEY = PREFIX + 'tipsOff'
 
-export function createEncounterPrefs(storage = () => window.sessionStorage) {
+/** `storage` lasts for the tab, `lasting` remembers the tips somebody asked not to see again. */
+export function createEncounterPrefs(storage = () => window.sessionStorage, lasting = () => window.localStorage) {
   const fallback = new Map<string, boolean>()
   function read(key: string) {
     if (fallback.has(key)) return fallback.get(key) === true
@@ -22,15 +26,38 @@ export function createEncounterPrefs(storage = () => window.sessionStorage) {
     }
   }
 
-  const [tipsOff, setTipsOff] = createSignal<boolean>()
+  function readHiddenTips(): ReadonlySet<string> {
+    try {
+      storage().removeItem(LEGACY_TIPS_KEY)
+    } catch {}
+    try {
+      const ids: unknown = JSON.parse(lasting().getItem(HIDDEN_TIPS_KEY) ?? '[]')
+      if (Array.isArray(ids)) return new Set(ids.filter((id): id is string => typeof id === 'string'))
+    } catch {}
+    return new Set()
+  }
+
+  // Read on first use: there is no storage on the server.
+  const [hiddenTips, setHiddenTips] = createSignal<ReadonlySet<string>>()
+  let savedTips: ReadonlySet<string> | undefined
+  const tips = () => hiddenTips() ?? (savedTips ??= readHiddenTips())
+  function saveTips(next: ReadonlySet<string>) {
+    setHiddenTips(next)
+    try {
+      if (next.size) lasting().setItem(HIDDEN_TIPS_KEY, JSON.stringify([...next]))
+      else lasting().removeItem(HIDDEN_TIPS_KEY)
+    } catch {
+      // The tip still stays away until the page reloads.
+    }
+  }
+
   const [closet, setCloset] = createSignal<boolean>()
   const prefs = {
-    tipsOff: () => tipsOff() ?? read('tipsOff'),
+    /** Whether the visitor asked not to see this encounter's tip again. */
+    tipHidden: (nodeId: string) => tips().has(nodeId),
+    hideTip: (nodeId: string) => saveTips(new Set([...tips(), nodeId])),
+    showAllTips: () => saveTips(new Set()),
     closet: () => closet() ?? read('closet'),
-    hideTips() {
-      write('tipsOff', true)
-      setTipsOff(true)
-    },
     toggleCloset() {
       const next = !prefs.closet()
       write('closet', next)
