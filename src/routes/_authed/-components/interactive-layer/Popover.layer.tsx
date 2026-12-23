@@ -244,22 +244,3 @@ export function PopoverLayer() {
     </>
   )
 }
-
-export function PopoverBackdrop() {
-  const { gameState, popover } = useGlobalState()
-  const sceneName = useSceneContext()
-  const variant = () => {
-    const id = popover.activeNodeId()
-    const node = id ? gameState.scene(sceneName).nodes.get(id) : undefined
-    if (node?.collided()) return node.status() === 'interacting' ? 'engaged' : 'collided'
-  }
-
-  return (
-    <PopoverPrimitive.Backdrop
-      data-slot="popover-backdrop"
-      data-variant={variant()}
-      class="absolute -inset-100 bg-black opacity-0 transition-opacity ease-in-out data-starting-style:opacity-0 data-[variant=collided]:opacity-30 data-[variant=engaged]:opacity-50 data-closed:opacity-0"
-      style={{ translate: '0 0 -75000px' }}
-    />
-  )
-}

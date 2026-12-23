@@ -15,7 +15,7 @@ export function EngineToggle() {
   const client = useConvexClient()
   const { gameState, scene, player } = useGlobalState()
   const [open, setOpen] = createSignal(false)
-  const desktop = matchMedia('(min-width:1280px) and (min-height:720px)')
+  const desktop = matchMedia('(min-width:900px) and (min-height:600px)')
   const [enabled, setEnabled] = createSignal(desktop.matches)
   let dispose: (() => void) | undefined
   let removeKeyboardGuard: (() => void) | undefined

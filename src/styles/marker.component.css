@@ -518,65 +518,101 @@
     }
   }
 
-  /* 5. Locked for this visitor: no light, no sparks. Just a dull dashed ring with a padlock lying in it. */
+  /* 5. Locked for this visitor: the same spotlight in moonlight blue, with a brass padlock lying in it. It has fewer
+     moving parts than an open one: one ray less, three motes instead of five and nothing that circles the player. */
   .marker[data-disabled] {
-    --marker-lock-face: color-mix(in oklch, var(--ph-mustard-yellow), var(--ph-light-beige) 45%);
-    --marker-lock-side: color-mix(in oklch, var(--marker-lock-face), var(--ph-pure-black) 38%);
+    --lock-light: var(--ph-cornflower-blue);
+    --marker-lock-face: var(--ph-mustard-yellow);
+    --marker-lock-shine: color-mix(in oklch, var(--ph-mustard-yellow), white 62%);
+    --marker-lock-side: color-mix(in oklch, var(--ph-mustard-yellow), var(--ph-pure-black) 42%);
 
-    & .marker-spotlight,
-    & .marker-motes,
-    & .marker-starburst,
+    & .marker-spotlight-ray-b,
     & .marker-orb {
       display: none;
     }
 
-    & .marker-pool {
-      animation: none;
-      opacity: 0.5;
-      background: radial-gradient(
-        ellipse,
-        color-mix(in oklch, var(--marker-ink), transparent 62%) 0%,
-        color-mix(in oklch, var(--marker-ink), transparent 74%) 60%,
+    & .marker-spotlight-core {
+      background: linear-gradient(
+        to top,
+        oklch(from var(--lock-light) l c h / 0.62) 0%,
+        oklch(from var(--lock-light) calc(l + 0.14) c h / 0.3) 46%,
+        transparent 82%
+      );
+    }
+    & .marker-spotlight-edge {
+      background: linear-gradient(
+        to right,
+        transparent 10%,
+        oklch(from var(--ph-light-cornflower-blue) calc(l + 0.06) c h / 0.6) 12%,
+        transparent 24%,
+        transparent 76%,
+        oklch(from var(--ph-light-cornflower-blue) calc(l + 0.06) c h / 0.6) 88%,
+        transparent 90%
+      );
+    }
+    & .marker-spotlight-ray-a {
+      background: linear-gradient(
+        to top,
+        oklch(from var(--ph-light-cornflower-blue) l c h / 0.8) 0%,
+        oklch(from var(--lock-light) calc(l + 0.08) c h / 0.46) 44%,
+        oklch(from var(--ph-light-cornflower-blue) l c h / 0.2) 74%,
         transparent 100%
       );
     }
 
-    & .marker-rim-ring {
-      animation: none;
-    }
-    & .marker-rim-ring path {
-      stroke: none;
-    }
-    & .marker-rim-inner {
-      fill: color-mix(in oklch, var(--ph-light-beige), var(--marker-ink) 18%);
-      fill-opacity: 0.72;
-      stroke: color-mix(in oklch, var(--marker-ink), var(--ph-light-beige) 22%);
-      stroke-width: 3.4;
-      stroke-dasharray: 13 9;
+    & .marker-pool,
+    &[data-collided='1'] .marker-pool {
+      background: radial-gradient(
+        ellipse,
+        oklch(from var(--ph-light-cornflower-blue) l c h / 0.95) 0%,
+        oklch(from var(--lock-light) l c h / 0.6) 58%,
+        transparent 100%
+      );
     }
 
-    &[data-near='1'] .marker-rim,
-    &[data-near='1'] .marker-pool {
-      transform: none;
+    & .marker-rim-inner {
+      fill: var(--lock-light);
+      fill-opacity: 0.42;
     }
-    /* Standing on it only firms up the line and nudges the lock. */
+    &[data-near='1'] .marker-rim-inner {
+      fill-opacity: 0.55;
+    }
     &[data-collided='1'] .marker-rim-inner {
-      fill-opacity: 0.92;
-      stroke: var(--marker-ink);
+      fill-opacity: 0.68;
     }
+    & .marker-rim-ring path:nth-child(2) {
+      stroke: var(--lock-light);
+    }
+
+    &[data-near='1'] .marker-lock {
+      transform: var(--lie-flat) translateY(-5px) scale(1.06);
+      animation: marker-lock-rattle 620ms var(--marker-sine) 60ms;
+    }
+    /* Standing on it: the lock slides out from under the feet and keeps rattling now and then, like a door that wants
+       a key. */
     &[data-collided='1'] .marker-lock {
-      transform: var(--lie-flat) translateY(-5px);
+      translate: 0 24px;
+      transform: var(--lie-flat) translateY(-10px) scale(1.14);
+      animation: marker-lock-beckon 2.6s var(--marker-sine) 120ms infinite;
     }
   }
 
   .marker-lock {
     /* The ring is a circle seen at this slant. The lock is turned on the ground first, then slanted the same way. */
-    --lie-flat: translate(-50%, -54%) scaleY(0.5) rotate(-24deg) skewX(-6deg);
-    width: 66px;
-    height: 77px;
+    --lie-flat: translate(-50%, -54%) scaleY(0.56) rotate(-24deg) skewX(-6deg);
+    width: 80px;
+    height: 93px;
     overflow: visible;
     transform: var(--lie-flat);
-    transition: transform 260ms var(--marker-spring);
+    transition:
+      transform 260ms var(--marker-spring),
+      translate 260ms var(--marker-spring);
+  }
+
+  .marker-lock-glint {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: marker-lock-glint 3.8s var(--marker-sine) infinite var(--marker-delay);
   }
 
   .marker-floating-action {
@@ -740,6 +776,52 @@
   }
   100% {
     transform: translate(6px, -68px) scale(0.95);
+    opacity: 0;
+  }
+}
+
+/* Turns the lock on the ground, before it is slanted. Both start and end where the lock rests in that state. */
+@keyframes marker-lock-rattle {
+  20% {
+    transform: var(--lie-flat) translateY(-5px) scale(1.06) rotate(-9deg);
+  }
+  45% {
+    transform: var(--lie-flat) translateY(-5px) scale(1.06) rotate(8deg);
+  }
+  70% {
+    transform: var(--lie-flat) translateY(-5px) scale(1.06) rotate(-4deg);
+  }
+}
+
+@keyframes marker-lock-beckon {
+  6% {
+    transform: var(--lie-flat) translateY(-12px) scale(1.18) rotate(-10deg);
+  }
+  13% {
+    transform: var(--lie-flat) translateY(-12px) scale(1.18) rotate(9deg);
+  }
+  20% {
+    transform: var(--lie-flat) translateY(-11px) scale(1.16) rotate(-5deg);
+  }
+  27%,
+  100% {
+    transform: var(--lie-flat) translateY(-10px) scale(1.14);
+  }
+}
+
+@keyframes marker-lock-glint {
+  0%,
+  68%,
+  100% {
+    transform: scale(0.2) rotate(-30deg);
+    opacity: 0;
+  }
+  80% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  92% {
+    transform: scale(0.4) rotate(24deg);
     opacity: 0;
   }
 }

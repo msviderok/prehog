@@ -123,6 +123,14 @@ Open chats and calls depend on the same shape:
 
 On wide screens the map (`Minimap`) starts as a small chip next to the view switcher. A click or `M` opens it. `M` does nothing while somebody types, while a dialog is open, or together with Ctrl, Cmd or Alt.
 
+### Limelight and conversations
+
+At an encounter the street goes dark and the light stays on whatever the encounter is about (`Limelight.tsx`, `limelight.css`). There is no other backdrop on the street.
+
+- **Light:** a piece says what it does with `light` in its behaviour. `outline` (the default) stays bright with a glowing edge, `bright` is for signs that light up by themselves, `parts` darkens the picture but not what is on it, `none` goes dark. Other hogs and markers go dark too, the players never do.
+- **Edge:** one soft warm rim, equally thick on every picture. It follows a traced silhouette. Run `node scripts/trace-outlines.mjs` when one of those pictures changes. A shopkeeper who is painted into a shop has a silhouette in `-cast.ts`.
+- **Talk:** a comic bubble with only the words and the choices. The name is a mustard label over the speaker's head, and the bubble stands on it. Without room above it goes to a side. Helpers have no name and talk next to themselves.
+
 ## Elevation & Depth
 
 - **Hard-offset Shadows:** `--shadow-2xs` (`1px`) through `--shadow-2xl` (`16px`), reserved primarily for tactile `paper` cards, `keycap` controls, and `scenery` callouts.

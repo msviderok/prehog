@@ -248,6 +248,26 @@
     height: 34px;
     background-position: -197px -317px;
   }
+  /* The shop goes dark, its door doesn't. This is the door from the art, on top of the darkness. */
+  .door-in-the-light {
+    position: absolute;
+    z-index: 1;
+    left: 213px;
+    top: 243px;
+    width: 174px;
+    height: 329px;
+    background: var(--asset-url) -146px -244px / 900px 580px;
+    clip-path: path('M2 329 V52 Q3 14 30 0 H144 Q171 14 172 52 V329Z');
+    visibility: hidden;
+    transition: visibility 0s 240ms;
+  }
+  &.lit .door-in-the-light {
+    visibility: visible;
+    transition: none;
+  }
+  .door-outline {
+    z-index: 2;
+  }
   .spill {
     z-index: 2;
     opacity: 0;

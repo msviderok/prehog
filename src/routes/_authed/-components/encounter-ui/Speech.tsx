@@ -1,0 +1,165 @@
+import { createMemo, createSignal, onCleanup, Show, type Accessor, type JSX } from 'solid-js'
+import { assets, type RouteAsset } from '@/routeAssets.gen'
+import { framing } from '../framing/framing'
+import { getCameraOffset } from '../GameState'
+import { useGlobalState } from '../GlobalStateContext'
+import { useInteractiveNode } from '../interactive-layer/context'
+import { useSceneContext } from '../Scene.context'
+import type { Speaker } from '../sceneRegistry'
+import { EDGE, placeSpeech, within } from './placeSpeech'
+
+const catalog: Record<string, Record<string, RouteAsset>> = assets
+/** The height the view switcher takes, in px. */
+const SWITCHER = 40
+/** Room for the name between somebody's head and what they say. The name overlaps the edge of the bubble. */
+const NAME = 40
+
+type Size = { width: number; height: number }
+
+/** The box around a silhouette. `outline` only has absolute `x y` pairs in it. */
+function bounds(outline: string) {
+  const numbers = outline.match(/[\d.]+/g)!.map(Number)
+  const xs = numbers.filter((_, index) => index % 2 === 0)
+  const ys = numbers.filter((_, index) => index % 2 === 1)
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+}
+
+/** From the px of the scene to the px of the visible street. Plain numbers: nothing on the page is measured. */
+function useStreet() {
+  const { gameState, player } = useGlobalState()
+  const cache = gameState.scene(useSceneContext())
+  const { worldUnitX, worldUnitY, playerWidth, playerHeight } = cache.static
+  const view = createMemo(() => {
+    const layout = framing.layout()
+    if (!layout) return
+    const { scale, sky, stage } = layout
+    const camera = getCameraOffset(player.floorPosition(), cache) * worldUnitX
+    return {
+      x: (x: number) => (x - camera) * scale,
+      box: (box: { x: number; y: number } & Size) => ({
+        x: (box.x - camera) * scale,
+        y: sky + box.y * scale,
+        width: box.width * scale,
+        height: box.height * scale,
+      }),
+      // The view switcher sits at the bottom of the street, except in the deck view.
+      stage: { width: stage.width, height: stage.height - (layout.variant === 'c' ? 0 : SWITCHER) },
+    }
+  })
+  /** Where somebody with their feet at this spot is, in scene px. */
+  const standing = ({ x, y }: { x: number; y: number }) => ({
+    x: (x - playerWidth / 2) * worldUnitX,
+    y: (y - playerHeight) * worldUnitY,
+    width: playerWidth * worldUnitX,
+    height: playerHeight * worldUnitY,
+  })
+  return { view, standing, worldUnitX, worldUnitY }
+}
+
+function useSize(): [Accessor<Size | undefined>, (el: HTMLElement) => void] {
+  const [size, setSize] = createSignal<Size>()
+  return [
+    size,
+    (el) => {
+      const observer = new ResizeObserver(() => setSize({ width: el.offsetWidth, height: el.offsetHeight }))
+      observer.observe(el)
+      onCleanup(() => observer.disconnect())
+    },
+  ]
+}
+
+const at = (place: { x: number; y: number; tail?: number } | undefined) =>
+  ({
+    visibility: place ? undefined : 'hidden',
+    transform: `translate(${Math.round(place?.x ?? 0)}px, ${Math.round(place?.y ?? 0)}px)`,
+    '--tail': `${Math.round(place?.tail ?? 0)}px`,
+  }) as const
+
+type Talker = Pick<Speaker, 'piece'> & Partial<Speaker>
+
+/** Where they are, in scene px. Without their piece in the layout, the player's own spot has to do. */
+function useSpeaker(who: Accessor<Talker>) {
+  const { gameState } = useGlobalState()
+  const { node } = useInteractiveNode<'popover'>()
+  const { standing, worldUnitX, worldUnitY } = useStreet()
+  return createMemo(() => {
+    const element = gameState
+      .renderedLayout()
+      ?.layout.snapshot.elements.find(
+        (element) => element.kind === 'asset' && !element.disabled && (element.behaviour ?? element.id) === who().piece,
+      )
+    const image = element?.kind === 'asset' && (element.upload ?? catalog[element.routeId]?.[element.asset]?.size)
+    if (element?.kind !== 'asset' || !image) return { box: standing(node.data.marker), headX: undefined }
+    const { headX, outline } = who()
+    const body = outline ? bounds(outline) : { x: 0, y: 0, width: image.width, height: image.height }
+    const mirror = (x: number) => (element.flipX ? image.width - x : x)
+    const x = element.x * worldUnitX
+    const y = element.y * worldUnitY
+    const { scale } = element
+    return {
+      box: {
+        x: x + (element.flipX ? mirror(body.x + body.width) : body.x) * scale,
+        y: y + body.y * scale,
+        width: body.width * scale,
+        height: body.height * scale,
+      },
+      headX: headX === undefined ? undefined : x + mirror(headX) * scale,
+    }
+  })
+}
+
+/**
+ * Sits next to a piece of the scenery and follows it, wherever the layout editor puts it. Somebody with a name has it
+ * over their head, with what they say on top of it.
+ */
+export function Speech(props: { speaker: Talker; children: JSX.Element }) {
+  const { node } = useInteractiveNode<'popover'>()
+  const { view, worldUnitX } = useStreet()
+  const speaker = useSpeaker(() => props.speaker)
+  const [size, measure] = useSize()
+  const [tag, measureTag] = useSize()
+
+  const place = createMemo(() => {
+    const street = view()
+    const bubble = size()
+    if (!street || !bubble) return
+    const box = street.box(speaker().box)
+    const { headX } = speaker()
+    const head = headX === undefined ? undefined : street.x(headX)
+    const named = props.speaker.name !== undefined
+    return placeSpeech(
+      { ...box, headX: head },
+      street.x(node.data.marker.x * worldUnitX),
+      bubble,
+      street.stage,
+      named ? { above: true, gap: NAME } : undefined,
+    )
+  })
+
+  /** Over the head, but never partly outside of the street. */
+  const name = createMemo(() => {
+    const street = view()
+    const width = tag()?.width
+    if (!street || !width) return
+    const { box, headX = box.x + box.width / 2 } = speaker()
+    const head = street.x(headX)
+    const x = within(EDGE + width / 2, head, street.stage.width - EDGE - width / 2)
+    const most = width / 2 - 20
+    return { x, y: Math.max(NAME, street.box(box).y - 8), tail: Math.max(-most, Math.min(head - x, most)) }
+  })
+
+  return (
+    <>
+      <div class="speech" data-side={place()?.side} style={at(place())} ref={measure}>
+        {props.children}
+      </div>
+      <Show when={props.speaker.name}>
+        <div class="who" style={at(name())}>
+          <span ref={measureTag}>{props.speaker.name}</span>
+        </div>
+      </Show>
+    </>
+  )
+}

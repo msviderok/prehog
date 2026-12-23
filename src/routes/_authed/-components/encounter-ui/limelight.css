@@ -1,0 +1,116 @@
+/* At an encounter the street goes dark, except for whoever or whatever it is about. */
+[data-scene-elements] {
+  --night: oklch(0.16 0.04 285);
+  --night-amount: 0.52;
+}
+.limelight {
+  position: absolute;
+  inset: -400px;
+  background: var(--night);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateZ(var(--z));
+  transition: opacity 220ms ease-out;
+}
+/* The same darkness for the picture of a piece that has lit parts on it. */
+.limelight-shade {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: var(--night);
+  mask: var(--asset-url) 0 0 / 100% 100% no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease-out;
+}
+[data-limelight] > .limelight,
+[data-limelight] > .asset[data-lit] > .limelight-shade {
+  opacity: var(--night-amount);
+  transition: opacity 320ms ease-out;
+}
+/* A piece of the back wall stays in front of the darkness until that is gone. */
+.asset[data-layout-plane='backdrop'] {
+  transition: translate 0s 240ms;
+  &[data-lit] {
+    transition-delay: 0s;
+  }
+}
+/* Everyone on the pavement stands in front of the darkness, so they darken themselves. */
+.asset[data-layout-plane='floor'] {
+  transition: filter 220ms ease-out;
+}
+[data-limelight] > .asset[data-layout-plane='floor']:not([data-lit]) {
+  --asset-extra-filter: brightness(calc(1 - var(--night-amount)));
+}
+.marker {
+  transition: opacity 220ms ease-out;
+}
+[data-limelight] .marker[data-collided='0'] {
+  opacity: 0.4;
+}
+
+.asset-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  scale: var(--asset-flip-x, 1) 1;
+  transform: rotateZ(calc(var(--attr-rotate) * 1deg));
+}
+.painted-speaker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+  image-rendering: pixelated;
+  transform: translate3d(calc(var(--x) * var(--wux)), calc(var(--y) * var(--wuy)), var(--z));
+  /* The darkness has to be gone first, or they would go dark for a moment. */
+  transition: visibility 0s 240ms;
+  &[data-on] {
+    visibility: visible;
+    transition: none;
+  }
+}
+
+/* Widths are in scene px. Half of each line is behind the picture. */
+.outline-lines {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 140ms ease-out,
+    visibility 0s 140ms;
+  &[data-on] {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 200ms ease-out;
+  }
+  path {
+    fill: none;
+    stroke: none;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .glow {
+    stroke: oklch(0.86 0.13 82);
+    stroke-width: calc(26 * var(--k));
+    filter: blur(calc(9px * var(--k)));
+  }
+  .line {
+    stroke: oklch(0.95 0.07 90);
+    stroke-width: calc(5 * var(--k));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .limelight,
+  .limelight-shade,
+  .outline-lines,
+  .painted-speaker,
+  .marker,
+  .asset[data-layout-plane] {
+    transition: none !important;
+  }
+}

@@ -125,80 +125,6 @@
 }
 
 [data-encounter-ui] {
-  .dlg {
-    position: absolute;
-    z-index: 10;
-    left: 50%;
-    bottom: calc(28px + var(--safe-bottom));
-    width: min(950px, 100% - 32px);
-    min-height: 150px;
-    padding: 24px 30px 20px 196px;
-    background: var(--paper);
-    color: var(--ink);
-    border: 5px solid var(--ink);
-    border-radius: 18px 22px 16px 20px;
-    box-shadow: 6px 7px 0 var(--ink);
-    font:
-      500 20px/1.42 Grandstander,
-      sans-serif;
-    opacity: 0;
-    translate: -50% 40px;
-    visibility: hidden;
-    transition:
-      opacity 150ms,
-      translate 150ms,
-      visibility 0s 150ms;
-  }
-  .lit .dlg {
-    opacity: 1;
-    translate: -50% 0;
-    visibility: visible;
-    transition:
-      opacity 200ms 150ms,
-      translate 340ms var(--ease-out) 150ms,
-      visibility 0s;
-  }
-  .dlg .portrait {
-    position: absolute;
-    left: 20px;
-    top: -44px;
-    width: 158px;
-    height: 158px;
-    border: 5px solid var(--ink);
-    border-radius: 14px;
-    background: center / cover no-repeat var(--mustard-hi);
-    box-shadow: 4px 5px 0 var(--ink);
-    rotate: -3deg;
-    transform-origin: 50% 100%;
-  }
-  .lit .dlg .portrait {
-    animation: portrait-pop 420ms var(--spring) 230ms both;
-  }
-  .name {
-    position: absolute;
-    left: 190px;
-    top: -22px;
-    display: inline-block;
-    font:
-      800 18px Grandstander,
-      sans-serif;
-    background: var(--mustard);
-    border: 4px solid var(--ink);
-    border-radius: 10px;
-    padding: 1px 12px 0;
-    box-shadow: 3px 3px 0 var(--ink);
-    rotate: -2deg;
-    white-space: nowrap;
-  }
-  .name small {
-    font-weight: 500;
-    opacity: 0.7;
-    margin-left: 6px;
-  }
-  .dlg p {
-    margin: 0;
-    text-wrap: pretty;
-  }
   .ch {
     opacity: 0;
   }
@@ -445,6 +371,69 @@
     font-size: 12px;
   }
 
+  /* Somebody with a name. It is over their head, and what they say stands on it. */
+  .balloon.talk {
+    padding: 15px 20px 22px;
+    font-size: 20px;
+    line-height: 1.3;
+    text-wrap: pretty;
+    .choice {
+      font-size: 18px;
+    }
+  }
+  .speech:not([data-side='top']) .balloon.talk {
+    padding-bottom: 16px;
+  }
+  .speech[data-side='top'] .balloon.talk::after {
+    display: none;
+  }
+  .who {
+    position: absolute;
+    z-index: 13;
+    top: 0;
+    left: 0;
+    span {
+      position: absolute;
+      padding: 3px 16px 1px;
+      border: 4px solid var(--ink);
+      border-radius: 13px;
+      background: var(--mustard);
+      color: var(--ink);
+      font:
+        800 27px/1.2 Grandstander,
+        sans-serif;
+      white-space: nowrap;
+      transform-origin: 50% 100%;
+      translate: -50% calc(-100% - 9px);
+      rotate: -2deg;
+      scale: 0.7;
+      opacity: 0;
+      transition:
+        opacity 120ms,
+        scale 120ms;
+    }
+    span::after {
+      content: '';
+      position: absolute;
+      left: calc(50% + var(--tail));
+      bottom: -11px;
+      width: 14px;
+      height: 14px;
+      translate: -50% 0;
+      rotate: 45deg;
+      border: solid var(--ink);
+      border-width: 0 4px 4px 0;
+      background: inherit;
+    }
+  }
+  .lit .who span {
+    scale: 1;
+    opacity: 1;
+    transition:
+      opacity 160ms,
+      scale 300ms var(--spring);
+  }
+
   /* minimal hint (tips off / doors) */
   .hint {
     position: absolute;
@@ -481,7 +470,6 @@
   z-index: var(--z-popover);
   pointer-events: none;
 
-  .lit .dlg,
   .lit .hint,
   .lit .balloon {
     pointer-events: auto;
@@ -533,13 +521,13 @@
   }
 
   @starting-style {
-    .lit .dlg {
-      opacity: 0;
-      translate: -50% 40px;
-    }
     .lit .speech > * {
       opacity: 0;
       scale: 0.92;
+    }
+    .lit .who span {
+      opacity: 0;
+      scale: 0.7;
     }
     .lit .hint {
       opacity: 0;
@@ -578,33 +566,19 @@
     }
   }
 
-  /* The card gets close to the view switcher in the corner here. Leave it some air. */
-  @media (max-width: 1180px) {
-    .dlg {
-      bottom: calc(50px + var(--safe-bottom));
-    }
-  }
-
   /* Phones, upright or on their side: smaller type, tighter spacing. */
   @media (max-width: 640px), (max-height: 560px) {
-    .dlg {
-      min-height: 0;
-      border-width: 4px;
-      font-size: 16px;
-      line-height: 1.35;
+    .balloon.talk {
+      padding: 10px 14px 18px;
+      font-size: 17px;
+      .choice {
+        font-size: 16px;
+      }
     }
-    .dlg .name {
-      border-width: 3px;
-      font-size: 15px;
-    }
-    .dlg .choices {
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .dlg .choice {
-      min-height: 42px;
-      padding: 5px 14px 4px 12px;
-      font-size: 15px;
+    .who span {
+      padding: 2px 12px 0;
+      border-width: 3.5px;
+      font-size: 21px;
     }
     .term .mnote {
       font-size: 14px;
@@ -621,42 +595,9 @@
     .speech {
       max-width: 250px;
     }
-    .dlg {
-      min-height: 84px;
-      padding: 18px 18px 14px 134px;
-    }
-    .dlg .portrait {
-      width: 104px;
-      height: 104px;
-      left: 14px;
-      top: -32px;
-      border-width: 4px;
-    }
-    .dlg .name {
-      left: 130px;
-      top: -20px;
-    }
   }
 
   @media (max-width: 640px) {
-    .dlg {
-      padding: 18px 12px 13px;
-    }
-    .dlg .portrait {
-      width: 80px;
-      height: 80px;
-      left: 10px;
-      top: -74px;
-      border-width: 4px;
-    }
-    .dlg .name {
-      left: 98px;
-      /* Long names wrap. They grow upwards, away from the text. */
-      top: auto;
-      bottom: calc(100% - 8px);
-      max-width: calc(100% - 104px);
-      white-space: normal;
-    }
     .term .mnote {
       left: 0;
       width: min(260px, calc(100vw - 48px));
@@ -664,41 +605,26 @@
     }
   }
 
-  /* The thumbs and Jump have their own place below the street. Talk happens in its sky, clear of them and the player. */
-  html[data-frame='deck'] & .dlg {
-    top: 88px;
-    bottom: auto;
-  }
   html[data-frame='deck'] & .hint {
     bottom: 12px;
   }
-
   /* Short phones: the street is under 380px tall there. Smaller talk keeps the player in sight. */
   @media (max-height: 700px) {
-    html[data-frame='deck'] & .dlg {
-      top: 56px;
-      padding: 14px 12px 9px;
-      font-size: 15px;
-      line-height: 1.28;
-    }
-    html[data-frame='deck'] & .dlg .portrait {
-      top: -46px;
-      width: 54px;
-      height: 54px;
-      border-width: 3px;
-    }
-    html[data-frame='deck'] & .dlg .name {
-      left: 72px;
-      max-width: calc(100% - 78px);
-      font-size: 14px;
-    }
-    html[data-frame='deck'] & .dlg .choices {
-      margin-top: 6px;
-    }
     html[data-frame='deck'] & .balloon {
       padding: 9px 12px 6px;
       font-size: 15px;
       line-height: 1.25;
+    }
+    html[data-frame='deck'] & .balloon.talk {
+      padding: 8px 12px 14px;
+      .choice {
+        min-height: 40px;
+        padding-block: 3px 1px;
+      }
+    }
+    html[data-frame='deck'] & .who span {
+      padding: 1px 9px 0;
+      font-size: 17px;
     }
     html[data-frame='deck'] & .balloon h3 {
       font-size: 15px;
@@ -836,13 +762,6 @@
   4% {
     opacity: 1;
     scale: 1;
-  }
-}
-
-@keyframes portrait-pop {
-  from {
-    scale: 0.6;
-    rotate: 6deg;
   }
 }
 
