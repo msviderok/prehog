@@ -11,10 +11,18 @@ import { useGlobalState } from './GlobalStateContext'
 import { Player } from './Player'
 import { SceneContext, useSceneContext } from './Scene.context'
 import { Beyond } from './framing/Beyond'
+import {
+  AssetOutline,
+  inTheLight,
+  Limelight,
+  outlineOf,
+  PaintedSpeakers,
+  useLimelight,
+} from './encounter-ui/Limelight'
 import { EncounterUiLayer } from './encounter-ui/EncounterUi.layer'
 import { DialogLayer } from './interactive-layer/Dialog.layer'
 import { MarkersLayer } from './interactive-layer/Markers.layer'
-import { PopoverBackdrop, PopoverLayer } from './interactive-layer/Popover.layer'
+import { PopoverLayer } from './interactive-layer/Popover.layer'
 import { zFor, type AssetElement, type EncounterElement, type SpriteFootprints } from './scene-geometry'
 import { castsShadow } from '../../../../engine-bridge/asset-shadow'
 import { assetShadow } from './scene-geometry/assetShadow'
@@ -64,12 +72,14 @@ export function Root(props: { scene: CurrentScene; children: JSX.Element }) {
   )
 }
 
-export function Elements(props: { children: JSX.Element }) {
+export function Elements(props: { children: JSX.Element; limelight?: boolean }) {
   const { scene } = useGlobalState()
   return (
     <div
       ref={(el) => (scene.elementsContainerRef = el)}
       class="pass-pointer absolute top-0 left-0 z-2 size-[inherit] transform-3d"
+      data-scene-elements
+      data-limelight={props.limelight ? '' : undefined}
     >
       {props.children}
     </div>
@@ -125,12 +135,13 @@ export function Layout(props: {
   const assetIds = createMemo(() =>
     [...elements().values()].filter((element) => element.kind === 'asset' && !element.disabled).map(({ id }) => id),
   )
+  const limelight = useLimelight()
   const indices = createMemo(() => new Map(revisions().layout.snapshot.elements.map(({ id }, index) => [id, index])))
 
   return (
     <>
       <div class="absolute inset-0 bg-background" data-layout-backdrop ref={(el) => (scene.backgroundRef = el)} />
-      <Elements>
+      <Elements limelight={props.showPopovers !== false && limelight()}>
         <For each={encounterIds()}>
           {(id) => {
             const element = () => elements().get(id) as EncounterElement
@@ -155,7 +166,8 @@ export function Layout(props: {
         {props.backdropContent}
         {props.children}
         <Show when={props.showPopovers ?? true}>
-          <PopoverBackdrop />
+          <Limelight />
+          <PaintedSpeakers elements={[...elements().values()]} behaviours={props.behaviours} />
         </Show>
         <Players />
       </Elements>
@@ -193,6 +205,9 @@ function LayoutAsset(props: { element: AssetElement; index: number; behaviours?:
       .some(({ encounter, id }) => encounter === key && cache.nodes.slots[id] && cache.nodes.get(id)?.collided())
   }
 
+  const light = () => (behaviour()?.encounter ? (behaviour()?.light ?? 'outline') : 'none')
+  const lit = () => light() !== 'none' && active()
+
   const shadowStyle = (size: { width: number; height: number }) => {
     const { upload, routeId, asset } = props.element
     const sprite = upload
@@ -227,7 +242,9 @@ function LayoutAsset(props: { element: AssetElement; index: number; behaviours?:
           data-layout-id={props.element.id}
           data-layout-element={props.element.id}
           data-layout-plane={props.element.plane}
-          data-highlightable={behaviour()?.encounter && behaviour()?.highlight !== false ? '' : undefined}
+          data-highlightable={light() === 'outline' ? '' : undefined}
+          data-lit={lit() ? '' : undefined}
+          data-outlined={light() === 'outline' && outlineOf(props.element) ? '' : undefined}
           data-asset-float={props.element.float ? 'true' : undefined}
           x={props.element.x}
           y={props.element.y}
@@ -236,7 +253,7 @@ function LayoutAsset(props: { element: AssetElement; index: number; behaviours?:
           scale={props.element.scale}
           repeat={props.element.repeat}
           look={props.element}
-          highlight={behaviour()?.highlight !== false && active()}
+          highlight={light() === 'outline' && active()}
           class={behaviour()?.class?.(props.element, active())}
           style={behaviour()?.style}
           depth={
@@ -245,9 +262,14 @@ function LayoutAsset(props: { element: AssetElement; index: number; behaviours?:
                   footY: props.element.depthY ?? cache.static.geometry.assetFootY(props.element, image().size),
                   worldUnitY: cache.static.worldUnitY,
                 })
-              : zFor({ index: props.index, active: active() })
+              : lit()
+                ? inTheLight(props.index)
+                : zFor({ index: props.index })
           }
         >
+          <Show when={light() === 'outline' && outlineOf(props.element)}>
+            {(d) => <AssetOutline d={d()} element={props.element} size={image().size} on={active()} />}
+          </Show>
           <Show when={castsShadow(props.element)}>
             <Asset
               data-asset-shadow=""
@@ -256,6 +278,9 @@ function LayoutAsset(props: { element: AssetElement; index: number; behaviours?:
               highlight={false}
               style={shadowStyle(image().size)}
             />
+          </Show>
+          <Show when={light() === 'parts'}>
+            <div class="limelight-shade" />
           </Show>
           <Dynamic component={behaviour()?.parts} element={props.element} active={active()} />
         </Asset>

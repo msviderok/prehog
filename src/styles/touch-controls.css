@@ -106,12 +106,6 @@ body:has(.chrome-panel:popover-open) .tc-hint,
     font-size: 15px;
   }
 }
-/* A conversation on a phone takes the bottom of the screen. Half a button sticking out from under it helps nobody. */
-@media (max-width: 640px) {
-  html:not([data-frame='deck']):has([data-encounter-ui] > .lit > .dlg) .tc > button {
-    visibility: hidden;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .tc,

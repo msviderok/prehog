@@ -5,9 +5,14 @@ import { useGlobalState } from '../GlobalStateContext'
 import { EncounterUiContext, InteractiveNodeContext } from '../interactive-layer/context'
 import { useSceneContext } from '../Scene.context'
 import { useChoiceAction, type Choice } from './Choice'
+import { OutlineLines } from './Limelight'
 import './experience-door.css'
 
 const enterTour = { key: 'E', label: "See where I've worked", goTo: 'tour' } satisfies Choice
+
+/** The edge of `.doorway`, and everything outside of it. */
+const DOOR = 'M215 572V295Q216 257 243 243H357Q384 257 385 295V572Z'
+const OUTSIDE = `M0 0H900V575H0Z${DOOR}`
 
 function Bulb(props: { x: number; y: number; index: number }) {
   return (
@@ -63,6 +68,7 @@ export function ExperienceDoor(props: { active: boolean }) {
   return (
     <div class="experience-door" data-surface="scenery" classList={{ lit: props.active, locked: guest.playing() }}>
       <div class="door-art" aria-hidden="true">
+        <div class="door-in-the-light" />
         <div class="doorway">
           <svg width="174" height="329" viewBox="0 0 174 329">
             <rect width="174" height="329" fill="var(--door-light-edge)" />
@@ -80,6 +86,14 @@ export function ExperienceDoor(props: { active: boolean }) {
             <div class="open"></div>
           </div>
         </div>
+        <svg class="door-outline" width="900" height="580" viewBox="0 0 900 580">
+          <clipPath id="outside-the-door">
+            <path clip-rule="evenodd" d={OUTSIDE} />
+          </clipPath>
+          <g clip-path="url(#outside-the-door)">
+            <OutlineLines d={DOOR} scale={1.475} on={props.active} />
+          </g>
+        </svg>
         <svg class="spill" width="1350" height="732" viewBox="0 0 1350 732">
           <path d="M216 574H385L452 732H176Z" fill="var(--spill-fill)" />
         </svg>

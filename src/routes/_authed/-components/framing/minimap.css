@@ -102,8 +102,3 @@
     box-shadow: 0 3px 0 var(--ph-pure-black);
   }
 }
-
-/* Somebody is talking at the bottom of the street. Their card is more important than the map. */
-html:has([data-encounter-ui] > .lit > .dlg) .minimap .street-map {
-  visibility: hidden;
-}

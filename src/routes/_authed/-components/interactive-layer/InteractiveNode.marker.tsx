@@ -14,7 +14,7 @@ import {
   type JSX,
   type ParentProps,
 } from 'solid-js'
-import { LockTag } from '../encounter-ui/LockTag'
+import { LockedMotes, LockTag } from '../encounter-ui/LockTag'
 import { framing } from '../framing/framing'
 import { getCameraOffset } from '../GameState'
 import { useGlobalState } from '../GlobalStateContext'
@@ -37,7 +37,7 @@ export function Root(
     trigger: Rect
     id: string
     pip?: boolean
-    /** This visitor can't go in yet: a dull ring with a padlock lying in it. */
+    /** This visitor can't go in yet: blue light instead of gold, and a brass padlock lying in it. */
     locked?: boolean
   }>,
 ) {
@@ -82,9 +82,7 @@ export function Root(
   return null
 }
 
-function EventMarker(
-  props: ParentProps<{ id: string; worldUnitX: number; worldUnitY: number; locked?: boolean }>,
-) {
+function EventMarker(props: ParentProps<{ id: string; worldUnitX: number; worldUnitY: number; locked?: boolean }>) {
   const { interaction, player } = useGlobalState()
   const { id, node } = useInteractiveNode<'popover'>()
   const delay = random(1, 10)
@@ -202,42 +200,49 @@ function EventMarker(
         </div>
 
         <div class="marker-motes">
-          <svg viewBox="0 0 180 180" stroke="var(--marker-ink)" stroke-linejoin="round">
-            <path
-              class="marker-mote marker-mote-1"
-              d={star4Path(88, 122, 16)}
-              fill="var(--ph-mustard-yellow)"
-              stroke-width="3"
-            />
-            <path
-              class="marker-mote marker-mote-2"
-              d={star4Path(56, 134, 10.5)}
-              fill="var(--notebook-bg)"
-              stroke-width="2.4"
-            />
-            <path
-              class="marker-mote marker-mote-3"
-              d={star4Path(122, 132, 9.5)}
-              fill="var(--primary)"
-              stroke-width="2.3"
-            />
-            <circle
-              class="marker-mote marker-mote-4"
-              cx="72"
-              cy="144"
-              r="4.5"
-              fill="var(--notebook-bg)"
-              stroke-width="2"
-            />
-            <circle
-              class="marker-mote marker-mote-5"
-              cx="108"
-              cy="142"
-              r="4"
-              fill="var(--ph-mustard-yellow)"
-              stroke-width="2"
-            />
-          </svg>
+          <Show
+            when={props.locked}
+            fallback={
+              <svg viewBox="0 0 180 180" stroke="var(--marker-ink)" stroke-linejoin="round">
+                <path
+                  class="marker-mote marker-mote-1"
+                  d={star4Path(88, 122, 16)}
+                  fill="var(--ph-mustard-yellow)"
+                  stroke-width="3"
+                />
+                <path
+                  class="marker-mote marker-mote-2"
+                  d={star4Path(56, 134, 10.5)}
+                  fill="var(--notebook-bg)"
+                  stroke-width="2.4"
+                />
+                <path
+                  class="marker-mote marker-mote-3"
+                  d={star4Path(122, 132, 9.5)}
+                  fill="var(--primary)"
+                  stroke-width="2.3"
+                />
+                <circle
+                  class="marker-mote marker-mote-4"
+                  cx="72"
+                  cy="144"
+                  r="4.5"
+                  fill="var(--notebook-bg)"
+                  stroke-width="2"
+                />
+                <circle
+                  class="marker-mote marker-mote-5"
+                  cx="108"
+                  cy="142"
+                  r="4"
+                  fill="var(--ph-mustard-yellow)"
+                  stroke-width="2"
+                />
+              </svg>
+            }
+          >
+            <LockedMotes />
+          </Show>
         </div>
 
         <div class="marker-orb marker-orb-1" style={{ translate: orbTranslate() }}>

@@ -26,3 +26,18 @@ it('never leaves the visible street, even when the speaker does', () => {
         expect(at.y + bubble.height).toBeLessThanOrEqual(small.height - 10)
       }
 })
+
+it('puts somebody with a name below what they say, and points at their head', () => {
+  const speech = placeSpeech({ ...speaker, headX: 460 }, 800, bubble, stage, { above: true, gap: 40 })
+  expect(speech).toEqual({ side: 'top', x: 310, y: 100, tail: 150 })
+})
+
+it('goes to either side when there is no room above them', () => {
+  const low = { width: 1000, height: 390 }
+  const sitting = { ...speaker, y: 100, height: 150 }
+  expect(placeSpeech(sitting, 800, bubble, low, { above: true })).toMatchObject({ side: 'left' })
+  expect(placeSpeech({ ...sitting, x: 100 }, 800, bubble, low, { above: true })).toMatchObject({
+    side: 'right',
+    x: 316,
+  })
+})

@@ -1,3 +1,4 @@
+import { Show } from 'solid-js'
 import { guest } from '@/lib/guest'
 import { signInPrompt } from '@/lib/signInPrompt'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
@@ -6,20 +7,15 @@ import { encounterPrefs } from '../-components/encounter-ui/encounterPrefs'
 import { ExperienceDoor } from '../-components/encounter-ui/ExperienceDoor'
 import { ChalkText, PlacardText } from '../-components/encounter-ui/Helper'
 import { MarqueeSign } from '../-components/encounter-ui/MarqueeSign'
+import { WardrobeSign } from '../-components/encounter-ui/WardrobeSign'
+import { standsUp } from '../-components/encounter-ui/wardrobeSignLayout'
 import { useGlobalState } from '../-components/GlobalStateContext'
 import type { EncounterElement } from '../-components/scene-geometry'
 import type { BehaviourRegistry, EncounterRegistry } from '../-components/sceneRegistry'
+import { cast } from './-cast'
 import { DancePartyController, isDancePartyActive, toggleDanceParty } from './-DanceParty'
 import { DrawboardDialog, DrawboardWallOverlay } from './-DrawboardDialog'
 import { WardrobeDialog } from './-WardrobeDialog'
-
-const routeId = '/_authed/main/'
-const portrait = (asset: string, x: number, y: number, size: number) =>
-  ({
-    routeId,
-    asset,
-    crop: { x, y, size },
-  }) as const
 
 const hideTip = (nodeId: string) =>
   ({
@@ -109,7 +105,7 @@ export const encounters = {
   intro: (point) => (
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Marker.Root {...point} />
-      <InteractiveNode.Talk portrait={portrait('experience.png', 20, 20, 230)} name="Hawg">
+      <InteractiveNode.Talk speaker={cast.hawg}>
         Hey there, welcome! I'm Hawg. Want a tour of this place, or do you wanna wander on your own?
       </InteractiveNode.Talk>
     </InteractiveNode.Root>
@@ -126,8 +122,7 @@ export const encounters = {
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Marker.Root {...point} locked={guest.playing()} />
       <InteractiveNode.Talk
-        portrait={portrait('pet.png', 20, 10, 230)}
-        name="Personal Projects"
+        speaker={cast.projects}
         choices={
           guest.playing()
             ? [{ key: 'E', label: 'Sign in to see them', onInteract: () => signInPrompt.open('pet') }]
@@ -143,9 +138,7 @@ export const encounters = {
       <InteractiveNode.Preload.Route route="application" />
       <InteractiveNode.Marker.Root {...point} locked={guest.playing()} />
       <InteractiveNode.Talk
-        portrait={portrait('application.png', 510, 280, 200)}
-        name="Clerk"
-        sub="My Job Application for PostHog"
+        speaker={cast.clerk}
         choices={[{ key: 'E', label: guest.playing() ? 'Sign in to read it' : 'Read it', goTo: 'application' }]}
       >
         This is my job application for the PostHog Product Engineer position.
@@ -181,9 +174,7 @@ export const encounters = {
       <InteractiveNode.Preload.Route route="personal" />
       <InteractiveNode.Marker.Root {...point} locked={guest.playing()} />
       <InteractiveNode.Talk
-        portrait={portrait('personal.png', 380, 260, 200)}
-        name="Barista"
-        sub="Personal Stuff"
+        speaker={cast.barista}
         choices={[{ key: 'E', label: guest.playing() ? 'Sign in to grab a seat' : 'Grab a seat', goTo: 'personal' }]}
       >
         Here you can get to know me better.
@@ -193,7 +184,7 @@ export const encounters = {
   temp1: (point) => (
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Marker.Root {...point} />
-      <InteractiveNode.Talk portrait={portrait('temp1_with_table.png', 12, 10, 200)} name="???">
+      <InteractiveNode.Talk speaker={cast.stranger}>
         hey, yo
       </InteractiveNode.Talk>
     </InteractiveNode.Root>
@@ -202,9 +193,7 @@ export const encounters = {
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Marker.Root {...point} />
       <InteractiveNode.Talk
-        portrait={portrait('temp2.png', 50, 20, 240)}
-        name="DJ Hog"
-        sub="Dance Party"
+        speaker={cast.dj}
         choices={[
           {
             key: 'E',
@@ -215,7 +204,7 @@ export const encounters = {
           },
         ]}
       >
-        Blinking spotlights, a 120 BPM synth beat and Houdini confetti.
+        Dance party! Blinking spotlights, a 120 BPM synth beat and Houdini confetti.
       </InteractiveNode.Talk>
       <DancePartyController />
     </InteractiveNode.Root>
@@ -236,68 +225,79 @@ export const encounters = {
 } satisfies EncounterRegistry
 
 export const behaviours = {
-  experience: { encounter: 'intro' },
+  experience: { encounter: 'intro', speaker: cast.hawg },
   intro: {
     encounter: 'experience',
-    highlight: false,
+    light: 'parts',
     parts: (props) => <ExperienceDoor active={props.active} />,
   },
   sign: {
     encounter: 'experience',
-    highlight: false,
+    light: 'none',
     class: () => 'after:opacity-0',
   },
   sign_wardrobe: {
     encounter: 'wardrobe',
-    highlight: false,
-    parts: (props) => <MarqueeSign kind="wardrobe" tone="purple" active={props.active} box={SIGN_BOXES.host} />,
+    light: 'bright',
+    parts: (props) => (
+      <Show
+        when={standsUp(props.element)}
+        fallback={<MarqueeSign kind="wardrobe" tone="purple" active={props.active} box={SIGN_BOXES.host} />}
+      >
+        <WardrobeSign active={props.active} slot={props.element} />
+      </Show>
+    ),
   },
   sign_application: {
     encounter: 'application',
-    highlight: false,
+    light: 'bright',
     parts: (props) => <MarqueeSign kind="application" active={props.active} box={SIGN_BOXES.host} />,
   },
   sign_wardrobe2: {
     encounter: 'wardrobe2',
-    highlight: false,
-    parts: (props) => <MarqueeSign kind="wardrobe" tone="blue" active={props.active} box={SIGN_BOXES.host} />,
+    light: 'bright',
+    parts: (props) => (
+      <Show
+        when={standsUp(props.element)}
+        fallback={<MarqueeSign kind="wardrobe" tone="blue" active={props.active} box={SIGN_BOXES.host} />}
+      >
+        <WardrobeSign active={props.active} slot={props.element} second />
+      </Show>
+    ),
   },
   sign_drawboard: {
     encounter: 'drawboard',
-    highlight: false,
+    light: 'bright',
     parts: (props) => <MarqueeSign kind="drawboard" active={props.active} box={SIGN_BOXES.host} />,
   },
   sign_personal: {
     encounter: 'personal',
-    highlight: false,
+    light: 'bright',
     parts: (props) => <MarqueeSign kind="cafe" active={props.active} box={SIGN_BOXES.host} />,
   },
   helper_wardrobe: {
     encounter: 'wardrobe',
-    highlight: false,
     parts: () => <PlacardText lines={encounterPrefs.closet() ? ['FREEDOM', 'OUTFITS →'] : ['FREE', 'OUTFITS →']} />,
   },
   helper_wardrobe2: {
     encounter: 'wardrobe2',
-    highlight: false,
     parts: () => <PlacardText lines={encounterPrefs.closet() ? ['STILL A', 'CLOSET →'] : ['STILL', 'FREE →']} />,
   },
-  helper_drawboard: { encounter: 'drawboard', highlight: false },
+  helper_drawboard: { encounter: 'drawboard' },
   helper_last_door: {
     encounter: 'last-door',
-    highlight: false,
     parts: () => <ChalkText lines={['The', 'end']} />,
   },
-  building_3: { encounter: 'wardrobe', highlight: false },
-  pet: { encounter: 'pet' },
-  application: { encounter: 'application', highlight: false },
-  building_5: { encounter: 'wardrobe2', highlight: false },
+  building_3: { encounter: 'wardrobe', light: 'none' },
+  pet: { encounter: 'pet', speaker: cast.projects },
+  application: { encounter: 'application', light: 'none', speaker: cast.clerk },
+  building_5: { encounter: 'wardrobe2', light: 'none' },
   building_1: {
     encounter: 'drawboard',
-    highlight: false,
+    light: 'parts',
     parts: () => <DrawboardWallOverlay />,
   },
-  personal: { encounter: 'personal', highlight: false },
-  temp1_with_table: { encounter: 'temp1' },
-  temp2: { encounter: 'temp2' },
+  personal: { encounter: 'personal', light: 'none', speaker: cast.barista },
+  temp1_with_table: { encounter: 'temp1', speaker: cast.stranger },
+  temp2: { encounter: 'temp2', speaker: cast.dj },
 } satisfies BehaviourRegistry

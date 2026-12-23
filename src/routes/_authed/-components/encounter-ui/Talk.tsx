@@ -1,22 +1,15 @@
-import { assets, type Assets, type RouteAsset } from '@/routeAssets.gen'
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, type ParentProps } from 'solid-js'
+import { createEffect, createSignal, For, onCleanup, Show, type ParentProps } from 'solid-js'
 import { ChoiceRow, type Choice } from './Choice'
+import type { Speaker } from '../sceneRegistry'
 import { registerEncounterSlot, useEncounterUi, useInteractiveNode } from '../interactive-layer/context'
 import { encounterPrefs } from './encounterPrefs'
+import { Speech } from './Speech'
 
-type Portrait = {
-  routeId: keyof Assets
-  asset: string
-  crop: { x: number; y: number; size: number }
-}
-
-type TalkProps = ParentProps<{ portrait: Portrait; name: string; sub?: string; choices?: readonly Choice[] }>
+type TalkProps = ParentProps<{ speaker: Speaker; choices?: readonly Choice[] }>
 
 export function Talk(props: TalkProps) {
   return registerEncounterSlot('talk', () => <TalkView {...props} />)
 }
-
-const catalog: Record<string, Record<string, RouteAsset>> = assets
 
 function TalkView(props: TalkProps) {
   const { id } = useInteractiveNode()
@@ -25,20 +18,6 @@ function TalkView(props: TalkProps) {
   let text!: HTMLParagraphElement
   let chars: HTMLElement[] | undefined
   let finishTyping: (() => void) | undefined
-
-  const portraitStyle = createMemo(() => {
-    const { routeId, asset, crop } = props.portrait
-    const image = catalog[routeId]?.[asset]
-    if (!image) return {}
-    const { src, size } = image
-    const position = (offset: number, dimension: number) =>
-      dimension === crop.size ? '0%' : `${(offset / (dimension - crop.size)) * 100}%`
-    return {
-      'background-image': `url("${src}")`,
-      'background-size': `${(size.width / crop.size) * 100}% ${(size.height / crop.size) * 100}%`,
-      'background-position': `${position(crop.x, size.width)} ${position(crop.y, size.height)}`,
-    }
-  })
 
   createEffect(() => {
     setReady(false)
@@ -111,25 +90,18 @@ function TalkView(props: TalkProps) {
   })
 
   return (
-    <div class="dlg" classList={{ ready: ready() }} onClick={() => finishTyping?.()}>
-      <div class="portrait" style={portraitStyle()} />
-      <span class="name">
-        {props.name}
-        <Show when={props.sub}>
-          <small>· {props.sub}</small>
+    <Speech speaker={props.speaker}>
+      <div class="balloon talk" classList={{ ready: ready() }} onClick={() => finishTyping?.()}>
+        <p ref={text}>{props.children}</p>
+        <Show when={props.choices?.length}>
+          <div class="choices">
+            <For each={props.choices}>
+              {(choice, index) => <ChoiceRow choice={choice} index={index()} enabled={ready()} />}
+            </For>
+          </div>
         </Show>
-      </span>
-      <p class="text" ref={text}>
-        {props.children}
-      </p>
-      <Show when={props.choices?.length}>
-        <div class="choices">
-          <For each={props.choices}>
-            {(choice, index) => <ChoiceRow choice={choice} index={index()} enabled={ready()} />}
-          </For>
-        </div>
-      </Show>
-    </div>
+      </div>
+    </Speech>
   )
 }
 

@@ -98,9 +98,7 @@ export function TouchControls() {
       lastStick = { id: event.pointerId, c: point, f: point }
       setStick(lastStick)
       player.setTouchInput({ direction: 0, speed: 0 })
-      if (!(event.target instanceof Element && event.target.closest('[data-slot="popover-backdrop"]'))) {
-        event.preventDefault()
-      }
+      event.preventDefault()
     }
 
     // Screens can report touches more often than they draw. Only the last one before a frame matters.

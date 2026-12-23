@@ -1,0 +1,108 @@
+/* The tall signs beside the wardrobes. Lit and unlit differ in color only: no filters, and nothing moves before the
+   player is close. Everything is one drawing per sign, so an idle sign costs no layer of its own. */
+[data-marquee][data-tall] {
+  --iron: oklch(0.47 0.055 256);
+  --gold: oklch(0.72 0.115 71);
+  --bulb: oklch(0.66 0.06 72);
+  --bulb-dim: oklch(0.8 0.12 78);
+  --bulb-lit: oklch(0.974 0.124 99);
+
+  inset: 0;
+  aspect-ratio: auto;
+  perspective: none;
+  /* The slot is as long as the sign is tall, whichever way it is turned. */
+  container-type: size;
+
+  &[data-side='first'] {
+    --face: oklch(0.45 0.14 300);
+    --deep: oklch(0.31 0.1 300);
+    --tall: 172cqmax;
+    --shift: 0%;
+  }
+  &[data-side='second'] {
+    --face: oklch(0.42 0.1 250);
+    --deep: oklch(0.31 0.071 240);
+    --tall: 145.5cqmax;
+    /* The wall is narrow here: stay clear of the next house. */
+    --shift: -10%;
+  }
+  &.lit {
+    --gold: var(--mustard);
+    &[data-side='first'] {
+      --face: oklch(0.5 0.17 300);
+    }
+    &[data-side='second'] {
+      --face: oklch(0.48 0.12 250);
+    }
+  }
+
+  > svg {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: auto;
+    height: var(--tall);
+    translate: -50% -50%;
+    transform: translateX(var(--shift));
+  }
+
+  text {
+    font-family: Grandstander, sans-serif;
+    font-weight: 800;
+    text-anchor: middle;
+    paint-order: stroke;
+  }
+
+  path,
+  circle {
+    transition:
+      fill 200ms ease,
+      stroke 200ms ease;
+  }
+
+  .bulb {
+    fill: var(--bulb);
+    transition: fill 120ms ease;
+  }
+  &.lit .bulb {
+    fill: var(--bulb-lit);
+    transition-delay: calc(var(--i) * 22ms);
+    /* The light runs along the bulbs in three steps, so it paints three times a second and not sixty. */
+    animation: sign-chase 1050ms steps(1) calc(900ms + var(--phase) * 350ms) infinite;
+  }
+  /* Phones: a few rounds to say hello, then it stays on. */
+  @media (pointer: coarse) {
+    &.lit .bulb {
+      animation-iteration-count: 4;
+    }
+  }
+
+  /* Wardrobe and Closet are two sides of one card. */
+  .turn {
+    transform-box: view-box;
+    transform: scaleX(0);
+    visibility: hidden;
+    transition:
+      transform 130ms var(--ease-in-out) var(--turn-delay),
+      visibility 0s calc(130ms + var(--turn-delay));
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  &:not(.closet) .turn[data-word='Wardrobe'],
+  &.closet .turn[data-word='Closet'] {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform 260ms var(--spring) calc(130ms + var(--turn-delay)),
+      visibility 0s calc(130ms + var(--turn-delay));
+  }
+}
+
+@keyframes sign-chase {
+  0% {
+    fill: var(--bulb-dim);
+  }
+  33.3%,
+  100% {
+    fill: var(--bulb-lit);
+  }
+}
