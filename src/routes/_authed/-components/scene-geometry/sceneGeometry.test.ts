@@ -105,9 +105,10 @@ it('converts the same pixel foot size on both Scene widths', () => {
   expect(box.y2 - box.y1).toBeCloseTo(3)
 })
 
-it('reaches every marker of the site on foot, from where they come in', () => {
+/** The markers nobody gets to, after a walk in every direction that notes one point per `key`. */
+function unreached(goals: typeof stops, key: (point: Point) => string) {
+  if (!goals.length) return goals
   const start = geometry.spawn()
-  const key = (p: Point) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
   const seen = new Map([[key(start), start]])
   for (const p of seen.values()) {
     for (const [x, y] of [
@@ -121,14 +122,20 @@ it('reaches every marker of the site on foot, from where they come in', () => {
     }
   }
   const visited = [...seen.values()]
+  return goals.filter(
+    ({ trigger }) => !visited.some((p) => p.x > trigger.x1 && p.x < trigger.x2 && p.y > trigger.y1 && p.y < trigger.y2),
+  )
+}
+
+it('reaches every marker of the site on foot, from where they come in', () => {
   // Nobody walks up the tower: its story starts at the foreman.
-  for (const { encounter, trigger, x, y } of stops.filter((stop) => stop.encounter !== 'tower')) {
-    expect(insideObstacle({ x, y }), encounter).toBe(false)
-    expect(
-      visited.some((p) => p.x > trigger.x1 && p.x < trigger.x2 && p.y > trigger.y1 && p.y < trigger.y2),
-      encounter,
-    ).toBe(true)
-  }
+  const goals = stops.filter((stop) => stop.encounter !== 'tower')
+  for (const { encounter, x, y } of goals) expect(insideObstacle({ x, y }), encounter).toBe(false)
+  // Bumping into things shifts the steps, so the fine walk sees over a million points. The rough one keeps one per
+  // step and takes milliseconds, but can miss a narrow gap. So the fine walk decides about what the rough one missed.
+  const missed = unreached(goals, (p) => `${Math.round(p.x * 2)},${Math.round(p.y)}`)
+  const never = unreached(missed, (p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`)
+  expect(never.map((stop) => stop.encounter)).toEqual([])
 })
 
 it('disabled assets leave no sprite collision or drawn obstacle in the game', () => {
