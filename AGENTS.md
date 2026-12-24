@@ -7,6 +7,12 @@ Never start a dev server in a git worktree—keep normal development directly in
 - For UI work, respect locked surfaces, tokens, and layer boundaries in `DESIGN.md` (skills come from `router_decide`).
 - Issues live under `.scratch/` (`docs/agents/issue-tracker.md`); canonical triage labels in `docs/agents/triage-labels.md`; domain docs (`GLOSSARY.md`, `docs/adr/`) in `docs/agents/domain.md`.
 
+## Looking at the Game
+
+- Take pictures with `pnpm look --at wardrobe,pet --size desktop,phone` (`--at all` for every encounter, `--eval` for a question). Don't write another Playwright harness, and don't walk the player somewhere only to look.
+- For a longer check, import `launch`, `open`, `stand`, `settled` and `cases` from `scripts/game.mjs`. Put independent checks in `cases`, which runs them side by side.
+- In any other browser on the dev server, `dispatchEvent(new CustomEvent('prehog:teleport', { detail: 'encounter-wardrobe', cancelable: true }))` puts the player there.
+
 <!--VITE PLUS START-->
 
 # Using Vite+, the Unified Toolchain for the Web

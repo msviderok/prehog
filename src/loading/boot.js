@@ -15,6 +15,8 @@
   const REVEAL_MS = 950
   const STALL_MS = 8000
   const WAVE_EVERY_MS = 14000
+  // The name of a picture shows that picture. `off` is for scripts that only want the game: no run to 100%, no reveal.
+  const ASKED = new URLSearchParams(location.search).get('loader')
 
   const store = {
     get: (key) => {
@@ -41,8 +43,7 @@
 
   // Deal the pictures like cards: see them all before one repeats, never the same twice in a row.
   function deal() {
-    const asked = new URLSearchParams(location.search).get('loader')
-    if (VARIANTS.includes(asked)) return asked
+    if (VARIANTS.includes(ASKED)) return ASKED
     const [last = '', rest = ''] = (store.get(BAG_KEY) ?? '').split('|')
     let bag = rest.split(',').filter((name) => VARIANTS.includes(name))
     if (!bag.length) {
@@ -448,14 +449,16 @@
       }
     }
     follow()
-    timer = setTimeout(() => {
-      state = 'gone'
-      root.hidden = true
-      root.innerHTML = ''
-      root.classList.remove('done')
-      rememberSpot()
-      for (const resolve of waiting.splice(0)) resolve()
-    }, REVEAL_MS)
+    timer = setTimeout(leave, REVEAL_MS)
+  }
+
+  function leave() {
+    state = 'gone'
+    root.hidden = true
+    root.innerHTML = ''
+    root.classList.remove('done')
+    rememberSpot()
+    for (const resolve of waiting.splice(0)) resolve()
   }
 
   const covering = () => state === 'loading' || state === 'finishing' || state === 'failed'
@@ -503,7 +506,12 @@
     variant: () => variant,
     rememberOutfit,
     finish() {
-      if (state === 'loading') state = 'finishing'
+      if (state !== 'loading') return
+      state = 'finishing'
+      if (ASKED !== 'off') return
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+      leave()
     },
     revealed: () => (state === 'gone' ? Promise.resolve() : new Promise((resolve) => waiting.push(resolve))),
     fail() {

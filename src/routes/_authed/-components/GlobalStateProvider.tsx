@@ -162,6 +162,26 @@ function GlobalStateProvider(
     })
   }
 
+  if (import.meta.env.DEV) {
+    // Walking somewhere takes seconds, so `scripts/game.mjs` and other tools put the player there with this.
+    const teleport = (event: Event) => {
+      const place = (event as CustomEvent<string | Point>).detail
+      const trigger = gameState.encounters().find((encounter) => encounter.id === place)?.trigger
+      const target = trigger ? { x: (trigger.x1 + trigger.x2) / 2, y: (trigger.y1 + trigger.y2) / 2 } : place
+      if (typeof target === 'string') return
+      const cache = gameState.scene()
+      const { geometry } = cache.static
+      // From the walkway towards the target, so the player ends up where they could have walked to.
+      const from = { x: target.x, y: geometry.spawn().y }
+      const point = geometry.move(from, { x: 0, y: target.y - from.y })
+      player.updatePosition(point.x, cache, point.y)
+      scene.centerCameraAtPlayer(player, cache)
+      event.preventDefault()
+    }
+    window.addEventListener('prehog:teleport', teleport)
+    onCleanup(() => window.removeEventListener('prehog:teleport', teleport))
+  }
+
   return (
     <GlobalStateContext.Provider
       value={{
@@ -1056,7 +1076,10 @@ function useAnimationManager() {
       const root = document.documentElement
 
       player.setLocked(true)
-      root.style.setProperty('--marker-exit-tx', `${Math.round(player.x * gameState.sceneCacheForGameLoop().static.worldUnitX)}px`)
+      root.style.setProperty(
+        '--marker-exit-tx',
+        `${Math.round(player.x * gameState.sceneCacheForGameLoop().static.worldUnitX)}px`,
+      )
       root.classList.add('marker-exit')
       root.dataset.markerExitPhase = 'open'
       SOUNDS.effects.teleportExit.play()
