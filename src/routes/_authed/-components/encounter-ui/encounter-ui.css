@@ -474,6 +474,10 @@
   .lit .balloon {
     pointer-events: auto;
   }
+  /* The phone peeks out of the corner of wide screens. */
+  html[data-framing='full'] & .hint {
+    right: 124px;
+  }
   .speech .hint {
     position: static;
   }

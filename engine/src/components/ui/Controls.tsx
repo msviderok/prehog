@@ -1,5 +1,7 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
 import {
+  Show,
+  createEffect,
   untrack,
   onCleanup,
   createContext,
@@ -30,6 +32,132 @@ export function icon(node: IconNode) {
   const svg = createElement(node);
   svg.setAttribute("aria-hidden", "true");
   return svg;
+}
+/** An icon that stays on or off. */
+export function Toggle(props: {
+  tip: string;
+  hint?: string;
+  on: boolean;
+  change: (on: boolean) => void;
+  class?: string;
+  children: JSX.Element;
+}) {
+  return (
+    <Action
+      class={"button tgl " + (props.class ?? "")}
+      tip={props.tip}
+      hint={props.hint}
+      aria-pressed={props.on ? "true" : "false"}
+      onClick={() => props.change(!props.on)}
+    >
+      {props.children}
+    </Action>
+  );
+}
+export type MenuEntry =
+  | { heading: string }
+  | "line"
+  | {
+      label: string;
+      hint?: string;
+      icon?: IconNode;
+      checked?: boolean;
+      disabled?: boolean;
+      danger?: boolean;
+      enter?: () => void;
+      run: (event: MouseEvent) => void;
+    };
+/** Opens at the pointer. Arrow keys move, Enter runs, Escape or a click outside closes. */
+export function ContextMenu(props: {
+  at: { x: number; y: number } | null;
+  label: string;
+  entries: readonly MenuEntry[];
+  close: () => void;
+}) {
+  let panel!: HTMLDivElement;
+  createEffect(
+    () => props.at,
+    (at) => {
+      if (!at) {
+        if (panel.matches(":popover-open")) panel.hidePopover();
+        return;
+      }
+      panel.showPopover();
+      const { offsetWidth: width, offsetHeight: height } = panel;
+      panel.style.left = Math.max(4, Math.min(at.x, innerWidth - width - 4)) + "px";
+      panel.style.top = Math.max(4, Math.min(at.y, innerHeight - height - 4)) + "px";
+      const before = (panel.getRootNode() as ShadowRoot).activeElement as HTMLElement | null;
+      panel.focus();
+      const controller = new AbortController();
+      const options = { capture: true, signal: controller.signal };
+      document.addEventListener(
+        "pointerdown",
+        (event) => {
+          if (!event.composedPath().includes(panel)) props.close();
+        },
+        options,
+      );
+      panel.addEventListener("dismiss", props.close, options);
+      return () => {
+        controller.abort();
+        before?.focus({ preventScroll: true });
+      };
+    },
+  );
+  function key(event: KeyboardEvent) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const items = [
+      ...panel.querySelectorAll<HTMLElement>("[role=menuitem]:not([aria-disabled=true])"),
+    ];
+    const now = items.indexOf((panel.getRootNode() as ShadowRoot).activeElement as HTMLElement);
+    items[
+      now < 0 ? (step > 0 ? 0 : items.length - 1) : (now + step + items.length) % items.length
+    ]?.focus();
+  }
+  return (
+    <div
+      ref={panel}
+      class="ctx"
+      popover="manual"
+      role="menu"
+      tabindex="-1"
+      aria-label={props.label}
+      onKeyDown={key}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <For each={props.entries}>
+        {(entry) =>
+          entry === "line" ? (
+            <hr />
+          ) : "heading" in entry ? (
+            <h4>{entry.heading}</h4>
+          ) : (
+            <Button
+              class="ctx-item"
+              role="menuitem"
+              data-danger={entry.danger ? "" : undefined}
+              data-checked={entry.checked ? "" : undefined}
+              disabled={entry.disabled}
+              onPointerEnter={() => entry.enter?.()}
+              onFocus={() => entry.enter?.()}
+              onClick={(event: MouseEvent) => {
+                props.close();
+                entry.run(event);
+              }}
+            >
+              <span class="ctx-icon">{entry.icon && icon(entry.icon)}</span>
+              <span>{entry.label}</span>
+              <Show when={entry.hint}>
+                <kbd>{entry.hint}</kbd>
+              </Show>
+            </Button>
+          )
+        }
+      </For>
+    </div>
+  );
 }
 let closed = -Infinity;
 export function Action(props: ButtonProps & { tip: string; hint?: string }) {
@@ -64,8 +192,16 @@ export function Action(props: ButtonProps & { tip: string; hint?: string }) {
           <Button
             {...attrs}
             {...props}
+            // Both sides need the node: the tooltip to find its place, the caller for itself.
+            ref={[attrs.ref, props.ref]}
             onPointerEnter={show}
             onPointerLeave={hide}
+            onClick={(
+              event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
+            ) => {
+              hide();
+              (props.onClick as ((event: MouseEvent) => void) | undefined)?.(event);
+            }}
             onFocus={show}
             onBlur={hide}
             aria-label={props["aria-label"] ?? props.tip}

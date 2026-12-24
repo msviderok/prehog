@@ -7,6 +7,7 @@ import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
 import { lerp } from '@/lib/utils'
 import { useMutation } from 'convex-solidjs'
 import { createRenderEffect, on, onMount } from 'solid-js'
+import { framing } from './framing/framing'
 import { useGlobalState } from './GlobalStateContext'
 import { paintPlayer } from './paintPlayer'
 import type { Point } from './scene-geometry'
@@ -36,9 +37,17 @@ export function useGameLoop() {
   createRAFLoop(() => true, {
     autostart: true,
     fn: (_timestamp, dt, samplingTick, batchingTick, msSinceBatchStart, debugTick, offlinePositionUpdateTick) => {
-      if (player.__gameloop.paused) return
       const root = document.documentElement
       if (root.hasAttribute('data-engine') && !root.hasAttribute('data-engine-playing')) return
+      const moved = framing.stepCover(dt)
+      if (player.__gameloop.paused) {
+        // The phone goes away while something else begins.
+        if (moved && sceneCache === gameState.scene()) {
+          player.updatePosition(player.x, sceneCache)
+          scene.centerCameraAtPlayer(player, sceneCache)
+        }
+        return
+      }
       movePlayerAndCamera(dt)
       moveOtherPlayers()
 

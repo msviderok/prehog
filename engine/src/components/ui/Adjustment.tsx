@@ -1,5 +1,6 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
-import { createSignal, onCleanup } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import {
   Slider,
   SliderControl,
@@ -9,51 +10,66 @@ import {
 } from "@ui-sdk/solid/slider";
 import { arithmetic } from "../../logic/arithmetic";
 import { onCancel } from "./gesture";
-type NumericProps = {
+
+export type NumericProps = {
   label: string;
+  /** What stands in front of the number. The label if there is none. */
+  prefix?: JSX.Element;
   min: number;
   max: number;
   value: number | "";
-  commit: (v: number) => void;
+  /** One arrow press, and one pixel of dragging the label. Shift is ten of them, Option a tenth. */
+  step?: number;
+  digits?: number;
   unit?: string;
   placeholder?: string;
+  /** Double-click on the label goes back to it. */
+  reset?: number;
+  disabled?: boolean;
+  change?: (v: number) => void;
+  commit: (v: number) => void;
+  cancel?: () => void;
   clear?: () => void;
   showLabel?: boolean;
-  step?: number;
-  change?: (v: number) => void;
-  cancel?: () => void;
 };
+const times = (e: { shiftKey: boolean; altKey: boolean }) => (e.shiftKey ? 10 : e.altKey ? 0.1 : 1);
+const changed = (p: { reset?: number; value: number | "" }) =>
+  p.reset !== undefined && p.value !== "" && Math.abs(p.value - p.reset) > 1e-4;
+/** Arrow presses this close together are one change to undo. */
+const burst = 450;
+
 function ScrubLabel(p: NumericProps) {
   let controller: AbortController | undefined;
   const [preview, setPreview] = createSignal<number | null>(null);
   onCleanup(() => controller?.abort());
   function start(e: PointerEvent) {
-    if (e.button !== 0 || controller) return;
+    if (e.button !== 0 || controller || p.disabled) return;
     e.preventDefault();
-    const base = p.value || 0,
-      step = p.step ?? 1;
+    const base = p.value || 0;
     const stop = new AbortController();
     controller = stop;
     const options = { capture: true, signal: stop.signal };
+    let latest: number | null = null;
+    let last = e.clientX;
+    let total = 0;
     function finish(commit = false) {
       stop.abort();
       controller = undefined;
-      const v = preview();
       setPreview(null);
-      if (v === null) return;
-      if (commit && (v !== p.value || p.change)) p.commit(v);
+      if (latest === null) return;
+      if (commit && (latest !== p.value || p.change)) p.commit(latest);
       else if (p.cancel) p.cancel();
       else p.change?.(base);
     }
     window.addEventListener(
       "pointermove",
       (ev) => {
-        if (ev.pointerId !== e.pointerId) return;
-        const dx = ev.clientX - e.clientX;
-        if (!dx && preview() === null) return;
-        const v = Math.max(p.min, Math.min(p.max, base + dx * step));
-        setPreview(v);
-        p.change?.(v);
+        if (ev.pointerId !== e.pointerId || ev.clientX === last) return;
+        total += (ev.clientX - last) * times(ev);
+        last = ev.clientX;
+        latest = Math.max(p.min, Math.min(p.max, base + total * (p.step ?? 1)));
+        setPreview(latest);
+        p.change?.(latest);
       },
       options,
     );
@@ -70,76 +86,119 @@ function ScrubLabel(p: NumericProps) {
     <span
       class="sl-label"
       data-adjusting={preview() !== null ? "true" : undefined}
-      title={"Drag to adjust " + p.label}
+      title={
+        "Drag to adjust " +
+        p.label +
+        (p.reset === undefined
+          ? ""
+          : " · Double-click for " + Number(p.reset.toFixed(3)) + (p.unit ?? ""))
+      }
       onPointerDown={start}
+      onDblClick={() => {
+        if (changed(p)) p.commit(p.reset!);
+      }}
     >
-      {preview() !== null && !p.change ? Number(preview()!.toFixed(3)) : p.label}
+      {preview() !== null && !p.change ? Number(preview()!.toFixed(3)) : (p.prefix ?? p.label)}
     </span>
   );
 }
 export function NumericInput(p: NumericProps) {
-  const [editing, setEditing] = createSignal(false);
+  let input!: HTMLInputElement;
   let cancelled = false;
-  const display = (value: number | "") => (value === "" ? "" : String(Number(value.toFixed(3))));
-  function limit(n: number) {
-    return Math.max(p.min, Math.min(p.max, n));
+  let shown = "";
+  let pending: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const display = (value: number | "") =>
+    value === "" ? "" : String(Number(value.toFixed(p.digits ?? 3)));
+  const limit = (n: number) => Math.max(p.min, Math.min(p.max, n));
+  function settle() {
+    clearTimeout(timer);
+    if (pending === undefined) return;
+    const next = pending;
+    pending = undefined;
+    p.commit(next);
+  }
+  onCleanup(() => clearTimeout(timer));
+  function step(e: KeyboardEvent) {
+    e.preventDefault();
+    const by = (p.step ?? 1) * times(e) * (e.key === "ArrowUp" ? 1 : -1);
+    const from = pending ?? arithmetic(input.value) ?? (p.value || 0);
+    const next = limit(Number((from + by).toFixed(6)));
+    pending = next;
+    p.change?.(next);
+    shown = input.value = display(next);
+    clearTimeout(timer);
+    timer = setTimeout(settle, burst);
   }
   return (
     <>
       {p.showLabel && <ScrubLabel {...p} />}
-      <span style={{ position: "relative", display: "flex", "align-items": "center" }}>
+      <span class="num-box" data-unit={p.unit ? "" : undefined}>
         <input
           class="num"
+          ref={(node) => (input = node)}
           aria-label={p.label + " value"}
           placeholder={p.placeholder ?? "Mixed"}
           maxlength={96}
-          value={editing() ? p.value : display(p.value)}
-          style={{
-            "padding-right": editing() ? "6px" : "calc(6px + " + (p.unit?.length ?? 0) + "ch)",
+          disabled={p.disabled}
+          value={display(p.value)}
+          onPointerDown={(e) => {
+            // The first click selects everything, so typing replaces it. The second one places the caret.
+            if ((input.getRootNode() as ShadowRoot).activeElement === input || e.button !== 0)
+              return;
+            e.preventDefault();
+            input.focus();
           }}
           onFocus={() => {
             cancelled = false;
-            setEditing(true);
+            shown = input.value;
+            input.select();
           }}
-          onBlur={(e) => {
-            setEditing(false);
-            const input = e.currentTarget,
-              n = arithmetic(input.value);
-            const empty = !input.value.trim();
+          onBlur={() => {
+            const text = input.value;
+            if (!cancelled && pending !== undefined && text === shown) return settle();
+            clearTimeout(timer);
+            const stepped = pending !== undefined;
+            pending = undefined;
+            const n = arithmetic(text);
             input.value = display(p.value);
-            if (!cancelled && empty && p.clear) {
-              p.clear();
+            if (cancelled) {
+              if (stepped) p.cancel?.();
               return;
             }
-            if (!cancelled && n !== undefined && n !== p.value && limit(n) !== p.value) {
-              p.commit(limit(n));
-            }
+            if (text === shown) return;
+            if (!text.trim() && p.clear) return p.clear();
+            if (n !== undefined && limit(n) !== p.value) p.commit(limit(n));
           }}
           onKeyDown={(e) => {
             if (e.isComposing) return;
-            const input = e.currentTarget;
             if (e.key === "Escape" || e.key === "Enter") {
               e.preventDefault();
               e.stopPropagation();
               cancelled = e.key === "Escape";
               input.blur();
             }
-            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-              e.preventDefault();
-              const n = arithmetic(input.value) ?? (p.value || 0);
-              input.value = String(
-                limit(n + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : e.altKey ? 0.1 : 1)),
-              );
-            }
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") step(e);
           }}
         />
-        {!editing() && p.unit && (
-          <span style={{ position: "absolute", right: "6px", "pointer-events": "none" }}>
-            {p.unit}
-          </span>
-        )}
+        <Show when={p.unit && p.value !== ""}>
+          <span class="num-unit">{p.unit}</span>
+        </Show>
       </span>
     </>
+  );
+}
+/** A number in a grid of numbers: its name inside the box, dragged to adjust. */
+export function NumberField(p: NumericProps) {
+  return (
+    <div
+      class="nf"
+      data-changed={changed(p) ? "" : undefined}
+      data-disabled={p.disabled ? "" : undefined}
+    >
+      <ScrubLabel {...p} />
+      <NumericInput {...p} />
+    </div>
   );
 }
 export function Adjustment(p: {
@@ -163,13 +222,13 @@ export function Adjustment(p: {
     stop = new AbortController();
     cancelled = false;
     const options = { capture: true, signal: stop.signal };
+    const base = p.value;
     const cancel = () => {
       cancelled = true;
       stop?.abort();
       if (p.cancel) p.cancel();
       else p.change(base);
     };
-    const base = p.value;
     onCancel(event, stop.signal, cancel);
     window.addEventListener(
       "pointerup",
@@ -187,15 +246,10 @@ export function Adjustment(p: {
   return (
     <div
       class="sl"
+      data-changed={changed(p) ? "" : undefined}
       ref={(node) => {
         node.addEventListener("pointerdown", begin, true);
-        node.addEventListener(
-          "keydown",
-          () => {
-            cancelled = false;
-          },
-          true,
-        );
+        node.addEventListener("keydown", () => (cancelled = false), true);
       }}
     >
       <ScrubLabel {...p} />
@@ -211,25 +265,14 @@ export function Adjustment(p: {
           if (!cancelled) p.commit(clamp(v));
         }}
       >
-        <SliderControl
-          class="track"
-          title="Double-click to reset"
-          onDblClick={() => p.commit(clamp(p.reset))}
-        >
+        <SliderControl class="track">
           <SliderTrack>
             <SliderIndicator class="fill" />
             <SliderThumb class="thumb" aria-label={p.label} />
           </SliderTrack>
         </SliderControl>
       </Slider>
-      <NumericInput
-        label={p.label}
-        min={p.min}
-        max={p.max}
-        value={p.value}
-        unit={p.unit}
-        commit={p.commit}
-      />
+      <NumericInput {...p} />
     </div>
   );
 }

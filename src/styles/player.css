@@ -655,6 +655,51 @@
   }
 }
 
+/* Standing around with the phone out. The sprites stop before they would duck and jump, at the same speed. */
+.player[data-phone][data-action='idle'] {
+  &[data-skin='hog'] {
+    --anim-steps: 74;
+    --animation-speed: 6023ms;
+    --hat-animation: none;
+  }
+  &[data-skin='hog']::after {
+    top: -1cqw;
+  }
+  &[data-skin='robohog'],
+  &[data-skin='spidey'] {
+    --anim-steps: 34;
+    --animation-speed: 4103ms;
+  }
+}
+/* The phone comes out of the pocket and goes up to scan. In steps, like everything about a pixel hedgehog. */
+.hog-paw {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: visible;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  visibility: hidden;
+  transform: translateY(8cqw);
+  transition:
+    transform 160ms steps(4),
+    visibility 0s 160ms;
+  pointer-events: none;
+
+  .player[data-phone] > & {
+    visibility: inherit;
+    transform: none;
+    transition-delay: 0s;
+  }
+  .player[data-phone='up'] > & {
+    transform: translateY(-7.3333cqw);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
 /* Normal hop timing. Marker enter and exit use their own durations. */
 .player[data-hop='true'][data-action='jump-start'] {
   animation-duration: var(--hop-start-ms);

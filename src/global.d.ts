@@ -129,6 +129,8 @@ declare global {
   type JumpStage = false | 'jump-start' | 'jump-midair' | 'jump-end'
   type CommonPlayerAction = 'idle' | 'walk'
 
+  type PhoneOut = 'down' | 'up'
+
   interface CommonPlayerProps<Actions extends string> {
     ref: HTMLDivElement
     x: number
@@ -138,6 +140,10 @@ declare global {
     isJumping: Accessor<boolean>
     hat: Accessor<number | undefined>
     skin: Accessor<number>
+    /** Which phone they have, see `LOOKS`. */
+    phone: Accessor<number>
+    /** In the paw: `down` to look at it, `up` to scan something, or not at all. */
+    phoneOut: Accessor<PhoneOut | undefined>
     isAdmin: Accessor<boolean>
     action: Accessor<Actions>
   }
@@ -162,12 +168,15 @@ declare global {
     floorStep: (step: number, scene: SceneCache) => void
     autoWalkTo2D: (target: { x: number; y: number }) => Promise<boolean>
     autoWalkTo: (x: number) => Promise<void>
+    /** Turns around without a step. */
+    face: (direction: Left | Right) => void
     isLocked: Accessor<boolean>
     setLocked: (locked: boolean) => boolean
     setIsWalking: Setter<boolean>
     setIsRunning: Setter<boolean>
     setHat: Setter<number>
     setSkin: Setter<number>
+    setPhone: Setter<number>
     setDirection: Setter<MovementDirection>
     setAction: Setter<MyPlayerAction>
     setInitialData: (data: FunctionReturnType<typeof api.gameState.getMyInitialState>) => void

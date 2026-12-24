@@ -17,13 +17,18 @@ const LABEL = {
   failed: () => 'Ping me',
   not_configured: () => 'Ping me',
 }
-const NOTE = {
+export const PING_NOTE = {
   idle: '',
   sending: '',
   sent: 'I’ll try to jump in.',
   cooldown: 'I already got your ping. I’ll try to jump in.',
   failed: 'That didn’t go through. Try again.',
   not_configured: 'Pings are switched off right now.',
+}
+
+export const PING_QUESTION = {
+  title: 'Are you REALLY from PostHog?',
+  text: 'Imagine how many pings I get with this button sitting right here.',
 }
 
 /** Sends me a Telegram message, after asking if they mean it. Works with and without an account. */
@@ -83,8 +88,8 @@ export function PingButton(props: { scene: CurrentScene | 'login'; class?: strin
           setAsking(open)
         }}
       >
-        <h2 id={`${id}-title`}>Are you REALLY from PostHog?</h2>
-        <p id={`${id}-text`}>Imagine how many pings I get with this button sitting right here.</p>
+        <h2 id={`${id}-title`}>{PING_QUESTION.title}</h2>
+        <p id={`${id}-text`}>{PING_QUESTION.text}</p>
         <div class="answers">
           <button
             type="button"
@@ -102,7 +107,7 @@ export function PingButton(props: { scene: CurrentScene | 'login'; class?: strin
         </div>
       </div>
       <span role="status" class="pointer-events-none">
-        <Show when={ping.noted() && NOTE[ping.status()]}>
+        <Show when={ping.noted() && PING_NOTE[ping.status()]}>
           {(note) => (
             <span
               data-surface="scenery"

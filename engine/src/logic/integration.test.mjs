@@ -83,13 +83,13 @@ test("each Escape handles only the first remaining step", () => {
     dismiss: take("popup"),
     leaveMode: take("collision"),
     deselect: take("selection"),
-    exit: take("exit"),
   };
-  for (let n = 1; n <= 5; n++) {
-    escapeStep(actions);
+  for (let n = 1; n <= 4; n++) {
+    assert.equal(escapeStep(actions), true);
     assert.equal(calls.length, n);
   }
-  assert.deepEqual(calls, ["drag", "popup", "collision", "selection", "exit"]);
+  assert.deepEqual(calls, ["drag", "popup", "collision", "selection"]);
+  assert.equal(escapeStep(actions), false);
 });
 
 test("TanStack held state clears on blur, visibility, mode switch and dispose", () => {

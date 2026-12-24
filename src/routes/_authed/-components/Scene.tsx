@@ -11,19 +11,18 @@ import { useGlobalState } from './GlobalStateContext'
 import { Player } from './Player'
 import { SceneContext, useSceneContext } from './Scene.context'
 import { Beyond } from './framing/Beyond'
-import {
-  AssetOutline,
-  inTheLight,
-  Limelight,
-  outlineOf,
-  PaintedSpeakers,
-  useLimelight,
-} from './encounter-ui/Limelight'
+import { AssetOutline, inTheLight, Limelight, outlineOf, PaintedSpeakers, useLimelight } from './encounter-ui/Limelight'
 import { EncounterUiLayer } from './encounter-ui/EncounterUi.layer'
 import { DialogLayer } from './interactive-layer/Dialog.layer'
 import { MarkersLayer } from './interactive-layer/Markers.layer'
 import { PopoverLayer } from './interactive-layer/Popover.layer'
-import { zFor, type AssetElement, type EncounterElement, type SpriteFootprints } from './scene-geometry'
+import {
+  zFor,
+  type AssetElement,
+  type EncounterElement,
+  type Layout as SceneLayout,
+  type SpriteFootprints,
+} from './scene-geometry'
 import { castsShadow } from '../../../../engine-bridge/asset-shadow'
 import { assetShadow } from './scene-geometry/assetShadow'
 import footprintsJson from './scene-geometry/footprints.gen.json'
@@ -93,6 +92,8 @@ export function Layout(props: {
   children?: JSX.Element
   backdropContent?: JSX.Element
   showPopovers?: boolean
+  /** What a scene's story does to the layout for a while. The engine edits the layout without it. */
+  arrange?: (layout: SceneLayout) => SceneLayout
 }) {
   const { gameState, scene } = useGlobalState()
   const sceneName = useSceneContext()
@@ -105,11 +106,12 @@ export function Layout(props: {
   const revisions = createMemo((): SceneRevisions => {
     const layout = liveLayout.data()
     const perspective = livePerspective.data()
+    const current =
+      layout && 'scene' in layout.snapshot
+        ? { revision: layout.revision, snapshot: withHelperPieces(layout.snapshot) }
+        : props.revisions.layout
     return gameState.withLayoutPreview({
-      layout:
-        layout && 'scene' in layout.snapshot
-          ? { revision: layout.revision, snapshot: withHelperPieces(layout.snapshot) }
-          : props.revisions.layout,
+      layout: props.arrange ? { ...current, snapshot: props.arrange(current.snapshot) } : current,
       perspective:
         perspective && 'far' in perspective.snapshot
           ? { revision: perspective.revision, snapshot: perspective.snapshot }

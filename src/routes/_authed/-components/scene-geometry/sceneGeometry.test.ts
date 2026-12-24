@@ -7,25 +7,20 @@ const { application: layout, main } = layouts
 const stops = layout.elements.filter((element) => element.kind === 'encounter')
 const geometry = sceneGeometry(layout, perspective, footprints)
 
-// Expected Obstacle boxes are from the original application Floor.
-const noting = {
-  x1: 74 + (2 * 0.55) / 19.2,
-  x2: 74 + (852 * 0.55) / 19.2,
-  y1: 25 + (848 * 0.55) / 10.8,
-  y2: 25 + (1061 * 0.55) / 10.8,
-}
-const ladderShift = (row: number) => (row - 335 / 2) * Math.tan(-Math.PI / 30)
-const obstacles = [
-  noting,
-  { x1: 18 / 38.4, x2: 854 / 38.4, y1: 58, y2: 20 + 944 / 21.6 },
-  ...[30, 37.5].map((x) => ({ x1: x, x2: x + (221 * 0.9) / 19.2, y1: 30 + (269 * 0.9) / 10.8, y2: 58 })),
+const obstacles = layout.elements.flatMap((element) =>
+  element.kind === 'asset' && element.obstacle?.box === 'drawn' ? [element.obstacle.rect] : [],
+)
+const wall = { x1: 40, x2: 60, y1: 68, y2: 72 }
+const walled = sceneGeometry(
   {
-    x1: 33 + (ladderShift(335) * 0.9) / 19.2,
-    x2: 33 + ((67 + ladderShift(268)) * 0.9) / 19.2,
-    y1: 32 + (268 * 0.9) / 10.8,
-    y2: 32 + (335 * 0.9) / 10.8,
-  },
-]
+    ...layout,
+    elements: [
+      { ...layout.elements.find((element) => element.kind === 'asset')!, obstacle: { box: 'drawn', rect: wall } },
+    ],
+  } as Layout,
+  perspective,
+  footprints,
+)
 
 function insideObstacle(point: Point) {
   const box = geometry.footBox(point)
@@ -45,7 +40,7 @@ it('clamps spawn and movement to the Floor edges on both axes', () => {
   const { left, right, bottom, top } = empty.floor
   expect(scene.spawn()).toEqual({ x: left, y: bottom })
   expect(scene.move(scene.spawn(), { x: 1000, y: -1000 })).toEqual({ x: right, y: top })
-  expect(geometry.spawn()).toEqual({ x: left, y: 68 })
+  expect(geometry.spawn()).toEqual(layout.spawn)
 })
 
 it('keeps Player feet on the ground line when both Y edges meet', () => {
@@ -55,29 +50,21 @@ it('keeps Player feet on the ground line when both Y edges meet', () => {
   expect(scene.move(spawn, { x: 0, y: -20 })).toEqual(spawn)
 })
 
-it('sweeps and slides along both axes of the noting hog', () => {
-  const { x1, x2, y1, y2 } = noting
-  const x = (x1 + x2) / 2
-  const y = (y1 + y2) / 2
-  const left = x1 - 2
-  expect(geometry.move({ x: left - 1, y }, { x: 40, y: 1 }).x).toBeCloseTo(left)
-  expect(geometry.move({ x: left - 1, y }, { x: 40, y: 1 }).y).toEqual(y + 1)
-  const extended = sceneGeometry({ ...layout, floor: { ...layout.floor, right: x2 + 3 } }, perspective, footprints)
-  expect(extended.move({ x: x2 + 3, y }, { x: -40, y: 0 }).x).toBeCloseTo(x2 + 2)
-  const slide = geometry.move({ x, y: 58 }, { x: 1, y: 40 })
-  expect(slide.x).toEqual(x + 1)
+it('sweeps and slides along both axes of a drawn box', () => {
+  const { x1, x2, y1, y2 } = wall
+  // Half of the feet: 38.4 of 3840 px and 16.2 of 1080 px.
+  expect(walled.move({ x: x1 - 3, y: 70 }, { x: 40, y: 1 })).toEqual({ x: x1 - 1, y: 71 })
+  expect(walled.move({ x: x2 + 3, y: 70 }, { x: -40, y: 0 }).x).toBeCloseTo(x2 + 1)
+  const slide = walled.move({ x: 50, y: 60 }, { x: 1, y: 30 })
+  expect(slide.x).toEqual(51)
   expect(slide.y).toBeCloseTo(y1 - 1.5)
-  expect(geometry.move({ x, y: 92 }, { x: 0, y: -40 }).y).toBeCloseTo(y2 + 1.5)
-})
-
-it('blocks the drawn box even where it extends above the sprite footprint', () => {
-  expect(geometry.move({ x: 26, y: 59 }, { x: -40, y: 0 }).x).toBeCloseTo(854 / 38.4 + 2)
+  expect(walled.move({ x: 50, y: 90 }, { x: 0, y: -30 }).y).toBeCloseTo(y2 + 1.5)
 })
 
 it('never penetrates an Obstacle across 1000 seeded moves', () => {
   let seed = 35
   const delta = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 100
-  let p: { x: number; y: number } = stops.find((element) => element.encounter === 'door')!
+  let p: { x: number; y: number } = stops.find((element) => element.encounter === 'gate')!
   for (let i = 0; i < 1000; i++) {
     p = geometry.move(p, { x: delta(), y: delta() })
     expect(insideObstacle(p)).toBe(false)
@@ -112,29 +99,35 @@ it('uses the clamped Near scale at every depth on a Flat floor', () => {
 
 it('converts the same pixel foot size on both Scene widths', () => {
   const foot = { x: 50, y: 75 }
-  expect(geometry.footBox(foot)).toEqual({ x1: 48, x2: 52, y1: 73.5, y2: 76.5 })
+  expect(geometry.footBox(foot)).toEqual({ x1: 49, x2: 51, y1: 73.5, y2: 76.5 })
   const box = sceneGeometry(main, perspective, footprints).footBox(foot)
   expect(((box.x2 - box.x1) * 9785) / 100).toBeCloseTo(76.8)
   expect(box.y2 - box.y1).toBeCloseTo(3)
 })
 
-it('reaches every approach from every free grid start by sliding alone', () => {
-  for (const { x: targetX, y: targetY } of stops) {
-    const target = { x: targetX, y: targetY }
-    expect(geometry.move(target, { x: 0, y: 0 })).toEqual(target)
-    expect(insideObstacle(target)).toBe(false)
-    for (let x = layout.floor.left; x <= layout.floor.right; x += 2) {
-      for (let y = layout.floor.top; y <= layout.floor.bottom; y += 2) {
-        let p = { x, y }
-        if (insideObstacle(p)) continue
-        const distance = () => Math.hypot(target.x - p.x, target.y - p.y)
-        for (let i = 0; i < 2000 && distance() > 0.5; i++) {
-          const step = 0.25 / distance()
-          p = geometry.move(p, { x: (target.x - p.x) * step, y: (target.y - p.y) * step })
-        }
-        expect(distance(), `${x},${y} to ${target.x},${target.y}`).toBeLessThanOrEqual(0.5)
-      }
+it('reaches every marker of the site on foot, from where they come in', () => {
+  const start = geometry.spawn()
+  const key = (p: Point) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
+  const seen = new Map([[key(start), start]])
+  for (const p of seen.values()) {
+    for (const [x, y] of [
+      [0.5, 0],
+      [-0.5, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const next = geometry.move(p, { x, y })
+      if (!seen.has(key(next))) seen.set(key(next), next)
     }
+  }
+  const visited = [...seen.values()]
+  // Nobody walks up the tower: its story starts at the foreman.
+  for (const { encounter, trigger, x, y } of stops.filter((stop) => stop.encounter !== 'tower')) {
+    expect(insideObstacle({ x, y }), encounter).toBe(false)
+    expect(
+      visited.some((p) => p.x > trigger.x1 && p.x < trigger.x2 && p.y > trigger.y1 && p.y < trigger.y2),
+      encounter,
+    ).toBe(true)
   }
 })
 

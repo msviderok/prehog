@@ -13,8 +13,8 @@ test("1 2 3 map to fit tablet phone and [ ] toggle rails", () =>
     [..."123[]"].map((x) => k(x)),
     ["view-fit", "view-tablet", "view-phone", "toggle-left", "toggle-right"],
   ));
-test("f favorites, repeat is ignored, escape cancels", () =>
+test("i opens assets, repeat is ignored, F and Escape belong to the canvas", () =>
   assert.deepEqual(
-    [k("f"), k("f", { repeat: true }), k("Escape")],
-    ["favorite", null, "cancel"],
+    [k("i"), k("i", { repeat: true }), k("f"), k("Escape")],
+    ["assets", null, null, null],
   ));

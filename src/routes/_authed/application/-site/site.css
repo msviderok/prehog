@@ -1,0 +1,210 @@
+/* The pieces of the construction site. Each one is a window onto an existing picture, see `cuts.ts`. */
+.site-body {
+  position: absolute;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+.site-tower {
+  bottom: 0;
+  left: 0;
+}
+.site-flip {
+  position: absolute;
+  inset: 0;
+  &[data-flip] {
+    scale: -1 1;
+  }
+}
+.site-cut {
+  position: absolute;
+  display: block;
+  background-repeat: no-repeat;
+}
+.site-edge {
+  position: absolute;
+  overflow: visible;
+}
+.site-fork {
+  position: absolute;
+  inset: 0;
+  transition: transform 420ms cubic-bezier(0.45, 0, 0.2, 1);
+  [data-life='drive'] & {
+    transition: none;
+  }
+}
+.site-wheel {
+  position: absolute;
+}
+.site-storey {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.site-sign {
+  position: absolute;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  background-size: 100% 100%;
+  translate: -50% 0;
+  rotate: -1.2deg;
+  .site-storey:nth-of-type(even) & {
+    rotate: 1deg;
+  }
+  b {
+    padding-top: 0.12em;
+    color: var(--ph-light-beige);
+    font: 800 1em/1 var(--font-display);
+    white-space: nowrap;
+    text-shadow: 0 0.07em 0 oklch(0.2 0.04 50);
+  }
+}
+.site-tag {
+  position: absolute;
+  right: 7%;
+  bottom: 14%;
+  width: 58%;
+  color: oklch(0.2 0.04 50);
+  font: 800 18px/1 var(--font-display);
+  text-align: center;
+  rotate: -2deg;
+}
+.site-carried {
+  position: absolute;
+  top: -48px;
+  left: 50%;
+  width: 118px;
+  height: 117px;
+  translate: -50% 0;
+  /* The player is mirrored when they walk to the left. What is written on the crate is not. */
+  .player[data-direction='-1'] & {
+    scale: -1 1;
+  }
+}
+[data-site-gone] {
+  opacity: 0 !important;
+}
+
+/* A little life. The drill works in bursts, the motor hums. */
+.site-body[data-life='drill'] {
+  animation: site-drill 3.4s linear infinite;
+}
+.site-body[data-life='motor'] {
+  animation: site-motor 480ms ease-in-out infinite alternate;
+}
+.site-body[data-life='drive'] {
+  animation: site-motor 120ms ease-in-out infinite alternate;
+}
+@keyframes site-motor {
+  to {
+    translate: 0 -1.6px;
+  }
+}
+@keyframes site-drill {
+  0%,
+  52%,
+  100% {
+    translate: 0 0;
+  }
+  2%,
+  10%,
+  18%,
+  26%,
+  34%,
+  42%,
+  50% {
+    translate: 1.6px -2px;
+  }
+  6%,
+  14%,
+  22%,
+  30%,
+  38%,
+  46% {
+    translate: -1.6px 0;
+  }
+}
+
+/* The markers are the street's own, only smaller. The stars that circle the player stay with the player. */
+[data-scene-elements]:has(> [data-site]) :is(.marker-floor, .marker-motes) {
+  scale: 0.8;
+}
+
+/* What the player does with their whole body. Only the hedgehog has pictures for it. */
+.player[data-site-act][data-skin='hog'] {
+  animation-name: player-wave;
+  animation-iteration-count: 1;
+  --hat-animation: none;
+  &[data-site-act='wave'] {
+    --anim-steps: 26;
+    --animation-speed: 2200ms;
+    --bg-sprite: url('../../-assets/skin_default_wave.png');
+  }
+  &[data-site-act='magnify'] {
+    --anim-steps: 35;
+    --animation-speed: 2600ms;
+    --bg-sprite: url('../../-assets/skin_default_magnifying_glass_mirror.png');
+  }
+  &[data-site-act='cheer'] {
+    --anim-steps: 16;
+    --animation-speed: 1300ms;
+    --bg-sprite: url('../../-assets/skin_default_jumps_twice.png');
+  }
+}
+
+/* In the bubble */
+[data-encounter-ui] {
+  .site-unsaid {
+    opacity: 0;
+  }
+  .site-proof {
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 8px;
+    padding: 3px 8px 1px;
+    border: 2.5px solid var(--ink);
+    border-radius: 7px;
+    background: var(--paper-2);
+    font:
+      700 14px/1.25 Grandstander,
+      sans-serif;
+    overflow-wrap: anywhere;
+    opacity: 0;
+    transition: opacity 160ms;
+  }
+  .ready .site-proof {
+    opacity: 1;
+  }
+}
+@media (max-width: 640px) {
+  [data-encounter-ui] .site-proof {
+    margin-top: 6px;
+    padding: 2px 6px 0;
+    border-width: 2px;
+    font-size: 12px;
+  }
+}
+/* On short screens the hog's name matters more than where to look it up. */
+@media (max-width: 640px) and (max-height: 700px), (max-height: 430px) {
+  [data-encounter-ui] .site-proof {
+    display: none;
+  }
+}
+/* On a phone on its side the bubble is next to the name, and as high. Its words keep clear of it. */
+@media (max-height: 430px) {
+  [data-encounter-ui] .speech[data-side='right'] .site-talk {
+    padding-left: 34px;
+  }
+  [data-encounter-ui] .speech[data-side='left'] .site-talk {
+    padding-right: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-body[data-life] {
+    animation: none;
+  }
+  .site-fork,
+  [data-encounter-ui] .site-proof {
+    transition: none;
+  }
+}

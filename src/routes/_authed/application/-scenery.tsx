@@ -1,112 +1,110 @@
-import { PopoverDescription, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
-import { Asset } from '@/routes/_authed/-components/Asset'
+import { createSignal, Show } from 'solid-js'
+import { Portal } from 'solid-js/web'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
-import { PosthogJobApplication, type JobApplicationSectionId } from './-PosthogJobApplication'
-import { Scorecard } from './-walkthrough/Scorecard'
-import { SpeakCaret } from './-walkthrough/SpeakCaret'
-import { stopsById, useWalkthrough } from './-walkthrough/store'
-import type { StopId } from './-walkthrough/types'
+import { useInteractiveNode } from '../-components/interactive-layer/context'
+import { useSceneContext } from '../-components/Scene.context'
 import type { EncounterElement } from '../-components/scene-geometry'
-import type { BehaviourRegistry, EncounterRegistry } from '../-components/sceneRegistry'
-import './-floor.css'
+import type { BehaviourRegistry, EncounterRegistry, Speaker } from '../-components/sceneRegistry'
+import { PosthogJobApplication } from './-PosthogJobApplication'
+import { CUTS, towerTop, type CutName } from './-site/cuts'
+import { TOWER_AT } from './-site/layout'
+import { Carried, pieces } from './-site/pieces'
+import { SiteTalk } from './-site/SiteTalk'
+import { useSite, type Spot } from './-site/site'
+import './-site/site.css'
 
+const hog = (cut: CutName, name: string): Speaker => ({
+  piece: `cut:${cut}`,
+  name,
+  headX: CUTS[cut].headX!,
+  outline: CUTS[cut].outline,
+})
+const thing = (cut: CutName, piece = `cut:${cut}`) => ({ piece, outline: CUTS[cut].outline })
 
-export const encounters = {
-  door: (point) => (
-    <InteractiveNode.Root id={point.id}>
-      <InteractiveNode.Preload.Route route="main" />
-      <InteractiveNode.Marker.Root {...point} pip>
-        <InteractiveNode.Marker.Pip {...point} label="Go back" preferNearest goTo="main" />
-      </InteractiveNode.Marker.Root>
-    </InteractiveNode.Root>
-  ),
-  values: (point) => <Stop point={point} id="values" section="content-section-1" />,
-  role: (point) => <Stop point={point} id="role" section="content-section-2" />,
-  requirements: (point) => <Stop point={point} id="requirements" section="content-section-4" />,
-  nice: (point) => <Stop point={point} id="nice" section="content-section-5" />,
-} satisfies EncounterRegistry
+const cast = {
+  gate: hog('waver', 'Gatekeeper'),
+  sign: hog('placard', 'Traffic control'),
+  dig: hog('drill', 'Driller'),
+  // Only who sits in it, not the whole truck.
+  truck: { piece: 'cut:truck_body', name: 'Driver', headX: 470, outline: 'M205 212L610 212L610 720L205 720Z' },
+  meeting: hog('back_hog', 'In a meeting'),
+  office: hog('foreman', 'Foreman'),
+  plot: thing('barrier'),
+  spot: thing('mound', 'cut:dig-spot'),
+  pile: thing('pile'),
+  crane: thing('hoist'),
+  // Nobody has this behaviour, so it is said from where the encounter is: by the player, on top of the tower.
+  tower: { piece: 'player' },
+} satisfies Record<Spot, Pick<Speaker, 'piece'> & Partial<Speaker>>
 
-export const behaviours = {
-  hog_donotcross: { parts: () => <SpeakCaret for="values" /> },
-  truck: {
-    class: () => 'animate-truckMoving',
-    parts: ({ element }) => (
-      <>
-        <Asset
-          routeId="/_authed/application/"
-          asset="truck_wheel.png"
-          scale={element.scale}
-          class="top-[unset] right-[34.2%] bottom-[2.5%] left-[unset] z-1 origin-center animate-truckWheelSpin [--tx:0]"
-        />
-        <Asset
-          routeId="/_authed/application/"
-          asset="truck_wheel.png"
-          scale={element.scale}
-          class="top-[unset] bottom-[2.5%] left-[2%] z-1 origin-center rotate-45 animate-truckWheelSpin delay-75 [--tx:0]"
-        />
-        <SpeakCaret for="requirements" />
-      </>
-    ),
-  },
-  'hog-drill': { style: { '--asset-extra-filter': 'saturate(1.1)' }, parts: () => <SpeakCaret for="role" /> },
-  hog_noting: { parts: () => <SpeakCaret for="nice" /> },
-} satisfies BehaviourRegistry
+/** Nobody walks into the tower, so it has no marker. This is where the one on top of it stands. */
+function TowerTop(props: { x: number }) {
+  const { gameState } = useGlobalState()
+  const { node } = useInteractiveNode<'popover'>()
+  const { worldUnitY } = gameState.scene(useSceneContext()).static
+  const site = useSite()
+  const [size, setSize] = createSignal<Size>({ width: 0, height: 0 })
+  const [hitbox, setHitbox] = createSignal<Hitbox>({ x1: 0, x2: 0, y1: 0, y2: 0 })
+  node.data.marker = {
+    get x() {
+      return props.x
+    },
+    get y() {
+      return (TOWER_AT.foot - towerTop(site.storeys()) - 8) / worldUnitY
+    },
+    reactive: { size, setSize, hitbox, setHitbox },
+  }
+  return null
+}
 
-const stopTitles = {
-  values: 'Things We Care About',
-  role: "Who We're Looking For & What You'll Do",
-  requirements: 'Requirements',
-  nice: 'Nice to Have & Full Spec',
-} satisfies Record<StopId, string>
-
-function Stop(props: { point: EncounterElement; id: StopId; section: JobApplicationSectionId }) {
+function Encounter(props: { point: EncounterElement; spot: Spot }) {
   const { interaction } = useGlobalState()
-  const walkthrough = useWalkthrough()
   return (
     <InteractiveNode.Root id={props.point.id}>
-      <InteractiveNode.Marker.Root {...props.point} pip>
-        <InteractiveNode.Marker.Pip
-          {...props.point}
-          label={stopsById[props.id].marker}
-          preferNearest
-          visited={walkthrough.visited().has(props.id)}
-          onInteract={() => void walkthrough.openStop(props.id, props.point)}
-        />
-      </InteractiveNode.Marker.Root>
-      <InteractiveNode.Popover anchorX={props.point.x} anchorY={props.point.y - (props.id === 'nice' ? 30 : 16)}
-        positionerProps={{ side: 'top', align: props.id === 'values' ? 'start' : props.id === 'nice' ? 'end' : 'center', class: 'max-w-96' }}>
-        <PopoverHeader>
-          <PopoverTitle>{stopTitles[props.id]}</PopoverTitle>
-        </PopoverHeader>
-        <PopoverDescription>{stopsById[props.id].teaser}</PopoverDescription>
-      </InteractiveNode.Popover>
-      <InteractiveNode.Dialog class="gap-0">
-        <PosthogJobApplication activeSection={props.section} onClose={() => interaction.finish()} />
-      </InteractiveNode.Dialog>
+      <Show when={props.spot !== 'tower'} fallback={<TowerTop x={props.point.x} />}>
+        <InteractiveNode.Marker.Root {...props.point} />
+      </Show>
+      <SiteTalk spot={props.spot} speaker={cast[props.spot]} />
+      <Show when={['truck', 'office', 'tower'].includes(props.spot)}>
+        <InteractiveNode.Dialog class="gap-0">
+          <PosthogJobApplication activeSection="content-section-1" onClose={() => interaction.finish()} />
+        </InteractiveNode.Dialog>
+      </Show>
     </InteractiveNode.Root>
   )
 }
 
-export function WalkthroughParts() {
+export const encounters = {
+  exit: (point) => (
+    <InteractiveNode.Root id={point.id}>
+      <InteractiveNode.Preload.Route route="main" />
+      <InteractiveNode.Marker.Root {...point} />
+      <InteractiveNode.Hint choice={{ key: 'E', label: 'Go back', goTo: 'main' }} />
+    </InteractiveNode.Root>
+  ),
+  ...(Object.fromEntries(
+    (Object.keys(cast) as Spot[]).map((spot) => [
+      spot,
+      (point: EncounterElement) => <Encounter point={point} spot={spot} />,
+    ]),
+  ) as Record<Spot, (point: EncounterElement) => ReturnType<typeof Encounter>>),
+} satisfies EncounterRegistry
+
+export const behaviours = pieces satisfies BehaviourRegistry
+
+export function SiteParts() {
   const { player } = useGlobalState()
-  const walkthrough = useWalkthrough()
   return (
     <>
-      <InteractiveNode.Root id="walkthrough-scorecard">
-        <InteractiveNode.Dialog class="aw-scorecard-frame gap-0">
-          <Scorecard />
-        </InteractiveNode.Dialog>
-      </InteractiveNode.Root>
-        <div
-          class="asset aw-avatar-caret-anchor"
-          data-x={walkthrough.avatarX()}
-          data-y={player.floorPosition().y - 40}
-          data-width={300}
-          data-height={1}
-        >
-          <SpeakCaret for="me" />
-        </div>
+      <div data-site hidden />
+      <Show when={player.renderedSlotRef() && player.ref}>
+        {(hedgehog) => (
+          <Portal mount={hedgehog()}>
+            <Carried />
+          </Portal>
+        )}
+      </Show>
     </>
   )
 }

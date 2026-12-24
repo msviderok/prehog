@@ -1,5 +1,7 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createSignal, For, Show, onCleanup } from "solid-js";
+import { ChevronDown, Magnet } from "lucide";
+import { Action, Toggle, icon } from "./components/ui/Controls";
 import type { AssetElement, Point, Rect } from "../../engine-bridge/layout-types";
 import type { LayoutEditor } from "./layout-editor";
 import type { EditorCamera } from "./camera";
@@ -28,14 +30,22 @@ export function SnapTools(p: { editor: LayoutEditor }) {
   let trigger!: HTMLElement;
   return (
     <>
-      <Button
-        class="button snap-trigger"
-        ref={(n) => (trigger = n)}
-        aria-expanded={open() ? "true" : "false"}
-        onClick={() => setOpen(!open())}
-      >
-        Snap {s.grid[0]() ? s.step[0]() + " px" : ""}
-      </Button>
+      <span class="tb-group edit" role="group" aria-label="Snapping">
+        <Toggle tip="Snap to the grid" on={s.grid[0]()} change={s.grid[1]}>
+          {icon(Magnet)}
+        </Toggle>
+        <Action
+          class="button snap-trigger"
+          data-variant="ghost"
+          ref={(n) => (trigger = n)}
+          tip="Grid step and snapping"
+          aria-expanded={open() ? "true" : "false"}
+          onClick={() => setOpen(!open())}
+        >
+          {s.step[0]()}
+          {icon(ChevronDown)}
+        </Action>
+      </span>
       <Popover
         labelId="snap-title"
         open={open()}
@@ -75,16 +85,15 @@ export function SnapTools(p: { editor: LayoutEditor }) {
         <label class="lo-inline">
           <NumericInput
             showLabel
-            label="Step (px)"
-            min={0}
+            label="Step"
+            unit="px"
+            min={1}
             max={Number.MAX_SAFE_INTEGER}
             value={s.step[0]()}
-            commit={(n) => {
-              if (n > 0) s.step[1](n);
-            }}
+            commit={s.step[1]}
           />
         </label>
-        <small>Hold ⌘ or Ctrl to bypass</small>
+        <small>Hold ⌘ to move freely</small>
       </Popover>
     </>
   );
@@ -118,7 +127,7 @@ export function createPlacement(
   const inside = (x: number, y: number) => {
     const c = clip(),
       g = camera.gutter();
-    return x >= c.left + g && x < c.right && y >= c.top + g && y < c.bottom - 32;
+    return x >= c.left + g && x < c.right && y >= c.top + g && y < c.bottom - camera.foot();
   };
   function targets(exclude: string[]): Targets {
     const floor = e.layout()!.floor,
@@ -243,7 +252,7 @@ export function createPlacement(
       plane = tools.plane(),
       viewport = clip();
     let x = start?.clientX ?? (viewport.left + viewport.right + camera.gutter()) / 2,
-      y = start?.clientY ?? (viewport.top + viewport.bottom + camera.gutter() - 32) / 2;
+      y = start?.clientY ?? (viewport.top + viewport.bottom + camera.gutter() - camera.foot()) / 2;
     let active = !start,
       stamp = false,
       busy = false,
@@ -352,7 +361,7 @@ export function createPlacement(
         dt = Math.min(40, now - last) / 1000;
       last = now;
       const dx = edgeVelocity(x - c.left - g, c.width - g) * dt,
-        dy = edgeVelocity(y - c.top - g, c.height - g - 32) * dt;
+        dy = edgeVelocity(y - c.top - g, c.height - g - camera.foot()) * dt;
       if (dx || dy) {
         camera.pan(dx, dy);
         scroll = requestAnimationFrame((t) => {

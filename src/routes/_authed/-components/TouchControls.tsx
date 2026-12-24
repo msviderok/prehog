@@ -1,3 +1,4 @@
+import { phone } from '@/components/game-ui/phone/phone'
 import { Button } from '@/components/ui/button'
 import { steering } from '@/lib/steering'
 import { followRing, stickSpeed } from '@/lib/touch-physics'
@@ -24,6 +25,8 @@ export function TouchControls() {
     const mode = touchPhysics.settings().touchUi
     return mode === 'on' || (mode === 'auto' && (coarse() || touchSeen()))
   })
+  /** Nobody can walk right now. */
+  const waiting = () => player.isLocked() || phone.hasKeys()
   const radius = () => touchPhysics.settings().ringPx / 2
 
   function updateInput(current: Stick) {
@@ -46,7 +49,7 @@ export function TouchControls() {
   }
 
   createEffect(() => {
-    if (!visible() || player.isLocked()) untrack(releaseStick)
+    if (!visible() || waiting()) untrack(releaseStick)
   })
   createEffect(on(() => gameState.currentScene(), releaseStick, { defer: true }))
   createEffect(
@@ -83,7 +86,7 @@ export function TouchControls() {
       const onControl = event.target instanceof Element && event.target.closest(IGNORE) !== null
       // Not for a tap on a button: the controls that come in would push it away from under the finger.
       if (event.pointerType === 'touch' && !onControl) setTouchSeen(true)
-      if (!visible() || player.isLocked() || stick()) return
+      if (!visible() || waiting() || stick()) return
       const active = document.activeElement
       if (
         active instanceof HTMLInputElement ||
@@ -173,7 +176,7 @@ export function TouchControls() {
     <div
       class="tc"
       hidden={!visible()}
-      data-hidden={player.isLocked() ? '' : undefined}
+      data-hidden={waiting() ? '' : undefined}
       style={{
         '--tc-ring': `${touchPhysics.settings().ringPx}px`,
         '--tc-knob': `${touchPhysics.settings().knobPx}px`,
@@ -181,7 +184,7 @@ export function TouchControls() {
     >
       <div
         class="tc-stick"
-        data-active={active() && !player.isLocked() ? '' : undefined}
+        data-active={active() && !waiting() ? '' : undefined}
         style={{ '--cx': `${renderedStick()?.c.x ?? 0}`, '--cy': `${renderedStick()?.c.y ?? 0}` }}
       >
         <div
@@ -191,13 +194,13 @@ export function TouchControls() {
         />
       </div>
       {/* The console below the street has its own. */}
-      {visible() && !player.isLocked() && framing.layout()?.frame !== 'deck' && (
+      {visible() && !waiting() && framing.layout()?.frame !== 'deck' && (
         <Button
           variant="keycap"
           size="keycap"
           aria-label="Jump"
           class="pointer-events-auto absolute right-5 min-h-11 min-w-11 touch-none select-none"
-          style={{ bottom: 'calc(var(--jump-bottom, 1.25rem) + env(safe-area-inset-bottom))' }}
+          style={{ bottom: 'calc(var(--jump-bottom) + env(safe-area-inset-bottom))' }}
           onClick={() => player.jump()}
         >
           <span>Jump</span>

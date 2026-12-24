@@ -9,8 +9,8 @@ import type { Speaker } from '../sceneRegistry'
 import { EDGE, placeSpeech, within } from './placeSpeech'
 
 const catalog: Record<string, Record<string, RouteAsset>> = assets
-/** The height the view switcher takes, in px. */
-const SWITCHER = 40
+/** The height the phone in the corner takes, in px. */
+const CORNER = 70
 /** Room for the name between somebody's head and what they say. The name overlaps the edge of the bubble. */
 const NAME = 40
 
@@ -44,8 +44,8 @@ function useStreet() {
         width: box.width * scale,
         height: box.height * scale,
       }),
-      // The view switcher sits at the bottom of the street, except in the deck view.
-      stage: { width: stage.width, height: stage.height - (layout.variant === 'c' ? 0 : SWITCHER) },
+      // The phone peeks in at the bottom of the street, except above the deck.
+      stage: { width: stage.width, height: stage.height - (layout.frame === 'deck' ? 0 : CORNER) },
     }
   })
   /** Where somebody with their feet at this spot is, in scene px. */

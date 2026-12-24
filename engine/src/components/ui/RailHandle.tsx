@@ -15,7 +15,9 @@ export function RailHandle(p: {
       class="handle"
       role="separator"
       aria-orientation="vertical"
-      aria-label="Drag to resize · drag closed to snap"
+      aria-label={"Resize " + (p.side === "left" ? "Layers" : "inspector")}
+      title="Drag to resize or close · Double-click for the default width"
+      data-side={p.side}
       data-active={active() ? "" : undefined}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -25,7 +27,7 @@ export function RailHandle(p: {
           e,
           (ev) => {
             const { width, snapping } = dragRail(p.side, raw(ev));
-            p.update({ ...initial, width }, snapping);
+            p.update({ ...initial, open: initial.open || !snapping, width }, snapping);
           },
           (ev) => {
             setActive(false);

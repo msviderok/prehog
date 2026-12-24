@@ -4,8 +4,8 @@ html {
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Full street and split screen. Classic keeps every rule it had. */
-html:is([data-framing='b'], [data-framing='c']) {
+/* The editor has a plain layout of its own. */
+html:is([data-framing='full'], [data-framing='split']) {
   [data-game-frame] > main {
     align-items: flex-start;
   }
@@ -24,16 +24,16 @@ html:is([data-framing='b'], [data-framing='c']) {
   }
 }
 
+/* A phone's window is a little taller than the street. The walls go on up and the pavement goes on down. */
 .beyond {
   position: absolute;
   left: 0;
   width: 100%;
-  overflow: hidden;
 
   &.sky {
     bottom: calc(100% - 8px);
     height: calc(var(--scene-sky) / var(--scale) + 8px);
-    background: #cfe6ff;
+    background: 0 0 / 100% 100% no-repeat;
   }
   &.road {
     top: calc(100% - 8px);
@@ -41,68 +41,21 @@ html:is([data-framing='b'], [data-framing='c']) {
     /* The pavement's exact color, so there is no seam. */
     background: #c7b7b1;
   }
-  .clouds {
-    position: absolute;
-    bottom: 225px;
-    left: 0;
-    fill: white;
-  }
-  .roof {
-    position: absolute;
-    bottom: 0;
-    background: var(--wall);
-  }
-  /* Drawn over the picture, so the wall ends in one line. */
-  .roof::after {
-    content: '';
-    position: absolute;
-    inset: 0 -4px calc(100% - 84px);
-    border-inline: 8px solid var(--ph-pure-black);
-  }
-  .roof::before {
-    content: '';
-    position: absolute;
-    z-index: 1;
-    inset: 0 -14px auto;
-    height: 38px;
-    border: 8px solid var(--ph-pure-black);
-    border-radius: 3px;
-    background: color-mix(in oklch, var(--wall), black 22%);
-  }
-  /* The top row of the street's picture, drawn upwards: the windows just turn out taller. */
-  .windows {
-    position: absolute;
-    inset: 84px 0 0;
-    border-top: 8px solid var(--ph-pure-black);
-    background-repeat: no-repeat;
-    background-size: 9785px 100%;
-  }
-  .curb {
-    position: absolute;
-    inset: 44px 0 auto;
-    height: 42px;
-    border-block: 8px solid var(--ph-pure-black);
-    background: #ded1cb;
-  }
-  .asphalt {
-    position: absolute;
-    inset: 86px 0 0;
-    background:
-      repeating-linear-gradient(90deg, var(--ph-light-beige) 0 150px, transparent 150px 270px) 0 96px / 100% 16px
-        no-repeat,
-      #575a66;
+  &.end {
+    top: 0;
+    left: calc(100% - 1px);
+    width: calc(440px / var(--scale));
+    height: 100%;
   }
 }
 
-/* C: the street in a window, framed like the marquee signs that hang on it. The console below it
-   is in `deck-controls.css`, the chats and calls on top of that in `windows.css`. */
+/* The split: the street in a window, framed like the marquee signs that hang on it. The console below it
+   is in `deck-controls.css`, the phone over both of them in `phone.css`. */
 html[data-frame='deck'] {
   --frame-navy: oklch(0.31 0.071 227);
   --stage-inset: var(--safe-top);
   --stage-bottom: calc(var(--stage-inset) + var(--stage-y) + var(--stage-height));
   --deck-top: calc(var(--stage-bottom) + 7px);
-  /* A call that goes on while you walk. */
-  --strip-height: 138px;
 
   [data-game-frame] > main {
     background: var(--frame-navy);
@@ -119,16 +72,6 @@ html[data-frame='deck'] {
     top: calc(var(--stage-bottom) - 46px);
   }
 }
-/* The list of chats hangs in the console, but it can also be opened from a chat on top of it. */
-html[data-frame='deck'] .chrome-panel {
-  visibility: visible;
-}
-@media (max-height: 760px) {
-  html[data-frame='deck'] {
-    --strip-height: 100px;
-  }
-}
-
 .street-map {
   position: relative;
   display: flex;
@@ -180,66 +123,5 @@ html[data-frame='deck'] .chrome-panel {
     border: 3px solid var(--notebook-bg);
     border-radius: var(--radius-base);
     outline: 2px solid var(--ph-pure-black);
-  }
-}
-
-.framing-switcher {
-  position: fixed;
-  z-index: var(--z-hud);
-  bottom: calc(8px + env(safe-area-inset-bottom));
-  left: calc(8px + env(safe-area-inset-left));
-  display: flex;
-  border: 2px solid var(--ph-pure-black);
-  border-radius: var(--radius-base);
-  background: var(--notebook-bg);
-  box-shadow: 0 2px 0 var(--ph-pure-black);
-  color: var(--ph-pure-black);
-
-  button {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 26px;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  /* The area that takes the tap is taller than what you see. */
-  button::before {
-    content: '';
-    position: absolute;
-    inset: -12px 0 -8px;
-  }
-  button:first-child {
-    border-radius: 3px 0 0 3px;
-  }
-  button:last-child {
-    border-radius: 0 3px 3px 0;
-  }
-  button + button {
-    border-left: 2px solid var(--ph-pure-black);
-  }
-  button[aria-pressed='true'] {
-    background: var(--ph-mustard-yellow);
-  }
-  button:focus-visible {
-    outline: 3px solid var(--ph-dark-cornflower-blue);
-    outline-offset: 2px;
-  }
-  svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-  }
-  .ground {
-    fill: color-mix(in oklch, var(--ph-pure-black), transparent 78%);
-    stroke: none;
-  }
-  html[data-engine] & {
-    display: none;
   }
 }

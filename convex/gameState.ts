@@ -1,5 +1,5 @@
 import { v } from 'convex/values'
-import { BATCHING_INTERVAL_MS, HAT_INDEX } from '../src/lib/constants'
+import { BATCHING_INTERVAL_MS, HAT_INDEX, PHONES_COUNT } from '../src/lib/constants'
 import { env, mutation, query } from './_generated/server'
 import { sceneSchema } from './fields'
 import { liveSpawn } from './model/layouts'
@@ -15,6 +15,7 @@ function pickInitialData(pos: Doc<'game_user_positions'> | null, state: Doc<'gam
     direction: state?.movementDir ?? ('right' as const),
     hat: state?.hat ?? 0,
     skin: state?.skin ?? 0,
+    phone: state?.phone ?? 0,
     scene: state?.scene ?? ('main' as const),
   }
 }
@@ -166,6 +167,7 @@ export const setScene = mutation({
       scene: args.scene,
       isRunning: false,
       isWalking: false,
+      phoneOut: false,
       movementDir: 'right',
       y: spawn.y,
       lastKnownXPosition: {
@@ -275,6 +277,30 @@ export const updateSkin = mutation({
   handler: async (ctx, args) => {
     const user = await Users.getCurrentUser(ctx)
     await ctx.db.patch('game_user_state', user.gameUserStateId, { skin: args.skin })
+  },
+})
+
+export const updatePhone = mutation({
+  args: {
+    phone: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const user = await Users.getCurrentUser(ctx)
+    if (!Number.isInteger(args.phone) || args.phone < 0 || args.phone >= PHONES_COUNT) badData()
+    await ctx.db.patch('game_user_state', user.gameUserStateId, { phone: args.phone })
+  },
+})
+
+/** Others see the phone in the paw. */
+export const setPhoneOut = mutation({
+  args: {
+    out: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const user = await Users.getCurrentUser(ctx)
+    const state = (await ctx.db.get('game_user_state', user.gameUserStateId))!
+    if ((state.phoneOut ?? false) === args.out) return
+    await ctx.db.patch('game_user_state', user.gameUserStateId, { phoneOut: args.out })
   },
 })
 

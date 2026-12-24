@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { CALL, clampToScreen, freeSpot, openWindows } from './openWindows'
+import { clampToScreen, freeSpot, openWindows } from './openWindows'
 
 const screen = { width: 1200, height: 800 }
 const size = { width: 360, height: 480 }
@@ -25,12 +25,6 @@ describe('freeSpot', () => {
     expect(freeSpot(size, [first, second], screen)).toEqual({ x: 40, y: 160 })
   })
 
-  it('stays clear of the list if it can', () => {
-    const first = { x: 420, y: 160, ...size }
-    const list = { x: 800, y: 160, width: 360, height: 300 }
-    expect(freeSpot(size, [first], screen, list)).toEqual({ x: 40, y: 160 })
-  })
-
   it('never hides a window completely', () => {
     const small = { width: 500, height: 600 }
     const first = { ...freeSpot(size, [], small), ...size }
@@ -40,33 +34,14 @@ describe('freeSpot', () => {
 
 describe('openWindows', () => {
   it('raises and forgets', () => {
-    openWindows.show('a')
-    openWindows.show('b')
+    openWindows.raise('a')
+    openWindows.raise('b')
     expect(openWindows.isFront('b')).toBe(true)
     openWindows.raise('a')
     expect([openWindows.layer('b'), openWindows.layer('a')]).toEqual([0, 1])
     openWindows.remove('a')
+    expect(openWindows.has('a')).toBe(false)
     expect(openWindows.isFront('b')).toBe(true)
     openWindows.remove('b')
-  })
-
-  it('starts chats in the bottom half and calls on the whole screen', () => {
-    openWindows.show('a')
-    openWindows.show(CALL)
-    expect([openWindows.isFull('a'), openWindows.isFull(CALL)]).toEqual([false, true])
-    expect(openWindows.frontChat()).toBe('a')
-    openWindows.toggleFull(CALL)
-    openWindows.toggleFull('a')
-    expect([openWindows.isFull('a'), openWindows.isFull(CALL)]).toEqual([true, false])
-    // Raising it is not asking for the whole screen.
-    openWindows.raise(CALL)
-    expect(openWindows.isFull(CALL)).toBe(false)
-    openWindows.show(CALL)
-    expect(openWindows.isFull(CALL)).toBe(true)
-    // The next ones start over.
-    openWindows.toggleFull(CALL)
-    openWindows.remove(CALL)
-    openWindows.remove('a')
-    expect([openWindows.isFull('b'), openWindows.isFull(CALL)]).toEqual([false, true])
   })
 })

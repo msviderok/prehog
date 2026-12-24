@@ -1,0 +1,1510 @@
+/* The phone in the hedgehog's pocket, and what belongs to it. The plastic (`--shell`, `--glass`, `--rubber`) and the
+   round buttons come from `chrome.css`, messages, fields and calls from `windows.css`. The artwork is in `looks.tsx`. */
+html {
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --phone-width: 382px;
+  --phone-gap: 28px;
+}
+@media (max-height: 480px) {
+  html {
+    --phone-width: 336px;
+    --phone-gap: 10px;
+  }
+}
+
+.hog-phone,
+.hog-corner,
+.hog-paw {
+  --body: var(--shell);
+  --body-edge: var(--shell-edge);
+  --home: var(--notebook-bg);
+
+  &[data-look='hog'] {
+    --body: color-mix(in oklch, var(--ph-hedgehog-spine), var(--ph-hedgehog-body) 18%);
+    --body-edge: color-mix(in oklch, var(--ph-hedgehog-spine), black 42%);
+    --home: var(--ph-hedgehog-body);
+  }
+  &[data-look='post'] {
+    --body: color-mix(in oklch, var(--ph-light-cornflower-blue), var(--ph-cornflower-blue) 32%);
+    --body-edge: color-mix(in oklch, var(--ph-dark-cornflower-blue), black 12%);
+  }
+  &[data-look='hawk'] {
+    --body: color-mix(in oklch, var(--ph-very-dark-cornflower-blue), var(--ph-dark-cornflower-blue) 42%);
+    --body-edge: var(--ph-very-dark-cornflower-blue);
+    --home: var(--ph-mustard-yellow);
+  }
+}
+
+/* `phoneCover` in `framing.ts` has the same measures. */
+.hog-phone {
+  position: fixed;
+  z-index: calc(var(--z-popover) + 1);
+  right: var(--phone-gap);
+  bottom: 26px;
+  width: var(--phone-width);
+  height: min(100% - 52px, 800px);
+  color: var(--ph-pure-black);
+  font-family: var(--font-sans);
+  text-align: left;
+  -webkit-user-select: none;
+  user-select: none;
+  visibility: hidden;
+  transform: translateX(calc(100% + var(--phone-gap) + 40px)) rotate(5deg);
+  transform-origin: 50% 100%;
+  transition:
+    transform var(--duration-normal) var(--ease-out),
+    visibility 0s var(--duration-normal);
+
+  &[data-out] {
+    visibility: visible;
+    transform: none;
+    transition:
+      transform 380ms var(--ease-drawer),
+      visibility 0s;
+  }
+  html[data-engine] & {
+    display: none;
+  }
+  button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .case {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-rows: 14px minmax(0, 1fr) 72px;
+    padding: 0 13px;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 50px;
+    background: var(--body);
+    box-shadow:
+      inset 0 3px 0 color-mix(in oklch, var(--body), white 45%),
+      inset 0 -8px 0 var(--body-edge),
+      var(--shadow-md);
+  }
+  .extras {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+  }
+  .extras > svg,
+  .art > svg {
+    position: absolute;
+    overflow: visible;
+  }
+  .art {
+    display: contents;
+  }
+  .glass {
+    position: relative;
+    display: grid;
+    grid-row: 2;
+    grid-template-rows: 34px auto minmax(0, 1fr);
+    overflow: hidden;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 36px;
+    background: var(--glass);
+    isolation: isolate;
+  }
+  &:not([data-look='ihog']) .case {
+    grid-template-rows: 40px minmax(0, 1fr) 72px;
+  }
+  &[data-look='hog'] .glass {
+    border-radius: 26px;
+  }
+  &[data-look='post'] .case {
+    border-radius: 26px;
+  }
+  &[data-look='post'] .glass {
+    border-radius: 14px;
+  }
+  &[data-look='hawk'] .case {
+    border-radius: 34px 34px 60px 60px;
+  }
+  &[data-look='hawk'] .glass {
+    border-radius: 20px;
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px 17px 0;
+    font: 700 14px/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .status svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.75;
+  }
+  .notch {
+    position: absolute;
+    z-index: 3;
+    top: -3px;
+    left: 50%;
+    width: 132px;
+    translate: -50% 0;
+  }
+  .notch svg {
+    display: block;
+    width: 100%;
+  }
+  /* A call goes on while you look at something else. */
+  .return {
+    display: flex;
+    grid-row: 2;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 32px;
+    border-block: 2.5px solid var(--ph-pure-black);
+    background: var(--rubber);
+    font: 700 14px var(--font-display);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .return svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 2.75;
+  }
+  .screen {
+    position: relative;
+    display: flex;
+    grid-row: 3;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Back, home, put away. */
+  .chin {
+    display: grid;
+    grid-row: 3;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    justify-items: center;
+    padding-bottom: 7px;
+  }
+  .chin button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+  .chin button::before {
+    content: '';
+    position: absolute;
+    inset: -8px -10px;
+  }
+  .chin button:active {
+    transform: translateY(2px);
+  }
+  .chin .side {
+    --key: color-mix(in oklch, var(--body), white 34%);
+    width: 58px;
+    height: 36px;
+    border: 2.5px solid var(--ph-pure-black);
+    border-radius: 99px;
+    background: var(--key);
+    box-shadow:
+      inset 0 -4px 0 color-mix(in oklch, var(--key), black 24%),
+      0 2px 0 var(--ph-pure-black);
+  }
+  .chin .side svg {
+    width: 19px;
+    height: 19px;
+    margin-bottom: 3px;
+    stroke-width: 3;
+  }
+  .chin .home-key {
+    width: 52px;
+    height: 52px;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 50%;
+    background: var(--home);
+    box-shadow:
+      inset 0 -5px 0 color-mix(in oklch, var(--home), black 20%),
+      0 2px 0 var(--ph-pure-black);
+  }
+  .chin .home-key svg {
+    width: 28px;
+    height: 28px;
+    margin-bottom: 4px;
+    fill: var(--ph-pure-black);
+  }
+  &[data-look='hog'] .home-key {
+    width: 60px;
+    border-radius: 50% / 42% 42% 58% 58%;
+  }
+  &[data-look='post'] .home-key {
+    border-radius: 5px;
+  }
+  &[data-look='hawk'] .home-key {
+    width: 62px;
+    border-radius: 12px 12px 50% 50% / 12px 12px 90% 90%;
+  }
+  &[data-look='hawk'] .home-key svg {
+    width: 22px;
+    height: 22px;
+    margin-bottom: 14px;
+  }
+
+  /* Where you are. A bright band and a dark line show on every color in here. The arrows move it, so it also shows
+     after a click. */
+  :focus {
+    outline: 0;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ph-pure-black);
+    outline-offset: 4px;
+    box-shadow: 0 0 0 4px var(--ph-mustard-yellow);
+  }
+  :is(.row, .return, .street-button, .list):focus-visible {
+    outline: 4px solid var(--ph-mustard-yellow);
+    outline-offset: -4px;
+    box-shadow: inset 0 0 0 6px var(--ph-pure-black);
+  }
+  .messages:focus-visible,
+  .hb-win:has(.page:focus-visible)::after {
+    outline: 3px solid var(--ph-mustard-yellow);
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 5px var(--ph-pure-black);
+  }
+  .chin button:focus-visible {
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--ph-mustard-yellow);
+  }
+
+  /* --- Home --- */
+  .home {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 10px 15px 18px;
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+  .wallpaper {
+    position: absolute;
+    z-index: -1;
+    right: -34px;
+    bottom: -58px;
+    width: 290px;
+    height: 290px;
+    background-repeat: no-repeat;
+    opacity: 0.9;
+    pointer-events: none;
+  }
+  .street-button {
+    display: block;
+    flex: none;
+    width: 100%;
+    padding: 9px 11px 11px;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 20px;
+    background: var(--notebook-bg);
+    text-align: left;
+    cursor: pointer;
+  }
+  .street-button .line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 7px;
+    font: 700 16px/1.2 var(--font-display);
+    white-space: nowrap;
+  }
+  .street-button .line small {
+    overflow: hidden;
+    color: var(--muted-foreground);
+    font: 500 13px var(--font-sans);
+    text-overflow: ellipsis;
+  }
+  .street-map {
+    --map-height: 44px;
+  }
+  .whole-street {
+    flex: none;
+    padding: 4px 12px 14px;
+  }
+  .whole-street .street-map {
+    --map-height: 74px;
+  }
+  .apps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px 6px;
+  }
+  .app {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    cursor: pointer;
+  }
+  .app .tile {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 74px;
+    height: 74px;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 21px;
+    background: var(--c);
+    box-shadow: inset 0 -5px 0 color-mix(in oklch, var(--c), black 22%);
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+  .app:active .tile {
+    transform: scale(0.95);
+  }
+  .app:focus-visible {
+    outline: 0;
+    box-shadow: none;
+  }
+  .app:focus-visible .tile {
+    outline: 3px solid var(--ph-pure-black);
+    outline-offset: 4px;
+    box-shadow:
+      inset 0 -5px 0 color-mix(in oklch, var(--c), black 22%),
+      0 0 0 4px var(--ph-mustard-yellow);
+  }
+  .app .tile > svg {
+    width: 34px;
+    height: 34px;
+    margin-bottom: 4px;
+  }
+  .app .tile > img {
+    width: 100%;
+    height: 100%;
+    border-radius: 17px;
+    object-fit: cover;
+  }
+  .app .label {
+    padding: 2px 7px 1px;
+    border-radius: 99px;
+    background: color-mix(in oklch, var(--glass), transparent 12%);
+    font: 700 14px/1.2 var(--font-display);
+    white-space: nowrap;
+  }
+  .badge {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    display: grid;
+    place-items: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 99px;
+    background: var(--primary);
+    color: var(--ph-pure-black);
+    font: 700 13px/1 var(--font-sans);
+  }
+  .shut {
+    position: absolute;
+    right: -8px;
+    bottom: -8px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 2.5px solid var(--ph-pure-black);
+    border-radius: 50%;
+    background: var(--ph-mustard-yellow);
+    color: var(--ph-pure-black);
+  }
+  .shut svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 3;
+  }
+
+  /* --- Lists --- */
+  .tabs {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    padding: 6px 12px 9px;
+  }
+  .tabs button {
+    position: relative;
+    height: 36px;
+    padding: 2px 15px 0;
+    border: 2.5px solid transparent;
+    border-radius: 99px;
+    font: 700 16px var(--font-display);
+    cursor: pointer;
+  }
+  .tabs button::before,
+  .sites button::before {
+    content: '';
+    position: absolute;
+    inset: -7px 0;
+  }
+  .tabs button[aria-selected='true'] {
+    border-color: var(--ph-pure-black);
+    background: var(--notebook-bg);
+  }
+  .list {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border-top: 3px solid var(--ph-pure-black);
+    background: color-mix(in oklch, var(--glass), white 45%);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    width: 100%;
+    min-height: 66px;
+    padding: 9px 14px;
+    text-align: left;
+  }
+  button.row {
+    cursor: pointer;
+  }
+  .row + .row {
+    border-top: 2px solid var(--ph-light-cornflower-blue);
+  }
+  .row [data-slot='avatar'],
+  .row .pic {
+    top: 0;
+    grid-row: span 2;
+    width: 42px;
+    height: 42px;
+  }
+  .row .name,
+  .row .preview {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row .name {
+    font-size: 15.5px;
+    font-weight: 600;
+  }
+  /* Nothing below the name. */
+  .row:not(:has(.preview)) > * {
+    grid-row: span 2;
+  }
+  .row .preview {
+    grid-column: 2;
+    color: var(--muted-foreground);
+    font-size: 14px;
+  }
+  .row .preview b,
+  .row .preview[data-new] {
+    color: var(--ph-pure-black);
+    font-weight: 600;
+  }
+  .row .preview svg {
+    display: inline;
+    width: 13px;
+    height: 13px;
+    margin-top: -2px;
+    stroke-width: 2.5;
+  }
+  .row .typing {
+    color: var(--status-online);
+    font-weight: 600;
+  }
+  .row time {
+    justify-self: end;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .row .new {
+    justify-self: end;
+    padding: 1px 8px;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: 99px;
+    background: var(--rubber);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .row .pic {
+    display: grid;
+    place-items: center;
+    border: 2.5px solid var(--ph-pure-black);
+    border-radius: 12px;
+    background: var(--ph-light-beige);
+  }
+  .row .pic img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+  }
+  .row .pic svg {
+    width: 22px;
+    height: 22px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button.row:hover {
+      background: var(--ph-light-cornflower-blue);
+    }
+    .app:hover .tile {
+      background: color-mix(in oklch, var(--c), white 18%);
+    }
+  }
+  .empty-note {
+    display: grid;
+    flex: 1;
+    align-content: safe center;
+    justify-items: center;
+    gap: 14px;
+    min-height: 0;
+    padding: 26px;
+    overflow: hidden auto;
+    text-align: center;
+  }
+  .empty-note h2 {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font: 800 24px/1.12 var(--font-display);
+    text-wrap: balance;
+  }
+  .empty-note p {
+    max-width: 30ch;
+    font-size: 15.5px;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+  .empty-note .big {
+    display: grid;
+    place-items: center;
+    width: 92px;
+    height: 92px;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 28px;
+    background: var(--rubber);
+  }
+  .empty-note .big svg {
+    width: 44px;
+    height: 44px;
+  }
+  .empty-note [data-slot='avatar'] {
+    top: 0;
+    width: 104px;
+    height: 104px;
+    font-size: 34px;
+  }
+  .empty-note .again {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .answers {
+    display: grid;
+    gap: 11px;
+    width: 100%;
+    max-width: 260px;
+    margin-top: 4px;
+  }
+
+  /* --- What an app is about --- */
+  .talk-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 11px;
+    padding: 6px 12px 9px 15px;
+  }
+  .talk-bar .who {
+    flex: 1;
+    min-width: 0;
+  }
+  .talk-bar h2,
+  .talk-bar p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .talk-bar h2 {
+    font: 700 17px/1.25 var(--font-display);
+  }
+  .talk-bar p {
+    font-size: 13px;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+  .talk-bar .buttons {
+    display: flex;
+    gap: 9px;
+  }
+  .talk-bar [data-slot='avatar'] {
+    top: 0;
+    width: 38px;
+    height: 38px;
+  }
+  /* The same lamp as on a window. */
+  .presence::before {
+    content: '';
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 5px;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: 50%;
+    background: var(--shell-edge);
+    vertical-align: -1px;
+  }
+  .presence[data-online]::before {
+    background: var(--ph-mustard-yellow);
+  }
+
+  /* --- Scanning a code --- */
+  .camera {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    border-top: 3px solid var(--ph-pure-black);
+    background: color-mix(in oklch, var(--ph-hedgehog-spine), var(--ph-pure-black) 38%);
+  }
+  .camera .seen {
+    position: absolute;
+    top: 44%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 262px;
+    height: 156px;
+    padding: 0 14px;
+    border: 6px solid var(--ph-pure-black);
+    border-radius: 12px;
+    background: oklch(0.89 0 0);
+    translate: -50% -50%;
+    rotate: -2deg;
+  }
+  /* The post it stands on. */
+  .camera .seen::after {
+    content: '';
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    width: 8px;
+    height: 400px;
+    background: var(--ph-pure-black);
+    translate: -50% 0;
+  }
+  .camera .seen svg {
+    flex: none;
+    width: 122px;
+    height: 122px;
+  }
+  .camera .seen b {
+    flex: 1;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.02;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .camera .aim {
+    position: absolute;
+    top: 44%;
+    left: 50%;
+    width: 236px;
+    height: 236px;
+    translate: -50% -50%;
+    transition: transform 260ms var(--ease-out);
+  }
+  .camera .aim path {
+    fill: none;
+    stroke: var(--notebook-bg);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .camera[data-found] .aim {
+    transform: translate(-55px, 2px) rotate(-2deg) scale(0.62);
+  }
+  .camera[data-found] .aim path {
+    stroke: var(--ph-mustard-yellow);
+    stroke-width: 7;
+  }
+  .camera .says {
+    position: absolute;
+    bottom: 26px;
+    left: 50%;
+    max-width: calc(100% - 28px);
+    padding: 8px 17px 6px;
+    overflow: hidden;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 99px;
+    background: var(--notebook-bg);
+    font: 700 16px/1.2 var(--font-display);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    translate: -50% 0;
+  }
+  .camera[data-found] .says {
+    background: var(--ph-mustard-yellow);
+  }
+
+  /* --- The browser. The pages come with `browser.css`. --- */
+  .address {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 11px 9px;
+  }
+  .address .field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 13px;
+    border: 2.5px solid var(--ph-pure-black);
+    border-radius: 99px;
+    background: var(--notebook-bg);
+    font-size: 14.5px;
+  }
+  .address .field span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .address .field svg {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    stroke-width: 2.5;
+  }
+  .address i {
+    color: var(--muted-foreground);
+    font-style: normal;
+  }
+  .sites {
+    display: flex;
+    flex: none;
+    gap: 7px;
+    padding: 0 11px 9px;
+  }
+  .sites button {
+    position: relative;
+    height: 30px;
+    padding: 1px 12px 0;
+    border: 2.5px solid transparent;
+    border-radius: 99px;
+    font: 700 14px var(--font-display);
+    cursor: pointer;
+  }
+  .sites button[aria-pressed='true'] {
+    border-color: var(--ph-pure-black);
+    background: var(--ph-mustard-yellow);
+  }
+  .hb-win {
+    border: 0;
+    border-top: 3px solid var(--ph-pure-black);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  /* The top of a page sticks, so the frame of the focus lies over all of it. */
+  .page:focus-visible {
+    outline: 0;
+    box-shadow: none;
+  }
+  .hb-win:has(.page:focus-visible)::after {
+    content: '';
+    position: absolute;
+    z-index: 5;
+    inset: 0;
+    pointer-events: none;
+  }
+  .page {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    user-select: text;
+  }
+  .page :is(a, button):focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .hb-termpop {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+
+  /* --- A chat and a call. What isn't here is in `windows.css`. --- */
+  .messages {
+    margin: 0;
+    border-width: 3px 0;
+    border-radius: 0;
+    background: color-mix(in oklch, var(--glass), white 35%);
+    box-shadow: none;
+  }
+  .composer {
+    padding: 10px 11px 13px;
+  }
+  .composer textarea {
+    background: var(--notebook-bg);
+  }
+  .composer .ink-button {
+    width: 48px;
+    padding-inline: 0;
+  }
+  .composer .label {
+    display: none;
+  }
+  .stage-slot {
+    padding-top: 2px;
+  }
+  .stage {
+    aspect-ratio: auto;
+    margin: 0 11px;
+  }
+  .stage .view[data-whos='them-view'] {
+    .face {
+      --face: 116px;
+    }
+    .no-video {
+      gap: 24px;
+      padding-bottom: 24%;
+    }
+    .caption {
+      position: static;
+      max-width: 80%;
+      font-size: 18px;
+      text-align: center;
+    }
+  }
+  .stage .view[data-whos='my-view'] {
+    width: 84px;
+    aspect-ratio: 4 / 5;
+  }
+  .stage .view[data-whos='my-view'] .face {
+    --face: 42px;
+  }
+  .controls {
+    flex-wrap: nowrap;
+    gap: 9px;
+    padding: 13px 10px 16px;
+  }
+  .controls > .ink-button {
+    min-width: 0;
+    width: 52px;
+    padding-inline: 0;
+  }
+  .controls .ink-button svg {
+    width: 21px;
+    height: 21px;
+    stroke-width: 2.5;
+  }
+  .controls[data-asking] .ink-button {
+    flex: 1;
+    width: auto;
+    gap: 7px;
+  }
+}
+
+/* The corner: the phone peeks out of the pocket. */
+.hog-corner {
+  position: fixed;
+  z-index: var(--z-hud);
+  right: 30px;
+  bottom: -8px;
+  width: 78px;
+  height: 78px;
+  color: var(--ph-pure-black);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--duration-normal) var(--ease-out);
+
+  html[data-engine] & {
+    display: none;
+  }
+  .top {
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--ph-pure-black);
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    background: var(--body);
+    box-shadow: inset 0 3px 0 color-mix(in oklch, var(--body), white 45%);
+  }
+  .top::before {
+    content: '';
+    position: absolute;
+    inset: 9px 7px 0;
+    border: 3px solid var(--ph-pure-black);
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+    background: var(--glass);
+  }
+  .top svg {
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    width: 34px;
+    height: 9px;
+    translate: -50% 0;
+  }
+  kbd {
+    position: absolute;
+    bottom: 19px;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    height: 24px;
+    padding: 1px 8px 0;
+    border: 2.5px solid var(--ph-pure-black);
+    border-radius: var(--radius-base);
+    background: var(--notebook-bg);
+    box-shadow: 0 2px 0 var(--ph-pure-black);
+    font: 800 13px/1 var(--font-display);
+    translate: -50% 0;
+  }
+  .count {
+    position: absolute;
+    top: -11px;
+    right: -11px;
+    display: grid;
+    place-items: center;
+    min-width: 29px;
+    height: 29px;
+    padding: 0 7px;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 99px;
+    background: var(--primary);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  &:focus-visible {
+    border-radius: 22px;
+    outline: 3px solid var(--ph-dark-cornflower-blue);
+    outline-offset: 3px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      transform: translateY(-9px);
+    }
+  }
+  &[data-away] {
+    visibility: hidden;
+    transform: translateY(100px);
+    transition:
+      transform 160ms var(--ease-out),
+      visibility 0s 160ms;
+  }
+  @media not (any-pointer: fine) {
+    kbd {
+      display: none;
+    }
+  }
+}
+
+/* A call that goes on while the phone is in the pocket. */
+.hog-strip {
+  position: fixed;
+  z-index: calc(var(--z-tooltip) + 1);
+  right: 24px;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  max-width: calc(100vw - 24px);
+  min-height: 66px;
+  padding: 8px 12px 11px;
+  border: 3px solid var(--ph-pure-black);
+  border-radius: 33px;
+  background: var(--shell);
+  box-shadow:
+    inset 0 3px 0 color-mix(in oklch, var(--shell), white 45%),
+    inset 0 -4px 0 var(--shell-edge),
+    var(--shadow-sm);
+  color: var(--ph-pure-black);
+  font-family: var(--font-sans);
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    transform var(--duration-normal) var(--ease-out),
+    opacity var(--duration-normal) ease;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  html[data-engine] & {
+    display: none;
+  }
+  html[data-frame='deck'] & {
+    top: calc(var(--deck-top) + 14px);
+    right: 14px;
+    bottom: auto;
+    left: 14px;
+    justify-content: space-between;
+    max-width: none;
+    min-height: 62px;
+  }
+  .open {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    padding: 0 4px;
+    border-radius: 99px;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .open:disabled {
+    cursor: default;
+  }
+  .open:focus-visible {
+    outline: 3px solid var(--ph-dark-cornflower-blue);
+    outline-offset: 3px;
+  }
+  .face {
+    position: relative;
+    flex: none;
+  }
+  .face [data-slot='avatar'] {
+    top: 0;
+    width: 40px;
+    height: 40px;
+  }
+  .face[data-ringing]::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border: 3px solid var(--ph-mustard-yellow);
+    border-radius: 50%;
+    animation: call-ring 1.8s var(--ease-out) infinite;
+  }
+  .who {
+    min-width: 0;
+  }
+  .who b {
+    display: block;
+    overflow: hidden;
+    max-width: 190px;
+    font: 700 16px/1.2 var(--font-display);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .who p {
+    font-size: 13px;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+  .window-button {
+    flex: none;
+    width: 42px;
+    height: 42px;
+  }
+  .window-button.end {
+    --key: var(--primary);
+  }
+}
+
+/* What just came in: next to the corner phone, or at the top of the one that is out. */
+.hog-card {
+  position: fixed;
+  z-index: calc(var(--z-tooltip) + 1);
+  right: 128px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(330px, 100vw - 150px);
+  padding: 9px 14px 10px 12px;
+  border: 3px solid var(--ph-pure-black);
+  border-radius: 20px;
+  background: var(--notebook-bg);
+  box-shadow: var(--shadow-sm);
+  color: var(--ph-pure-black);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    opacity var(--duration-normal) ease,
+    transform var(--duration-normal) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  html[data-engine] & {
+    display: none;
+  }
+  /* The buttons of a call on the whole screen are at the bottom. */
+  body:has(.open-window[data-size='full']) & {
+    top: 22px;
+    right: 22px;
+    bottom: auto;
+  }
+  html[data-frame='deck'] :not(.glass) > .hog-card-place > & {
+    top: calc(var(--deck-top) + 14px);
+    right: 14px;
+    bottom: auto;
+    left: 14px;
+    width: auto;
+  }
+  .glass & {
+    position: absolute;
+    z-index: 4;
+    top: 37px;
+    right: 8px;
+    bottom: auto;
+    left: 8px;
+    width: auto;
+    box-shadow: 0 3px 0 var(--ph-pure-black);
+
+    @starting-style {
+      transform: translateY(-12px);
+    }
+  }
+  [data-slot='avatar'] {
+    top: 0;
+    width: 40px;
+    height: 40px;
+  }
+  .what {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .what > * {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .what > b {
+    font: 700 15.5px/1.25 var(--font-display);
+  }
+  .what svg {
+    display: inline;
+    width: 13px;
+    height: 13px;
+  }
+  &:focus-visible {
+    outline: 3px solid var(--ph-dark-cornflower-blue);
+    outline-offset: 3px;
+  }
+}
+
+/* What the keys do while the phone is out. */
+.hog-legend {
+  position: fixed;
+  z-index: var(--z-hud);
+  right: calc(var(--phone-width) + var(--phone-gap) + 14px);
+  bottom: 26px;
+  display: flex;
+  gap: 15px;
+  padding: 8px 14px 9px;
+  border: 3px solid var(--ph-pure-black);
+  border-radius: var(--radius-base);
+  background: var(--notebook-bg);
+  box-shadow: var(--shadow-xs);
+  color: var(--ph-pure-black);
+  font: 700 14.5px/1 var(--font-display);
+  opacity: 0;
+  visibility: hidden;
+
+  html[data-phone-open] & {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 160ms var(--ease-out) 160ms;
+  }
+  span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  kbd {
+    display: grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 1px 5px 0;
+    border: 2px solid var(--ph-pure-black);
+    border-radius: var(--radius-sm);
+    background: var(--ph-pure-white);
+    box-shadow: 0 2px 0 var(--ph-pure-black);
+    font: inherit;
+    font-size: 12.5px;
+  }
+  html:is([data-frame='deck'], [data-engine]) & {
+    display: none;
+  }
+  @media not (any-pointer: fine) {
+    display: none;
+  }
+  @media (max-height: 480px), (max-width: 860px) {
+    display: none;
+  }
+}
+
+/* The street waits. */
+.hog-dim {
+  position: fixed;
+  z-index: calc(var(--z-hud) - 1);
+  inset: 0;
+  background: color-mix(in oklch, var(--ph-pure-black), transparent 78%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-normal) ease;
+
+  html[data-phone-open] & {
+    opacity: 1;
+  }
+  html:is([data-frame='deck'], [data-engine]) & {
+    display: none;
+  }
+}
+/* Its own prompts and spotlights belong to somebody who can walk. */
+html[data-phone-open]
+  :is([data-encounter-ui], [data-slot='popover-positioner'], .limelight, .limelight-shade, .painted-speaker) {
+  visibility: hidden !important;
+}
+
+/* Tall screens: the phone is the whole screen. */
+html[data-frame='deck'] .hog-phone {
+  inset: 0;
+  width: auto;
+  height: auto;
+  transform: translateY(100%);
+
+  &[data-out] {
+    transform: none;
+  }
+  .case,
+  &:not([data-look='ihog']) .case {
+    padding: 0 6px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: inset 0 -8px 0 var(--body-edge);
+  }
+  .case {
+    grid-template-rows: calc(8px + var(--safe-top)) minmax(0, 1fr) calc(70px + var(--safe-bottom));
+  }
+  &:not([data-look='ihog']) .case {
+    grid-template-rows: calc(36px + var(--safe-top)) minmax(0, 1fr) calc(70px + var(--safe-bottom));
+  }
+  .art {
+    display: block;
+    position: absolute;
+    top: var(--safe-top);
+    left: 0;
+    right: 0;
+  }
+  .extras {
+    display: none;
+  }
+  .glass {
+    justify-self: center;
+    width: 100%;
+    max-width: 620px;
+  }
+  .chin {
+    justify-self: center;
+    width: 100%;
+    max-width: 480px;
+    padding-bottom: calc(7px + var(--safe-bottom));
+  }
+  .controls {
+    gap: 14px;
+  }
+  .controls > .ink-button {
+    width: 66px;
+    height: 58px;
+  }
+  .controls[data-asking] > .ink-button {
+    width: auto;
+  }
+  @media (min-width: 560px) {
+    .apps {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+}
+/* The keyboard takes the lower part of it, see `useVisibleScreen`. */
+html[data-frame='deck'][data-keyboard] .hog-phone {
+  top: var(--visible-top);
+  bottom: auto;
+  height: var(--visible-height);
+
+  .case,
+  &:not([data-look='ihog']) .case {
+    grid-template-rows: 8px minmax(0, 1fr) 6px;
+  }
+  .chin,
+  .art {
+    display: none;
+  }
+}
+
+/* A phone on its side. */
+@media (max-height: 480px) {
+  html:not([data-frame='deck']) .hog-phone {
+    bottom: 6px;
+    height: calc(100% - 12px);
+
+    .case,
+    &:not([data-look='ihog']) .case {
+      grid-template-rows: 8px minmax(0, 1fr) 54px;
+      padding: 0 8px;
+      border-radius: 32px;
+    }
+    .glass {
+      grid-template-rows: 28px auto minmax(0, 1fr);
+      border-radius: 23px;
+    }
+    .extras,
+    .art,
+    .wallpaper,
+    .empty-note .big {
+      display: none;
+    }
+    .notch {
+      width: 104px;
+    }
+    .chin .home-key {
+      width: 40px;
+      height: 38px;
+    }
+    .chin .home-key svg {
+      width: 20px;
+      height: 20px;
+    }
+    .chin .side {
+      height: 30px;
+    }
+    .home {
+      gap: 11px;
+      padding: 6px 12px 12px;
+    }
+    .street-button {
+      padding: 6px 10px 9px;
+    }
+    .street-map {
+      --map-height: 30px;
+    }
+    .apps {
+      gap: 11px 6px;
+    }
+    .app .tile {
+      width: 60px;
+      height: 60px;
+      border-radius: 17px;
+    }
+    .empty-note {
+      gap: 9px;
+      padding: 8px 18px 12px;
+    }
+    .empty-note h2 {
+      font-size: 19px;
+    }
+    .empty-note p {
+      font-size: 14px;
+      line-height: 1.3;
+    }
+    .empty-note [data-slot='avatar'] {
+      width: 56px;
+      height: 56px;
+    }
+    .answers {
+      gap: 9px;
+      margin-top: 2px;
+    }
+    .stage {
+      min-height: 80px;
+    }
+    .stage .view[data-whos='them-view'] {
+      .face {
+        --face: 60px;
+      }
+      .no-video {
+        gap: 12px;
+        padding-bottom: 0;
+      }
+      .caption {
+        font-size: 15px;
+      }
+    }
+    .stage .view[data-whos='my-view'] {
+      width: 54px;
+    }
+    .stage .view[data-whos='my-view'] .face {
+      --face: 28px;
+    }
+    .stage .view[data-whos='my-view'] .caption {
+      display: none;
+    }
+    .controls {
+      gap: 6px;
+      padding: 8px;
+    }
+    .controls > .ink-button {
+      width: 44px;
+      height: 42px;
+    }
+    .controls[data-asking] > .ink-button {
+      width: auto;
+    }
+    .composer {
+      padding: 6px 8px 8px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hog-phone,
+  html[data-frame='deck'] .hog-phone {
+    transform: none;
+    opacity: 0;
+    transition:
+      opacity var(--duration-fast) ease,
+      visibility 0s var(--duration-fast);
+
+    &[data-out] {
+      opacity: 1;
+      transition:
+        opacity var(--duration-fast) ease,
+        visibility 0s;
+    }
+    .app .tile,
+    .chin button {
+      transition: none;
+    }
+  }
+  .hog-corner,
+  .hog-corner[data-away],
+  .hog-dim,
+  .hog-strip,
+  .hog-card,
+  .open-windows[data-stepping] .open-window {
+    transition: none;
+  }
+  .hog-strip .face[data-ringing]::before {
+    opacity: 1;
+    animation: none;
+  }
+}

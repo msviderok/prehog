@@ -1,4 +1,5 @@
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
+import { PawPhone } from '@/components/game-ui/phone/looks'
 import { Tooltip, TooltipPopup, TooltipPortal, TooltipPositioner } from '@/components/ui/tooltip'
 import { api } from '@/convex/api'
 import type { Id } from '@/convex/dataModel'
@@ -33,8 +34,10 @@ function PlayerDiv<MyPlayer extends boolean | undefined>(props: ParentProps<Prop
       data-action={props.player.action()}
       data-hat={props.player.hat()}
       data-skin={SKINS_BY_INDEX[props.player.skin()]}
+      data-phone={props.player.phoneOut()}
     >
       <div class="player-hop-shadow" aria-hidden="true" />
+      <PawPhone skin={props.player.skin()} look={props.player.phone()} />
       {props.children}
     </div>
   )
@@ -77,6 +80,8 @@ export const Player = {
       isRunning: createMemo(() => state()?.isRunning ?? false),
       hat: createMemo(() => state()?.hat ?? DEFAULT_HAT_INDEX),
       skin: createMemo(() => state()?.skin ?? DEFAULT_SKIN_INDEX),
+      phone: createMemo(() => state()?.phone ?? 0),
+      phoneOut: createMemo(() => (state()?.phoneOut ? 'down' : undefined)),
       action: createMemo(() => 'idle' as const),
       isJumping: createMemo(() => false),
     })

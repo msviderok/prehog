@@ -6,15 +6,14 @@ import { formatDate, isToday } from 'date-fns'
 import { PhoneIcon, PhoneIncomingIcon, PhoneMissedIcon, PhoneOutgoingIcon } from 'lucide-solid'
 import { createEffect, createMemo, For, on, onCleanup, onMount, Show } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
-import { useFloatingContext } from './FloatingContext'
 import { linkify } from './linkify'
 import { seenMessages } from './seenMessages'
 
-export function ChatMessages(props: { chatId: Id<'chats'> }) {
+/** `visible` is whether somebody can read it right now. Then its messages are not new anymore. */
+export function ChatMessages(props: { chatId: Id<'chats'>; visible: boolean }) {
   let list!: HTMLDivElement
   /** Reading older messages: new ones must not pull them away. */
   let atEnd = true
-  const { visible } = useFloatingContext()
   const currentUser = useCurrentUser()
   const { data: messages } = useQuery(api.chats.messages, () => ({ chatId: props.chatId }))
   const last = createMemo(() => messages()?.at(-1))
@@ -29,7 +28,7 @@ export function ChatMessages(props: { chatId: Id<'chats'> }) {
     ),
   )
   createEffect(() => {
-    if (visible()) seenMessages.mark(props.chatId, last() ?? null)
+    if (props.visible) seenMessages.mark(props.chatId, last() ?? null)
   })
   // The keyboard of a phone and a growing field both make the list shorter.
   onMount(() => {
@@ -42,6 +41,8 @@ export function ChatMessages(props: { chatId: Id<'chats'> }) {
     <div
       ref={list}
       class="messages"
+      data-scroller
+      data-key="messages"
       role="log"
       aria-label="Messages"
       tabindex="0"
