@@ -30,7 +30,9 @@ export default defineConfig(({ mode }) => {
         browser: true,
       },
       ignorePatterns: [
+        '**/.claude/**',
         '**/.nx/**',
+        '**/.scratch/**',
         '**/.svelte-kit/**',
         '**/build/**',
         '**/coverage/**',
@@ -150,6 +152,17 @@ export default defineConfig(({ mode }) => {
         },
         '@shadcn/lint',
         'oxlint-tailwindcss',
+      ],
+    },
+    test: {
+      exclude: [
+        '**/node_modules/**',
+        '**/.git/**',
+        '**/.claude/**',
+        '**/.scratch/**',
+        // Written for `node --test`. `pnpm gate` runs them.
+        'engine/**/*.test.mjs',
+        'engine-bridge/**/*.test.mjs',
       ],
     },
     server: {
