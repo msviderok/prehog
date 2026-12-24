@@ -35,11 +35,13 @@ export type EngineHost = {
 /** The game page owns frame geometry and its custom properties. */
 export function layout({ insets, preview, playing }: FrameLayout) {
   const root = document.documentElement;
-  const w = innerWidth - insets.left - insets.right - 24,
-    h = innerHeight - insets.top - insets.bottom - 24;
+  // Play leaves room for the outline. Editing uses every pixel.
+  const gap = playing ? 12 : 0;
+  const w = innerWidth - insets.left - insets.right - gap * 2,
+    h = innerHeight - insets.top - insets.bottom - gap * 2;
   const { width, height, scale } = preview ?? { width: w, height: h, scale: 1 };
-  const left = insets.left + 12 + (w - width * scale) / 2,
-    top = insets.top + 12 + (h - height * scale) / 2;
+  const left = insets.left + gap + (w - width * scale) / 2,
+    top = insets.top + gap + (h - height * scale) / 2;
   for (const [key, value] of Object.entries({ width, height, left, top }))
     root.style.setProperty("--engine-frame-" + key, value + "px");
   root.style.setProperty("--engine-frame-scale", String(scale));

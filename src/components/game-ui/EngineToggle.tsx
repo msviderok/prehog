@@ -2,19 +2,19 @@ import { getHotkeyManager, getKeyStateTracker } from '@tanstack/solid-hotkeys'
 import { useConvexClient } from 'convex-solidjs'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { layoutBackend, layoutSurface } from '@/routes/_authed/-components/layoutEditor'
-import { Button } from '@/components/ui/button'
-import { BoxIcon } from 'lucide-solid'
-import { createSignal, onCleanup, onMount, Show } from 'solid-js'
-import { Portal } from 'solid-js/web'
+import { createEffect, createSignal, onCleanup, onMount } from 'solid-js'
 import { editorURL, gameURL } from '../../../engine-bridge/url'
 
 import { layout, type EngineHost } from '../../../engine/src/host'
+import { engine as engineSwitch } from './engine'
 import './engine-frame.css'
+
+/** Mounts and unmounts the engine. It is opened from the phone, see `engine.ts`, or with `?engine` in the address. */
 export function EngineToggle() {
   if (typeof window === 'undefined' || window.parent !== window) return null
   const client = useConvexClient()
   const { gameState, scene, player } = useGlobalState()
-  const [open, setOpen] = createSignal(false)
+  const { isOpen: open, setOpen } = engineSwitch
   const desktop = matchMedia('(min-width:900px) and (min-height:600px)')
   const [enabled, setEnabled] = createSignal(desktop.matches)
   let dispose: (() => void) | undefined
@@ -145,24 +145,7 @@ export function EngineToggle() {
       detach()
     })
   })
-  return (
-    <Portal>
-      <Show when={enabled() && !open()}>
-        <div data-surface="hud" data-interactive="true" class="fixed right-4 bottom-4 z-(--z-tooltip)">
-          <Button
-            variant="outline"
-            size="sm"
-            class="font-hud shadow-sm"
-            title="Open engine mode"
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
-            }}
-            onClick={() => void enter()}
-          >
-            <BoxIcon aria-hidden="true" /> Engine
-          </Button>
-        </div>
-      </Show>
-    </Portal>
-  )
+  createEffect(() => engineSwitch.offer(enabled() && !open() ? () => void enter() : undefined))
+  onCleanup(() => engineSwitch.offer(undefined))
+  return null
 }

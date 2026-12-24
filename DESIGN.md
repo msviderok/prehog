@@ -82,7 +82,7 @@ Prehog uses **three explicit surfaces**. Every container declares or inherits on
 | --- | --- | --- | --- |
 | **HUD** (default) | `hud` (or omitted on `:root`) | Debug tools, DropdownMenu, Inputs, standard Dialogs | Dark charcoal (`--background` / `--card`), near-white ink (`--foreground`), crisp `1px` dark/subtle borders, `Space Grotesk` (`13–14px`) |
 | **Paper / Notebook** | `paper` / `notebook` | `StageDialog`, reading cards, `Prose` (`.typeset`), application notes. Open chats and calls (`ChatPanel`, `RtcPanel`) use its text colors, but have their own look, see [Chats and calls](#chats-and-calls) | Warm paper (`--notebook-bg` / `--ph-light-beige`), ink-black text, `2px` dark borders, hard-offset shadows (`--shadow-sm` / `--shadow-md`) |
-| **Scenery** | `scenery` | World Popovers, Markers, Keycap prompts, scene tooltips, and the game's own controls (`ShopWindow`, `ChatsButton`, `PingButton` where they hang on the street; shared styles in `game-ui/chrome.css`) | Hand-inked storybook placards: warm notebook cream (`--notebook-bg`), mustard-yellow title ribbon (`--ph-mustard-yellow`), `3px` ink-black borders, hard-offset shadows (`--shadow-md`), `Grandstander` titles + `Space Grotesk` copy + 3D tactile keycaps |
+| **Scenery** | `scenery` | World Popovers, Markers, Keycap prompts, scene tooltips, and the game's own controls (`PingButton` and the signs; shared styles in `game-ui/chrome.css`) | Hand-inked storybook placards: warm notebook cream (`--notebook-bg`), mustard-yellow title ribbon (`--ph-mustard-yellow`), `3px` ink-black borders, hard-offset shadows (`--shadow-md`), `Grandstander` titles + `Space Grotesk` copy + 3D tactile keycaps |
 
 ---
 
@@ -99,29 +99,34 @@ Only **two web fonts** plus system monospace:
 
 StageDialog spreads the narrative and project dossier across two columns when the notebook container has room. At narrower widths they stack in reading order. Keep longer content in the scrollable reading region.
 
-Nothing floats in the corners of the street. On `main`, chats, account and ping are signs in the first building's window (`ShopWindow`). The hogs with tips are pieces of the scene layout (`helperPieces.ts`), and only their speech is an overlay.
+The only thing in a corner of the street is the phone that peeks out of the bottom right, see [The phone](#the-phone). It is the only home of the game's controls. The hogs with tips are pieces of the scene layout (`helperPieces.ts`), and only their speech is an overlay.
 
-Three views fit the street to the screen (`framing.ts`), picked by the shape of the viewport and not by the device. Taller than wide is always **Split screen**: the street in a framed window with the controls (the deck) below it, and nothing can switch it. Anything else offers Full street and Classic in the small view switcher and remembers the choice.
+The shape of the viewport decides how the street fits the screen (`framing.ts`), not the device, and there is nothing to switch. Taller than wide is always **Split screen**: the street in a framed window with the controls (the deck) below it. Anything else is **Full screen**: the street is exactly as tall as the screen, on large screens too, so nothing is ever drawn around the picture.
 
 The street always gets 52% of a tall screen, and the deck the rest. Nothing that opens on the deck changes the size of the street, on any device. Only very small screens give the street less, because the deck needs at least 236px.
 
 The deck is a **handheld console** (`DeckControls`), made of the same sage plastic as the chats and calls. From top to bottom:
 
 1. **Display:** the little street (`StreetMap`) with roofs, windows and a pavement, in a dark bezel with a red lamp. The bracket is the part on screen, the coral dot is the player. Both move with `transform` only.
-2. **Buttons:** Chats, Sign in or avatar, and Ping me, as rubber pills. `ShopWindow` has no buttons there.
+2. **Phone:** one mustard button that takes out the phone. It carries the count of new messages.
 3. **Pad:** phones (touch, under 600px wide) have the place for the thumb stick, and Jump. Everything else has a cross (`DPad`) and two round buttons on a slant.
    - **Cross:** hold to walk, slide to turn, two arms at once to walk diagonally. Shift or two taps run. It stops when the finger lifts or slips off, and when the window loses the focus. Only the stick or the cross can steer at one time (`lib/steering.ts`).
    - **A** jumps when it goes down, not when it comes up. **B** is the `E` key and turns mustard next to somebody or something. No button on the pad takes the focus from the keyboard.
 
 A dialog of the street takes the whole screen, so the console steps aside. Touch targets are at least 44px and fit a width of 320px. What does not fit is left out in this order: the speaker, the name, the words below A and B. Nothing on the console moves by itself. On screens up to 700px tall, conversations on the street get smaller type so that the player stays visible.
 
-Open chats and calls depend on the same shape:
+### The phone
 
-- **Wide:** windows that can be dragged and stacked. They never leave the screen.
-- **Split screen, list of chats and chat:** a sheet that covers the console exactly, with the street still visible. A chat can go full screen and back. It moves up with the keyboard.
-- **Split screen, call:** full screen first. It shrinks into the top of the console, in place of the little street where there is no room for both, with one row of buttons: microphone, camera, full screen, end. The device menus are only in the full size. With a chat open below it, it is a strip of its own, one row tall.
+All controls live on a phone (`game-ui/phone/`): Chats, Browser, Ping me, Account or Sign in, Map, Sound, and Engine for admins on a desktop.
 
-On wide screens the map (`Minimap`) starts as a small chip next to the view switcher. A click or `M` opens it. `M` does nothing while somebody types, while a dialog is open, or together with Ctrl, Cmd or Alt.
+- **Place:** on wide screens it lies over the street on the right, and the camera moves over to make room (`phoneCover` in `framing.ts`). The street gets no smaller, only 22% darker, and its prompts and lights are gone. What is behind the phone at the end of a scene is `EDGES` in `street.ts`. On split screens the phone is the whole screen.
+- **Keys:** Tab opens it when nothing has the focus, `P` opens and closes, `M` opens the Map. Esc goes back and then closes. While it is out, WASD and the arrows move around the phone, `E` opens, and the player stands still. No shortcut works while somebody types.
+- **Looks:** iHog is the default, with Hog Phone, Post Phone and Hawk Phone (`looks.tsx`). Each player has one stored, like the hat. The frames and logos are placeholders until the artwork is there.
+- **In the paw:** a small phone shows at the player's paw while theirs is out. Others see it too.
+- **Chats and calls:** a chat or a call can move to a classic window, on wide screens only. Windows can be dragged and stacked, never leave the screen, and step aside for the open phone. A call can go full screen. Without the phone it shrinks to a strip.
+- **New message:** a card for 5 seconds, next to the corner phone or at the top of the open one.
+- **Codes:** the signs of stages 1 to 4 on the tour have a code. `E` scans it, and the site opens in the Browser app. On wide screens one button makes it the full-screen browser.
+- **Sound:** off until somebody turns it on. It is remembered.
 
 ### Limelight and conversations
 
@@ -131,13 +136,22 @@ At an encounter the street goes dark and the light stays on whatever the encount
 - **Edge:** one soft warm rim, equally thick on every picture. It follows a traced silhouette. Run `node scripts/trace-outlines.mjs` when one of those pictures changes. A shopkeeper who is painted into a shop has a silhouette in `-cast.ts`.
 - **Talk:** a comic bubble with only the words and the choices. The name is a mustard label over the speaker's head, and the bubble stands on it. Without room above it goes to a side. Helpers have no name and talk next to themselves.
 
+### Construction site
+
+`/application` uses the street's markers, light, bubbles and names, nothing of its own. Its layout, crew and story live in `application/-site/`.
+
+- **Markers:** the street's own, with the beam and the sparks at 80%. The stars around the player keep their size.
+- **Pieces:** every hog and thing is a window onto one of the existing pictures, with its own outline and its own place on the floor (`cuts.ts`). No picture is copied or changed.
+- **Ways:** the hog with the sign switches between five ways to go through the site. Each starts from scratch.
+- **Scenes:** when the story takes over, the player can't walk and the markers are gone. With reduced motion, things are just there instead of flying in.
+
 ## Elevation & Depth
 
 - **Hard-offset Shadows:** `--shadow-2xs` (`1px`) through `--shadow-2xl` (`16px`), reserved primarily for tactile `paper` cards, `keycap` controls, and `scenery` callouts.
 - **Z-Index Layers:**
   - `--z-scene: 10` — world scenery & players
   - `--z-marker: 20` — interactive world markers
-  - `--z-hud: 40` — floating HUD panels & the view switcher
+  - `--z-hud: 40` — floating HUD panels & the street map
   - `--z-popover: 50` — popovers & dropdowns
   - `--z-modal: 60` — dialogs & backdrops
   - `--z-tooltip: 70` — tooltips
@@ -163,19 +177,19 @@ At an encounter the street goes dark and the light stays on whatever the encount
 
 ### Chats and calls
 
-One look everywhere, windows, sheets and the console below the street alike: a chunky **handheld**. It is the choice out of three (`paper`, `handheld`, `bulletin`), and there is no switcher anymore.
+One look everywhere, on the phone, in the classic windows and on the console below the street alike: a chunky **handheld**. It is the choice out of three (`paper`, `handheld`, `bulletin`), and there is no switcher anymore.
 
 - **Shell:** sage plastic (`--shell`) with a `3px` ink border, round corners (`26px`), light from above and a thick edge below (`--rim`). Windows have an aerial, title bars an earpiece.
 - **Screen:** messages, the list, text fields and the picture of a call are set into the shell. Pale blue (`--glass`) with ink text. Your own messages are white on `--ph-dark-cornflower-blue`.
 - **Buttons:** round rubber (`--key`) that goes in when pressed. `--rubber` for the main action, `--primary` to hang up.
 - **Lamp:** mustard when somebody is online. The word next to it says the same.
-- The tokens and the buttons are in `game-ui/chrome.css`, the rest is in `game-ui/windows.css`. The console adds `game-ui/deck-controls.css`. These radii and colors belong to chats, calls and the console only. The controls on the street stay inked signs, and so does the question behind Ping me.
+- The tokens and the buttons are in `game-ui/chrome.css`, the windows are in `game-ui/windows.css`, the phone in `game-ui/phone/phone.css`. The console adds `game-ui/deck-controls.css`. These radii and colors belong to the phone, chats, calls and the console only.
 - Text has at least `4.5:1` in every state. The lowest is `4.55:1`.
 
 ### Layer Boundary
 
 - **`src/components/ui/`** — Pure, stateless, accessible UI primitives only. **Zero** imports from `game-ui/`, **zero** audio/hotkey hooks, **zero** Convex queries, **zero** `useGlobalState`, **zero** `useFloatingContext`, **zero** scene-specific dimensions unless exposed as an explicit variant (`variant="scenery"`).
-- **`src/components/game-ui/`** — Game-coupled wrappers (`UserAvatar`, `KeycapButton`, `KeycapTabs`, `ShopWindow`, `ChatsButton`, `ChatPanel`, `RtcPanel`, `FloatingPanel`, `UserCard`) that connect Convex/global state, hotkeys, and audio to `ui/` primitives.
+- **`src/components/game-ui/`** — Game-coupled wrappers (`UserAvatar`, `KeycapButton`, `KeycapTabs`, `HogPhone`, `ChatPanel`, `RtcPanel`, `FloatingPanel`) that connect Convex/global state, hotkeys, and audio to `ui/` primitives.
 - **`src/routes/_authed/-components/interactive-layer/`** — Scene-coupled world layers (`Dialog.layer`, `Popover.layer`, `Markers.layer`, `Slot.layer`).
 
 ---

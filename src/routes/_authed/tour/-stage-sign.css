@@ -1,0 +1,75 @@
+/* The paper lies on the sign of `evolution.png`, over the two lines that are drawn there. Its grey is the grey of the
+   drawn sign. Sizes are px of the scene. */
+.stage-sign {
+  position: absolute;
+  z-index: 2;
+  color: var(--ph-pure-black);
+  pointer-events: none;
+  user-select: none;
+  transform-style: preserve-3d;
+
+  .paper {
+    position: absolute;
+    top: -3px;
+    left: -64px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 128px;
+    height: 74px;
+    padding: 0 4px 0 6px;
+    background: oklch(0.7656 0 0);
+  }
+  .paper svg {
+    flex: none;
+    width: 61px;
+    height: 61px;
+  }
+  .paper b {
+    flex: 1;
+    font: 700 17.5px/1.1 var(--font-sans);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* The phone looks at the code. */
+  .reading {
+    position: absolute;
+    top: -3px;
+    left: -64px;
+    opacity: 1;
+    transition: opacity 140ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  .beam {
+    position: absolute;
+    overflow: visible;
+    width: 1px;
+    height: 1px;
+  }
+  .beam polygon {
+    fill: color-mix(in oklch, var(--ph-mustard-yellow), transparent 60%);
+  }
+  .corners {
+    position: absolute;
+    top: -5px;
+    left: -6px;
+    width: 84px;
+    height: 84px;
+    max-width: none;
+    opacity: 0;
+  }
+  .corners path {
+    fill: none;
+    stroke: var(--ph-mustard-yellow);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .reading[data-found] .corners {
+    opacity: 1;
+  }
+}

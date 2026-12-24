@@ -1,5 +1,6 @@
 import { crossWay, NO_WAY, steering, type Way } from '@/lib/steering'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
+import { phone } from './phone/phone'
 import { createKeyHold } from '@tanstack/solid-hotkeys'
 import { createEffect, createSignal, For, on, onCleanup, onMount } from 'solid-js'
 
@@ -43,7 +44,7 @@ export function DPad() {
   }
 
   function press(event: PointerEvent & { currentTarget: HTMLElement }) {
-    if (pointer || event.button !== 0 || player.isLocked() || !steering.take('cross')) return
+    if (pointer || event.button !== 0 || player.isLocked() || phone.hasKeys() || !steering.take('cross')) return
     const box = event.currentTarget.getBoundingClientRect()
     const next = wayOf(event, box)
     const run = next.x !== 0 && next.x === tapped.x && event.timeStamp - tapped.at < DOUBLE_TAP_MS
@@ -70,7 +71,7 @@ export function DPad() {
   const lift = (event: PointerEvent) => event.pointerId === pointer?.id && release()
 
   createEffect(on(shift, () => steer(way()), { defer: true }))
-  createEffect(() => player.isLocked() && release())
+  createEffect(() => (player.isLocked() || phone.hasKeys()) && release())
   createEffect(on(gameState.currentScene, release, { defer: true }))
   onMount(() => {
     const onVisibilityChange = () => document.hidden && release()

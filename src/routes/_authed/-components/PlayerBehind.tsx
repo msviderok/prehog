@@ -21,6 +21,8 @@ export function PlayerBehind() {
       if (element.kind !== 'asset' || element.plane !== 'floor' || element.disabled) return []
       // A mask can't follow these.
       if (element.rotate || element.skew || element.stretchY || element.repeat || element.tile) return []
+      // Only a part of the picture is painted, see `application/-site/cuts.ts`.
+      if (element.behaviour?.startsWith('cut:')) return []
       const image = element.upload
         ? { src: element.upload.url, size: element.upload }
         : catalog[element.routeId]?.[element.asset]

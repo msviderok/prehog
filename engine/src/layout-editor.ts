@@ -8,6 +8,9 @@ import { createLayers } from "./layers";
 import { translate } from "./logic/selection";
 import { createLibrary } from "./library";
 import type { EngineHost } from "./host";
+import { sceneChanges } from "../../engine-bridge/revision";
+import { describeChange } from "./logic/describe-change";
+import { elementName } from "./layout-outline";
 import { DraftSession, historyTarget, type Direction } from "./logic/draft-status";
 import { applyEdit, type LayoutEdit, type Selection } from "./logic/layout-edit";
 
@@ -46,17 +49,9 @@ export function createLayoutEditor(engine: EngineHost) {
     collisionMode() && layers.selected().length === 1 && layers.selected()[0]?.plane === "floor";
   const [action, setAction] = createSignal("");
   const [selection, setSelection] = createSignal<Selection>(null);
-  const [tab, setTab] = createSignal("Design");
   /** The element under the pointer in the Outline, highlighted on the canvas. */
   const [hovered, setHovered] = createSignal<string | null>(null);
-  const [revisionsRight, setRevisionsRight] = setting<boolean>("right", false);
-  const [revisionOpen, setRevisionOpen] = setting<boolean>("revisions", false);
-  const worldSections = {
-    floor: setting<boolean>("world.floor", true),
-    spawn: setting<boolean>("world.spawn", true),
-    perspective: setting<boolean>("world.perspective", true),
-    encounters: setting<boolean>("world.encounters", true),
-  };
+  const [assetsOpen, setAssetsOpen] = setting<boolean>("assets", false);
   const [worldHover, setWorldHover] = createSignal<string | null>(null);
   // The editor has its own bundle. Read DEV from the game that mounted it.
   const library = backend.dev ? untrack(createLibrary) : undefined;
@@ -85,12 +80,63 @@ export function createLayoutEditor(engine: EngineHost) {
     return get(key);
   };
   const drafts = () => [session(scene()), session("perspective")];
-  const status = () => {
-    const states = drafts().map((draft) => draft.status);
-    return (
-      (["error", "syncing", "differs"] as const).find((state) => states.includes(state)) ?? "live"
-    );
-  };
+  /** Everything a Publish would send, and what stands in the way. */
+  const changes = () =>
+    drafts().flatMap((draft) => {
+      const { live, snapshot } = draft;
+      if (!snapshot || !live || snapshot === live) return [];
+      if (!("scene" in snapshot) || !("scene" in live)) {
+        if ("scene" in snapshot || "scene" in live) return [];
+        return (["far", "near"] as const)
+          .filter((key) => live[key].scale !== snapshot[key].scale)
+          .map((key) => ({ id: "perspective", name: "Perspective", what: key + " scale" }));
+      }
+      const { added, removed, changed, reordered, floor, spawn } = sceneChanges(live, snapshot);
+      return [
+        ...changed.map(({ previous, item }) => ({
+          id: item.id,
+          name: elementName(item),
+          what: describeChange(previous, item),
+        })),
+        ...added.map((item) => ({ id: item.id, name: elementName(item), what: "added" })),
+        ...removed.map((item) => ({ id: null, name: elementName(item), what: "removed" })),
+        ...(floor ? [{ id: "floor", name: "Floor", what: "edges" }] : []),
+        ...(spawn ? [{ id: "spawn", name: "Spawn", what: "moved" }] : []),
+        ...(reordered ? [{ id: null, name: "Backdrop", what: "order" }] : []),
+      ];
+    });
+  const publishable = (draft: DraftSession) =>
+    draft.status === "differs" && !draft.busy && !draft.loading && draft.stale === null;
+  /** Assets whose credit nobody has confirmed. They may be in a draft, but not live. */
+  const uncredited = () =>
+    drafts().reduce((sum, { snapshot }) => {
+      if (!snapshot || !("scene" in snapshot)) return sum;
+      return (
+        sum +
+        snapshot.elements.filter(
+          (a) => a.kind === "asset" && a.upload && !a.upload.credit.confirmed,
+        ).length
+      );
+    }, 0);
+  const canPublish = () => drafts().some(publishable) && !uncredited() && !gesture();
+  /** The scene and the perspective go live together. */
+  async function publish() {
+    if (!canPublish()) return;
+    for (const draft of drafts().filter(publishable)) {
+      draft.setConfirm({ kind: "publish" });
+      await draft.confirmChange();
+    }
+  }
+  /** Back to what is live. One undo brings the draft back. */
+  function discard() {
+    if (gesture()) return;
+    select(null);
+    for (const draft of drafts()) {
+      if (!draft.live || draft.busy || draft.loading) continue;
+      draft.commit();
+      draft.commit(draft.live);
+    }
+  }
   const active = () => session(selection() === "perspective" ? "perspective" : scene());
   const target = (direction: Direction) =>
     historyTarget(session(scene()), session("perspective"), direction);
@@ -163,16 +209,6 @@ export function createLayoutEditor(engine: EngineHost) {
     const ids = group ?? (id && layers.assets().some((a) => a.id === id) ? [id] : []);
     layers.setIds(ids);
     if (persist) remember("selection." + scene(), ids.length ? ids : id ? [id] : []);
-    if (id) {
-      const section =
-        id === "floor" || id === "spawn" || id === "perspective" || id === "encounters"
-          ? id
-          : elements().some((item) => item.id === id && item.kind === "encounter")
-            ? "encounters"
-            : null;
-      setTab(section ? "World" : "Design");
-      if (section && !worldSections[section][0]()) worldSections[section][1](true);
-    }
   };
   const layers = createLayers(host, scene, elements, select);
 
@@ -191,8 +227,7 @@ export function createLayoutEditor(engine: EngineHost) {
         setSelection(next.selection);
         layers.setIds(next.ids);
         setCollision(false);
-        if (first) setTab(next.selection && !next.ids.length ? "World" : "Design");
-        else remember("selection." + key, next.ids.length ? next.ids : [next.selection]);
+        if (!first) remember("selection." + key, next.ids.length ? next.ids : [next.selection]);
       }
       loadedScene = key;
     },
@@ -204,7 +239,6 @@ export function createLayoutEditor(engine: EngineHost) {
     setSelection(null);
     setCollision(false);
     setPeek(null);
-    setTab("Design");
     setWorldHover(null);
     setOverlays(readOverlays(scene()));
   }
@@ -322,7 +356,7 @@ export function createLayoutEditor(engine: EngineHost) {
     const foot = host.footY(item);
     return spriteRect(item) ?? { x1: item.x, y1: foot - 1, x2: item.x + 1, y2: foot };
   }
-  function transfer(command: string, inPlace: boolean, gutter: number) {
+  function transfer(command: string, inPlace: boolean, gutter: number, foot: number) {
     const current = layout(),
       draft = session(scene());
     if (!current || draft.busy || draft.loading || peek() || gesture()) return;
@@ -339,7 +373,7 @@ export function createLayoutEditor(engine: EngineHost) {
     if (!frame.width || !frame.height) return;
     const client = pointer ?? {
       x: clip.x + (clip.width + gutter) / 2,
-      y: clip.y + (clip.height + gutter - 32) / 2,
+      y: clip.y + (clip.height + gutter - foot) / 2,
     };
     const pastePoint = {
       x: ((client.x - frame.x) * 100) / frame.width,
@@ -380,6 +414,11 @@ export function createLayoutEditor(engine: EngineHost) {
     }),
   };
   return {
+    changes,
+    canPublish,
+    uncredited,
+    publish,
+    discard,
     setting,
     resetWorkspace,
     selectedObstacle: () => {
@@ -413,25 +452,18 @@ export function createLayoutEditor(engine: EngineHost) {
     layers,
     nudge,
     setGesture,
-    revisionsRight,
-    setRevisionsRight,
-    revisionOpen,
-    setRevisionOpen,
-    worldSections,
+    assetsOpen,
+    setAssetsOpen,
     setWorldHover,
     visibleOverlays: () => {
       const shown = overlays();
-      const reveal = (id: string) =>
-        worldHover() === id || (tab() === "World" && selection() === id);
+      const reveal = (id: string) => worldHover() === id || selection() === id;
       return {
         ...shown,
         Obstacles: collision() || shown.Obstacles,
         Floor: shown.Floor || reveal("floor") || reveal("spawn"),
         Perspective: shown.Perspective || reveal("perspective"),
-        Triggers:
-          shown.Triggers ||
-          reveal("encounters") ||
-          (tab() === "World" && selected()?.kind === "encounter"),
+        Triggers: shown.Triggers || selected()?.kind === "encounter",
       };
     },
     itch,
@@ -442,9 +474,7 @@ export function createLayoutEditor(engine: EngineHost) {
     host,
     scene,
     session,
-    active,
     drafts,
-    status,
     target,
     travel,
     clearPeek,
@@ -459,8 +489,6 @@ export function createLayoutEditor(engine: EngineHost) {
     setHovered,
     peek,
     peekRevision,
-    tab,
-    setTab,
     overlays,
     toggle(key: keyof ReturnType<typeof overlays>) {
       const next = { ...overlays(), [key]: !overlays()[key] };

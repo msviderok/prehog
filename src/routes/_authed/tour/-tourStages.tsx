@@ -93,7 +93,7 @@ export const TOUR_STAGES: TourStageConfig[] = [
       positionerProps: {
         side: 'right',
         align: 'start',
-        class: 'max-w-100',
+        class: 'max-w-[min(25rem,calc(100vw-3rem))]',
         collisionAvoidance: { fallbackAxisSide: 'none', align: 'none', side: 'none' },
       },
     },
@@ -122,7 +122,7 @@ export const TOUR_STAGES: TourStageConfig[] = [
       positionerProps: {
         side: 'top',
         align: 'center',
-        class: 'max-w-100',
+        class: 'max-w-[min(25rem,calc(100vw-3rem))]',
       },
     },
     period: stageTwoPeriod,
@@ -141,7 +141,7 @@ export const TOUR_STAGES: TourStageConfig[] = [
       positionerProps: {
         side: 'top',
         align: 'center',
-        class: 'max-w-100',
+        class: 'max-w-[min(25rem,calc(100vw-3rem))]',
       },
     },
     period: stageThreePeriod,
@@ -195,7 +195,7 @@ export const TOUR_STAGES: TourStageConfig[] = [
       positionerProps: {
         side: 'top',
         align: 'center',
-        class: 'max-w-100',
+        class: 'max-w-[min(25rem,calc(100vw-3rem))]',
       },
     },
     period: stageFourPeriod,

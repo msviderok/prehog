@@ -5,23 +5,38 @@ import { escapeStep, focusShortcut, label as keyLabel, trackKeys } from "./logic
 import { railKey } from "./logic/workspace";
 import { ShortcutHelp } from "./shortcut-help";
 import { render } from "@solidjs/web";
-import { Monitor, Tablet, Smartphone, LogOut, GripVertical } from "lucide";
+import {
+  Layers,
+  LogOut,
+  Monitor,
+  Pencil,
+  Play,
+  Redo2,
+  SlidersHorizontal,
+  Smartphone,
+  Tablet,
+  Undo2,
+} from "lucide";
 import type { EngineHost } from "./host";
 import { createCamera } from "./camera";
 import { createLayoutEditor } from "./layout-editor";
 import { SnapTools } from "./placement";
-import { Outline, titleCase } from "./layout-outline";
-import { AdjustmentExample, Inspector } from "./layout-inspector";
+import { Outline } from "./layout-outline";
+import { Inspector } from "./layout-inspector";
+import { Components } from "./components/Components";
 import { Overlays } from "./layout-overlays";
-import { Button } from "./components/ui/Button";
-import { Publish, Revisions } from "./revisions";
-import { draftLabels } from "./logic/draft-status";
-import { Layer, Action, Segments, icon } from "./components/ui/Controls";
+import { AssetBrowser } from "./asset-browser";
+import { DraftChip, DraftPanel, Publish } from "./draft";
+import { Layer, Action, Segments, Toggle, icon } from "./components/ui/Controls";
 import { RailHandle } from "./components/ui/RailHandle";
 import { readRail, toggleRail, type Side, type RailState } from "./logic/rails";
 import { resolveKey } from "./logic/keymap";
 import { fitFrame, frameLabel, type View } from "./logic/frame";
 import css from "./styles/editor.css?inline";
+
+const toolbar = 36;
+/** Below this width Layers opens over the canvas instead of beside it. */
+const narrow = 1120;
 
 export function mount(
   host: HTMLElement,
@@ -72,16 +87,15 @@ export function mount(
     const { signal } = listen;
     onCleanup(() => listen.abort());
     const [focused, setFocused] = createSignal(false);
+    const [slim, setSlim] = createSignal(innerWidth < narrow);
+    /** In a narrow window Layers is only there while it is needed. */
+    const [sheet, setSheet] = createSignal(false);
+    const [draftOpen, setDraftOpen] = createSignal(false);
     let help: HTMLDialogElement | undefined;
+    let search: HTMLInputElement | undefined;
     function rail(side: Side) {
       const storageKey = railKey(side);
-      function initialRail() {
-        const stored = localStorage.getItem(storageKey);
-        if (stored || innerWidth > 1280) return readRail(side, stored);
-        const width = side === "left" ? 248 : 296;
-        return { open: true, width, last: width };
-      }
-      const [state, setState] = createSignal(initialRail());
+      const [state, setState] = createSignal(readRail(side, localStorage.getItem(storageKey)));
       const [snap, setSnap] = createSignal(false);
       function update(s: RailState, snapping?: boolean) {
         setState(s);
@@ -89,41 +103,37 @@ export function mount(
         if (snapping === undefined) localStorage.setItem(storageKey, JSON.stringify(s));
         queueMicrotask(layout);
       }
-      const toggle = () => update(toggleRail(side, state()));
-      const Handle = () => <RailHandle side={side} state={state()} update={update} />;
-      const Strip = () => (
-        <Action
-          class={"strip " + side}
-          tip={side === "left" ? "Show layers" : "Show inspector"}
-          hint={side === "left" ? "[" : "]"}
-          onClick={toggle}
-        >
-          {icon(GripVertical)}
-        </Action>
-      );
       return {
         state,
         snap,
-        toggle,
-        Handle,
-        Strip,
-        width: () => (focused() ? 0 : state().open ? state().width : 12),
-        resize() {
-          if (!localStorage.getItem(storageKey)) setState(initialRail());
-        },
+        update,
+        toggle: () => update(toggleRail(side, state())),
+        reset: () => setState(readRail(side, null)),
       };
     }
     const left = rail("left"),
       right = rail("right");
+    const rails = () => !focused() && !playing();
+    const layersOpen = () => rails() && (slim() ? sheet() : left.state().open);
+    const inspectorOpen = () => rails() && right.state().open;
+    function toggleLayers() {
+      if (slim()) setSheet((v) => !v);
+      else left.toggle();
+    }
     const [label, setLabel] = createSignal("");
     function layout() {
       if (signal.aborted) return;
-      const insets = { top: 36, left: left.width(), right: right.width(), bottom: 0 };
-      root.style.setProperty("--lw", insets.left + "px");
-      root.style.setProperty("--rw", insets.right + "px");
+      root.style.setProperty("--lw", left.state().width + "px");
+      root.style.setProperty("--rw", right.state().width + "px");
+      const insets = {
+        top: toolbar,
+        left: layersOpen() && !slim() ? left.state().width : 0,
+        right: inspectorOpen() ? right.state().width : 0,
+        bottom: 0,
+      };
       const available = {
         width: innerWidth - insets.left - insets.right - 24,
-        height: innerHeight - 60,
+        height: innerHeight - toolbar - 24,
       };
       const width = Math.min(available.width, Math.floor((available.height * 16) / 9));
       const frame = fitFrame(
@@ -143,6 +153,7 @@ export function mount(
         (shadow.activeElement as HTMLElement | null)?.blur();
         editor?.clearPeek();
         editor?.setCollision(false);
+        setDraftOpen(false);
       }
       setPlaying(play);
       queueMicrotask(layout);
@@ -156,8 +167,8 @@ export function mount(
       editor?.resetWorkspace();
       camera?.resetWorkspace();
       setFocused(false);
-      left.resize();
-      right.resize();
+      left.reset();
+      right.reset();
       queueMicrotask(layout);
     }
     function typing(active: Element | null) {
@@ -165,6 +176,7 @@ export function mount(
         "input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=slider],[role=combobox],[role=separator],[role=textbox]",
       );
     }
+    const popups = ".lo-popover:popover-open,.ctx:popover-open";
     function escape(field: HTMLElement | null) {
       escapeStep({
         cancel: () =>
@@ -173,15 +185,17 @@ export function mount(
           !!editor?.interaction.cancel() ||
           !!camera?.cancel(),
         dismiss: () => {
-          const popup = root.querySelector(".lo-popover:popover-open,.lo-layer-menu");
+          const popup = root.querySelector(popups);
           if (popup) popup.dispatchEvent(new Event("dismiss"));
           else if (field) field.blur();
+          else if (editor?.peek()) editor.clearPeek();
+          else if (draftOpen()) setDraftOpen(false);
+          else if (slim() && sheet()) setSheet(false);
           else return false;
           return true;
         },
         leaveMode: () => {
           if (playing()) mode(false);
-          else if (editor?.peek()) editor.clearPeek();
           else if (editor?.collision()) editor.setCollision(false);
           else return false;
           return true;
@@ -191,8 +205,28 @@ export function mount(
           editor.select(null);
           return true;
         },
-        exit: engine.exit,
       });
+    }
+    /** One pixel, or one step of the grid. */
+    function nudge(arrow: string, far: boolean) {
+      const direction = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      }[arrow];
+      if (!editor || !direction) return false;
+      const scene = engine.host.dimensions();
+      const step = far ? editor.placement.options().step : 1;
+      const delta = {
+        x: (direction[0]! * step * 100) / scene.width,
+        y: (direction[1]! * step * 100) / scene.height,
+      };
+      const spawn = editor.layout()?.spawn;
+      if (editor.selected()) editor.nudge(delta);
+      else if (editor.selection() === "spawn" && spawn)
+        editor.edit({ type: "spawn", point: { x: spawn.x + delta.x, y: spawn.y + delta.y } });
+      return true;
     }
     function key(e: KeyboardEvent) {
       const inside = e.composedPath().includes(host);
@@ -208,13 +242,12 @@ export function mount(
       }
       // Native modal and SDK select own dismissal and keyboard navigation.
       if (help?.open || layer.querySelector(".menu:not([hidden])")) return;
-      const popup = root.querySelector(".lo-popover:popover-open,.lo-layer-menu,.lo-picker");
       if (e.key === "Escape") {
         e.preventDefault();
         escape(field && active instanceof HTMLElement ? active : null);
         return;
       }
-      if (popup) return;
+      if (root.querySelector(popups)) return;
       editor?.placement.modifiers(e);
       if (!field && (editor?.gesture() || camera?.busy())) {
         e.preventDefault();
@@ -227,45 +260,34 @@ export function mount(
       }
       if (editor && !field && !playing() && !e.altKey) {
         const command = e.key.toLowerCase();
-        if ((e.metaKey || e.ctrlKey) && ["c", "x", "v", "d"].includes(command)) {
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && ["c", "x", "v", "d"].includes(command)) {
           e.preventDefault();
-          if (!e.repeat) editor.transfer(command, e.shiftKey, camera?.gutter() ?? 0);
+          if (!e.repeat)
+            editor.transfer(command, e.shiftKey, camera?.gutter() ?? 0, camera?.foot() ?? 0);
           return;
         }
-        if (!e.metaKey && !e.ctrlKey && command === "h" && !e.repeat) {
+        if (!mod && command === "h" && !e.repeat) {
           e.preventDefault();
           editor.toggleCollision();
           return;
         }
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+        if (mod && command === "a") {
           e.preventDefault();
           editor.layers.choose(editor.layers.assets().map((a) => a.id));
           return;
         }
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        if (mod && command === "z") {
           e.preventDefault();
           editor.travel(e.shiftKey ? "redo" : "undo");
           return;
         }
-        if (!e.metaKey && !e.ctrlKey && ["Backspace", "Delete"].includes(e.key)) {
+        if (!mod && ["Backspace", "Delete"].includes(e.key)) {
           e.preventDefault();
           editor.remove();
           return;
         }
-        const step = e.shiftKey ? 1 : 0.1;
-        const delta = {
-          ArrowLeft: { x: -step, y: 0 },
-          ArrowRight: { x: step, y: 0 },
-          ArrowUp: { x: 0, y: -step },
-          ArrowDown: { x: 0, y: step },
-        }[e.key];
-        if (!e.metaKey && !e.ctrlKey && delta) {
-          const item = editor.selected();
-          const spawn = editor.layout()?.spawn;
-          if (item) editor.nudge(delta);
-          else if (editor.selection() === "spawn" && spawn) {
-            editor.edit({ type: "spawn", point: { x: spawn.x + delta.x, y: spawn.y + delta.y } });
-          }
+        if (!mod && nudge(e.key, e.shiftKey)) {
           e.preventDefault();
           return;
         }
@@ -277,7 +299,8 @@ export function mount(
         (!editor || !focusShortcut(e, !!active || document.activeElement !== document.body))
       )
         return;
-      if (focused() && (action === "toggle-left" || action === "toggle-right")) return;
+      if (focused() && ["toggle-left", "toggle-right", "search", "assets"].includes(action))
+        setFocused(false);
       e.preventDefault();
       switch (action) {
         case "focus":
@@ -291,10 +314,21 @@ export function mount(
           mode(!playing());
           break;
         case "toggle-left":
-          left.toggle();
+          toggleLayers();
           break;
         case "toggle-right":
           right.toggle();
+          break;
+        case "search":
+          showLayers();
+          queueMicrotask(() => search?.focus());
+          break;
+        case "assets":
+          if (layersOpen()) editor?.setAssetsOpen(!editor.assetsOpen());
+          else {
+            showLayers();
+            editor?.setAssetsOpen(true);
+          }
           break;
         case "view-fit":
           size("fit");
@@ -305,10 +339,12 @@ export function mount(
         case "view-phone":
           size("phone");
           break;
-        case "cancel":
-          (active as HTMLElement | null)?.blur();
-          break;
       }
+    }
+    function showLayers() {
+      if (slim()) setSheet(true);
+      else if (!left.state().open) left.toggle();
+      queueMicrotask(layout);
     }
     host.addEventListener("keydown", key, { signal });
     const keys = trackKeys(
@@ -333,147 +369,199 @@ export function mount(
       "pointerdown",
       (e) => {
         const target = e.target as Element;
+        const canvas = target.closest(".lo-canvas");
         // Canvas and scrub gestures prevent the usual pointer focus transfer.
-        if (target.closest(".lo-canvas,.sl-label"))
+        if (canvas || target.closest(".sl-label"))
           (shadow.activeElement as HTMLElement | null)?.blur();
-        if (playing() && !target.closest("[data-mode]")) mode(false);
+        if (canvas) setSheet(false);
+        if (playing() && !target.closest(".tb")) mode(false);
       },
       { capture: true, signal },
     );
     window.addEventListener(
       "resize",
       () => {
-        left.resize();
-        right.resize();
+        setSlim(innerWidth < narrow);
         queueMicrotask(layout);
       },
       { signal },
     );
     queueMicrotask(layout);
+    // What is picked on the canvas or in Layers shows up in the inspector, so the draft steps aside.
+    let fromDraft = false;
+    if (editor)
+      createEffect(
+        () => editor.selection(),
+        (id) => {
+          if (id && !fromDraft) setDraftOpen(false);
+          fromDraft = false;
+        },
+      );
     const views = [
-      { id: "fit", name: "Fit", svg: Monitor },
+      { id: "fit", name: "Desktop", svg: Monitor },
       { id: "tablet", name: "Tablet", svg: Tablet },
       { id: "phone", name: "Phone", svg: Smartphone },
     ] as const;
     const overlays = [
-      ["Obstacles", "lo-obst"],
-      ["Triggers", "lo-enc"],
-      ["Floor", "lo-world"],
-      ["Perspective", "lo-world"],
+      ["Obstacles", "Collision boxes", "lo-obst"],
+      ["Triggers", "Encounters", "lo-enc"],
+      ["Floor", "Floor and spawn", "lo-world"],
+      ["Perspective", "Perspective", "lo-depth"],
     ] as const;
     const sceneName = () => editor?.scene() ?? engine.host.scene();
+    const ghost = { "data-variant": "ghost", "data-size": "icon" } as const;
     return (
       <>
-        <header class="tb">
-          <div class="tb-path">
-            <b>/{sceneName()}</b> · {titleCase(sceneName())} · {editor ? "Layout" : "Components"}
+        <header
+          class="tb"
+          role="toolbar"
+          aria-label="Engine"
+          data-playing={playing() ? "" : undefined}
+        >
+          <div class="tb-group">
+            {editor && (
+              <Toggle tip="Layers" hint="[" class="edit" on={layersOpen()} change={toggleLayers}>
+                {icon(Layers)}
+              </Toggle>
+            )}
+            <b class="tb-scene">/{sceneName()}</b>
+            {editor && (
+              <span class="tb-group edit" role="group" aria-label="History">
+                <Action
+                  {...ghost}
+                  tip="Undo"
+                  hint="⌘Z"
+                  disabled={!editor.target("undo")}
+                  onClick={() => editor.travel("undo")}
+                >
+                  {icon(Undo2)}
+                </Action>
+                <Action
+                  {...ghost}
+                  tip="Redo"
+                  hint="⇧⌘Z"
+                  disabled={!editor.target("redo")}
+                  onClick={() => editor.travel("redo")}
+                >
+                  {icon(Redo2)}
+                </Action>
+              </span>
+            )}
           </div>
-          <div class="tb-view">
-            <Segments label="Preview width" value={view()}>
+          <div class="tb-group">
+            <Segments label="Screen" value={view()}>
               <For each={views}>
-                {(v) => (
+                {(v, i) => (
                   <Action
-                    tip={v.name + " width"}
-                    hint={String(views.indexOf(v) + 1)}
+                    tip={v.name + (view() === v.id ? " · " + label() : "")}
+                    hint={String(i() + 1)}
                     data-view={v.id}
+                    aria-label={v.name}
                     aria-pressed={view() === v.id ? "true" : "false"}
                     onClick={() => size(v.id)}
                   >
                     {icon(v.svg)}
-                    {v.name}
                   </Action>
                 )}
               </For>
             </Segments>
-            <span class="tb-dims" title="Scaled to fit between the rails">
-              {label()}
-            </span>
             {editor && (
-              <span class="seg lo-overlays" role="group" aria-label="Overlays">
+              <span class="tb-group edit" role="group" aria-label="Show on the canvas">
                 <For each={overlays}>
-                  {([name, glyph]) => (
-                    <Button
-                      class="button ghost"
-                      data-variant="ghost"
-                      aria-pressed={editor.overlays()[name] ? "true" : "false"}
-                      onClick={() => editor.toggle(name)}
+                  {([name, tip, glyph]) => (
+                    <Toggle
+                      tip={tip}
+                      on={editor.overlays()[name]}
+                      change={() => editor.toggle(name)}
                     >
-                      <span class={`lo-glyph ${glyph}`} />
-                      {name}
-                    </Button>
+                      <span class={"lo-glyph " + glyph} />
+                    </Toggle>
                   )}
                 </For>
               </span>
             )}
             {editor && <SnapTools editor={editor} />}
           </div>
-          <div class="tb-end">
+          <div class="tb-group">
             {editor && (
-              <span class="lo-draft" data-state={editor.status()} role="status">
-                <span class="lo-dot" />
-                {draftLabels[editor.status()]}
-              </span>
+              <>
+                <DraftChip
+                  editor={editor}
+                  open={draftOpen()}
+                  toggle={() => setDraftOpen((v) => !v)}
+                />
+                <Publish editor={editor} />
+              </>
             )}
-            {editor && <Publish editor={editor} />}
+            <Action
+              class="button tb-play"
+              data-on={playing() ? "" : undefined}
+              tip={playing() ? "Back to editing" : "Walk through the draft"}
+              hint="`"
+              onClick={() => mode(!playing())}
+            >
+              {playing() ? icon(Pencil) : icon(Play)}
+              {playing() ? "Edit" : "Play"}
+            </Action>
             <span class="sep" />
-            <Segments label="Mode" value={playing() ? "play" : "edit"}>
-              <Button
-                data-mode=""
-                aria-pressed={!playing() ? "true" : "false"}
-                onClick={() => mode(false)}
-              >
-                Edit
-              </Button>
-              <Button
-                data-mode=""
-                aria-pressed={playing() ? "true" : "false"}
-                onClick={() => mode(true)}
-              >
-                Play
-              </Button>
-            </Segments>
-            <Action tip="Exit engine" data-variant="ghost" data-size="icon" onClick={engine.exit}>
+            <Toggle
+              tip="Inspector"
+              hint="]"
+              class="edit"
+              on={inspectorOpen()}
+              change={right.toggle}
+            >
+              {icon(SlidersHorizontal)}
+            </Toggle>
+            <Action {...ghost} tip="Close the engine" onClick={engine.exit}>
               {icon(LogOut)}
             </Action>
           </div>
         </header>
-        <div class="body" data-focus={focused() ? "" : undefined}>
-          <Show when={left.state().open} fallback={<left.Strip />}>
+        <div class="body">
+          <Show when={editor && layersOpen()}>
             <aside
               class="rail left"
               aria-label="Layers"
+              data-sheet={slim() ? "" : undefined}
               data-snapping={left.snap() ? "" : undefined}
             >
-              {editor && (
-                <>
-                  <Outline editor={editor} />
-                  <Show when={!editor.revisionsRight()}>
-                    <Revisions editor={editor} />
-                  </Show>
-                </>
-              )}
+              <Outline editor={editor!} camera={camera!} field={(node) => (search = node)} />
+              <AssetBrowser editor={editor!} />
             </aside>
-            <left.Handle />
+          </Show>
+          <Show when={editor && rails() && !slim()}>
+            <RailHandle side="left" state={left.state()} update={left.update} />
           </Show>
           <main class="hole" aria-label="Game" />
-          <Show when={right.state().open} fallback={<right.Strip />}>
-            <right.Handle />
+          <Show when={rails()}>
+            <RailHandle side="right" state={right.state()} update={right.update} />
+          </Show>
+          <Show when={inspectorOpen()}>
             <aside
               class="rail right"
               aria-label="Inspector"
               data-snapping={right.snap() ? "" : undefined}
             >
               {editor ? (
-                <>
-                  <Inspector editor={editor} />
-                  <Show when={editor.revisionsRight()}>
-                    <Revisions editor={editor} />
-                  </Show>
-                </>
+                <Inspector editor={editor} camera={camera!} />
               ) : (
-                <AdjustmentExample />
+                <div class="ins">
+                  <Components />
+                </div>
               )}
             </aside>
+          </Show>
+          <Show when={editor && draftOpen() && !playing()}>
+            <DraftPanel
+              editor={editor!}
+              close={() => setDraftOpen(false)}
+              show={(id) => {
+                fromDraft = editor!.selection() !== id;
+                editor!.select(id);
+                camera!.reveal(id);
+              }}
+            />
           </Show>
         </div>
         {editor && (

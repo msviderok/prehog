@@ -4,26 +4,33 @@ import * as Chats from './model/chats'
 import * as FloatingPanels from './model/floatingPanels'
 import * as Users from './model/users'
 
+/** Starts a chat, or finds the one there is. It gets a window on the street only if there is a place for it. */
 export const initChat = mutation({
   args: {
-    x: v.number(),
-    y: v.number(),
+    x: v.optional(v.number()),
+    y: v.optional(v.number()),
     userId: v.id('users'),
   },
+  returns: v.id('chats'),
   handler: async (ctx, args) => {
     const user = await Users.getCurrentUser(ctx)
+    const existing = await Chats.getDirectChatWithUser(ctx, args.userId)
+    if (existing) return existing._id
     const newChatId = await ctx.db.insert('chats', {})
 
     await ctx.db.insert('chat_members', { chatId: newChatId, userId: user._id, isTyping: false })
     await ctx.db.insert('chat_members', { chatId: newChatId, userId: args.userId, isTyping: false })
 
-    await FloatingPanels.createNewPanel(ctx, {
-      x: args.x,
-      y: args.y,
-      type: 'chat',
-      chatId: newChatId,
-      userId: user._id,
-    })
+    if (args.x !== undefined && args.y !== undefined) {
+      await FloatingPanels.createNewPanel(ctx, {
+        x: args.x,
+        y: args.y,
+        type: 'chat',
+        chatId: newChatId,
+        userId: user._id,
+      })
+    }
+    return newChatId
   },
 })
 
@@ -118,8 +125,13 @@ export const isTyping = query({
     chatId: v.id('chats'),
   },
   handler: async (ctx, args) => {
-    const member = await Chats.getMyChatMembership(ctx, args.chatId)
-    return member.isTyping
+    // Throws for somebody who is not in this chat.
+    await Chats.getMyChatMembership(ctx, args.chatId)
+    const them = await ctx.db
+      .query('chat_members')
+      .withIndex('by_chat_user', (q) => q.eq('chatId', args.chatId).eq('userId', args.userId))
+      .unique()
+    return them?.isTyping ?? false
   },
 })
 

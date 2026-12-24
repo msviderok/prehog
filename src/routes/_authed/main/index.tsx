@@ -1,4 +1,3 @@
-import { ShopWindow } from '@/components/game-ui/ShopWindow'
 import * as Scene from '../-components/Scene'
 import { loadScene } from '../-components/liveScene'
 import { createFileRoute } from '@tanstack/solid-router'
@@ -11,9 +10,7 @@ export const Route = createFileRoute('/_authed/main/')({
     const loaded = Route.useLoaderData()
     return (
       <Scene.Root scene={loaded().revisions.layout.snapshot.scene}>
-        <Scene.Layout encounters={encounters} revisions={loaded().revisions} behaviours={behaviours}>
-          <ShopWindow />
-        </Scene.Layout>
+        <Scene.Layout encounters={encounters} revisions={loaded().revisions} behaviours={behaviours} />
       </Scene.Root>
     )
   },

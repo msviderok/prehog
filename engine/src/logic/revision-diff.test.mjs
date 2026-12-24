@@ -91,9 +91,9 @@ test("timeline interleaves equal revision numbers by date and retains legacy row
     { revision: 2, date: 8 },
     { revision: 1, date: 3, restoredFrom: 1 },
   ];
-  const rows = (filter) => timeline("main", scene, global, filter);
+  const rows = timeline("main", scene, global);
   assert.deepEqual(
-    rows("All").map((r) => [r.key, r.revision]),
+    rows.map((r) => [r.key, r.revision]),
     [
       ["perspective", 2],
       ["main", 2],
@@ -101,7 +101,6 @@ test("timeline interleaves equal revision numbers by date and retains legacy row
       ["main", 1],
     ],
   );
-  assert.equal(rows("Scene")[1].summary, "5 elements");
-  assert.equal(rows("Global")[1].restoredFrom, 1);
-  assert.equal(rows("Scene").length, 2);
+  assert.equal(rows[3].summary, "5 elements");
+  assert.equal(rows[2].restoredFrom, 1);
 });

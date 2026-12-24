@@ -59,3 +59,33 @@ it('replicates vertical-only movement to another Player and clears Y on Scene ch
   await sender.mutation(api.gameState.setScene, { scene: 'main', x: 10 })
   expect(await observer.mutation(api.gameState.getInitialState, { userId: senderId })).toMatchObject({ y: null })
 })
+
+it('shows other Players the phone, and puts it away on Scene change', async () => {
+  const t = convexTest(schema, modules)
+  await t.mutation(internal.layoutPublishing.seedLayouts, { snapshots: { ...layouts, perspective } })
+  const ownerId = await t.run(async (ctx) => {
+    await ensureUserExists(ctx, { clerkUserId: 'owner' })
+    await ensureUserExists(ctx, { clerkUserId: 'observer' })
+    const owner = await ctx.db
+      .query('users')
+      .withIndex('by_clerkId', (q) => q.eq('externalId', 'owner'))
+      .unique()
+    return owner!._id
+  })
+  const owner = t.withIdentity({ subject: 'owner' })
+  const observer = t.withIdentity({ subject: 'observer' })
+  const seen = () => observer.query(api.gameState.getPlayerGameState, { userId: ownerId })
+
+  // Everybody starts with the first one, also those who played before there were phones.
+  expect((await owner.query(api.gameState.getMyInitialState, {})).phone).toBe(0)
+  await owner.mutation(api.gameState.updatePhone, { phone: 2 })
+  await owner.mutation(api.gameState.setPhoneOut, { out: true })
+  expect(await seen()).toMatchObject({ phone: 2, phoneOut: true })
+  expect((await observer.query(api.gameState.getMyInitialState, {})).phone).toBe(0)
+
+  await owner.mutation(api.gameState.setScene, { scene: 'application', x: 2 })
+  expect(await seen()).toMatchObject({ phone: 2, phoneOut: false })
+
+  for (const phone of [-1, 4, 1.5]) await expect(owner.mutation(api.gameState.updatePhone, { phone })).rejects.toThrow()
+  await expect(t.mutation(api.gameState.setPhoneOut, { out: true })).rejects.toThrow()
+})

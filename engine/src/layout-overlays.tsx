@@ -1,6 +1,5 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createPlacement } from "./placement";
-import { Button } from "./components/ui/Button";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { FloorEdges, Point, Rect } from "../../engine-bridge/layout-types";
 import type { EditorCamera } from "./camera";
@@ -10,6 +9,8 @@ import type { EngineHost } from "./host";
 import type { LayoutEditor } from "./layout-editor";
 import { elementName, emptyAssets } from "./layout-outline";
 import { copies } from "./logic/clipboard";
+import { ContextMenu, type MenuEntry } from "./components/ui/Controls";
+import { objectMenu } from "./object-menu";
 import {
   handles,
   direction,
@@ -117,15 +118,9 @@ export function Overlays(props: {
   function menu(event: MouseEvent) {
     event.preventDefault();
     const ids = hits(event);
-    setPicker(
-      ids.length
-        ? {
-            x: Math.min(event.clientX, innerWidth - 212),
-            y: Math.min(event.clientY, innerHeight - 220),
-            ids,
-          }
-        : null,
-    );
+    if (!ids.length) return setPicker(null);
+    if (!ids.some((id) => layers.ids().includes(id) || e.selection() === id)) layers.pick(ids[0]!);
+    setPicker({ x: event.clientX, y: event.clientY, ids });
   }
   let drag: AbortController | undefined;
   let finishDrag: (() => void) | undefined;
@@ -317,7 +312,7 @@ export function Overlays(props: {
       const r = clip(),
         g = camera.gutter();
       const x = edgeVelocity(pointer.clientX - r.left - g, r.width - g) * dt;
-      const y = edgeVelocity(pointer.clientY - r.top - g, r.height - g - 32) * dt;
+      const y = edgeVelocity(pointer.clientY - r.top - g, r.height - g - camera.foot()) * dt;
       if (!x && !y) return;
       dx += x;
       dy += y;
@@ -465,6 +460,25 @@ export function Overlays(props: {
       : { x, y: f[edge] };
   }
 
+  const entries = createMemo<MenuEntry[]>(() => {
+    const ids = picker()?.ids ?? [];
+    const under = ids.flatMap((id) => e.elements().find((a) => a.id === id) ?? []);
+    return [
+      ...(under.length > 1
+        ? [
+            { heading: "Under the pointer" },
+            ...under.map((a) => ({
+              label: elementName(a),
+              checked: layers.ids().includes(a.id) || e.selection() === a.id,
+              enter: () => e.setHovered(a.id),
+              run: (event: MouseEvent) => layers.pick(a.id, event.shiftKey),
+            })),
+            "line" as const,
+          ]
+        : []),
+      ...objectMenu(e, camera),
+    ];
+  });
   const [cursor, setCursor] = createSignal<Point>();
   const coordinates = (p: Point) => "X " + tenth(p.x) + "  Y " + tenth(p.y);
   const status = createMemo(() => {
@@ -526,9 +540,9 @@ export function Overlays(props: {
       return [
         layers.ids().length > 1 ? layers.ids().length + " selected" : "Selected",
         info,
-        keyLabel("Shift+2") + " fit selection",
+        "Arrows nudge · F fit",
       ];
-    return ["Select", xy, "Space + drag to pan · Tab focus"];
+    return ["", xy, "WASD or Space + drag to pan"];
   });
 
   return (
@@ -563,6 +577,7 @@ export function Overlays(props: {
       <div
         class="lo-canvas"
         data-collision={String(!e.peek() && e.collision())}
+        data-far={camera.far() ? "" : undefined}
         onContextMenu={(event) => {
           if (!e.peek()) menu(event);
         }}
@@ -947,45 +962,15 @@ export function Overlays(props: {
           </Show>
         </div>
       </div>
-      <Show when={picker()}>
-        {(p) => (
-          <div
-            class="lo-dismiss"
-            onPointerDown={() => setPicker(null)}
-            onContextMenu={(ev) => {
-              ev.preventDefault();
-              setPicker(null);
-            }}
-          >
-            <div
-              class="menu lo-picker"
-              style={{ left: px(p().x), top: px(p().y) }}
-              onPointerDown={(ev) => ev.stopPropagation()}
-            >
-              <strong>Select layer</strong>
-              <For
-                each={e
-                  .elements()
-                  .filter((a) => p().ids.includes(a.id))
-                  .sort((a, b) => p().ids.indexOf(a.id) - p().ids.indexOf(b.id))}
-              >
-                {(a) => (
-                  <Button
-                    class="lo-plain"
-                    type="button"
-                    onClick={(ev) => {
-                      layers.pick(a.id, ev.shiftKey);
-                      setPicker(null);
-                    }}
-                  >
-                    {elementName(a)}
-                  </Button>
-                )}
-              </For>
-            </div>
-          </div>
-        )}
-      </Show>
+      <ContextMenu
+        label="Object"
+        at={picker()}
+        close={() => {
+          setPicker(null);
+          e.setHovered(null);
+        }}
+        entries={entries()}
+      />
     </Show>
   );
 }

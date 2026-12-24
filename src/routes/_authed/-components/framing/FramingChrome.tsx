@@ -1,7 +1,8 @@
 import { clamp } from '@/lib/utils'
 import { For, Show } from 'solid-js'
+import { seenHalf } from '../GameState'
 import { useGlobalState } from '../GlobalStateContext'
-import { framing, type FramingVariant } from './framing'
+import { framing } from './framing'
 import './framing.css'
 import { BUILDINGS } from './street'
 
@@ -13,7 +14,7 @@ export function StreetMap() {
   const view = () => {
     // The scaled numbers are not reactive, but they only change together with the layout.
     framing.layout()
-    const half = gameState.scene(scene()).scaled.s50WU
+    const half = seenHalf(gameState.scene(scene()))
     return { left: clamp(0, x() - half, 100 - half * 2), width: half * 2 }
   }
   return (
@@ -27,44 +28,5 @@ export function StreetMap() {
       <span class="view" style={{ '--x': `${view().left}cqw`, width: `${view().width}%` }} />
       <b class="me" style={{ '--x': `${x()}cqw` }} />
     </div>
-  )
-}
-
-const NAMES: Record<FramingVariant, string> = { a: 'Classic', b: 'Full street', c: 'Split screen' }
-
-/** What each one does to the screen: a street in the middle, a street with sky and road, a window above the controls. */
-const PICTURES: Record<FramingVariant, string> = {
-  a: '<path class="ground" d="M2 5h16v10H2Z" /><path d="M2 5h16M2 15h16" />',
-  b: '<path class="ground" d="M2 11h16v7H2Z" /><path d="M2 11h3V6h5v5h2V4h4v7h2" />',
-  c: '<path class="ground" d="M5 3h10v8H5Z" /><path d="M5 3h10v8H5Z" /><circle cx="6.5" cy="15.5" r="1.6" /><path d="M12 15.5h3" />',
-}
-
-/** On wide screens, so nobody is stuck with a view they don't like. The choice is remembered. */
-export function FramingSwitcher() {
-  const { gameState } = useGlobalState()
-  return (
-    <Show when={framing.choices().length > 1}>
-      <div class="framing-switcher" data-interactive="true" role="group" aria-label="View">
-        <For each={framing.choices()}>
-          {(variant) => (
-            <button
-              type="button"
-              data-variant={variant}
-              title={NAMES[variant]}
-              aria-label={NAMES[variant]}
-              aria-pressed={framing.layout()?.variant === variant}
-              onClick={(event) => {
-                framing.choose(variant)
-                gameState.resizeFrame()
-                // Otherwise Space would press this again instead of jumping.
-                event.currentTarget.blur()
-              }}
-            >
-              <svg viewBox="0 0 20 20" aria-hidden="true" innerHTML={PICTURES[variant]} />
-            </button>
-          )}
-        </For>
-      </div>
-    </Show>
   )
 }

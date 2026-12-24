@@ -2,7 +2,16 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { resizeHandle } from "./components/ui/gesture";
 import { Button } from "./components/ui/Button";
-import { Input, Select, ThumbnailRange } from "./components/ui/Controls";
+import { ChevronDown, Plus, Search, Star, Type, X } from "lucide";
+import {
+  Action,
+  Input,
+  Segments,
+  Select,
+  ThumbnailRange,
+  Toggle,
+  icon,
+} from "./components/ui/Controls";
 import type { LayoutEditor } from "./layout-editor";
 import { uploadedName, type Source } from "./logic/placement";
 import { preference } from "./library";
@@ -19,7 +28,7 @@ type Entry = {
 export function AssetBrowser(props: { editor: LayoutEditor }) {
   const e = props.editor;
   const lib = e.itch() ? e.itchLibrary() : undefined;
-  const [open, setOpen] = e.setting<boolean>("assets", false);
+  const open = e.assetsOpen;
   const [height, setHeight] = e.setting<number>("height", 320);
   const [size, setSize] = e.setting<number>("thumb", 64);
   const [names, setNames] = e.setting<boolean>("names", false);
@@ -149,31 +158,32 @@ export function AssetBrowser(props: { editor: LayoutEditor }) {
         />
       </Show>
       <div class="dock-head">
-        <Button
+        <Action
           class="sect"
+          tip={open() ? "Close" : "Drag a picture onto the scene"}
+          hint="I"
+          aria-label="Assets"
           aria-expanded={open() ? "true" : "false"}
-          onClick={() => setOpen(!open())}
+          onClick={() => e.setAssetsOpen(!open())}
         >
-          {open() ? "▾" : "▸"} Assets
-        </Button>
+          {icon(ChevronDown)}
+          Assets
+        </Action>
         <Show when={open()}>
           <ThumbnailRange size={size()} change={setSize} />
-          <Button
-            title="Show filenames"
-            aria-pressed={names() ? "true" : "false"}
-            onClick={() => setNames(!names())}
-          >
-            Aa
-          </Button>
+          <Toggle tip="File names" on={names()} change={setNames}>
+            {icon(Type)}
+          </Toggle>
         </Show>
       </div>
       <div class="asset-body">
         <div class="asset-tools">
           <label class="input">
+            {icon(Search)}
             <Input
               value={query()}
               aria-label="Search assets"
-              placeholder="Search assets"
+              placeholder="Assets"
               onValueChange={(v) => {
                 (lib?.query ?? setSearch)(v);
                 reset();
@@ -190,18 +200,20 @@ export function AssetBrowser(props: { editor: LayoutEditor }) {
             }}
           />
         </div>
-        <div class="asset-tools placement-plane">
-          <span>Place on</span>
-          <For each={["floor", "backdrop"] as const}>
-            {(plane) => (
-              <Button
-                aria-pressed={e.placement.plane() === plane ? "true" : "false"}
-                onClick={() => e.placement.setPlane(plane)}
-              >
-                {plane === "floor" ? "Floor" : "Backdrop"}
-              </Button>
-            )}
-          </For>
+        <div class="asset-tools">
+          <span>Goes on the</span>
+          <Segments label="Goes on the" value={e.placement.plane()}>
+            <For each={["floor", "backdrop"] as const}>
+              {(plane) => (
+                <Button
+                  aria-pressed={e.placement.plane() === plane ? "true" : "false"}
+                  onClick={() => e.placement.setPlane(plane)}
+                >
+                  {plane === "floor" ? "Floor" : "Backdrop"}
+                </Button>
+              )}
+            </For>
+          </Segments>
         </div>
         <div class="rscroll" ref={scroll}>
           <div class="lo-assets">
@@ -241,18 +253,32 @@ export function AssetBrowser(props: { editor: LayoutEditor }) {
         <Show when={selected()}>
           {(a) => (
             <div class="asset-detail">
-              <strong>{a().name}</strong>
-              <small>{a().info}</small>
-              <Button
-                aria-pressed={favorites().includes(a().id) ? "true" : "false"}
-                onClick={() => setFavorites(toggleFavorite(favorites(), a().id))}
+              <div>
+                <strong>{a().name}</strong>
+                <small>{a().info}</small>
+              </div>
+              <Toggle
+                tip="Favorite"
+                on={favorites().includes(a().id)}
+                change={() => setFavorites(toggleFavorite(favorites(), a().id))}
               >
-                {favorites().includes(a().id) ? "★ Favorited" : "☆ Favorite"}
-              </Button>
-              <Button onClick={() => e.placement.begin(a().image)}>Add to scene</Button>
-              <Button aria-label="Close asset details" onClick={() => setChosen("")}>
-                ×
-              </Button>
+                {icon(Star)}
+              </Toggle>
+              <Action
+                data-size="icon-sm"
+                tip="Put it in the middle of the canvas"
+                onClick={() => e.placement.begin(a().image)}
+              >
+                {icon(Plus)}
+              </Action>
+              <Action
+                data-variant="ghost"
+                data-size="icon-sm"
+                tip="Close"
+                onClick={() => setChosen("")}
+              >
+                {icon(X)}
+              </Action>
             </div>
           )}
         </Show>

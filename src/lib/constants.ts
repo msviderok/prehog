@@ -49,6 +49,9 @@ export const SKINS_BY_INDEX = Object.entries(SKIN_INDEX).reduce(
   {} as Record<number, keyof typeof SKIN_INDEX>,
 )
 
+/** How many looks a phone can have, see `LOOKS` in `game-ui/phone/looks.tsx`. */
+export const PHONES_COUNT = 4
+
 export const SAMPLING_INTERVAL_MS = 33
 export const BATCHING_INTERVAL_MS = 100
 export const INTERPOLATION_DELAY_MS = 200
@@ -80,7 +83,7 @@ export const SCENE: Record<
 > = {
   main: { width: 9785, height: COMMON_SCENE_HEIGHT },
   tour: { width: 6000, height: COMMON_SCENE_HEIGHT },
-  application: { width: 1920, height: COMMON_SCENE_HEIGHT },
+  application: { width: 3840, height: COMMON_SCENE_HEIGHT },
   pet: { width: 5000, height: COMMON_SCENE_HEIGHT },
   personal: { width: 4200, height: COMMON_SCENE_HEIGHT },
 }

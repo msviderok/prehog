@@ -2,20 +2,14 @@ import { COMMON_SCENE_HEIGHT } from '@/lib/constants'
 import { createSignal, untrack } from 'solid-js'
 
 /**
- * How much of the screen the street gets, and how far away the camera is. Visitors pick one with the switcher.
- * - `a`: Classic. The scene is as tall as the screen, up to 1080px, and floats in the middle beyond that.
- * - `b`: Full street. The camera steps back on phones; sky and road fill whatever is left.
- * - `c`: Split screen. The street in a window in the top half, a handheld console with the controls in the bottom half.
- *   Only on screens that are taller than wide, and the only thing they offer: a wide one has no room to give away.
+ * How much of the screen the street gets. The shape of the screen decides, there is nothing to pick.
+ * - `full`: wide screens. The street is exactly as tall as the screen, so nothing has to be made up around the picture.
+ * - `split`: screens that are taller than wide. The street in a window in the top half, a handheld console with the
+ *   controls in the bottom half.
+ * - `plain`: the engine editor, which brings its own frame. Never larger than 1080px, in the middle.
  */
-export type FramingVariant = 'a' | 'b' | 'c'
+export type FramingVariant = 'full' | 'split' | 'plain'
 export type FramingShape = 'narrow' | 'wide'
-
-/** What each shape of screen offers, best first. The first one is what a new visitor gets. */
-export const FRAMING_CHOICES = {
-  narrow: ['c'],
-  wide: ['b', 'a'],
-} as const satisfies Record<FramingShape, readonly FramingVariant[]>
 
 export interface FramingLayout {
   shape: FramingShape
@@ -32,8 +26,8 @@ export interface FramingLayout {
   road: number
 }
 
-/** How much of the street there is to see from left to right, at least. */
-const STREET = { b: 820, c: 1000 }
+/** How much of the street there is to see from left to right in the split, at least. */
+const STREET_WIDTH = 1000
 /**
  * `frame` is how thick the frame around the street is. `share` goes to the street, always, so that nothing that opens
  * below it can move it. Only on tiny screens it gives way, because the deck never gets less than `controls`.
@@ -41,28 +35,24 @@ const STREET = { b: 820, c: 1000 }
 const SPLIT = { frame: 7, share: 0.52, controls: 236 }
 /** From here on a touch screen is a tablet. */
 const TABLET_WIDTH = 600
-/** On very tall screens the scene grows after all, instead of drowning in sky. */
-const MOST_HEIGHT = 1500
 
 /** Only the shape counts, not the pointer: a slim browser tab is as narrow as a phone. */
 export const framingShape = (width: number, height: number): FramingShape => (height > width ? 'narrow' : 'wide')
 
 export function layoutFraming(
-  chosen: FramingVariant,
   width: number,
   height: number,
-  { notch = 0, thumbs = false } = {},
+  { editing = false, notch = 0, thumbs = false } = {},
 ): FramingLayout {
   const shape = framingShape(width, height)
-  const variant = shape === 'wide' && chosen === 'c' ? 'b' : chosen
   const pad = thumbs && width < TABLET_WIDTH ? 'stick' : 'cross'
-  if (variant === 'a') {
+  if (editing) {
     const scale = Math.min(height / COMMON_SCENE_HEIGHT, 1)
     const sceneHeight = COMMON_SCENE_HEIGHT * scale
     const y = (height - sceneHeight) / 2
     return {
       shape,
-      variant,
+      variant: 'plain',
       frame: 'none',
       pad,
       scale,
@@ -72,16 +62,16 @@ export function layoutFraming(
     }
   }
 
-  if (variant === 'c') {
+  if (shape === 'narrow') {
     const { frame, share, controls } = SPLIT
     const usable = height - notch
     const stageWidth = width - frame * 2
     const stageHeight = Math.min(usable * share, usable - frame * 2 - controls)
-    const scale = Math.min(stageWidth / STREET.c, stageHeight / COMMON_SCENE_HEIGHT)
+    const scale = Math.min(stageWidth / STREET_WIDTH, stageHeight / COMMON_SCENE_HEIGHT)
     const spare = Math.max(0, stageHeight - COMMON_SCENE_HEIGHT * scale)
     return {
       shape,
-      variant,
+      variant: 'split',
       frame: 'deck',
       pad,
       scale,
@@ -91,35 +81,30 @@ export function layoutFraming(
     }
   }
 
-  const stage = { x: 0, y: 0, width, height }
-  const scale = Math.min(
-    height / COMMON_SCENE_HEIGHT,
-    width / STREET.b,
-    Math.max(1, height / MOST_HEIGHT),
-  )
-  const spare = Math.max(0, height - COMMON_SCENE_HEIGHT * scale)
-  const road = spare * (shape === 'narrow' ? 0.42 : 0.34)
-  return { shape, variant, frame: 'none', pad, scale, stage, sky: spare - road, road }
-}
-
-/** Each shape remembers its own choice. A tall screen has nothing to choose right now. */
-const KEYS = { narrow: 'prehog:framing', wide: 'prehog:framing-wide' } as const satisfies Record<FramingShape, string>
-
-function saved(shape: FramingShape): FramingVariant {
-  const choices: readonly FramingVariant[] = FRAMING_CHOICES[shape]
-  if (typeof window === 'undefined') return choices[0]!
-  try {
-    const value = localStorage.getItem(KEYS[shape]) ?? localStorage.getItem(KEYS.narrow)
-    return choices.find((variant) => variant === value) ?? choices[0]!
-  } catch {
-    return choices[0]!
+  return {
+    shape,
+    variant: 'full',
+    frame: 'none',
+    pad,
+    scale: height / COMMON_SCENE_HEIGHT,
+    stage: { x: 0, y: 0, width, height },
+    sky: 0,
+    road: 0,
   }
 }
 
-const [chosen, setChosen] = createSignal<Record<FramingShape, FramingVariant>>({
-  narrow: saved('narrow'),
-  wide: saved('wide'),
-})
+/**
+ * How much of a wide street the phone covers from the right, with the gap beside it, in CSS px. On a tall screen the
+ * phone is the whole screen. Same numbers as in `phone.css`.
+ */
+export const phoneCover = (width: number, height: number) =>
+  framingShape(width, height) === 'narrow' ? 0 : height <= 480 ? 356 : 438
+
+/** The camera makes room for the phone as fast as the phone comes in. */
+const COVER_MS = 110
+const [cover, setCover] = createSignal(0)
+let coverGoal = 0
+
 const [layout, setLayout] = createSignal<FramingLayout>()
 
 /** Nothing to point with but fingers. Anybody else gets the thumb controls when they first touch the street. */
@@ -134,7 +119,8 @@ function fit(): FramingLayout {
   const height = frame?.clientHeight || window.innerHeight
   const style = getComputedStyle(document.documentElement)
   const inset = (side: string) => Number.parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0
-  return layoutFraming(editing ? 'a' : untrack(chosen)[framingShape(width, height)], width, height, {
+  return layoutFraming(width, height, {
+    editing,
     thumbs,
     notch: inset('top') + inset('bottom'),
   })
@@ -143,15 +129,19 @@ function fit(): FramingLayout {
 export const framing = {
   /** What is on screen right now. */
   layout,
-  /** The variants this screen can show. With only one there is nothing to switch. */
-  choices: (): readonly FramingVariant[] => FRAMING_CHOICES[layout()?.shape ?? 'wide'],
-  /** Remembers the choice for screens of this shape. */
-  choose(variant: FramingVariant) {
-    const shape = layout()?.shape ?? 'wide'
-    setChosen((current) => ({ ...current, [shape]: variant }))
-    try {
-      localStorage.setItem(KEYS[shape], variant)
-    } catch {}
+  /** The px on the right that the camera leaves to the phone. Glides towards what `coverTo` asked for. */
+  cover,
+  coverTo(px: number, now = false) {
+    coverGoal = px
+    if (now) setCover(px)
+  },
+  /** The next frame of that. Returns whether the camera has to move. */
+  stepCover(seconds: number) {
+    const from = untrack(cover)
+    if (from === coverGoal) return false
+    const next = from + (coverGoal - from) * (1 - Math.exp((-seconds * 1000) / COVER_MS))
+    setCover(Math.abs(coverGoal - next) < 0.5 ? coverGoal : next)
+    return true
   },
   /** Measures the screen again. */
   measure() {

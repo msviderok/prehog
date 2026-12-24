@@ -1,741 +1,1067 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
-import { For, Show, createSignal, onCleanup, type ParentProps } from "solid-js";
-import { ChevronDown, Redo2, Trash2, Undo2 } from "lucide";
+import { For, Show, createMemo, createSignal, onCleanup, type ParentProps } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalSpaceBetween,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalSpaceBetween,
+  ArrowDownToLine,
+  ArrowUpToLine,
+  Braces,
+  Copy,
+  Eclipse,
+  Eye,
+  EyeOff,
+  Feather,
+  FlipHorizontal2,
+  Focus,
+  Grid2x2,
+  Link,
+  LinkOff,
+  MoveHorizontal,
+  Pencil,
+  RotateCcw,
+  Scaling,
+  StretchHorizontal,
+  StretchVertical,
+  Trash2,
+} from "lucide";
 import type {
   AssetElement,
   EncounterElement,
-  FloorEdges,
+  Layout,
   Perspective,
   Rect,
 } from "../../engine-bridge/layout-types";
 import { castsShadow } from "../../engine-bridge/asset-shadow";
-import { Checkbox } from "./components/ui/Checkbox";
-import { Adjustment, NumericInput } from "./components/ui/Adjustment";
-
+import type { EditorCamera } from "./camera";
+import { Adjustment, NumberField } from "./components/ui/Adjustment";
 import { Button } from "./components/ui/Button";
-import { Action, Section, Segments, Select, icon } from "./components/ui/Controls";
+import { Action, Section, Segments, Select, Toggle, icon } from "./components/ui/Controls";
+import { EditorInput } from "./components/ui/Field";
 import type { LayoutEditor } from "./layout-editor";
-import { AssetBrowser } from "./asset-browser";
-import { elementName } from "./layout-outline";
-
+import { elementName, titleCase } from "./layout-outline";
+import { sideFields, sizeInPlace } from "./logic/in-place";
 import { defaultPerspective, type LayoutEdit } from "./logic/layout-edit";
 import { arrange, matchSize } from "./logic/selection";
 
-type NumberField = readonly [string, number, number, number, number, string?];
-type AssetNumber =
-  | "x"
-  | "y"
-  | "scale"
-  | "stretchY"
-  | "rotate"
-  | "skew"
-  | "tile"
-  | "opacity"
-  | "brightness"
-  | "blur"
-  | "hue"
-  | "sepia";
-const transform = [
-  ["x", ["X", -20, 120, 0.1, 45]],
-  ["y", ["Y", -20, 120, 0.1, 40]],
-  ["scale", ["Scale", 0.05, 3, 0.01, 1]],
-  ["stretchY", ["Stretch Y", 0.25, 3, 0.01, 1]],
-  ["rotate", ["Rotate", -180, 180, 1, 0]],
-  ["skew", ["Skew", -30, 30, 0.5, 0]],
-] as const satisfies readonly (readonly [AssetNumber, NumberField])[];
+type Spec = {
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  reset?: number;
+  digits?: number;
+  unit?: string;
+  prefix?: JSX.Element;
+};
+type LookField = "opacity" | "brightness" | "blur" | "hue" | "sepia";
+/** Stored as a fraction, shown as percent. */
 const look = [
-  ["opacity", ["Opacity", 0, 1, 0.01, 1]],
-  ["brightness", ["Brightness", 0, 2, 0.01, 1]],
-  ["blur", ["Blur", 0, 8, 0.1, 0]],
-  ["hue", ["Hue", 0, 360, 1, 0]],
-  ["sepia", ["Sepia", 0, 1, 0.01, 0]],
-] as const satisfies readonly (readonly [AssetNumber, NumberField])[];
+  ["opacity", { label: "Opacity", min: 0, max: 100, step: 1, reset: 100, unit: "%" }, 100],
+  ["brightness", { label: "Brightness", min: 0, max: 200, step: 1, reset: 100, unit: "%" }, 100],
+  ["blur", { label: "Blur", min: 0, max: 8, step: 0.1, reset: 0, unit: "px" }, 1],
+  ["hue", { label: "Hue", min: 0, max: 360, step: 1, reset: 0, unit: "°" }, 1],
+  ["sepia", { label: "Sepia", min: 0, max: 100, step: 1, reset: 0, unit: "%" }, 100],
+] as const satisfies readonly (readonly [LookField, Spec, number])[];
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+const ghost = { "data-variant": "ghost", "data-size": "icon-sm" } as const;
 
-function Hint(props: ParentProps) {
-  return <p class="lo-hint">{props.children}</p>;
-}
-function Field(props: {
+function Num(props: {
   editor: LayoutEditor;
-  spec: NumberField;
-  value: number;
+  spec: Spec;
+  value: number | "";
+  placeholder?: string;
+  disabled?: boolean;
+  clear?: () => void;
   edit: (value: number) => LayoutEdit;
 }) {
+  const e = props.editor;
   return (
-    <Adjustment
-      label={props.spec[0]}
-      min={props.spec[1]}
-      max={props.spec[2]}
-      step={props.spec[3]}
-      reset={props.spec[4]}
-      unit={props.spec[5]}
+    <NumberField
+      {...props.spec}
       value={props.value}
-      change={(value) => props.editor.field(props.edit(value), false)}
-      commit={(value) => props.editor.field(props.edit(value), true)}
-      cancel={() => props.editor.setGesture(null)}
+      placeholder={props.placeholder}
+      disabled={props.disabled}
+      clear={props.clear}
+      change={(value) => e.field(props.edit(value), false)}
+      commit={(value) => e.field(props.edit(value), true)}
+      cancel={() => e.setGesture(null)}
     />
   );
 }
-
-function Choices<T>(props: {
+function Slide(props: {
+  editor: LayoutEditor;
+  spec: Spec & { reset: number };
+  value: number;
+  edit: (value: number) => LayoutEdit;
+}) {
+  const e = props.editor;
+  return (
+    <Adjustment
+      {...props.spec}
+      value={props.value}
+      change={(value) => e.field(props.edit(value), false)}
+      commit={(value) => e.field(props.edit(value), true)}
+      cancel={() => e.setGesture(null)}
+    />
+  );
+}
+function Choices<T extends string>(props: {
   label: string;
   value: T;
   options: readonly (readonly [T, string])[];
   change: (value: T) => void;
 }) {
   return (
-    <div class="lo-row2">
-      <label>{props.label}</label>
-      <Segments label={props.label} value={String(props.value)}>
-        <For each={props.options}>
-          {([value, label]) => (
-            <Button
-              aria-pressed={value === props.value ? "true" : "false"}
-              onClick={() => props.change(value)}
-            >
-              {label}
-            </Button>
-          )}
-        </For>
-      </Segments>
-    </div>
+    <Segments label={props.label} value={props.value}>
+      <For each={props.options}>
+        {([value, label]) => (
+          <Button
+            aria-pressed={value === props.value ? "true" : "false"}
+            onClick={() => props.change(value)}
+          >
+            {label}
+          </Button>
+        )}
+      </For>
+    </Segments>
   );
 }
-
-function Head(props: { editor: LayoutEditor; title?: string; sub: string; deletable?: boolean }) {
+function Head(
+  props: ParentProps<{
+    editor: LayoutEditor;
+    item?: AssetElement | EncounterElement;
+    title?: string;
+    picture?: JSX.Element;
+    sub: JSX.Element;
+  }>,
+) {
+  const rename = (node: HTMLInputElement) => {
+    const item = props.item;
+    if (!item || node.value.trim() === elementName(item)) return;
+    props.editor.edit({ type: "rename", id: item.id, name: node.value });
+  };
   return (
-    <div class="lo-ihead">
-      <div class="lo-ttl">
-        <Show when={props.title}>
-          <b>{props.title}</b>
+    <div class="ins-head">
+      <span class="ins-pic">{props.picture}</span>
+      <div class="ins-ttl">
+        <Show when={props.item} fallback={<b>{props.title}</b>}>
+          {(item) => (
+            <EditorInput
+              class="ins-name"
+              aria-label="Name"
+              maxlength={100}
+              value={elementName(item())}
+              onBlur={(ev) => rename(ev.currentTarget)}
+              onKeyDown={(ev) => {
+                if (ev.isComposing || (ev.key !== "Enter" && ev.key !== "Escape")) return;
+                ev.stopPropagation();
+                if (ev.key === "Escape") ev.currentTarget.value = elementName(item());
+                ev.currentTarget.blur();
+              }}
+            />
+          )}
         </Show>
         <small>{props.sub}</small>
       </div>
-      <Action
-        data-size="icon"
-        data-variant="ghost"
-        tip="Undo (⌘Z)"
-        disabled={!props.editor.target("undo")}
-        onClick={() => props.editor.travel("undo")}
-      >
-        {icon(Undo2)}
-      </Action>
-      <Action
-        data-size="icon"
-        data-variant="ghost"
-        tip="Redo (⇧⌘Z)"
-        disabled={!props.editor.target("redo")}
-        onClick={() => props.editor.travel("redo")}
-      >
-        {icon(Redo2)}
-      </Action>
-      <Show when={props.deletable}>
-        <Action
-          data-size="icon"
-          data-variant="ghost"
-          class="button lo-danger"
-          tip="Delete (⌫)"
-          onClick={props.editor.remove}
-        >
-          {icon(Trash2)}
-        </Action>
-      </Show>
+      <div class="ins-acts">{props.children}</div>
     </div>
   );
 }
-
-function MultiInspector(props: { editor: LayoutEditor }) {
-  const e = props.editor,
-    l = e.layers;
-  const [gap, setGap] = createSignal(16);
-  const align = (axis: "x" | "y", mode: Parameters<typeof arrange>[2]) =>
-    e.edit(
-      arrange(
-        l.boxes(),
-        axis,
-        mode,
-        (gap() * 100) / (axis === "x" ? e.host.dimensions().width : e.host.dimensions().height),
-      ),
-    );
+function Common(props: { editor: LayoutEditor; camera: EditorCamera; copy?: boolean }) {
+  const e = props.editor;
   return (
     <>
-      <Head editor={e} title={l.selected().length + " assets"} sub="Multiple selection" deletable />
-      <Section id="lo-arrange" title="Align">
-        <For each={["x", "y"] as const}>
-          {(axis) => (
-            <div class="lo-arrange">
-              <For each={["start", "center", "end"] as const}>
-                {(mode, i) => (
-                  <Button onClick={() => align(axis, mode)}>
-                    {
-                      (axis === "x" ? ["Left", "Center", "Right"] : ["Top", "Middle", "Bottom"])[
-                        i()
-                      ]
-                    }
-                  </Button>
-                )}
-              </For>
-            </div>
-          )}
-        </For>
-        <div class="lo-row2">
-          <label>Distribute</label>
-          <div class="lo-arrange">
-            <Button disabled={l.selected().length < 3} onClick={() => align("x", "distribute")}>
-              Horizontal
-            </Button>
-            <Button disabled={l.selected().length < 3} onClick={() => align("y", "distribute")}>
-              Vertical
-            </Button>
-          </div>
-        </div>
-        <div class="lo-row2">
-          <NumericInput
-            showLabel
-            label="Gap (px)"
-            min={-Number.MAX_SAFE_INTEGER}
-            max={Number.MAX_SAFE_INTEGER}
-            value={gap()}
-            commit={setGap}
-          />
-          <div class="lo-arrange" style={{ "grid-column": "2" }}>
-            <Button onClick={() => align("x", "space")}>X</Button>
-            <Button onClick={() => align("y", "space")}>Y</Button>
-          </div>
-        </div>
-        <Hint>Match first selected asset</Hint>
-        <div class="lo-arrange">
-          <For each={["width", "height", "both"] as const}>
-            {(axis) => (
-              <Button onClick={() => e.edit(matchSize(l.boxes(), axis))}>
-                {axis === "both" ? "Both" : axis === "width" ? "Width" : "Height"}
-              </Button>
-            )}
-          </For>
-        </div>
-      </Section>
-      <Section id="lo-mixed" title="Transform and look">
-        <For each={[...transform, ...look]}>
-          {([field, spec]) => {
-            const value = () => {
-              const values = new Set(l.selected().map((a) => a[field] ?? spec[4]));
-              return values.size === 1 ? [...values][0]! : "";
-            };
-            return (
-              <label class="lo-row2">
-                <NumericInput
-                  showLabel
-                  step={spec[3]}
-                  label={spec[0]}
-                  min={spec[1]}
-                  max={spec[2]}
-                  value={value()}
-                  commit={(n) => {
-                    e.edit({
-                      type: "batch",
-                      edits: l.selected().map((a) =>
-                        field === "x" || field === "y"
-                          ? {
-                              type: "move",
-                              id: a.id,
-                              delta: { x: 0, y: 0, [field]: n - a[field] },
-                            }
-                          : {
-                              type: "asset",
-                              id: a.id,
-                              natural: a.upload ?? l.image(a),
-                              sceneHeight: e.host.dimensions().height,
-                              fields: { [field]: n },
-                            },
-                      ),
-                    });
-                  }}
-                />
-              </label>
-            );
-          }}
-        </For>
-      </Section>
+      <Action {...ghost} tip="Fit on screen" hint="F" onClick={() => props.camera.fit(true)}>
+        {icon(Focus)}
+      </Action>
+      <Show when={props.copy}>
+        <Action
+          {...ghost}
+          tip="Duplicate"
+          hint="⌘D"
+          onClick={() => e.transfer("d", false, props.camera.gutter(), props.camera.foot())}
+        >
+          {icon(Copy)}
+        </Action>
+      </Show>
+      <Action {...ghost} class="button lo-danger" tip="Delete" hint="⌫" onClick={e.remove}>
+        {icon(Trash2)}
+      </Action>
     </>
   );
 }
 
-function AssetInspector(props: { editor: LayoutEditor; asset: AssetElement }) {
+function AssetInspector(props: {
+  editor: LayoutEditor;
+  camera: EditorCamera;
+  asset: AssetElement;
+}) {
   const e = props.editor;
-  const update = (fields: Partial<AssetElement>) =>
-    e.edit({ type: "asset", id: props.asset.id, fields });
-  function Numeric(p: { field: AssetNumber; spec: NumberField }) {
-    return (
-      <Field
-        editor={e}
-        spec={p.spec}
-        value={props.asset[p.field] ?? p.spec[4]}
-        edit={(value) => {
-          if (p.field === "x" || p.field === "y") {
-            const delta = value - props.asset[p.field];
-            return {
-              type: "move",
-              id: props.asset.id,
-              delta: { x: p.field === "x" ? delta : 0, y: p.field === "y" ? delta : 0 },
-            };
-          }
-          return {
-            type: "asset",
-            id: props.asset.id,
-            natural: props.asset.upload ?? e.layers.image(props.asset),
-            sceneHeight: e.host.dimensions().height,
-            fields: { [p.field]: value },
-          };
-        }}
-      />
+  const scene = () => e.host.dimensions();
+  const natural = () =>
+    props.asset.upload ?? e.layers.image(props.asset) ?? { width: 1, height: 1 };
+  const src = () => props.asset.upload?.url ?? e.layers.image(props.asset)?.src;
+  const floor = () => props.asset.plane === "floor";
+  const linked = () => props.asset.sizing !== "stretch";
+  const tiled = () => !!props.asset.repeat && props.asset.repeat !== "none";
+  const width = () => (props.asset.width ?? natural().width) * props.asset.scale;
+  const height = () =>
+    (props.asset.height ?? natural().height) * props.asset.scale * (props.asset.stretchY ?? 1);
+  const fields = (next: Partial<AssetElement>): LayoutEdit => ({
+    type: "asset",
+    id: props.asset.id,
+    natural: natural(),
+    sceneHeight: scene().height,
+    fields: next,
+  });
+  const update = (next: Partial<AssetElement>) => e.edit(fields(next));
+  const sized = (next: Parameters<typeof sizeInPlace>[3]) =>
+    fields(sizeInPlace(props.asset, natural(), scene(), next));
+  const move =
+    (axis: "x" | "y") =>
+    (px: number): LayoutEdit => ({
+      type: "move",
+      id: props.asset.id,
+      delta: {
+        x: 0,
+        y: 0,
+        [axis]: (px * 100) / scene()[axis === "x" ? "width" : "height"] - props.asset[axis],
+      },
+    });
+  const moved = () => {
+    const { rotate = 0, skew = 0, stretchY = 1, flipX = false } = props.asset;
+    return !!rotate || !!skew || !near(stretchY, 1) || flipX || !near(props.asset.scale, 1);
+  };
+  const styled = () =>
+    look.some(
+      ([key, spec, factor]) =>
+        !near((props.asset[key] ?? spec.reset / factor) * factor, spec.reset),
     );
-  }
-  const boxEdges = [
-    ["x1", ["Left", -20, 120, 0.1, 0]],
-    ["x2", ["Right", -20, 120, 0.1, 1]],
-    ["y1", ["Top", 0, 100, 0.1, 0]],
-    ["y2", ["Bottom", 0, 100, 0.1, 1]],
-  ] as const satisfies readonly (readonly [keyof Rect, NumberField])[];
-  const drawn = () => (props.asset.obstacle?.box === "drawn" ? props.asset.obstacle.rect : null);
-  const behaviour = () => e.host.registry().behaviours.includes(props.asset.id);
+  const backdrop = createMemo(() => e.layers.assets().filter((a) => a.plane === "backdrop"));
+  const order = (target?: string) => {
+    if (target) e.edit({ type: "order", id: props.asset.id, target });
+  };
+  const box = () => (props.asset.obstacle?.box === "drawn" ? props.asset.obstacle.rect : null);
+  const boxEdit =
+    (key: "x" | "y" | "width" | "height") =>
+    (px: number): LayoutEdit => {
+      const r = box() ?? { x1: 0, x2: 1, y1: 0, y2: 1 };
+      const horizontal = key === "x" || key === "width";
+      const value = (px * 100) / scene()[horizontal ? "width" : "height"];
+      const rect: Rect = {
+        ...r,
+        ...(key === "x" && { x1: value, x2: value + r.x2 - r.x1 }),
+        ...(key === "y" && { y1: value, y2: value + r.y2 - r.y1 }),
+        ...(key === "width" && { x2: r.x1 + value }),
+        ...(key === "height" && { y2: r.y1 + value }),
+      };
+      return fields({ obstacle: { ...e.selectedObstacle(), box: "drawn", rect } });
+    };
+  const far = 1e6;
   return (
     <>
       <Head
         editor={e}
-        title={elementName(props.asset)}
-        sub={`${props.asset.upload?.credit.image ?? props.asset.asset} · ${props.asset.plane === "floor" ? "Floor plane" : "Backdrop"}`}
-        deletable
-      />
-      <div class="secin">
-        <label class="lo-inline">
-          <Checkbox
-            checked={props.asset.disabled ?? false}
-            change={(disabled) => update({ disabled })}
-          />
-          Disable in game
-        </label>
-        <Show when={props.asset.plane === "floor"}>
-          <label class="lo-row2">
-            <NumericInput
-              showLabel
-              label="Depth Y"
-              min={0}
-              max={100}
-              step={0.1}
-              value={props.asset.depthY ?? ""}
-              placeholder="Auto"
-              clear={() => update({ depthY: undefined })}
-              commit={(depthY) => update({ depthY })}
-            />
-          </label>
-        </Show>
-      </div>
-      <Section id="lo-transform" title="Transform">
-        <For each={transform}>{([field, spec]) => <Numeric field={field} spec={spec} />}</For>
-      </Section>
-      <Section id="lo-look" title="Look">
-        <Choices<AssetElement["plane"]>
-          label="Plane"
-          value={props.asset.plane}
-          options={[
-            ["floor", "Floor"],
-            ["backdrop", "Backdrop"],
-          ]}
-          change={(plane) => update({ plane })}
-        />
-        <Choices<boolean>
-          label="Mirror"
-          value={props.asset.flipX ?? false}
-          options={[
-            [false, "Off"],
-            [true, "On"],
-          ]}
-          change={(flipX) => update({ flipX })}
-        />
-        <Choices<"scale" | "stretch" | "tile">
-          label="Sizing"
-          value={
-            props.asset.repeat && props.asset.repeat !== "none"
-              ? "tile"
-              : (props.asset.sizing ?? "scale")
-          }
-          options={[
-            ["scale", "Scale"],
-            ["stretch", "Stretch"],
-            ["tile", "Tile"],
-          ]}
-          change={(mode) =>
-            update(
-              mode === "tile"
-                ? { sizing: "scale", repeat: "both" }
-                : { sizing: mode, repeat: "none" },
-            )
-          }
-        />
-        <Show when={props.asset.repeat && props.asset.repeat !== "none"}>
-          <Choices<NonNullable<AssetElement["repeat"]>>
-            label="Repeat"
-            value={props.asset.repeat ?? "none"}
-            options={[
-              ["x", "Across"],
-              ["y", "Down"],
-              ["both", "Both"],
-            ]}
-            change={(repeat) => update({ repeat })}
-          />
-          <Numeric field="tile" spec={["Tile size", 0, 100, 1, 0]} />
-          <Hint>Percent of the element's width. 0 keeps the image's own size.</Hint>
-        </Show>
-        <For each={look}>{([field, spec]) => <Numeric field={field} spec={spec} />}</For>
-      </Section>
-      <Section id="lo-shadow" title="Shadow">
-        <Choices<boolean>
-          label="Shadow"
-          value={castsShadow(props.asset)}
-          options={[
-            [false, "Off"],
-            [true, "On"],
-          ]}
-          change={(enabled) =>
-            update({
-              shadow: { enabled, radius: props.asset.shadow?.radius ?? 1 },
-            })
-          }
-        />
-        <Show when={castsShadow(props.asset)}>
-          <Field
+        item={props.asset}
+        picture={<Show when={src()}>{(url) => <img src={url()} alt="" draggable="false" />}</Show>}
+        sub={props.asset.upload?.credit.image ?? props.asset.asset}
+      >
+        <Toggle
+          tip={props.asset.disabled ? "Off in the game" : "In the game"}
+          class="off"
+          on={!!props.asset.disabled}
+          change={(disabled) => update({ disabled })}
+        >
+          {props.asset.disabled ? icon(EyeOff) : icon(Eye)}
+        </Toggle>
+        <Common editor={e} camera={props.camera} copy />
+      </Head>
+      <Section
+        id="ins-transform"
+        title="Transform"
+        action={
+          <>
+            <Show when={moved()}>
+              <Action
+                {...ghost}
+                tip="Back to the picture's own size and angle"
+                onClick={() =>
+                  e.edit(
+                    fields({
+                      ...sizeInPlace(props.asset, natural(), scene(), { scale: 1, stretchY: 1 }),
+                      rotate: 0,
+                      skew: 0,
+                      flipX: false,
+                    }),
+                  )
+                }
+              >
+                {icon(RotateCcw)}
+              </Action>
+            </Show>
+            <Toggle
+              tip="Repeat the picture"
+              on={tiled()}
+              change={(on) => update({ repeat: on ? "both" : "none" })}
+            >
+              {icon(Grid2x2)}
+            </Toggle>
+            <Toggle tip="Mirror" on={!!props.asset.flipX} change={(flipX) => update({ flipX })}>
+              {icon(FlipHorizontal2)}
+            </Toggle>
+          </>
+        }
+      >
+        <div class="nums">
+          <Num
             editor={e}
-            spec={["Radius", 0.2, 3, 0.05, 1]}
-            value={props.asset.shadow?.radius ?? 1}
-            edit={(radius) => ({
-              type: "asset",
-              id: props.asset.id,
-              fields: { shadow: { enabled: true, radius } },
-            })}
+            spec={{ label: "X", min: -far, max: far, step: 1, digits: 1 }}
+            value={(props.asset.x * scene().width) / 100}
+            edit={move("x")}
+          />
+          <i />
+          <Num
+            editor={e}
+            spec={{ label: "Y", min: -far, max: far, step: 1, digits: 1 }}
+            value={(props.asset.y * scene().height) / 100}
+            edit={move("y")}
+          />
+          <Num
+            editor={e}
+            spec={{ label: "W", min: 1, max: far, step: 1, digits: 0 }}
+            value={width()}
+            edit={(px) => sized(sideFields(props.asset, natural(), "width", px))}
+          />
+          <Toggle
+            tip={linked() ? "Sides keep their ratio" : "Sides change on their own"}
+            class="link"
+            on={linked()}
+            change={(on) => update({ sizing: on ? "scale" : "stretch" })}
+          >
+            {linked() ? icon(Link) : icon(LinkOff)}
+          </Toggle>
+          <Num
+            editor={e}
+            spec={{ label: "H", min: 1, max: far, step: 1, digits: 0 }}
+            value={height()}
+            edit={(px) => sized(sideFields(props.asset, natural(), "height", px))}
+          />
+          <Num
+            editor={e}
+            spec={{ label: "Scale", min: 1, max: 1000, step: 1, digits: 1, reset: 100, unit: "%" }}
+            value={props.asset.scale * 100}
+            edit={(n) => sized({ scale: n / 100 })}
+          />
+          <i />
+          <Num
+            editor={e}
+            spec={{ label: "Rotate", min: -180, max: 180, step: 1, digits: 1, reset: 0, unit: "°" }}
+            value={props.asset.rotate ?? 0}
+            edit={(rotate) => fields({ rotate })}
+          />
+          <Num
+            editor={e}
+            spec={{
+              label: "Stretch",
+              min: 25,
+              max: 300,
+              step: 1,
+              digits: 1,
+              reset: 100,
+              unit: "%",
+            }}
+            value={(props.asset.stretchY ?? 1) * 100}
+            edit={(n) => sized({ stretchY: n / 100 })}
+          />
+          <i />
+          <Num
+            editor={e}
+            spec={{ label: "Skew", min: -30, max: 30, step: 0.5, digits: 1, reset: 0, unit: "°" }}
+            value={props.asset.skew ?? 0}
+            edit={(skew) => fields({ skew })}
+          />
+        </div>
+        <Show when={tiled()}>
+          <div class="pair">
+            <Choices<"x" | "y" | "both">
+              label="Repeat"
+              value={props.asset.repeat as "x" | "y" | "both"}
+              options={[
+                ["x", "Across"],
+                ["y", "Down"],
+                ["both", "Both"],
+              ]}
+              change={(repeat) => update({ repeat })}
+            />
+            <Num
+              editor={e}
+              spec={{ label: "Tile", min: 0, max: 100, step: 1, digits: 1, unit: "%" }}
+              value={props.asset.tile ?? ""}
+              placeholder="Own size"
+              clear={() => update({ tile: undefined })}
+              edit={(tile) => fields({ tile })}
+            />
+          </div>
+        </Show>
+        <div class="pair">
+          <Choices<AssetElement["plane"]>
+            label="Plane"
+            value={props.asset.plane}
+            options={[
+              ["floor", "Floor"],
+              ["backdrop", "Backdrop"],
+            ]}
+            change={(plane) => update({ plane })}
+          />
+          <Show
+            when={floor()}
+            fallback={
+              <div class="acts">
+                <Action
+                  tip="Bring to front"
+                  disabled={backdrop().at(-1)?.id === props.asset.id}
+                  onClick={() => order(backdrop().at(-1)?.id)}
+                >
+                  {icon(ArrowUpToLine)}
+                </Action>
+                <Action
+                  tip="Send to back"
+                  disabled={backdrop()[0]?.id === props.asset.id}
+                  onClick={() => order(backdrop()[0]?.id)}
+                >
+                  {icon(ArrowDownToLine)}
+                </Action>
+              </div>
+            }
+          >
+            <Num
+              editor={e}
+              spec={{ label: "Depth", min: 0, max: scene().height, step: 1, digits: 0 }}
+              value={
+                props.asset.depthY === undefined ? "" : (props.asset.depthY * scene().height) / 100
+              }
+              placeholder={"Auto " + Math.round((e.host.footY(props.asset) * scene().height) / 100)}
+              clear={() => update({ depthY: undefined })}
+              edit={(px) => fields({ depthY: (px * 100) / scene().height })}
+            />
+          </Show>
+        </div>
+      </Section>
+      <Section
+        id="ins-look"
+        title="Look"
+        action={
+          <>
+            <Show when={styled()}>
+              <Action
+                {...ghost}
+                tip="Reset the look"
+                onClick={() =>
+                  update({
+                    opacity: undefined,
+                    brightness: undefined,
+                    blur: undefined,
+                    hue: undefined,
+                    sepia: undefined,
+                  })
+                }
+              >
+                {icon(RotateCcw)}
+              </Action>
+            </Show>
+            <Toggle
+              tip="Float"
+              on={!!props.asset.float}
+              change={(on) => update({ float: on || undefined })}
+            >
+              {icon(Feather)}
+            </Toggle>
+            <Toggle
+              tip="Shadow"
+              on={castsShadow(props.asset)}
+              change={(enabled) =>
+                update({ shadow: { enabled, radius: props.asset.shadow?.radius ?? 1 } })
+              }
+            >
+              {icon(Eclipse)}
+            </Toggle>
+          </>
+        }
+      >
+        <For each={look}>
+          {([key, spec, factor]) => (
+            <Slide
+              editor={e}
+              spec={spec}
+              value={(props.asset[key] ?? spec.reset / factor) * factor}
+              edit={(value) => fields({ [key]: value / factor })}
+            />
+          )}
+        </For>
+        <Show when={castsShadow(props.asset)}>
+          <Slide
+            editor={e}
+            spec={{ label: "Shadow", min: 20, max: 300, step: 5, reset: 100, unit: "%" }}
+            value={(props.asset.shadow?.radius ?? 1) * 100}
+            edit={(n) => fields({ shadow: { enabled: true, radius: n / 100 } })}
           />
         </Show>
-        <Choices<boolean>
-          label="Float"
-          value={props.asset.float ?? false}
-          options={[
-            [false, "Off"],
-            [true, "On"],
-          ]}
-          change={(float) => update({ float: float || undefined })}
-        />
       </Section>
-      <Show when={props.asset.plane === "floor"}>
-        <Section id="lo-obstacle" title="Obstacle">
-          <Button onClick={e.toggleCollision}>
-            {e.collision() ? "Done" : "Edit collision"} · H
-          </Button>
+      <Show when={floor()}>
+        <Section
+          id="ins-collision"
+          title="Collision"
+          action={
+            <>
+              <Show when={box()}>
+                <Toggle
+                  tip={
+                    e.selectedObstacle()?.detached
+                      ? "Stays put when the picture moves"
+                      : "Moves with the picture"
+                  }
+                  on={!e.selectedObstacle()?.detached}
+                  change={(on) => {
+                    const obstacle = e.selectedObstacle();
+                    if (obstacle) update({ obstacle: { ...obstacle, detached: !on } });
+                  }}
+                >
+                  {e.selectedObstacle()?.detached ? icon(LinkOff) : icon(Link)}
+                </Toggle>
+              </Show>
+              <Toggle
+                tip="Draw it on the canvas"
+                hint="H"
+                on={e.collision()}
+                change={e.toggleCollision}
+              >
+                {icon(Pencil)}
+              </Toggle>
+            </>
+          }
+        >
           <Choices<"off" | "sprite" | "drawn">
-            label="Box"
+            label="Collision box"
             value={props.asset.obstacle?.box ?? "off"}
             options={[
               ["off", "Off"],
-              ["sprite", "Sprite"],
+              ["sprite", "Feet"],
               ["drawn", "Drawn"],
             ]}
             change={(mode) => {
               e.setCollision(false);
-              const asset = props.asset;
-              const foot = e.host.footY(asset);
-              const fallback = { x1: asset.x, y1: foot - 1, x2: asset.x + 1, y2: foot };
+              const a = props.asset;
+              const foot = e.host.footY(a);
               e.edit({
                 type: "obstacle",
-                id: asset.id,
+                id: a.id,
                 mode,
-                sprite: e.host.footprint(asset.id) ?? fallback,
+                sprite: e.host.footprint(a.id) ?? { x1: a.x, y1: foot - 1, x2: a.x + 1, y2: foot },
               });
             }}
           />
-          <Show when={props.asset.obstacle?.box === "sprite"}>
-            <Hint>Box from the bottom of the sprite's opaque pixels.</Hint>
-          </Show>
-          <Show when={drawn()}>
-            <Choices<boolean>
-              label="Hitbox"
-              value={e.selectedObstacle()?.detached ?? false}
-              options={[
-                [false, "Attached"],
-                [true, "Detached"],
-              ]}
-              change={(detached) => {
-                const box = e.selectedObstacle();
-                if (box) update({ obstacle: { ...box, detached } });
-              }}
-            />
-            <For each={boxEdges}>
-              {([edge, spec]) => (
-                <Field
+          <Show when={box()}>
+            {(r) => (
+              <div class="nums">
+                <Num
                   editor={e}
-                  spec={spec}
-                  value={drawn()?.[edge] ?? 0}
-                  edit={(value) => ({ type: "box-edge", id: props.asset.id, edge, value })}
+                  spec={{ label: "X", min: -far, max: far, step: 1, digits: 1 }}
+                  value={(r().x1 * scene().width) / 100}
+                  edit={boxEdit("x")}
                 />
-              )}
-            </For>
+                <i />
+                <Num
+                  editor={e}
+                  spec={{ label: "Y", min: -far, max: far, step: 1, digits: 1 }}
+                  value={(r().y1 * scene().height) / 100}
+                  edit={boxEdit("y")}
+                />
+                <Num
+                  editor={e}
+                  spec={{ label: "W", min: 2, max: far, step: 1, digits: 0 }}
+                  value={((r().x2 - r().x1) * scene().width) / 100}
+                  edit={boxEdit("width")}
+                />
+                <i />
+                <Num
+                  editor={e}
+                  spec={{ label: "H", min: 2, max: far, step: 1, digits: 0 }}
+                  value={((r().y2 - r().y1) * scene().height) / 100}
+                  edit={boxEdit("height")}
+                />
+              </div>
+            )}
           </Show>
         </Section>
+      </Show>
+      <Show when={e.host.registry().behaviours.includes(props.asset.id)}>
+        <p class="ins-note" title="This object has its own code in the game">
+          {icon(Braces)} {props.asset.id}
+        </p>
       </Show>
       <Show when={props.asset.upload?.credit}>
         {(credit) => (
-          <Section id="lo-credit" title="Credit">
-            <p class="lo-credit">
+          <p class="ins-note" data-alert={credit().confirmed ? undefined : ""}>
+            <span>
               <Show when={!credit().confirmed}>
-                <strong>Pending review · Draft only</strong>
-                <br />
+                <strong>Credit not reviewed. It can't go live yet. </strong>
               </Show>
-              {[credit().pack, credit().image, credit().creator].filter(Boolean).join(" · ")}
-              {" · "}
-              <Show when={credit().licenseLink} fallback={credit().license}>
-                {(url) => (
-                  <a href={url()} target="_blank" rel="noopener noreferrer">
-                    {credit().license}
-                  </a>
-                )}
-              </Show>
-              {[
-                credit().attribution,
-                credit().crop &&
-                  `Crop ${credit().crop!.size} × ${credit().crop!.size} at ${credit().crop!.x}, ${credit().crop!.y}`,
-              ]
-                .filter(Boolean)
-                .map((part) => " · " + part)}
-              {" · "}
+              {[credit().pack, credit().creator, credit().license].filter(Boolean).join(" · ")}{" "}
               <Show when={credit().source}>
                 <a href={credit().source} target="_blank" rel="noopener noreferrer">
-                  {credit().source}
+                  Source
                 </a>
               </Show>
-            </p>
-          </Section>
+            </span>
+          </p>
         )}
-      </Show>
-      <Show when={behaviour()}>
-        <Section id="lo-behaviour" title="Behaviour">
-          <div class="lo-code">
-            {"{ }"} <span>{props.asset.id}</span>
-          </div>
-        </Section>
       </Show>
     </>
   );
 }
 
-function EncounterInspector(props: { editor: LayoutEditor; item: EncounterElement }) {
+function EncounterInspector(props: {
+  editor: LayoutEditor;
+  camera: EditorCamera;
+  item: EncounterElement;
+}) {
   const e = props.editor;
+  const scene = () => e.host.dimensions();
   const registry = () => e.host.registry().encounters;
   const missing = () => !registry().includes(props.item.encounter);
-  const setCode = (code: string) => e.edit({ type: "encounter", id: props.item.id, code });
+  const move =
+    (axis: "x" | "y") =>
+    (px: number): LayoutEdit => ({
+      type: "move",
+      id: props.item.id,
+      delta: {
+        x: 0,
+        y: 0,
+        [axis]: (px * 100) / scene()[axis === "x" ? "width" : "height"] - props.item[axis],
+      },
+    });
   return (
     <>
-      <Head
-        editor={e}
-        title={elementName(props.item)}
-        sub={`Encounter · ${props.item.encounter}`}
-        deletable
-      />
+      <Head editor={e} item={props.item} picture={<span class="lo-glyph lo-enc" />} sub="Encounter">
+        <Common editor={e} camera={props.camera} />
+      </Head>
       <Show when={missing()}>
-        <div class="lo-enc-alert">
-          <div class="lo-alert" role="alert">
-            <span>No code is registered for “{props.item.encounter}”. Players won't see it.</span>
-            <div class="lo-inline">
-              <Button
-                disabled={!registry().length}
-                onClick={() => {
-                  const first = registry()[0];
-                  if (first) setCode(first);
-                }}
-              >
-                Use an existing encounter
-              </Button>
-              <Button class="button lo-danger" onClick={e.remove}>
-                Delete
-              </Button>
-            </div>
-          </div>
-        </div>
+        <p class="ins-note" data-alert="" role="alert">
+          No code is registered for “{props.item.encounter}”. Players won't see it. Pick another one
+          below, or delete it.
+        </p>
       </Show>
-      <Section id="lo-encounter" title="Encounter">
-        <div class="lo-row2">
-          <label>Code</label>
+      <div class="secin first">
+        <label class="wide">
+          <span>Code</span>
           <Select
             label="Code"
             value={props.item.encounter}
             items={[...new Set([...registry(), props.item.encounter])]}
-            name={(code) => (registry().includes(code) ? code : `${code} (missing)`)}
-            change={setCode}
+            name={(code) => (registry().includes(code) ? code : code + " (missing)")}
+            change={(code) => e.edit({ type: "encounter", id: props.item.id, code })}
+          />
+        </label>
+        <div class="nums">
+          <Num
+            editor={e}
+            spec={{ label: "X", min: 0, max: scene().width, step: 1, digits: 1 }}
+            value={(props.item.x * scene().width) / 100}
+            edit={move("x")}
+          />
+          <i />
+          <Num
+            editor={e}
+            spec={{ label: "Y", min: 0, max: scene().height, step: 1, digits: 1 }}
+            value={(props.item.y * scene().height) / 100}
+            edit={move("y")}
+          />
+          <Num
+            editor={e}
+            spec={{
+              label: "W",
+              min: scene().width / 100,
+              max: scene().width * 0.3,
+              step: 1,
+              digits: 0,
+            }}
+            value={((props.item.trigger.x2 - props.item.trigger.x1) * scene().width) / 100}
+            edit={(px) => ({
+              type: "trigger",
+              id: props.item.id,
+              axis: "x",
+              span: (px * 100) / scene().width,
+            })}
+          />
+          <i />
+          <Num
+            editor={e}
+            spec={{
+              label: "H",
+              min: scene().height / 100,
+              max: scene().height * 0.3,
+              step: 1,
+              digits: 0,
+            }}
+            value={((props.item.trigger.y2 - props.item.trigger.y1) * scene().height) / 100}
+            edit={(px) => ({
+              type: "trigger",
+              id: props.item.id,
+              axis: "y",
+              span: (px * 100) / scene().height,
+            })}
           />
         </div>
+        <p class="lo-hint">Starts when the player's feet enter the dashed ring.</p>
+      </div>
+    </>
+  );
+}
+
+const mixedFields = [
+  ["scale", { label: "Scale", min: 1, max: 1000, step: 1, digits: 1, unit: "%" }, 100, 1],
+  ["rotate", { label: "Rotate", min: -180, max: 180, step: 1, digits: 1, unit: "°" }, 1, 0],
+  ["stretchY", { label: "Stretch", min: 25, max: 300, step: 1, digits: 1, unit: "%" }, 100, 1],
+  ["skew", { label: "Skew", min: -30, max: 30, step: 0.5, digits: 1, unit: "°" }, 1, 0],
+  ["opacity", { label: "Opacity", min: 0, max: 100, step: 1, unit: "%" }, 100, 1],
+  ["brightness", { label: "Bright", min: 0, max: 200, step: 1, unit: "%" }, 100, 1],
+  ["blur", { label: "Blur", min: 0, max: 8, step: 0.1, unit: "px" }, 1, 0],
+  ["hue", { label: "Hue", min: 0, max: 360, step: 1, unit: "°" }, 1, 0],
+] as const satisfies readonly (readonly [string, Spec, number, number])[];
+function MultiInspector(props: { editor: LayoutEditor; camera: EditorCamera }) {
+  const e = props.editor;
+  const l = e.layers;
+  const [gap, setGap] = createSignal(16);
+  const scene = () => e.host.dimensions();
+  const side = (axis: "x" | "y") => scene()[axis === "x" ? "width" : "height"];
+  const align = (axis: "x" | "y", mode: Parameters<typeof arrange>[2]) =>
+    e.edit(arrange(l.boxes(), axis, mode, (gap() * 100) / side(axis)));
+  const icons = {
+    x: [AlignStartVertical, AlignCenterVertical, AlignEndVertical],
+    y: [AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal],
+  };
+  const names = {
+    x: ["Align left", "Align centres", "Align right"],
+    y: ["Align top", "Align middles", "Align bottom"],
+  };
+  const same = (values: number[]) => (values.every((v) => near(v, values[0]!)) ? values[0]! : "");
+  const batch = (fields: (a: AssetElement) => Partial<AssetElement>): LayoutEdit => ({
+    type: "batch",
+    edits: l.selected().map((a) => ({
+      type: "asset",
+      id: a.id,
+      natural: a.upload ?? l.image(a),
+      sceneHeight: scene().height,
+      fields: fields(a),
+    })),
+  });
+  return (
+    <>
+      <Head
+        editor={e}
+        title={l.selected().length + " objects"}
+        picture={
+          <For each={l.selected().slice(0, 4)}>
+            {(a) => <img src={a.upload?.url ?? l.image(a)?.src} alt="" draggable="false" />}
+          </For>
+        }
+        sub="Shift + click adds or removes"
+      >
+        <Common editor={e} camera={props.camera} copy />
+      </Head>
+      <Section id="ins-arrange" title="Arrange">
+        <div class="acts split">
+          <For each={["x", "y"] as const}>
+            {(axis) => (
+              <span>
+                <For each={["start", "center", "end"] as const}>
+                  {(mode, i) => (
+                    <Action tip={names[axis][i()]!} onClick={() => align(axis, mode)}>
+                      {icon(icons[axis][i()]!)}
+                    </Action>
+                  )}
+                </For>
+              </span>
+            )}
+          </For>
+          <span>
+            <Action
+              tip="Spread evenly across"
+              disabled={l.selected().length < 3}
+              onClick={() => align("x", "distribute")}
+            >
+              {icon(AlignHorizontalSpaceBetween)}
+            </Action>
+            <Action
+              tip="Spread evenly down"
+              disabled={l.selected().length < 3}
+              onClick={() => align("y", "distribute")}
+            >
+              {icon(AlignVerticalSpaceBetween)}
+            </Action>
+          </span>
+        </div>
+        <div class="pair">
+          <NumberField
+            label="Gap"
+            min={-10000}
+            max={10000}
+            step={1}
+            unit="px"
+            value={gap()}
+            commit={setGap}
+          />
+          <div class="acts">
+            <Action
+              tip={"Put " + gap() + " px between them, left to right"}
+              onClick={() => align("x", "space")}
+            >
+              {icon(MoveHorizontal)}
+            </Action>
+            <Action
+              tip={"Put " + gap() + " px between them, top to bottom"}
+              onClick={() => align("y", "space")}
+            >
+              {icon(AlignVerticalSpaceBetween)}
+            </Action>
+          </div>
+        </div>
+        <div class="wide">
+          <span>Same as the first</span>
+          <div class="acts">
+            <Action tip="Same width" onClick={() => e.edit(matchSize(l.boxes(), "width"))}>
+              {icon(StretchHorizontal)}
+            </Action>
+            <Action tip="Same height" onClick={() => e.edit(matchSize(l.boxes(), "height"))}>
+              {icon(StretchVertical)}
+            </Action>
+            <Action tip="Same size" onClick={() => e.edit(matchSize(l.boxes(), "both"))}>
+              {icon(Scaling)}
+            </Action>
+          </div>
+        </div>
       </Section>
-      <Section id="lo-marker" title="Marker">
-        <For each={["x", "y"] as const}>
-          {(axis) => (
-            <Field
-              editor={e}
-              spec={[axis.toUpperCase(), 0, 100, 0.1, 50]}
-              value={props.item[axis]}
-              edit={(value) => ({
-                type: "move",
-                id: props.item.id,
-                delta: {
-                  x: axis === "x" ? value - props.item.x : 0,
-                  y: axis === "y" ? value - props.item.y : 0,
-                },
-              })}
-            />
-          )}
-        </For>
-      </Section>
-      <Section id="lo-trigger" title="Trigger area">
-        <Field
-          editor={e}
-          spec={["Width", 1, 30, 0.1, 6]}
-          value={props.item.trigger.x2 - props.item.trigger.x1}
-          edit={(span) => ({ type: "trigger", id: props.item.id, axis: "x", span })}
-        />
-        <Field
-          editor={e}
-          spec={["Height", 1, 30, 0.1, 8]}
-          value={props.item.trigger.y2 - props.item.trigger.y1}
-          edit={(span) => ({ type: "trigger", id: props.item.id, axis: "y", span })}
-        />
-        <Hint>Fires when the player's feet enter it.</Hint>
+      <Section id="ins-mixed" title="Transform and look">
+        <div class="nums">
+          <For each={["x", "y"] as const}>
+            {(axis, i) => (
+              <>
+                <Num
+                  editor={e}
+                  spec={{ label: axis.toUpperCase(), min: -1e6, max: 1e6, step: 1, digits: 1 }}
+                  value={same(l.selected().map((a) => (a[axis] * side(axis)) / 100))}
+                  edit={(px) => ({
+                    type: "batch",
+                    edits: l.selected().map((a) => ({
+                      type: "move",
+                      id: a.id,
+                      delta: { x: 0, y: 0, [axis]: (px * 100) / side(axis) - a[axis] },
+                    })),
+                  })}
+                />
+                <Show when={!i()}>
+                  <i />
+                </Show>
+              </>
+            )}
+          </For>
+          <For each={mixedFields}>
+            {([key, spec, factor, fallback], i) => (
+              <>
+                <Num
+                  editor={e}
+                  spec={spec}
+                  value={same(l.selected().map((a) => (a[key] ?? fallback) * factor))}
+                  edit={(n) =>
+                    batch((a) =>
+                      key === "scale" || key === "stretchY"
+                        ? sizeInPlace(
+                            a,
+                            a.upload ?? l.image(a) ?? { width: 1, height: 1 },
+                            scene(),
+                            {
+                              [key]: n / factor,
+                            },
+                          )
+                        : { [key]: n / factor },
+                    )
+                  }
+                />
+                <Show when={i() % 2 === 0}>
+                  <i />
+                </Show>
+              </>
+            )}
+          </For>
+        </div>
       </Section>
     </>
   );
 }
 
 const edges = [
-  ["left", "Left", 0],
-  ["right", "Right", 100],
-  ["top", "Top", 0],
-  ["bottom", "Bottom", 100],
+  ["left", "Left", "width"],
+  ["right", "Right", "width"],
+  ["top", "Top", "height"],
+  ["bottom", "Bottom", "height"],
 ] as const;
-function EdgesInspector(props: { editor: LayoutEditor; floor: FloorEdges }) {
-  const flat = () => props.floor.top === props.floor.bottom;
-  return (
-    <>
-      <Head editor={props.editor} sub="Where the player's feet can go" />
-      <div class="secin">
-        <For each={edges}>
-          {([edge, label, reset]) => (
-            <Field
-              editor={props.editor}
-              spec={[label, 0, 100, 0.1, reset]}
-              value={props.floor[edge]}
-              edit={(value) => ({ type: "edge", edge, value })}
-            />
-          )}
-        </For>
-        <div class="lo-row2">
-          <label>Depth</label>
-          <label class="lo-inline">
-            <Checkbox
-              checked={flat()}
-              change={(value) => props.editor.edit({ type: "flat", value })}
-            />
-            Walk on X only
-          </label>
-        </div>
-        <Hint>Obstacles carve out any other shape.</Hint>
-      </div>
-    </>
-  );
-}
-
-function PerspectiveInspector(props: { editor: LayoutEditor; perspective: Perspective }) {
-  const flat = () => {
-    const floor = props.editor.layout()?.floor;
-    return floor && floor.top === floor.bottom;
-  };
-  return (
-    <>
-      <Head editor={props.editor} sub="Shared by every scene" />
-      <For each={["far", "near"] as const}>
-        {(anchor) => (
-          <div class="secin">
-            <Field
-              editor={props.editor}
-              spec={[
-                anchor === "far" ? "Far scale" : "Near scale",
-                0.5,
-                1.5,
-                0.01,
-                defaultPerspective[anchor].scale,
-                "×",
-              ]}
-              value={props.perspective[anchor].scale}
-              edit={(value) => ({ type: "anchor", anchor, value })}
-            />
-            <Show when={anchor === "near"}>
-              <Hint>
-                Far applies at each scene's Floor top, Near at its Floor bottom. Move the Floor
-                edges to change where.
-              </Hint>
-              <Show when={flat()}>
-                <Hint>Flat floor: uses the Near scale.</Hint>
-              </Show>
-              <Button onClick={() => props.editor.edit({ type: "reset-perspective" })}>
-                Reset to application values
-              </Button>
-            </Show>
-          </div>
-        )}
-      </For>
-    </>
-  );
-}
-
-function WorldSection(
-  props: ParentProps<{
-    editor: LayoutEditor;
-    id: keyof LayoutEditor["worldSections"];
-    title: string;
-  }>,
-) {
-  const panel = "world-" + props.id;
+/** What belongs to the scene itself. Shown while nothing is selected. */
+function SceneInspector(props: { editor: LayoutEditor; layout: Layout; perspective: Perspective }) {
   const e = props.editor;
-  const [open, setOpen] = e.worldSections[props.id];
-  const active = () =>
-    e.selection() === props.id || (props.id === "encounters" && e.selected()?.kind === "encounter");
-  const activate = () => {
-    if (!active()) e.select(props.id);
-  };
-  const toggle = () => {
-    if (open()) {
-      if (active()) e.select(null);
-      setOpen(false);
-    } else activate();
-  };
-  return (
-    <div class="sec" data-open={String(open())}>
-      <div
-        class="sech"
-        onPointerEnter={() => props.editor.setWorldHover(props.id)}
-        onPointerLeave={() => props.editor.setWorldHover(null)}
-      >
-        <Button
-          class="sect"
-          aria-expanded={open() ? "true" : "false"}
-          aria-controls={panel}
-          onClick={toggle}
-        >
-          {icon(ChevronDown)}
-          {props.title}
-        </Button>
-      </div>
-      <div onPointerDown={activate} onFocusIn={activate} id={panel} hidden={!open()}>
-        <Show when={open()}>{props.children}</Show>
-      </div>
-    </div>
-  );
-}
-
-export function Inspector(props: { editor: LayoutEditor }) {
-  const e = props.editor;
+  const scene = () => e.host.dimensions();
+  const flat = () => props.layout.floor.top === props.layout.floor.bottom;
+  const custom = () =>
+    (["far", "near"] as const).some(
+      (key) => !near(props.perspective[key].scale, defaultPerspective[key].scale),
+    );
   onCleanup(() => queueMicrotask(() => e.setWorldHover(null)));
+  function Part(p: ParentProps<{ id: "floor" | "spawn" | "perspective" }>) {
+    return (
+      <div
+        class="part"
+        data-on={e.selection() === p.id ? "" : undefined}
+        onPointerEnter={() => e.setWorldHover(p.id)}
+        onPointerLeave={() => e.setWorldHover(null)}
+        onFocusIn={() => {
+          if (e.selection() !== p.id) e.select(p.id);
+        }}
+      >
+        {p.children}
+      </div>
+    );
+  }
+  return (
+    <>
+      <Head
+        editor={e}
+        title={titleCase(e.scene())}
+        sub={scene().width + " × " + scene().height + " px"}
+      />
+      <Part id="floor">
+        <Section
+          id="ins-floor"
+          title="Floor"
+          action={
+            <Toggle
+              tip="Walk left and right only"
+              on={flat()}
+              change={(value) => e.edit({ type: "flat", value })}
+            >
+              {icon(MoveHorizontal)}
+            </Toggle>
+          }
+        >
+          <div class="nums">
+            <For each={edges}>
+              {([edge, label, side], i) => (
+                <>
+                  <Num
+                    editor={e}
+                    spec={{ label, min: 0, max: scene()[side], step: 1, digits: 0 }}
+                    value={(props.layout.floor[edge] * scene()[side]) / 100}
+                    disabled={flat() && edge === "bottom"}
+                    edit={(px) => ({ type: "edge", edge, value: (px * 100) / scene()[side] })}
+                  />
+                  <Show when={i() % 2 === 0}>
+                    <i />
+                  </Show>
+                </>
+              )}
+            </For>
+          </div>
+          <p class="lo-hint">Where the player's feet can go. Collision boxes cut out the rest.</p>
+        </Section>
+      </Part>
+      <Part id="spawn">
+        <Section id="ins-spawn" title="Spawn">
+          <div class="nums">
+            <For each={["x", "y"] as const}>
+              {(axis, i) => {
+                const side = axis === "x" ? "width" : "height";
+                return (
+                  <>
+                    <Num
+                      editor={e}
+                      spec={{
+                        label: axis.toUpperCase(),
+                        min: 0,
+                        max: scene()[side],
+                        step: 1,
+                        digits: 0,
+                      }}
+                      value={(props.layout.spawn[axis] * scene()[side]) / 100}
+                      edit={(px) => ({
+                        type: "spawn",
+                        point: { ...props.layout.spawn, [axis]: (px * 100) / scene()[side] },
+                      })}
+                    />
+                    <Show when={!i()}>
+                      <i />
+                    </Show>
+                  </>
+                );
+              }}
+            </For>
+          </div>
+        </Section>
+      </Part>
+      <Part id="perspective">
+        <Section
+          id="ins-perspective"
+          title="Perspective"
+          action={
+            <>
+              <Show when={custom()}>
+                <Action
+                  {...ghost}
+                  tip="Reset the perspective"
+                  onClick={() => e.edit({ type: "reset-perspective" })}
+                >
+                  {icon(RotateCcw)}
+                </Action>
+              </Show>
+              <span class="badge">All scenes</span>
+            </>
+          }
+        >
+          <For each={["far", "near"] as const}>
+            {(anchor) => (
+              <Slide
+                editor={e}
+                spec={{
+                  label: anchor === "far" ? "Far" : "Near",
+                  min: 50,
+                  max: 150,
+                  step: 1,
+                  reset: defaultPerspective[anchor].scale * 100,
+                  unit: "%",
+                }}
+                value={props.perspective[anchor].scale * 100}
+                edit={(n) => ({ type: "anchor", anchor, value: n / 100 })}
+              />
+            )}
+          </For>
+          <p class="lo-hint">
+            {flat()
+              ? "This floor is flat, so only Near counts."
+              : "Player size at the top and at the bottom of the floor."}
+          </p>
+        </Section>
+      </Part>
+    </>
+  );
+}
+
+/** One panel for whatever is selected. Nothing selected means the scene. */
+export function Inspector(props: { editor: LayoutEditor; camera: EditorCamera }) {
+  const e = props.editor;
   const asset = () => {
     const item = e.selected();
     return item?.kind === "asset" ? item : null;
@@ -744,131 +1070,27 @@ export function Inspector(props: { editor: LayoutEditor }) {
     const item = e.selected();
     return item?.kind === "encounter" ? item : null;
   };
+  const world = () => {
+    const layout = e.layout();
+    const perspective = e.perspective();
+    return !e.selected() && layout && perspective ? { layout, perspective } : null;
+  };
   return (
-    <div class="lo-inspector">
-      <div class="lo-tabs">
-        <For each={["Design", "World"]}>
-          {(tab) => (
-            <Button
-              class="button lo-btn"
-              aria-pressed={e.tab() === tab ? "true" : "false"}
-              onClick={() => {
-                if (e.tab() !== tab) {
-                  e.select(null);
-                  e.setTab(tab);
-                }
-              }}
-            >
-              {tab}
-            </Button>
-          )}
-        </For>
-      </div>
-      <div class="rscroll">
-        <Show when={e.tab() === "World"}>
-          <div class="secin">
-            <strong>
-              {e.scene()} · {e.host.dimensions().width} × {e.host.dimensions().height}
-            </strong>
-            <Hint>
-              Background ·{" "}
-              {e
-                .layout()
-                ?.elements.filter((a) => e.host.locked().includes(a.id))
-                .map(elementName)
-                .join(", ") || "Scene backdrop"}
-            </Hint>
-          </div>
-          <WorldSection editor={e} id="floor" title="Floor edges">
-            <Show when={e.layout()?.floor}>
-              {(floor) => <EdgesInspector editor={e} floor={floor()} />}
-            </Show>
-          </WorldSection>
-          <WorldSection editor={e} id="spawn" title="Spawn · Player hitboxes">
-            <Show when={e.layout()?.spawn}>
-              {(spawn) => (
-                <>
-                  <Head editor={e} sub="Where players appear when they enter" />
-                  <div class="secin">
-                    <For each={["x", "y"] as const}>
-                      {(axis) => (
-                        <Field
-                          editor={e}
-                          spec={[axis.toUpperCase(), 0, 100, 0.1, 50]}
-                          value={spawn()[axis]}
-                          edit={(value) => ({
-                            type: "spawn",
-                            point: { ...spawn(), [axis]: value },
-                          })}
-                        />
-                      )}
-                    </For>
-                    <Hint>
-                      Players are moved inside the Floor edges if this point is outside them.
-                    </Hint>
-                  </div>
-                </>
-              )}
-            </Show>
-          </WorldSection>
-          <WorldSection editor={e} id="perspective" title="Perspective · Global">
-            <Show when={e.perspective()}>
-              {(perspective) => <PerspectiveInspector editor={e} perspective={perspective()} />}
-            </Show>
-          </WorldSection>
-          <WorldSection editor={e} id="encounters" title="Encounters">
-            <div class="secin world-encounters">
-              <Select
-                label="Encounters"
-                items={e
-                  .elements()
-                  .filter((a) => a.kind === "encounter" && e.layers.eligible(a.id))
-                  .map((a) => a.id)}
-                value={encounter()?.id ?? ""}
-                name={(id) => {
-                  const a = e.elements().find((item) => item.id === id);
-                  return a ? elementName(a) : "Encounters";
-                }}
-                change={e.select}
-              />
-            </div>
-            <Show when={encounter()}>
-              {(item) => <EncounterInspector editor={e} item={item()} />}
-            </Show>
-          </WorldSection>
-        </Show>
-        <Show when={e.tab() === "Design" && e.layers.selected().length > 1}>
-          <MultiInspector editor={e} />
-        </Show>
-        <Show when={e.tab() === "Design" && e.layers.selected().length <= 1}>
-          <Show
-            when={asset()}
-            fallback={<Head editor={e} sub="Select an asset in the scene or Layers" />}
-          >
-            {(item) => <AssetInspector editor={e} asset={item()} />}
-          </Show>
-        </Show>
-      </div>
-      <AssetBrowser editor={e} />
+    <div class="ins">
+      <Show when={e.layers.selected().length > 1}>
+        <MultiInspector editor={e} camera={props.camera} />
+      </Show>
+      <Show when={e.layers.selected().length <= 1 && asset()}>
+        {(item) => <AssetInspector editor={e} camera={props.camera} asset={item()} />}
+      </Show>
+      <Show when={encounter()}>
+        {(item) => <EncounterInspector editor={e} camera={props.camera} item={item()} />}
+      </Show>
+      <Show when={world()}>
+        {(data) => (
+          <SceneInspector editor={e} layout={data().layout} perspective={data().perspective} />
+        )}
+      </Show>
     </div>
-  );
-}
-
-export function AdjustmentExample() {
-  const [value, set] = createSignal(1);
-  return (
-    <Section id="lo-component-adjustment" title="Adjustment">
-      <Adjustment
-        label="Scale"
-        min={0.05}
-        max={3}
-        step={0.01}
-        unit="×"
-        reset={1}
-        value={value()}
-        change={set}
-        commit={set}
-      />
-    </Section>
   );
 }

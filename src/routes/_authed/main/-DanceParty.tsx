@@ -1,5 +1,5 @@
 import { SOUNDS } from '@/audio'
-import { SOUND_ENABLED } from '@/audio/enabled'
+import { sound } from '@/audio/sound'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { Prose } from '@/components/Prose'
 import { DialogClose, DialogTitle } from '@/components/ui/dialog'
@@ -210,6 +210,7 @@ class PartySynthEngine {
   private ctx: AudioContext | null = null
   private masterGain: GainNode | null = null
   private noiseBuffer: AudioBuffer | null = null
+  private stopListening: (() => void) | undefined
   private timerId: number | null = null
   private nextStepTime = 0
   private stepIndex = 0
@@ -229,7 +230,11 @@ class PartySynthEngine {
       this.masterGain = this.ctx.createGain()
       this.masterGain.gain.setValueAtTime(this.volume * 0.35, this.ctx.currentTime)
       // The lights follow this clock, so it runs even when nothing may be heard.
-      if (SOUND_ENABLED) this.masterGain.connect(this.ctx.destination)
+      const { ctx, masterGain } = this
+      if (sound.on()) masterGain.connect(ctx.destination)
+      this.stopListening = sound.onChange((on) =>
+        on ? masterGain.connect(ctx.destination) : masterGain.disconnect(),
+      )
       this.noiseBuffer = this.createNoiseBuffer(this.ctx)
     } else if (this.ctx.state === 'suspended') {
       void this.ctx.resume()
@@ -260,6 +265,8 @@ class PartySynthEngine {
       window.clearInterval(this.timerId)
       this.timerId = null
     }
+    this.stopListening?.()
+    this.stopListening = undefined
     if (this.ctx && this.ctx.state !== 'closed') {
       const closing = this.ctx
       this.ctx = null

@@ -13,7 +13,8 @@ export function useCallDuration() {
     const startedAtResolved = startedAt()
     // ignore if not call is not in-progress or if startedAt is not set for some weird reason
     if (!startedAtResolved || callStatus() !== 'in-progress') return null
-    return formatDurationMMSS(startedAtResolved, now())
+    // The clock of the server can be ahead of this one.
+    return formatDurationMMSS(startedAtResolved, Math.max(startedAtResolved, now()))
   })
 
   createEffect(() => {

@@ -1,5 +1,7 @@
 import { SOUNDS } from '@/audio'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
+import { phone } from '@/components/game-ui/phone/phone'
+import { scan } from '@/components/game-ui/phone/scan'
 import { PopoverDescription, PopoverFooter, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
@@ -7,6 +9,7 @@ import { createEffect, on, onCleanup } from 'solid-js'
 import { useGlobalState } from '../-components/GlobalStateContext'
 import { PostHogImaginationDialog } from './-PostHogImaginationDialog'
 import { StageDialog } from './-StageDialog'
+import { StageSign } from './-StageSign'
 import { TOUR_STAGES, type TourStageConfig } from './-tourStages'
 import { isStageSceneAssetTransitioning, isStageTransitionPending, openStageWithTransition } from './-viewTransition'
 
@@ -89,27 +92,30 @@ export const behaviours: BehaviourRegistry = {
   stage5: stageBehaviour('stage5'),
 }
 
+/** How far next to the sign the hedgehog stands, so it is not in front of what it reads. In px of the scene. */
+const ASIDE_PX = 205
+
 function TourStage(props: { stage: TourStageConfig; index: number; point: EncounterElement }) {
-  const { interaction, popover } = useGlobalState()
+  const { gameState, interaction, player, popover } = useGlobalState()
 
   const periodLabel = () =>
     props.stage.period.label ??
     (props.stage.period.to ? `${props.stage.period.from} ${props.stage.period.to}` : String(props.stage.period.from))
 
-  const handleOpen = () => {
-    openStageWithTransition(props.stage.id, () => {
-      interaction.start({
-        type: 'dialog',
-        nodeId: props.point.id,
-        onStart: () => {},
-        onFinish: () => {},
-      })
+  /** The years as they stand on the sign, one below the other. */
+  const years = () => (props.stage.period.label ?? String(props.stage.period.from)).split(/(?=–)/)
+
+  const handleScan = () =>
+    void scan.start({ stage: props.stage.id, years: years(), domain: props.stage.sites()[0]!.domain }, async () => {
+      const { worldUnitX } = gameState.scene('tour').static
+      const there = await player.autoWalkTo2D({ x: props.point.x - ASIDE_PX / worldUnitX, y: player.y })
+      if (there) player.face(1)
+      return there
     })
-  }
 
   return (
     <InteractiveNode.Root id={props.point.id}>
-      <Period x={props.point.x + props.stage.period.offsetX} y={props.point.y - 20} from={props.stage.period.from} to={props.stage.period.to} />
+      <StageSign stage={props.stage.id} years={years()} x={props.point.x} y={props.point.y - 20} />
       <InteractiveNode.Marker.Root {...props.point} />
 
       <InteractiveNode.Popover
@@ -131,11 +137,13 @@ function TourStage(props: { stage: TourStageConfig; index: number; point: Encoun
               disabled={
                 interaction.isActive() ||
                 isStageTransitionPending(props.stage.id) ||
-                popover.activeNodeId() !== props.point.id
+                popover.activeNodeId() !== props.point.id ||
+                phone.isOpen() ||
+                scan.busy()
               }
-              onPress={handleOpen}
+              onPress={handleScan}
             />
-            <KeycapButton.Label>Tell me more!</KeycapButton.Label>
+            <KeycapButton.Label>Scan the code</KeycapButton.Label>
           </KeycapButton.Container>
         </PopoverFooter>
       </InteractiveNode.Popover>
@@ -176,7 +184,7 @@ function Stage5(point: EncounterElement) {
       <InteractiveNode.Popover
         anchorX={point.x}
         anchorY={point.y - 18}
-        positionerProps={{ side: 'top', align: 'center', class: 'max-w-100' }}
+        positionerProps={{ side: 'top', align: 'center', class: 'max-w-[min(25rem,calc(100vw-3rem))]' }}
       >
         <PopoverHeader>
           <PopoverTitle>Imagining PostHog</PopoverTitle>

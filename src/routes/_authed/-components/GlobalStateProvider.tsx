@@ -12,6 +12,8 @@ import {
   PLAYER_MARKER_VOID_OPEN_MS,
 } from '@/lib/constants'
 import { jumpPose, jumpTotal, resolveMovement, startHop, type HopState, type MoveInput } from '@/lib/touch-physics'
+import { phone } from '@/components/game-ui/phone/phone'
+import { scan } from '@/components/game-ui/phone/scan'
 import { boot } from '@/lib/boot'
 import { guest } from '@/lib/guest'
 import { useAudioManager } from '@/audio/context'
@@ -50,13 +52,14 @@ import { useGameLoop } from './useGameLoop'
 import { createTouchPhysics } from './useTouchPhysics'
 import { useWarmScenes } from './useWarmScenes'
 import { useGuestUpgrade } from './useGuestUpgrade'
+import { useShowPhone } from './useShowPhone'
 import { useWatchPresence } from './useWatchPresence'
 
 type InitialState = FunctionReturnType<typeof api.gameState.getMyInitialState>
 
 function guestInitialState(): InitialState {
   const { skin, hat } = guest.look() ?? { skin: 0, hat: 0 }
-  return { x: null, y: null, isWalking: false, direction: 'right', skin, hat, scene: 'main' }
+  return { x: null, y: null, isWalking: false, direction: 'right', skin, hat, phone: 0, scene: 'main' }
 }
 
 export function GameEngine(props: ParentProps) {
@@ -197,6 +200,7 @@ function GameInnerImplementaion(props: ParentProps) {
   useGameLoop()
   useGuestUpgrade()
   useWatchPresence()
+  useShowPhone()
   useWarmScenes()
   useKeyboardManager()
   useAnimationManager()
@@ -222,6 +226,7 @@ function createPlayer(
   const isAdmin = createMemo(() => !!clerk()?.user?.publicMetadata?.isAdmin)
   const [hat, setHat] = createSignal<number>(initialState.hat)
   const [skin, setSkin] = createSignal(initialState.skin)
+  const [phoneLook, setPhoneLook] = createSignal(initialState.phone)
   const [isWalking, setIsWalking] = createSignal(false)
   const [isRunning, setIsRunning] = createSignal(false)
   const [direction, setDirection] = createSignal<MovementDirection>(0)
@@ -251,6 +256,9 @@ function createPlayer(
     setHat,
     skin,
     setSkin,
+    phone: phoneLook,
+    setPhone: setPhoneLook,
+    phoneOut: () => (scan.code() ? 'up' : phone.isOpen() ? 'down' : undefined),
     direction,
     setDirection,
     facingDirection,
@@ -544,7 +552,7 @@ function createMovement(
   }
 
   function currentInput(): Input {
-    if (getPlayer().isLocked()) {
+    if (getPlayer().isLocked() || phone.hasKeys()) {
       readout.source = '—'
       return stopped
     }
@@ -625,7 +633,8 @@ function createMovement(
 
   function jump() {
     const player = getPlayer()
-    if (hop.active || player.isJumping() || player.isLocked() || !player.ref || isTypingInField()) return false
+    if (hop.active || player.isJumping() || player.isLocked() || phone.hasKeys() || !player.ref) return false
+    if (isTypingInField()) return false
     const takeoffSettings = settings()
     hop = startHop(currentInput(), takeoffSettings)
     hopElement = player.ref
@@ -669,6 +678,20 @@ function createMovement(
     }),
   )
   createEffect(on(settings, syncMovement))
+  // The keys move around on the phone now, so the hedgehog stops to look at it.
+  createEffect(
+    on(
+      phone.hasKeys,
+      (taken) => {
+        if (taken) {
+          touchInput = null
+          stopAutoWalk?.()
+        }
+        syncMovement()
+      },
+      { defer: true },
+    ),
+  )
   createEffect(() => {
     if (getPlayer().isLocked())
       untrack(() => {
@@ -776,6 +799,13 @@ function createMovement(
     })
   }
 
+  function face(direction: -1 | 1) {
+    const player = getPlayer()
+    player.setDirection(direction)
+    player.setDirection(0)
+    if (!guest.playing()) void updateDirection.mutate({ direction })
+  }
+
   onCleanup(() => {
     clearHop()
     stopAutoWalk?.()
@@ -784,6 +814,7 @@ function createMovement(
   return {
     autoWalkTo,
     autoWalkTo2D,
+    face,
     floorStep,
     jump,
     cancelHop,

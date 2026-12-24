@@ -24,9 +24,9 @@ const overlaps = (a: Box, b: Box) =>
 
 /**
  * Where a new window goes: the middle of the screen, or else next to another window, or else on top of them but
- * a step to the side. It stays clear of `list`, the panel it was picked from, as long as there is room.
+ * a step to the side.
  */
-export function freeSpot(size: Size, windows: Box[], screen: Size, list?: Box): Coords {
+export function freeSpot(size: Size, windows: Box[], screen: Size): Coords {
   const place = (x: number, y: number) => clampToScreen({ x: Math.round(x), y: Math.round(y) }, size, screen)
   const middle = place((screen.width - size.width) / 2, (screen.height - size.height) / 2)
   const spots = [
@@ -36,9 +36,11 @@ export function freeSpot(size: Size, windows: Box[], screen: Size, list?: Box): 
       place(other.x - size.width - GAP, other.y),
     ]),
   ]
-  const free = (taken: Box[]) => spots.find((spot) => !taken.some((other) => overlaps({ ...spot, ...size }, other)))
   const step = STEP * windows.length
-  return (list && free([...windows, list])) ?? free(windows) ?? place(middle.x + step, middle.y + step)
+  return (
+    spots.find((spot) => !windows.some((other) => overlaps({ ...spot, ...size }, other))) ??
+    place(middle.x + step, middle.y + step)
+  )
 }
 
 const boxOf = (element: Element): Box => {
@@ -48,7 +50,6 @@ const boxOf = (element: Element): Box => {
 
 /** `freeSpot` for what is on the screen right now. */
 export function newWindowSpot(kind: keyof typeof NEW_WINDOW): Coords {
-  const list = document.querySelector('.chrome-panel:popover-open')
   return freeSpot(
     NEW_WINDOW[kind],
     // A window without a place yet is hidden.
@@ -56,7 +57,6 @@ export function newWindowSpot(kind: keyof typeof NEW_WINDOW): Coords {
       .filter((element) => element.style.visibility !== 'hidden')
       .map(boxOf),
     { width: innerWidth, height: innerHeight },
-    list ? boxOf(list) : undefined,
   )
 }
 
@@ -66,38 +66,27 @@ export const CALL: WindowKey = 'call'
 
 /** Back to front. Every browser tab has its own order, the server only knows the places. */
 const [stack, setStack] = createSignal<readonly WindowKey[]>([])
-/**
- * Screens that are taller than wide have no windows, only sheets. A chat starts in the bottom half, below the street,
- * and can take the whole screen. A call starts on the whole screen and can shrink to a strip below the street.
- */
-const [chatFull, setChatFull] = createSignal(false)
-const [callFull, setCallFull] = createSignal(true)
+/** The chat that is about to open and wants the keyboard. */
+let next: string | undefined
 /** Where windows were just dropped, until the server knows it too. */
 const [dropped, setDropped] = createStore<Record<string, Coords | undefined>>({})
 
 export const openWindows = {
   layer: (key: WindowKey) => stack().indexOf(key),
   isFront: (key: WindowKey) => stack().at(-1) === key,
-  /** The chat that is shown when there is only room for one. */
-  frontChat: () => stack().filter((key) => key !== CALL).at(-1),
-  hasCall: () => stack().includes(CALL),
+  has: (key: WindowKey) => stack().includes(key),
   raise(key: WindowKey) {
     if (stack().at(-1) !== key) setStack((keys) => [...keys.filter((other) => other !== key), key])
   },
-  /** Brings it to the front, and a call back to its full size. */
-  show(key: WindowKey) {
-    openWindows.raise(key)
-    if (key === CALL) setCallFull(true)
+  /** Puts the focus in the field of a chat as soon as its window is there. */
+  focusNext: (chatId: string) => void (next = chatId),
+  takesFocus(chatId: string) {
+    if (next !== chatId) return false
+    next = undefined
+    return true
   },
   remove(key: WindowKey) {
     setStack((keys) => keys.filter((other) => other !== key))
-    if (key === CALL) setCallFull(true)
-    else if (!openWindows.frontChat()) setChatFull(false)
-  },
-  isFull: (key: WindowKey) => (key === CALL ? callFull() : chatFull()),
-  toggleFull(key: WindowKey) {
-    if (key === CALL) setCallFull((is) => !is)
-    else setChatFull((is) => !is)
   },
   dropped: (positionId: string) => dropped[positionId],
   drop: (positionId: string, spot: Coords | undefined) => setDropped(positionId, spot),

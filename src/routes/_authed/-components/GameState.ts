@@ -326,7 +326,7 @@ export class GameState {
     root.style.setProperty('--stage-height', `${stage.height}px`)
     root.style.setProperty('--scene-sky', `${sky}px`)
     root.style.setProperty('--scene-road', `${road}px`)
-    root.style.setProperty('--ui-scale', `${layoutFraming('a', window.innerWidth, window.innerHeight).scale}`)
+    root.style.setProperty('--ui-scale', `${layoutFraming(window.innerWidth, window.innerHeight, { editing: true }).scale}`)
   }
 
   #registerLastKnownXPositionsListener(initialState: InitialState) {
@@ -439,6 +439,15 @@ function createSceneScaled(staticCache: SceneCache['static']): SceneCache['scale
   }
 }
 
+/** Half of the street that can be seen, in world units. The phone covers a part of it. */
+export function seenHalf({ scaled }: SceneCache) {
+  // A scene that is narrower than the screen has room beside it.
+  const beside = Math.max(0, ((framing.layout()?.stage.width ?? 0) - scaled.width) / 2)
+  const covered = Math.max(0, framing.cover() - beside)
+  return scaled.s50WU - (covered / scaled.width) * 50
+}
+
 export function getCameraOffset(player: { x: number }, sceneCache: SceneCache) {
-  return clamp(0, player.x - sceneCache.scaled.s50WU, sceneCache.scaled.cameraEndTravelAtX - sceneCache.scaled.s50WU)
+  const half = seenHalf(sceneCache)
+  return clamp(0, player.x - half, 100 - half * 2)
 }

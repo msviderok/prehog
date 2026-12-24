@@ -1,4 +1,4 @@
-import { SOUND_ENABLED } from '@/audio/enabled'
+import { sound } from '@/audio/sound'
 import { createSignal, Show, type JSX } from 'solid-js'
 import { Icon } from './Icon'
 import type { MediaSlot } from './types'
@@ -15,8 +15,16 @@ function Video(props: { src: string; caption: string }) {
   const [muted, setMuted] = createSignal(true)
   return (
     <>
-      <video style={fill} src={props.src} autoplay loop muted={muted()} playsinline aria-label={props.caption} />
-      <Show when={SOUND_ENABLED}>
+      <video
+        style={fill}
+        src={props.src}
+        autoplay
+        loop
+        muted={muted() || !sound.on()}
+        playsinline
+        aria-label={props.caption}
+      />
+      <Show when={sound.on()}>
         <button
           type="button"
           class="hb-nb"

@@ -1,17 +1,19 @@
 import { framing } from '@/routes/_authed/-components/framing/framing'
 import { StreetMap } from '@/routes/_authed/-components/framing/FramingChrome'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
+import { SmartphoneIcon } from 'lucide-solid'
 import { Show } from 'solid-js'
 import './deck-controls.css'
 import { DPad } from './DPad'
-import { GameControls } from './ShopWindow'
+import { news } from './phone/news'
+import { phone } from './phone/phone'
 
 /**
- * The split screen only: a handheld console below the street. Its display is the little street, then comes what hangs
- * in the shop window otherwise, then what you play with. Chats and calls open on top of it, in the same shell.
+ * The split screen only: a handheld console below the street. Its display is the little street, then comes the button
+ * that takes out the phone, then what you play with. The phone covers all of it.
  */
 export function DeckControls() {
-  const { gameState, dialog } = useGlobalState()
+  const { dialog } = useGlobalState()
   const pad = () => framing.layout()?.pad
   return (
     <Show when={framing.layout()?.frame === 'deck'}>
@@ -20,20 +22,32 @@ export function DeckControls() {
         class="console"
         data-no-drag={pad() === 'cross' ? '' : undefined}
         data-away={dialog.isOpen() ? '' : undefined}
+        inert={phone.isOpen()}
       >
         <div class="display" aria-hidden="true">
           <span class="badge">Prehog Portable</span>
           <i class="lamp" />
           <StreetMap />
         </div>
-        <div
-          class="deck-controls"
-          data-surface="scenery"
-          data-interactive="true"
-          role="group"
-          aria-label="Chats and account"
-        >
-          <GameControls scene={gameState.currentScene()} class="ink-button" />
+        <div class="deck-controls" data-surface="scenery" data-interactive="true">
+          <button
+            type="button"
+            class="ink-button gold"
+            data-key="phone"
+            aria-haspopup="dialog"
+            onClick={() => phone.open()}
+          >
+            <SmartphoneIcon aria-hidden="true" />
+            Phone
+            <Show when={news.count()}>
+              {(count) => (
+                <span class="count">
+                  {count()}
+                  <span class="sr-only"> new</span>
+                </span>
+              )}
+            </Show>
+          </button>
         </div>
         <div class="deck">
           <Show when={pad() === 'cross'} fallback={<div class="pad" aria-hidden="true" />}>

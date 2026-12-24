@@ -1,5 +1,6 @@
-/* Open chats and calls: a handheld with a bright screen, an earpiece, a lamp and rubber buttons. The colors of it, and
-   the buttons, are in `chrome.css`, because the list of chats is made of the same stuff. */
+/* Chats and calls: a handheld with a bright screen, an earpiece, a lamp and rubber buttons. The colors of it, and the
+   buttons, are in `chrome.css`. The messages, the field, the picture and the buttons of a call are used on the phone
+   too, and what is different there is in `phone/phone.css`. */
 
 /* The room windows can be dragged in. `EDGE` in `openWindows.ts` is the same distance. */
 .open-windows {
@@ -19,7 +20,7 @@
   pointer-events: auto;
 
   /* The aerial. Behind the shell. */
-  &:not([data-docked])::before {
+  &:not([data-size='full'])::before {
     content: '';
     position: absolute;
     z-index: -1;
@@ -32,68 +33,18 @@
     background: linear-gradient(var(--primary) 0 9px, var(--ph-pure-black) 9px 12px, var(--shell-edge) 12px);
   }
 
-  /* On screens that are taller than wide: a sheet. Below the street, or over the whole screen. */
-  &[data-docked] {
-    top: var(--sheet-top);
-    left: 50%;
-    display: flex;
-    width: calc(100vw - 12px);
-    max-width: none;
-    height: calc(var(--sheet-end) - var(--sheet-top));
-    translate: -50% 0;
-  }
+  /* A call on the whole screen. */
   &[data-size='full'] {
-    width: 100vw;
-  }
-  /* A call always stays in reach: over the whole screen, or as a strip above whatever is open. */
-  &[data-docked][data-kind='rtc'] {
-    z-index: 1000 !important;
-    top: var(--strip-top);
-    height: var(--strip-height);
-  }
-  &[data-docked][data-kind='rtc'][data-size='full'] {
-    top: var(--visible-top);
-    height: var(--visible-height);
-  }
-  &[data-behind] {
-    visibility: hidden;
+    z-index: var(--z-modal);
+    inset: 0;
+    display: flex;
+    max-width: none;
+    border-radius: 0;
   }
 }
-
-/* Where the sheets go. `GameUI` says what is open, and what part of the screen the keyboard leaves. */
-html[data-frame='deck'] {
-  --strip-top: calc(var(--deck-top) + 6px);
-  --sheet-top: calc(var(--deck-top) + 6px);
-  --sheet-end: calc(100dvh - var(--safe-bottom) - 6px);
-  /* What a strip above a sheet takes. */
-  --slim: 0px;
-
-  &[data-chat][data-call='pip'] {
-    --strip-height: 62px;
-    --slim: 68px;
-    --sheet-top: calc(var(--strip-top) + var(--slim));
-  }
-  /* The keyboard covers the bottom half. The sheet moves up over the street until it is gone. */
-  &[data-chat='split'][data-keyboard] {
-    --sheet-end: calc(var(--visible-top) + var(--visible-height) - 6px);
-    --strip-top: max(
-      var(--visible-top) + 6px,
-      min(var(--deck-top) + 6px, var(--sheet-end) - 270px - var(--slim))
-    );
-    --sheet-top: calc(var(--strip-top) + var(--slim));
-  }
-  &[data-chat='full'] {
-    --strip-top: calc(var(--visible-top) + var(--safe-top) + 6px);
-    --sheet-top: var(--visible-top);
-    --sheet-end: calc(var(--visible-top) + var(--visible-height));
-  }
-  &[data-chat='full'][data-call='pip'] {
-    --sheet-top: calc(var(--strip-top) + var(--slim));
-  }
-  /* The conversation with a hog lies above all of this otherwise. */
-  &:is([data-chat='full'], [data-call='full']) [data-encounter-ui] {
-    display: none;
-  }
+/* The phone comes out or goes away, and they step aside for it. Not while they are dragged. */
+.open-windows[data-stepping] .open-window {
+  transition: transform 380ms var(--ease-drawer);
 }
 
 .ink-window {
@@ -122,42 +73,15 @@ html[data-frame='deck'] {
   .open-window:is(:focus-within, [data-dnd-dragging]) & {
     box-shadow: var(--rim), var(--shadow-md);
   }
-  .open-window[data-docked] & {
-    flex: 1;
-    min-width: 0;
-    height: auto;
-    max-height: none;
-    border-radius: 26px;
-    box-shadow: var(--rim);
-  }
-  .open-window[data-size='pip'] & {
-    border-radius: 24px;
-  }
-  /* A part of the console, not something that lies on it. */
-  html:not([data-chat]) .open-window[data-size='pip'] & {
-    border-color: transparent;
-    background: none;
-    box-shadow: none;
-  }
-  .open-window[data-docked]:not([data-size='full']) & {
-    @starting-style {
-      transform: translateY(20px);
-    }
-  }
   /* Edge to edge, clear of the notch and the bar at the bottom. */
   .open-window[data-size='full'] & {
+    flex: 1;
+    width: auto;
+    max-height: none;
     padding: var(--safe-top) 0 var(--safe-bottom);
     border-width: 0;
     border-radius: 0;
     box-shadow: none;
-  }
-  html[data-keyboard] .open-window[data-size='full'] & {
-    padding-bottom: 0;
-  }
-  /* The strip with the call is up there already. */
-  html[data-call='pip'] .open-window[data-kind='chat'][data-size='full'] & {
-    padding-top: 0;
-    border-top-width: 3px;
   }
 }
 .chat-window {
@@ -192,50 +116,12 @@ html[data-frame='deck'] {
     translate: -50% 0;
   }
 
-  .open-window:not([data-docked]) & {
+  .open-window:not([data-size='full']) & {
     cursor: grab;
     touch-action: none;
   }
   .open-window[data-dnd-dragging] & {
     cursor: grabbing;
-  }
-  /* Below the street every line counts. */
-  .open-window[data-size='split'] & {
-    min-height: 58px;
-    padding-block: 15px 5px;
-  }
-  .open-window[data-size='split'] &::before {
-    top: 5px;
-    height: 6px;
-  }
-  /* Back to the list, with a face on it. */
-  .back {
-    position: relative;
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 1px;
-    margin-left: -8px;
-    border-radius: var(--radius-base);
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .back::before {
-    content: '';
-    position: absolute;
-    inset: -6px -4px -6px 0;
-  }
-  .back > svg {
-    width: 20px;
-    height: 20px;
-    stroke-width: 3;
-  }
-  .back:active {
-    transform: translateX(-2px);
-  }
-  .back:focus-visible {
-    outline: 3px solid var(--ring);
-    outline-offset: 2px;
   }
   [data-slot='avatar'] {
     top: 0;
@@ -527,19 +413,15 @@ html[data-frame='deck'] {
   padding-inline: 18px;
 }
 
-/* Below the street: the messages get what there is. */
-.open-window[data-size='split'] {
-  .messages {
-    padding-block: 10px;
-  }
-  .composer {
-    padding: 7px 10px 12px;
-  }
-}
-
 /* --- Call --- */
 
-/* The picture is the screen here. */
+/* The picture is the screen here. It moves between the places a call can be in, see `CallMedia`. */
+.stage-slot {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
 .stage {
   position: relative;
   flex: 1 1 auto;
@@ -840,229 +722,10 @@ html[data-frame='deck'] {
   }
 }
 
-/* Below the street: the picture on the left, the name and one row of buttons next to it. */
-.open-window[data-size='pip'] {
-  .call-window {
-    display: grid;
-    grid-template: auto minmax(0, 1fr) / minmax(84px, 1fr) minmax(196px, auto);
-    column-gap: 8px;
-    padding: 5px 8px 5px 5px;
-  }
-  .stage {
-    grid-row: 1 / -1;
-    grid-column: 1;
-    min-height: 0;
-    aspect-ratio: auto;
-    margin: 2px 0 5px 2px;
-    border-width: 2px;
-    border-radius: 16px;
-  }
-  .window-bar {
-    grid-row: 1;
-    grid-column: 2;
-    min-height: 0;
-    padding: 3px 4px 0;
-  }
-  .window-bar::before {
-    content: none;
-  }
-  .window-bar .phone,
-  .window-bar .buttons,
-  .stage .caption,
-  .blocked,
-  .controls .caret {
-    display: none;
-  }
-  .window-bar .who {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    width: 0;
-  }
-  .window-bar h2 {
-    font-size: 16px;
-  }
-  .window-bar .state {
-    flex: none;
-    white-space: nowrap;
-  }
-  .controls {
-    grid-row: 2;
-    grid-column: 2;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 5px;
-    padding: 0 0 7px;
-  }
-  .controls > * {
-    flex: 1;
-  }
-  .controls .ink-button {
-    height: 44px;
-    min-width: 44px;
-    padding-inline: 0;
-  }
-  .controls .split > .ink-button:first-child {
-    flex: 1;
-    padding-inline: 0;
-    border-radius: 99px;
-  }
-  .controls .ink-button::before {
-    content: none;
-  }
-  .controls .label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .view[data-whos='them-view'] .no-video {
-    padding: 0;
-  }
-  .view[data-whos='them-view'] .face {
-    --face: 52px;
-  }
-  .view[data-whos='them-view'] .face [data-slot='avatar'] {
-    outline-width: 2px;
-    box-shadow: 0 0 0 4px var(--notebook-bg);
-  }
-  /* Your own picture is worth the room only while there is one. */
-  .view[data-whos='my-view'] {
-    right: 4px;
-    bottom: 4px;
-    width: 34px;
-    border-width: 2px;
-    outline-width: 1px;
-  }
-  .view[data-whos='my-view']:has(.no-video) {
-    display: none;
-  }
-  .muted {
-    top: 4px;
-    left: 4px;
-    width: 22px;
-    height: 22px;
-    border-width: 2px;
-  }
-  .muted svg {
-    width: 12px;
-    height: 12px;
-  }
+/* `.ink-window` would cut the menu off, so it lives outside of it, and above everything a call can be in. */
+div:has(> .device-menu) {
+  z-index: var(--z-tooltip);
 }
-@media (min-height: 761px) {
-  html:not([data-chat]) .open-window[data-size='pip'] {
-    .view[data-whos='them-view'] .face {
-      --face: 72px;
-    }
-    .window-bar .who {
-      display: block;
-    }
-    .window-bar h2 {
-      font-size: 18px;
-    }
-    .controls .ink-button {
-      height: 50px;
-    }
-  }
-}
-/* Wide enough for wide buttons instead of a very wide picture. */
-@media (min-width: 500px) {
-  .open-window[data-size='pip'] .call-window {
-    grid-template-columns: minmax(84px, 2fr) minmax(196px, 3fr);
-    column-gap: 14px;
-  }
-}
-/* With a chat below it there is only one row left. The name is what the chat, or a tap, tells. */
-html[data-chat] .open-window[data-size='pip'] {
-  .call-window {
-    grid-template: minmax(0, 1fr) / minmax(44px, 1fr) auto minmax(188px, auto);
-    align-items: center;
-    column-gap: 6px;
-    padding-block: 3px;
-  }
-  .stage {
-    grid-row: 1;
-    align-self: stretch;
-  }
-  .window-bar {
-    grid-row: 1;
-  }
-  .window-bar .who {
-    display: block;
-    width: auto;
-  }
-  .window-bar h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-  }
-  .controls {
-    grid-row: 1;
-    grid-column: 3;
-    gap: 4px;
-    padding-bottom: 4px;
-  }
-  .view[data-whos='them-view'] .face {
-    --face: 32px;
-  }
-}
-
-@media (min-width: 500px) {
-  html[data-chat] .open-window[data-size='pip'] .call-window {
-    grid-template-columns: minmax(44px, 2fr) auto minmax(188px, 3fr);
-  }
-}
-
-/* --- The list of chats as a sheet, in the same place as the chats --- */
-html[data-frame='deck'] .chrome-panel {
-  top: var(--sheet-top);
-  left: 6px;
-  width: calc(100vw - 12px);
-  height: calc(var(--sheet-end) - var(--sheet-top));
-  max-height: none;
-  padding-bottom: 13px;
-  box-shadow: var(--rim);
-  transform: translateY(20px);
-
-  &:popover-open {
-    transform: none;
-  }
-  @starting-style {
-    &:popover-open {
-      transform: translateY(20px);
-    }
-  }
-  [data-slot='tabs-list'] {
-    flex: none;
-    min-height: 50px;
-    align-items: stretch;
-    padding-inline: 8px 6px;
-  }
-  [data-slot='tabs-trigger'] {
-    padding-top: 6px;
-  }
-  .close {
-    display: grid;
-    align-self: center;
-    margin-left: auto;
-  }
-}
-html[data-frame='deck'][data-chat='full'] .chrome-panel {
-  left: 0;
-  width: 100vw;
-  padding: var(--safe-top) 10px calc(var(--safe-bottom) + 10px);
-  border-width: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.chrome-panel .close {
-  display: none;
-}
-
-/* `.ink-window` would cut the menu off, so it lives outside of it. */
 .device-menu[data-slot='dropdown-menu-content'] {
   width: max-content;
   max-width: min(300px, 100vw - 24px);

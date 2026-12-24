@@ -1,63 +1,64 @@
 import { api } from '@/convex/api'
 import type { Id } from '@/convex/dataModel'
 import { guest } from '@/lib/guest'
-import { framing } from '@/routes/_authed/-components/framing/framing'
-import { FramingSwitcher } from '@/routes/_authed/-components/framing/FramingChrome'
-import { Minimap } from '@/routes/_authed/-components/framing/Minimap'
+import { framing, phoneCover } from '@/routes/_authed/-components/framing/framing'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { SnapModifier } from '@dnd-kit/abstract/modifiers'
 import { Accessibility, Feedback, PointerSensor } from '@dnd-kit/dom'
 import { RestrictToElement } from '@dnd-kit/dom/modifiers'
 import { DragDropProvider } from '@dnd-kit/solid'
 import { useMutation } from 'convex-solidjs'
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { DeckControls } from './DeckControls'
 import { FloatingPanel } from './FloatingPanel'
-import { CALL, openWindows } from './openWindows'
+import { openWindows } from './openWindows'
+import { HogPhone } from './phone/HogPhone'
+import { phone } from './phone/phone'
 import { SignInModal } from './SignInModal'
 import { useArrivalPing } from './useArrivalPing'
 
 /**
- * What floats over the game. Chats, account and pings are signs in a shop window on the street (`ShopWindow`), or on the
- * console below it (`DeckControls`).
+ * What floats over the game. Everything there is to do is on the hedgehog's phone (`HogPhone`). Chats and calls can move
+ * from there into windows of their own.
  */
 export function GameUI() {
+  const screen = useScreen()
   useArrivalPing()
   return (
     <>
       <Show when={!guest.playing()}>
-        <OpenChats />
+        <OpenChats screen={screen()} />
       </Show>
       <DeckControls />
-      <FramingSwitcher />
-      <Minimap />
+      <HogPhone />
       <SignInModal />
     </>
   )
 }
 
-/** The windows of the chats and calls somebody has open. They need an account. */
-function OpenChats() {
-  // By id, not by place: closing a chat must not rebuild the call next to it, because that hangs up its media.
+/** The windows of the chats and calls somebody has open. They need an account, and a screen that is wide enough. */
+function OpenChats(props: { screen: ReturnType<typeof measureScreen> }) {
+  // By id, not by place: closing a chat must not rebuild the one next to it.
   const floatingPanels = useStableQuery(api.users.floatingPanels, { reconcileKey: '_id' }, { initialData: [] })
   const updatePosition = useMutation(api.floatingPanels.updatePosition)
-  const [screen, setScreen] = createSignal(measureScreen())
+  const [stepping, setStepping] = createSignal(false)
   let area!: HTMLDivElement
 
-  onMount(() => {
-    const measure = () => setScreen(measureScreen())
-    window.addEventListener('resize', measure)
-    // The keyboard of a phone only changes this one.
-    window.visualViewport?.addEventListener('resize', measure)
-    window.visualViewport?.addEventListener('scroll', measure)
-    onCleanup(() => {
-      window.removeEventListener('resize', measure)
-      window.visualViewport?.removeEventListener('resize', measure)
-      window.visualViewport?.removeEventListener('scroll', measure)
-    })
-  })
-  useSheets(screen)
+  // They step aside for the phone, and come back to where they were put.
+  const covered = createMemo(() => (phone.isOpen() ? phoneCover(props.screen.width, props.screen.height) : 0))
+  const room = () => ({ width: props.screen.width - covered(), height: props.screen.height })
+  createEffect(
+    on(
+      covered,
+      () => {
+        setStepping(true)
+        const timer = setTimeout(() => setStepping(false), 400)
+        onCleanup(() => clearTimeout(timer))
+      },
+      { defer: true },
+    ),
+  )
 
   async function drop(id: Id<'floating_panels_position'>, rect: Pick<DOMRect, 'left' | 'top'>) {
     const spot = { x: Math.round(rect.left), y: Math.round(rect.top) }
@@ -94,43 +95,44 @@ function OpenChats() {
           void drop(source.id as Id<'floating_panels_position'>, shape.current.boundingRectangle)
         }}
       >
-        <div ref={area} class="open-windows">
-          <For each={floatingPanels.data()}>{(panel) => <FloatingPanel id={panel._id} screen={screen()} />}</For>
+        <div
+          ref={area}
+          class="open-windows"
+          data-stepping={stepping() ? '' : undefined}
+          style={{ right: `${12 + covered()}px` }}
+        >
+          <Show when={framing.layout()?.frame !== 'deck'}>
+            <For each={floatingPanels.data()}>{(panel) => <FloatingPanel id={panel._id} screen={room()} />}</For>
+          </Show>
         </div>
       </DragDropProvider>
     </Portal>
   )
 }
 
-/** Tells the styles which sheets are open, and how much of the screen the keyboard leaves. */
-function useSheets(screen: () => ReturnType<typeof measureScreen>) {
+/** How big the screen is, and for the styles how much of it the keyboard of a phone leaves. */
+function useScreen() {
+  const [screen, setScreen] = createSignal(measureScreen())
   const root = document.documentElement
-  const docked = () => framing.layout()?.frame === 'deck'
-  const chat = () => (docked() && openWindows.frontChat() ? (openWindows.isFull('chat') ? 'full' : 'split') : undefined)
-  const call = () => (docked() && openWindows.hasCall() ? (openWindows.isFull(CALL) ? 'full' : 'pip') : undefined)
-  const mark = (name: 'chat' | 'call' | 'keyboard', value: string | undefined) => {
-    if (value === undefined) delete root.dataset[name]
-    else root.dataset[name] = value
-  }
-  createEffect(() => mark('chat', chat()))
-  createEffect(() => mark('call', call()))
+  onMount(() => {
+    const measure = () => setScreen(measureScreen())
+    window.addEventListener('resize', measure)
+    // The keyboard of a phone only changes this one.
+    window.visualViewport?.addEventListener('resize', measure)
+    window.visualViewport?.addEventListener('scroll', measure)
+    onCleanup(() => {
+      window.removeEventListener('resize', measure)
+      window.visualViewport?.removeEventListener('resize', measure)
+      window.visualViewport?.removeEventListener('scroll', measure)
+    })
+  })
   createEffect(() => {
     root.style.setProperty('--visible-top', `${screen().visibleTop}px`)
     root.style.setProperty('--visible-height', `${screen().visibleHeight}px`)
-    mark('keyboard', screen().height - screen().visibleHeight > 120 ? '' : undefined)
+    root.toggleAttribute('data-keyboard', screen().height - screen().visibleHeight > 120)
   })
-  // Nothing on the street can be seen then, so nothing on it should get the focus.
-  createEffect(() => {
-    const street = document.querySelector<HTMLElement>('[data-game-frame] > main')
-    if (street) street.inert = chat() === 'full' || call() === 'full'
-  })
-  onCleanup(() => {
-    mark('chat', undefined)
-    mark('call', undefined)
-    mark('keyboard', undefined)
-    const street = document.querySelector<HTMLElement>('[data-game-frame] > main')
-    if (street) street.inert = false
-  })
+  onCleanup(() => root.removeAttribute('data-keyboard'))
+  return screen
 }
 
 function measureScreen() {

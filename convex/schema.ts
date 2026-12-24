@@ -71,6 +71,10 @@ export default defineSchema({
     isRunning: v.boolean(),
     hat: v.number(),
     skin: v.number(),
+    /** Which phone they have, see `LOOKS` in `game-ui/phone/looks.tsx`. */
+    phone: v.optional(v.number()),
+    /** They are looking at it right now. */
+    phoneOut: v.optional(v.boolean()),
     y: v.number(),
     lastKnownXPosition: v.optional(
       v.object({

@@ -1,13 +1,5 @@
-import {
-  DEBUG_SOUND_ENTRIES,
-  isSoundsMuted,
-  setSoundRate,
-  setSoundsMuted,
-  setSoundVolume,
-  subscribeSoundsMuted,
-  type DebugSoundEntry,
-} from '@/audio'
-import { SOUND_ENABLED } from '@/audio/enabled'
+import { DEBUG_SOUND_ENTRIES, setSoundRate, setSoundVolume, type DebugSoundEntry } from '@/audio'
+import { sound } from '@/audio/sound'
 import { api } from '@/convex/api'
 import {
   PLAYER_JUMP_END_DRAMATIC_ANIMATION_MS,
@@ -40,6 +32,7 @@ import {
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { Button } from '../ui/button'
+import { LOOKS } from './phone/looks'
 
 interface FloatShadowConfig {
   lift: number
@@ -183,6 +176,7 @@ export function DebugPanel() {
   const location = useLocation()
   const setScene = useSingleFlightMutation(api.gameState.setScene)
   const updateVisuals = useSingleFlightMutation(api.gameState.updateVisuals)
+  const updatePhone = useSingleFlightMutation(api.gameState.updatePhone)
 
   const [open, setOpen] = createSignal(false)
   const [collapsed, setCollapsed] = createSignal(false)
@@ -190,7 +184,7 @@ export function DebugPanel() {
     import.meta.env.DEV ? 'void' : 'touch',
   )
   const [audioGroup, setAudioGroup] = createSignal<'All' | DebugSoundEntry['group']>('Effects')
-  const [soundsMuted, setSoundsMutedState] = createSignal(isSoundsMuted())
+  const soundsMuted = () => !sound.on()
   const [audioCopied, setAudioCopied] = createSignal(false)
   const [audioState, setAudioState] = createSignal<Record<string, { volume: number; rate: number }>>(
     Object.fromEntries(
@@ -228,7 +222,7 @@ export function DebugPanel() {
   }
 
   function toggleSoundsMuted(next = !soundsMuted()) {
-    setSoundsMuted(next)
+    sound.set(!next)
   }
 
   function stopAllSounds() {
@@ -409,8 +403,6 @@ export function DebugPanel() {
         })
         .catch(() => {})
 
-    const unsubMute = subscribeSoundsMuted(setSoundsMutedState)
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && e.key.toLowerCase() === 'd') {
         e.preventDefault()
@@ -430,7 +422,6 @@ export function DebugPanel() {
     }, 150)
 
     onCleanup(() => {
-      unsubMute()
       window.removeEventListener('keydown', onKeyDown)
       window.clearInterval(timer)
       if (saveTimer) window.clearTimeout(saveTimer)
@@ -988,6 +979,26 @@ export function DebugPanel() {
                   </div>
                 </div>
 
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-mono text-[11px] font-semibold text-muted-foreground">Player Phone</span>
+                  <div class="grid grid-cols-2 gap-1">
+                    <For each={LOOKS}>
+                      {(look, index) => (
+                        <Button
+                          variant={player.phone() === index() ? 'default' : 'outline'}
+                          size="xs"
+                          onClick={() => {
+                            player.setPhone(index())
+                            void updatePhone.mutate({ phone: index() })
+                          }}
+                        >
+                          {look.name}
+                        </Button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+
                 {/* Debug toggles & actions */}
                 <div class="flex flex-col gap-2 border-t border-border/70 pt-2.5">
                   <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-background/50 px-2.5 py-1.5">
@@ -1029,12 +1040,11 @@ export function DebugPanel() {
                     <Show when={soundsMuted()} fallback={<Volume2Icon class="size-3.5 text-muted-foreground" />}>
                       <VolumeXIcon class="size-3.5 text-destructive" />
                     </Show>
-                    {SOUND_ENABLED ? 'Mute all sounds' : 'Sounds are off (audio/enabled.ts)'}
+                    Mute all sounds
                   </span>
                   <input
                     type="checkbox"
                     checked={soundsMuted()}
-                    disabled={!SOUND_ENABLED}
                     onChange={(e) => toggleSoundsMuted(e.currentTarget.checked)}
                     class="size-3.5 accent-accent"
                   />

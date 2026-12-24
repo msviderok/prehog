@@ -18,8 +18,9 @@ export const shortcuts = [
       ["Shift+D", "Pan right faster"],
       ["+", "Zoom in"],
       ["-", "Zoom out"],
-      ["Shift+1", "Fit scene"],
-      ["Shift+2", "Fit selection"],
+      ["F", "Fit the selection, or the height of the scene"],
+      ["Shift+1", "Fit the height, again for the whole scene"],
+      ["Shift+2", "Fit the selection"],
       ["Mod+0", "Actual size"],
     ],
   ],
@@ -36,8 +37,9 @@ export const shortcuts = [
   [
     "Transformations",
     [
-      ["ArrowRight", "Nudge with arrow keys"],
-      ["Shift+ArrowRight", "Nudge farther with arrows"],
+      ["ArrowRight", "Nudge by 1 px with the arrow keys"],
+      ["Shift+ArrowRight", "Nudge by one grid step"],
+      ["ArrowUp", "Step a number in the inspector. Shift for ten, Option for a tenth"],
       ["Shift", "Free resize or rotate in 15° steps"],
       ["Alt", "Resize from centre or drag a copy"],
       ["H", "Edit collision"],
@@ -62,7 +64,7 @@ export const shortcuts = [
       ...bindings.map(({ key, title }) => [key, title] as const),
       ["Mod+Z", "Undo"],
       ["Mod+Shift+Z", "Redo"],
-      ["Escape", "Cancel, dismiss, leave mode, deselect or exit"],
+      ["Escape", "Cancel, close, leave Play or deselect"],
     ],
   ],
 ] as const;
@@ -96,10 +98,8 @@ export function escapeStep(actions: {
   dismiss: () => boolean;
   leaveMode: () => boolean;
   deselect: () => boolean;
-  exit: () => void;
 }) {
-  if (actions.cancel() || actions.dismiss() || actions.leaveMode() || actions.deselect()) return;
-  actions.exit();
+  return actions.cancel() || actions.dismiss() || actions.leaveMode() || actions.deselect();
 }
 
 // The engine bundle owns its own tracker, separate from the game's tracker.
