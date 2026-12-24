@@ -158,19 +158,22 @@ export default defineConfig(({ mode }) => {
     resolve: {
       tsconfigPaths: true,
     },
-    plugins: [
-      devCompressPlugin(),
-      devReconnectPlugin(),
-      lucidePlugin(),
-      enginePlugin(),
-      engineBuildPlugin(),
-      nitro(),
-      tanstackStart(),
-      solidPlugin({ ssr: true }),
-      tailwindcss(),
-      routeAssetsPlugin(),
-      debugDefaultsPlugin(),
-    ],
+    // Unit tests need JSX, nothing else. Setting up the whole app first takes longer than running them.
+    plugins: process.env.VITEST
+      ? [solidPlugin({ ssr: true })]
+      : [
+          devCompressPlugin(),
+          devReconnectPlugin(),
+          lucidePlugin(),
+          enginePlugin(),
+          engineBuildPlugin(),
+          nitro(),
+          tanstackStart(),
+          solidPlugin({ ssr: true }),
+          tailwindcss(),
+          routeAssetsPlugin(),
+          debugDefaultsPlugin(),
+        ],
     environments: {
       ssr: {
         define: {
