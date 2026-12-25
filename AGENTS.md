@@ -2,6 +2,10 @@
 
 Never start a dev server in a git worktree—keep normal development directly in `/Users/msv/codeforfun/prehog` so the single dev server on port 3000 picks up changes. Isolated git worktrees without a dev server are allowed when needed (benchmarks, parallel isolation).
 
+## Checks
+
+Run `pnpm gate` once when a change is done, instead of `vp check`, `tsc`, `vp test` and `verify:ds` one after another. It runs them all side by side, engine included, and prints the full output of whatever failed. `--build` adds the production build.
+
 ## UI & Docs
 
 - For UI work, respect locked surfaces, tokens, and layer boundaries in `DESIGN.md` (skills come from `router_decide`).
