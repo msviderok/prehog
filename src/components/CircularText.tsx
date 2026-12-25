@@ -35,7 +35,7 @@ export function CircularText(componentProps: { text: string; spinDuration?: numb
 
           return (
             <span
-              class="absolute inset-0 inline-block text-xl transition-all duration-500 ease-[cubic-bezier(0,0,0,1)]"
+              class="absolute inset-0 inline-block text-xl transition-transform duration-500 ease-[cubic-bezier(0,0,0,1)]"
               style={{ transform, '-webkit-transform': transform }}
             >
               {letter()}

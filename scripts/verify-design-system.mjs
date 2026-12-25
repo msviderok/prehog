@@ -184,10 +184,7 @@ check('Contrast: all semantic text pairs meet >= 4.5:1 WCAG AA', () => {
       assert.ok(fgColor, `[${surface.name}] Could not resolve ${fg}`)
       assert.ok(bgColor, `[${surface.name}] Could not resolve ${bg}`)
       const ratio = contrastRatio(fgColor, bgColor)
-      assert.ok(
-        ratio >= 4.5,
-        `[${surface.name}] ${fg} on ${bg} contrast is ${ratio.toFixed(2)}:1 (expected >= 4.50:1)`,
-      )
+      assert.ok(ratio >= 4.5, `[${surface.name}] ${fg} on ${bg} contrast is ${ratio.toFixed(2)}:1 (expected >= 4.50:1)`)
     }
   }
 })
@@ -224,10 +221,29 @@ check('Typography: --font-sans is Space Grotesk, display/heading is Grandstander
   assert.match(rootTsx, /<body[\s\S]*?font-sans/, 'src/routes/__root.tsx <body> must include font-sans')
 })
 
-// 5. Layer boundary enforcement
+// 5. Layer boundary enforcement (recursive across src/components/ui/)
+const walkFiles = (dir, exts) => {
+  const out = []
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) out.push(...walkFiles(full, exts))
+    else if (exts.some((ext) => entry.name.endsWith(ext))) out.push(full)
+  }
+  return out
+}
+const rel = (abs) => path.relative(ROOT, abs)
+
+check('Config: components.json css points to an existing stylesheet', () => {
+  const cfg = JSON.parse(read('components.json'))
+  assert.ok(cfg.tailwind?.css, 'components.json missing tailwind.css')
+  assert.ok(
+    fs.existsSync(path.join(ROOT, cfg.tailwind.css)),
+    `components.json tailwind.css missing: ${cfg.tailwind.css}`,
+  )
+})
+
 check('Layer boundary: src/components/ui/ has zero game-ui, audio, hotkey, convex, or route imports', () => {
-  const uiDir = path.join(ROOT, 'src/components/ui')
-  const files = fs.readdirSync(uiDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
+  const files = walkFiles(path.join(ROOT, 'src/components/ui'), ['.ts', '.tsx'])
   const forbidden = [
     /from\s+['"][^'"]*game-ui/,
     /from\s+['"]@\/audio/,
@@ -237,24 +253,114 @@ check('Layer boundary: src/components/ui/ has zero game-ui, audio, hotkey, conve
     /from\s+['"][^'"]*FloatingContext/,
     /from\s+['"]@\/routes\//,
   ]
-  for (const file of files) {
-    const content = fs.readFileSync(path.join(uiDir, file), 'utf8')
+  for (const full of files) {
+    const content = fs.readFileSync(full, 'utf8')
     for (const pattern of forbidden) {
-      assert.doesNotMatch(content, pattern, `src/components/ui/${file} violates layer boundary (${pattern})`)
+      assert.doesNotMatch(content, pattern, `${rel(full)} violates layer boundary (${pattern})`)
     }
   }
 })
 
-// 6. Reduced motion & transition hygiene
-check('Motion: reduced-motion media queries exist and ui/ avoids transition-all', () => {
+// 6. Reduced motion, transition hygiene, and contrast class hygiene across src/
+check('Motion & classes: reduced-motion guards exist, src/ avoids transition-all and bare text-muted', () => {
   for (const file of ['src/styles/index.css', 'src/styles/animations.css', 'src/styles/view-transitions.css']) {
     assert.match(read(file), /prefers-reduced-motion:\s*reduce/, `${file} missing prefers-reduced-motion guard`)
   }
-  const uiDir = path.join(ROOT, 'src/components/ui')
-  const files = fs.readdirSync(uiDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
-  for (const file of files) {
-    const content = fs.readFileSync(path.join(uiDir, file), 'utf8')
-    assert.doesNotMatch(content, /\btransition-all\b/, `src/components/ui/${file} uses transition-all`)
+  const files = walkFiles(path.join(ROOT, 'src'), ['.ts', '.tsx'])
+  for (const full of files) {
+    const content = fs.readFileSync(full, 'utf8')
+    assert.doesNotMatch(content, /\btransition-all\b/, `${rel(full)} uses transition-all`)
+    assert.doesNotMatch(
+      content,
+      /\btext-muted\b(?![-\w])/,
+      `${rel(full)} uses bare text-muted (use text-muted-foreground)`,
+    )
+  }
+})
+
+// 7. Phone text-field font size >= 16px (prevents iOS Safari auto-zoom)
+check('Phones: text fields stay >= 16px below 640px (no iOS zoom)', () => {
+  for (const file of ['src/components/ui/input.tsx', 'src/components/ui/textarea.tsx']) {
+    const content = read(file)
+    assert.match(content, /\btext-base\b/, `${file} must default to text-base (16px) on phones`)
+    assert.doesNotMatch(content, /(?<![:\w-])text-(?:xs|sm)\b(?!.*file:text-sm)/, `${file} sets <16px text on phones`)
+  }
+  for (const full of walkFiles(path.join(ROOT, 'src'), ['.tsx'])) {
+    const content = fs.readFileSync(full, 'utf8')
+    for (const m of content.matchAll(/<(?:Input|Textarea)\b[\s\S]*?\/>/g)) {
+      const tag = m[0]
+      const cls = tag.match(/\bclass="([^"]*)"/)?.[1]
+      if (!cls) continue
+      const badSmall = cls.split(/\s+/).some((tok) => /^text-(?:xs|sm|\[(?:[0-9]|1[0-5])px\])$/.test(tok))
+      if (badSmall) {
+        assert.ok(
+          false,
+          `${rel(full)} overrides Input/Textarea with <16px class "${cls}" on phones (use text-base sm:text-sm)`,
+        )
+      }
+    }
+  }
+  for (const full of walkFiles(path.join(ROOT, 'src'), ['.css'])) {
+    const css = fs.readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    let i = 0
+    while (i < css.length) {
+      const open = css.indexOf('{', i)
+      if (open === -1) break
+      const header = css.slice(i, open).trim()
+      let depth = 1
+      let j = open + 1
+      while (j < css.length && depth > 0) {
+        if (css[j] === '{') depth++
+        else if (css[j] === '}') depth--
+        j++
+      }
+      const body = css.slice(open + 1, j - 1)
+      i = j
+      if (/^@media\b.*min-width\s*:\s*(?:64\d|[7-9]\d\d|\d{4,})px/.test(header)) continue
+      const targetBlocks = header.startsWith('@media') ? extractCssBlocks(body) : [{ selector: header, body }]
+      for (const blk of targetBlocks) {
+        const isTextField = blk.selector
+          .split(',')
+          .some((s) => /\b(?:textarea|input)(?![a-z-])\b/i.test(s) && !/type=['"](?:checkbox|radio|range)['"]/.test(s))
+        if (!isTextField) continue
+        const fsMatch = blk.body.match(/font-size\s*:\s*(\d+(?:\.\d+)?)px/i)
+        if (fsMatch && Number(fsMatch[1]) < 16) {
+          assert.ok(false, `${rel(full)} "${blk.selector}" sets font-size: ${fsMatch[1]}px (<16px on phones)`)
+        }
+      }
+    }
+  }
+})
+
+// 8. Package runner hygiene (EBADDEVENGINES forbids npx in this repo)
+check('Tooling: non-generated scripts/config do not invoke npx', () => {
+  const files = [
+    path.join(ROOT, 'package.json'),
+    ...walkFiles(path.join(ROOT, 'scripts'), ['.mjs', '.ts']),
+    ...fs
+      .readdirSync(path.join(ROOT, 'engine'))
+      .filter((f) => f.endsWith('.mjs'))
+      .map((f) => path.join(ROOT, 'engine', f)),
+  ]
+  for (const full of files) {
+    if (full === path.join(ROOT, 'scripts/verify-design-system.mjs')) continue
+    const content = fs.readFileSync(full, 'utf8')
+    assert.doesNotMatch(content, /\bnpx\s+/, `${rel(full)} invokes npx (use pnpm dlx or vpx)`)
+  }
+})
+
+// 9. Small icon buttons keep >=44px invisible touch targets on coarse pointers
+check('Phones: icon buttons expand invisible tap area on coarse pointers', () => {
+  const btn = read('src/components/ui/button.tsx')
+  for (const key of ["'icon-xs'", "'icon-sm'", 'icon:']) {
+    const line = btn.split('\n').find((l) => l.includes(key)) ?? ''
+    const idx = btn.indexOf(key)
+    const slice = btn.slice(idx, idx + 220)
+    assert.match(
+      slice,
+      /pointer:coarse\)\]:after:-inset-/,
+      `src/components/ui/button.tsx ${key} missing coarse-pointer expanded hit area (${line.trim()})`,
+    )
   }
 })
 

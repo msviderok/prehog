@@ -223,7 +223,7 @@ export function QuickPalette(props: QuickPaletteProps): JSX.Element {
         data-slot="quick-palette-option"
         aria-selected={state().activeIndex === rowProps.index}
         aria-disabled={cmd.disabled ? 'true' : undefined}
-        class="group/row flex h-11 cursor-pointer items-center gap-3 rounded-base border-l-2 border-transparent px-2 text-sm transition-[background-color,border-color] duration-(--duration-fast) ease-out aria-selected:border-ring aria-selected:bg-surface-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-50 motion-reduce:transition-none"
+        class="group/row flex h-11 cursor-pointer items-center gap-3 rounded-base border-l-2 border-transparent px-2 text-sm transition-[background-color,border-color] duration-(--duration-fast) ease-out aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-selected:border-ring aria-selected:bg-surface-hover motion-reduce:transition-none"
         onPointerMove={() => {
           if (!cmd.disabled && state().activeIndex !== rowProps.index) {
             const index = rowProps.index
@@ -319,7 +319,7 @@ export function QuickPalette(props: QuickPaletteProps): JSX.Element {
                   const v = e.currentTarget.value
                   setState((s) => setQuery(s, v))
                 }}
-                class="h-10 px-9 text-sm"
+                class="h-10 px-9 text-base sm:text-sm"
               />
               <Show when={state().query.length > 0}>
                 <Button
@@ -344,7 +344,7 @@ export function QuickPalette(props: QuickPaletteProps): JSX.Element {
             onValueChange={(v) => setState((s) => setCategory(s, v as PaletteCategory))}
             class="size-auto gap-0"
           >
-            <TabsList aria-label="Filter by category" class="overflow-x-auto px-2 [scrollbar-width:none]">
+            <TabsList aria-label="Filter by category" class="[scrollbar-width:none] overflow-x-auto px-2">
               <For each={PALETTE_CATEGORIES}>
                 {(tab) => (
                   <TabsTrigger value={tab.value} class="gap-1.5 px-2.5 text-xs">

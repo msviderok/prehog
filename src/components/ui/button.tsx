@@ -12,17 +12,17 @@ export const buttonVariants = tv({
   variants: {
     variant: {
       default:
-        'border border-border bg-primary text-primary-foreground hover:bg-primary/90 motion-safe:active:scale-[0.98] active:bg-primary/80',
+        'border border-border bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80 motion-safe:active:scale-[0.98]',
       outline:
-        'border border-border bg-card text-card-foreground hover:bg-surface-hover motion-safe:active:scale-[0.98] active:bg-surface-pressed',
+        'border border-border bg-card text-card-foreground hover:bg-surface-hover active:bg-surface-pressed motion-safe:active:scale-[0.98]',
       ghost:
-        'border border-transparent bg-transparent text-foreground hover:bg-surface-hover motion-safe:active:scale-[0.98] active:bg-surface-pressed',
+        'border border-transparent bg-transparent text-foreground hover:bg-surface-hover active:bg-surface-pressed motion-safe:active:scale-[0.98]',
       plain:
-        'border-0 bg-transparent text-foreground shadow-none hover:bg-surface-hover motion-safe:active:scale-[0.98] active:bg-surface-pressed',
+        'border-0 bg-transparent text-foreground shadow-none hover:bg-surface-hover active:bg-surface-pressed motion-safe:active:scale-[0.98]',
       destructive:
-        'border border-border bg-destructive text-destructive-foreground hover:bg-destructive-hover motion-safe:active:scale-[0.98] active:bg-destructive-pressed',
+        'border border-border bg-destructive text-destructive-foreground hover:bg-destructive-hover active:bg-destructive-pressed motion-safe:active:scale-[0.98]',
       keycap: cn(
-        'font-display border-2 border-ph-pure-black bg-notebook-bg text-ph-pure-black shadow-ph-pure-black will-change-[transform,colors] hover:bg-ph-light-beige aria-disabled:bg-ph-light-beige/70 aria-disabled:text-ph-pure-black/45 aria-disabled:opacity-100 aria-disabled:shadow-ph-pure-black/35 not-disabled:not-aria-expanded:hover:[&_svg]:scale-90 not-disabled:hover:active:[&_svg]:scale-80 aria-expanded:[&_svg]:scale-85',
+        'border-2 border-ph-pure-black bg-notebook-bg font-display text-ph-pure-black shadow-ph-pure-black will-change-[transform,colors] hover:bg-ph-light-beige aria-disabled:bg-ph-light-beige/70 aria-disabled:text-ph-pure-black/45 aria-disabled:opacity-100 aria-disabled:shadow-ph-pure-black/35 not-disabled:not-aria-expanded:hover:[&_svg]:scale-90 not-disabled:hover:active:[&_svg]:scale-80 aria-expanded:[&_svg]:scale-85',
         // oxfmt-ignore
         `
         [box-shadow:0_var(--boxShadowY-dynamic)_0_0_var(--tw-shadow-color)]
@@ -45,9 +45,11 @@ export const buttonVariants = tv({
       md: 'h-9 gap-2 px-3 text-sm [&_svg]:size-4',
       default: 'h-9 gap-2 px-3.5 text-sm [&_svg]:size-4',
       lg: 'h-10 gap-2 px-4 text-base [&_svg]:size-5',
-      'icon-xs': 'size-6 p-0 [&_svg]:size-3.5',
-      'icon-sm': 'size-7 p-0 [&_svg]:size-4',
-      icon: 'size-9 p-0 [&_svg]:size-4',
+      'icon-xs':
+        "size-6 p-0 [&_svg]:size-3.5 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']",
+      'icon-sm':
+        "size-7 p-0 [&_svg]:size-4 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2 [@media(pointer:coarse)]:after:content-['']",
+      icon: "size-9 p-0 [&_svg]:size-4 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-1 [@media(pointer:coarse)]:after:content-['']",
       keycap: 'h-12 min-w-12 gap-2 px-3.5 text-2xl font-bold [&_svg]:size-5',
       'keycap-sm': 'h-10 min-w-10 p-1 text-lg font-bold [&_svg]:size-4',
     },
