@@ -11,7 +11,8 @@ import { devCompressPlugin } from './dev-compress.plugin.ts'
 import { devReconnectPlugin } from './dev-reconnect.plugin.ts'
 import { lucidePlugin } from './lucide.plugin.ts'
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode, isPreview }) => {
+  const isVitest = command === 'serve' && !isPreview && process.env.VITEST
   const env = loadEnv(mode, process.cwd(), '')
   return {
     staged: {
@@ -171,19 +172,22 @@ export default defineConfig(({ mode }) => {
     resolve: {
       tsconfigPaths: true,
     },
-    plugins: [
-      devCompressPlugin(),
-      devReconnectPlugin(),
-      lucidePlugin(),
-      enginePlugin(),
-      engineBuildPlugin(),
-      nitro(),
-      tanstackStart(),
-      solidPlugin({ ssr: true }),
-      tailwindcss(),
-      routeAssetsPlugin(),
-      debugDefaultsPlugin(),
-    ],
+    // Unit tests need JSX, nothing else. Setting up the whole app first takes longer than running them.
+    plugins: isVitest
+      ? [solidPlugin({ ssr: true })]
+      : [
+          devCompressPlugin(),
+          devReconnectPlugin(),
+          lucidePlugin(),
+          enginePlugin(),
+          engineBuildPlugin(),
+          nitro(),
+          tanstackStart(),
+          solidPlugin({ ssr: true }),
+          tailwindcss(),
+          routeAssetsPlugin(),
+          debugDefaultsPlugin(),
+        ],
     environments: {
       ssr: {
         define: {
