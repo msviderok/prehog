@@ -507,7 +507,7 @@ export function createCamera(
           editor={e}
           size={{ width: canvas().width, height: foot() }}
           shown={shown()}
-          player={player().scene === e.scene() ? player().x : null}
+          player={player().scene === e.scene() ? player() : null}
           travel={along}
         />
       </Show>

@@ -1,6 +1,6 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createMemo, createSignal, For, Show } from "solid-js";
-import type { AssetElement } from "../../engine-bridge/layout-types";
+import type { AssetElement, Point } from "../../engine-bridge/layout-types";
 import type { LayoutEditor } from "./layout-editor";
 import { resizeHandle } from "./components/ui/gesture";
 import { elementName } from "./scenery";
@@ -15,7 +15,7 @@ export function Street(props: {
   size: { width: number; height: number };
   shown: { from: number; to: number };
   /** null while they are in another scene. */
-  player: number | null;
+  player: Point | null;
   travel: (percent: number) => void;
 }) {
   const e = props.editor;
@@ -28,6 +28,12 @@ export function Street(props: {
     const { width, height } = e.host.dimensions();
     return Math.min(props.size.width / width, props.size.height / (0.45 * height));
   };
+  /** From the bottom of the strip, in px. A point in the scene, but never cut off. */
+  const above = (y: number) =>
+    Math.min(
+      props.size.height - 5,
+      Math.max(5, ((100 - y) / 100) * e.host.dimensions().height * scale()),
+    );
   const assets = createMemo(() => {
     const floor = (a: AssetElement) =>
       a.plane === "floor" ? (a.depthY ?? e.host.footY(a)) + 1 : 0;
@@ -180,8 +186,10 @@ export function Street(props: {
             />
           )}
         </For>
-        <Show when={props.player !== null}>
-          <i class="street-player" style={{ left: pct(props.player!) }} />
+        <Show when={props.player}>
+          {(foot) => (
+            <i class="street-player" style={{ left: pct(foot().x), bottom: px(above(foot().y)) }} />
+          )}
         </Show>
         <Show when={name()}>
           {(label) => (

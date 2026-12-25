@@ -1477,10 +1477,9 @@ kbd {
   background: var(--hot);
 }
 .street-player {
-  bottom: 4px;
   width: 8px;
   height: 8px;
-  translate: -50% 0;
+  translate: -50% 50%;
   border: 1px solid var(--background);
   border-radius: var(--round);
   background: var(--foreground);
