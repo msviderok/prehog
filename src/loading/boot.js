@@ -40,8 +40,7 @@
   }
 
   // Deal the pictures like cards: see them all before one repeats, never the same twice in a row.
-  function deal() {
-    const asked = new URLSearchParams(location.search).get('loader')
+  function deal(asked) {
     if (VARIANTS.includes(asked)) return asked
     const [last = '', rest = ''] = (store.get(BAG_KEY) ?? '').split('|')
     let bag = rest.split(',').filter((name) => VARIANTS.includes(name))
@@ -73,7 +72,7 @@
   let bytes = 0
   let lastFileAt = 0
   let knownFiles = Number(store.get(FILES_KEY)) || 0
-  let variant, shown, state, lastProgressAt, frame, lastFrame, timer
+  let variant, skipReveal, shown, state, lastProgressAt, frame, lastFrame, timer
   let signingIn = false
   let hadSignIn = false
   let byCard = false
@@ -448,14 +447,16 @@
       }
     }
     follow()
-    timer = setTimeout(() => {
-      state = 'gone'
-      root.hidden = true
-      root.innerHTML = ''
-      root.classList.remove('done')
-      rememberSpot()
-      for (const resolve of waiting.splice(0)) resolve()
-    }, REVEAL_MS)
+    timer = setTimeout(leave, REVEAL_MS)
+  }
+
+  function leave() {
+    state = 'gone'
+    root.hidden = true
+    root.innerHTML = ''
+    root.classList.remove('done')
+    rememberSpot()
+    for (const resolve of waiting.splice(0)) resolve()
   }
 
   const covering = () => state === 'loading' || state === 'finishing' || state === 'failed'
@@ -464,7 +465,9 @@
     if (state === 'loading' || state === 'finishing') return
     cancelAnimationFrame(frame)
     clearTimeout(timer)
-    variant = deal()
+    const asked = new URLSearchParams(location.search).get('loader')
+    skipReveal = asked === 'off'
+    variant = deal(asked)
     // Signing in has its own arrangement. Otherwise stand where the player last stood.
     byCard = location.pathname === '/login'
     shown = 0
@@ -503,7 +506,12 @@
     variant: () => variant,
     rememberOutfit,
     finish() {
-      if (state === 'loading') state = 'finishing'
+      if (state !== 'loading') return
+      state = 'finishing'
+      if (!skipReveal) return
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+      leave()
     },
     revealed: () => (state === 'gone' ? Promise.resolve() : new Promise((resolve) => waiting.push(resolve))),
     fail() {
