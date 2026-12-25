@@ -50,7 +50,7 @@ export const SKINS_BY_INDEX = Object.entries(SKIN_INDEX).reduce(
 )
 
 /** How many looks a phone can have, see `LOOKS` in `game-ui/phone/looks.tsx`. */
-export const PHONES_COUNT = 4
+export const PHONES_COUNT = 12
 
 export const SAMPLING_INTERVAL_MS = 33
 export const BATCHING_INTERVAL_MS = 100

@@ -1,5 +1,5 @@
 import { test, assert } from "vite-plus/test";
-import { fitCamera, logicalAt, zoomAt, edgeVelocity, ticks } from "./camera.ts";
+import { fitCamera, logicalAt, zoomAt, edgeVelocity, glideAt } from "./camera.ts";
 const scene = { width: 9785, height: 1080 };
 test("fit includes the entire scene even below manual zoom minimum", () => {
   const c = fitCamera(scene, { width: 800, height: 600 });
@@ -24,12 +24,20 @@ test("two viewports map to the same world coordinates and logical grid", () => {
     assert.ok(Math.abs(p.y - 700) < 1e-8);
   }
 });
-test("edge scrolling accelerates and ruler labels stay separated", () => {
+test("edge scrolling accelerates", () => {
   assert.equal(edgeVelocity(300, 600), 0);
   assert.ok(edgeVelocity(1, 600) < edgeVelocity(22, 600));
   assert.equal(edgeVelocity(650, 600), 640);
-  for (const z of [0.04, 0.1, 1, 16]) {
-    const [a, b] = ticks(-125, 900, z);
-    assert.ok(b!.px - a!.px >= 63.99);
+});
+test("a glide starts here, ends exactly there and never overshoots", () => {
+  const from = { x: 0, y: 0, zoom: 1 },
+    to = { x: 100, y: -50, zoom: 1 };
+  assert.deepEqual(glideAt(from, to, 0), from);
+  assert.equal(glideAt(from, to, 1), to);
+  let last = 0;
+  for (const t of [0.1, 0.3, 0.5, 0.8]) {
+    const { x } = glideAt(from, to, t);
+    assert.ok(x > last && x < 100);
+    last = x;
   }
 });

@@ -37,8 +37,6 @@ export function useGameLoop() {
   createRAFLoop(() => true, {
     autostart: true,
     fn: (_timestamp, dt, samplingTick, batchingTick, msSinceBatchStart, debugTick, offlinePositionUpdateTick) => {
-      const root = document.documentElement
-      if (root.hasAttribute('data-engine') && !root.hasAttribute('data-engine-playing')) return
       const moved = framing.stepCover(dt)
       if (player.__gameloop.paused) {
         // The phone goes away while something else begins.
@@ -51,13 +49,6 @@ export function useGameLoop() {
       movePlayerAndCamera(dt)
       moveOtherPlayers()
 
-      if (root.hasAttribute('data-engine')) {
-        eventBatch = []
-        lastSample = { x: player.x, y: player.y }
-        checkCollisions()
-        popover.updatePosition?.(_timestamp)
-        return
-      }
       if (samplingTick) sampling(msSinceBatchStart)
       if (batchingTick) batching()
       if (debugTick) debugging()
@@ -75,7 +66,7 @@ export function useGameLoop() {
   })
 
   function updatePos() {
-    if (guest.playing() || document.documentElement.hasAttribute('data-engine')) return
+    if (guest.playing()) return
     void updateMyPosition.mutate({ x: player.x, y: player.y })
   }
 

@@ -1,25 +1,7 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
-import {
-  For,
-  Show,
-  createEffect,
-  createMemo,
-  createSignal,
-  untrack,
-  type ParentProps,
-} from "solid-js";
-import type { AssetElement, EncounterElement } from "../../engine-bridge/layout-types";
-import {
-  ChevronDown,
-  Eye,
-  EyeOff,
-  Lock,
-  LockOpen,
-  Pencil,
-  Search,
-  TriangleAlert,
-  Wallpaper,
-} from "lucide";
+import { For, Show, createMemo, createSignal, type ParentProps } from "solid-js";
+import type { Layout, AssetElement } from "../../engine-bridge/layout-types";
+import { ChevronDown, Eye, EyeOff, Lock, LockOpen, Pencil, TriangleAlert } from "lucide";
 import type { EditorCamera } from "./camera";
 import { Action, ContextMenu, icon, type MenuEntry } from "./components/ui/Controls";
 import { EditorInput } from "./components/ui/Field";
@@ -27,10 +9,9 @@ import { Button } from "./components/ui/Button";
 import type { LayoutEditor } from "./layout-editor";
 import { objectMenu } from "./object-menu";
 
-export const emptyAssets = "No assets yet. Add one from Assets.";
 export const titleCase = (id: string) =>
   id.replace(/[-_]+/g, " ").replace(/^./, (first) => first.toUpperCase());
-export const elementName = (element: AssetElement | EncounterElement) => {
+export const elementName = (element: Layout["elements"][number]) => {
   if (element.name) return element.name;
   if (element.kind === "asset" && element.upload) {
     return titleCase(
@@ -47,57 +28,40 @@ export const elementName = (element: AssetElement | EncounterElement) => {
   return id.startsWith("hog_") ? titleCase(id.slice(4)) + " hog" : titleCase(id);
 };
 
-export function Outline(props: {
-  editor: LayoutEditor;
-  camera: EditorCamera;
-  field: (node: HTMLInputElement) => void;
-}) {
+/** Everything that stands in the scene. */
+export function Scenery(props: { editor: LayoutEditor; camera: EditorCamera }) {
   const e = props.editor;
   const l = e.layers;
-  const [query, setQuery] = createSignal("");
   const [rename, setRename] = createSignal<string | null>(null);
   const [menu, setMenu] = createSignal<{ x: number; y: number; id: string } | null>(null);
   const [drop, setDrop] = createSignal<string | null>(null);
-  const filtered = createMemo(() =>
-    e.elements().filter((a) => elementName(a).toLowerCase().includes(query().trim().toLowerCase())),
-  );
   const depth = (a: AssetElement) => a.depthY ?? e.host.footY(a);
   // Front to back, the way it looks on the canvas.
   const groups = {
-    Encounters: createMemo(() => filtered().filter((a) => a.kind === "encounter")),
+    Encounters: createMemo(() => e.elements().filter((a) => a.kind === "encounter")),
+    Collisions: createMemo(() => e.elements().filter((a) => a.kind === "obstacle")),
     Floor: createMemo(() =>
-      filtered()
+      e
+        .elements()
         .filter((a) => a.kind === "asset")
         .filter((a) => a.plane === "floor")
         .sort((a, b) => depth(b) - depth(a)),
     ),
     Backdrop: createMemo(() =>
-      filtered()
+      e
+        .elements()
         .filter((a) => a.kind === "asset")
         .filter((a) => a.plane === "backdrop")
         .reverse(),
     ),
   };
-  const names = ["Encounters", "Floor", "Backdrop"] as const;
-  let list!: HTMLDivElement;
+  const names = ["Encounters", "Collisions", "Floor", "Backdrop"] as const;
   let dragging = "";
-  /** Picked in this list, so the camera goes there. A pick on the canvas only scrolls the list. */
+  /** Picked in this list, so the camera goes there.  */
   function pick(id: string, extend = false) {
     l.pick(id, extend);
     if (!extend) props.camera.reveal(id);
   }
-  createEffect(
-    () => e.selection(),
-    (id) => {
-      if (!id) return;
-      if (untrack(query) && !untrack(filtered).some((a) => a.id === id)) setQuery("");
-      queueMicrotask(() =>
-        list
-          ?.querySelector('[data-row="' + CSS.escape(id) + '"]')
-          ?.scrollIntoView({ block: "nearest" }),
-      );
-    },
-  );
   const toggle = (id: string, flag: "locked" | "hidden") => {
     l.toggle(id, flag);
     if (!l.eligible(id) && e.selection() === id) e.select(null);
@@ -119,7 +83,7 @@ export function Outline(props: {
       ...objectMenu(e, props.camera),
     ];
   });
-  function Row(p: { item: AssetElement | EncounterElement }) {
+  function Row(p: { item: Layout["elements"][number] }) {
     const id = p.item.id;
     const hidden = () => l.flags().hidden.includes(id);
     const locked = () => l.flags().locked.includes(id);
@@ -191,7 +155,14 @@ export function Outline(props: {
               }}
             >
               <span class="lo-thumb">
-                <Show when={src()} fallback={<span class="lo-glyph lo-enc" />}>
+                <Show
+                  when={src()}
+                  fallback={
+                    <span
+                      class={"lo-glyph " + (p.item.kind === "obstacle" ? "lo-obst" : "lo-enc")}
+                    />
+                  }
+                >
                   {(url) => <img src={url()} draggable="false" alt="" loading="lazy" />}
                 </Show>
               </span>
@@ -209,7 +180,7 @@ export function Outline(props: {
         >
           <EditorInput
             class="lo-layer-input"
-            aria-label="Layer name"
+            aria-label="Name"
             maxlength={100}
             value={elementName(p.item)}
             ref={(node) => queueMicrotask(() => node.select())}
@@ -249,85 +220,27 @@ export function Outline(props: {
     );
   }
   function Group(p: ParentProps<{ name: (typeof names)[number]; count: number }>) {
-    const [open, setOpen] = e.setting<boolean>("group." + p.name, true);
-    // A search looks everywhere, and so does a pick on the canvas.
-    const shown = () => open() || !!query() || groups[p.name]().some((a) => a.id === e.selection());
+    const [open, setOpen] = e.setting<boolean>("group." + p.name, false);
     return (
       <Show when={p.count}>
-        <div class="lo-ogroup" data-open={String(shown())}>
+        <div class="lo-ogroup" data-open={String(open())}>
           <Button
             class="lo-ohead"
-            aria-expanded={shown() ? "true" : "false"}
+            aria-expanded={open() ? "true" : "false"}
             onClick={() => setOpen(!open())}
           >
             {icon(ChevronDown)}
             <span>{p.name}</span>
             <span>{p.count}</span>
           </Button>
-          <Show when={shown()}>{p.children}</Show>
+          <Show when={open()}>{p.children}</Show>
         </div>
       </Show>
     );
   }
-  const [search, setSearch] = createSignal<HTMLInputElement>();
   return (
     <>
-      <label class="input lo-search">
-        {icon(Search)}
-        <EditorInput
-          type="search"
-          aria-label="Search layers"
-          placeholder="Layers"
-          value={query()}
-          ref={(node) => {
-            props.field(node);
-            queueMicrotask(() => setSearch(node));
-          }}
-          onInput={(ev) => setQuery(ev.currentTarget.value)}
-          onKeyDown={(ev) => {
-            if (ev.isComposing) return;
-            const first = groups.Encounters()[0] ?? groups.Floor()[0] ?? groups.Backdrop()[0];
-            if (ev.key === "Enter" && query() && first) {
-              pick(first.id);
-              ev.currentTarget.blur();
-            }
-            if (ev.key === "Escape" && query()) {
-              ev.stopPropagation();
-              setQuery("");
-            }
-            if (ev.key === "ArrowDown") {
-              ev.preventDefault();
-              list.querySelector<HTMLElement>(".lo-orow")?.focus();
-            }
-          }}
-        />
-        <Show when={!query() && search()}>
-          <kbd>/</kbd>
-        </Show>
-      </label>
-      <div
-        class="lo-outline"
-        ref={list}
-        role="listbox"
-        aria-multiselectable="true"
-        aria-label="Layers"
-      >
-        <Show when={!query()}>
-          <div class="lo-layer">
-            <Button
-              class="lo-orow"
-              role="option"
-              aria-selected={!e.selected() ? "true" : "false"}
-              onClick={() => e.select(null)}
-            >
-              <span class="lo-thumb">{icon(Wallpaper)}</span>
-              <span class="lo-nm">Scene</span>
-              <span class="lo-meta">
-                {e.host.dimensions().width} × {e.host.dimensions().height}
-              </span>
-            </Button>
-          </div>
-        </Show>
+      <div class="lo-outline" role="listbox" aria-multiselectable="true" aria-label="Scenery">
         <For each={names}>
           {(name) => (
             <Group name={name} count={groups[name]().length}>
@@ -337,11 +250,8 @@ export function Outline(props: {
             </Group>
           )}
         </For>
-        <Show when={!filtered().length}>
-          <div class="lo-empty">{query() ? "No layer is called that" : emptyAssets}</div>
-        </Show>
       </div>
-      <ContextMenu label="Layer" at={menu()} close={() => setMenu(null)} entries={entries()} />
+      <ContextMenu label="Object" at={menu()} close={() => setMenu(null)} entries={entries()} />
     </>
   );
 }

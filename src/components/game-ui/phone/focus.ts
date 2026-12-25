@@ -43,7 +43,7 @@ export function nextIn(way: Way, from: Box, boxes: Box[]) {
 
 const CONTROLS = 'button:not(:disabled), a[href], textarea, input, [tabindex="0"]'
 /** What scrolls on a screen. There is one of these at a time. */
-const SCROLLER = '[data-scroller]'
+const SCROLLER = '[data-scroller]:not([inert] *)'
 /** Read first, opened second: these scroll before the focus jumps to what is inside. */
 const READER = '.messages, [data-scroller="page"]'
 const STEP = 130
@@ -58,10 +58,10 @@ export function aim(target: HTMLElement) {
   if (!target.matches(READER)) target.scrollIntoView({ block: 'nearest' })
 }
 
-/** Puts the focus on a `data-key`, or else on the first control above the three keys at the bottom. */
+/** Puts the focus on a `data-key`, or else on the first control that is not one of the phone's own keys. */
 export function focusOn(root: HTMLElement, key?: string) {
   const wanted = key ? controls(root).find((el) => el.dataset.key === key) : undefined
-  const target = wanted ?? controls(root).find((el) => !el.closest('.chin, .return')) ?? controls(root).at(0)
+  const target = wanted ?? controls(root).find((el) => !el.closest('.chin, .strip, .return')) ?? controls(root).at(0)
   if (target) aim(target)
   return wanted !== undefined
 }

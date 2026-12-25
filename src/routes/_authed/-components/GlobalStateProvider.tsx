@@ -326,7 +326,7 @@ function createPlayer(
         renderedSlotRef(),
         point,
         // Rounded in two steps, like the camera. Otherwise the player shakes by 1px while the camera follows.
-        `var(--editor-player-x, ${Math.round(player.__gameloop.tx) + Math.round(cameraX)}px)`,
+        `${Math.round(player.__gameloop.tx) + Math.round(cameraX)}px`,
         sceneCache.static,
       )
       if (floorPosition().x !== point.x || floorPosition().y !== point.y) setFloorPosition(point)
@@ -531,6 +531,9 @@ function isTypingInField() {
     (active instanceof HTMLElement && active.isContentEditable)
   )
 }
+
+/** The floor is seen at an angle, so a step up or down covers fewer pixels than a step to the side. */
+const VERTICAL_SPEED = 0.75
 
 function createMovement(
   getPlayer: () => MyPlayer,
@@ -741,8 +744,8 @@ function createMovement(
     const player = getPlayer()
     const { geometry, worldUnitX, worldUnitY } = cache.static
     const dx = goal ? (goal.x - player.x) * worldUnitX : vector.x
-    const dy = goal ? (goal.y - player.y) * worldUnitY : vector.y
-    const length = Math.hypot(dx, dy)
+    const dy = goal ? (goal.y - player.y) * worldUnitY : vector.y * VERTICAL_SPEED
+    const length = Math.hypot(dx, dy / VERTICAL_SPEED)
     const speed = pixels * player.__gameloop.speed
     const ratio = length ? (goal ? Math.min(length, speed) : speed) / length : 0
     const point = geometry.move(player, { x: (dx * ratio) / worldUnitX, y: (dy * ratio) / worldUnitY })

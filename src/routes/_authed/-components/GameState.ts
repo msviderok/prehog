@@ -117,9 +117,29 @@ export class GameState {
   #editorScene = createSignal<CurrentScene>()
   #registries = new Map<CurrentScene, { encounters: readonly string[]; behaviours: readonly string[] }>()
 
-  public registerLayout(scene: CurrentScene, registry: { encounters: readonly string[]; behaviours: readonly string[] }) {
+  public registerLayout(
+    scene: CurrentScene,
+    registry: { encounters: readonly string[]; behaviours: readonly string[] },
+  ) {
     this.#registries.set(scene, registry)
     this.#editorScene[1](scene)
+  }
+
+  /** A scene that is only drawn, for the engine's board. Nobody can walk in it. */
+  public registerStill(
+    scene: CurrentScene,
+    registry: { encounters: readonly string[]; behaviours: readonly string[] },
+  ) {
+    this.#registries.set(scene, registry)
+  }
+
+  /** The scene that runs. During a trip it changes before `currentScene`. */
+  public liveScene() {
+    return this.#editorScene[0]() ?? this.currentScene()
+  }
+
+  public layoutOf(scene: CurrentScene) {
+    return this.#revisions[0]()[scene]
   }
 
   public layoutRegistry(scene: CurrentScene) {
@@ -127,7 +147,7 @@ export class GameState {
   }
 
   public renderedLayout() {
-    return this.#revisions[0]()[this.#editorScene[0]() ?? this.currentScene()]
+    return this.layoutOf(this.liveScene())
   }
 
   public previewLayout(key: LayoutKey, draft: Snapshot | null) {
@@ -146,7 +166,10 @@ export class GameState {
     const perspective = draft.perspective
     return {
       layout: layout && 'scene' in layout ? { ...revisions.layout, snapshot: layout } : revisions.layout,
-      perspective: perspective && 'far' in perspective ? { ...revisions.perspective, snapshot: perspective } : revisions.perspective,
+      perspective:
+        perspective && 'far' in perspective
+          ? { ...revisions.perspective, snapshot: perspective }
+          : revisions.perspective,
     }
   }
 
@@ -260,10 +283,13 @@ export class GameState {
   public setRevisions(revisions: SceneRevisions) {
     const scene = revisions.layout.snapshot.scene
     const previous = this.#revisions[0]()[scene]
-    if (previous?.layout.revision === revisions.layout.revision &&
-        previous.layout.snapshot === revisions.layout.snapshot &&
-        previous.perspective.revision === revisions.perspective.revision &&
-        previous.perspective.snapshot === revisions.perspective.snapshot) return
+    if (
+      previous?.layout.revision === revisions.layout.revision &&
+      previous.layout.snapshot === revisions.layout.snapshot &&
+      previous.perspective.revision === revisions.perspective.revision &&
+      previous.perspective.snapshot === revisions.perspective.snapshot
+    )
+      return
     this.#revisions[1]((current) => ({ ...current, [scene]: revisions }))
     if (scene !== this.currentScene()) return
     const cache = this.scene(scene)
@@ -326,15 +352,16 @@ export class GameState {
     root.style.setProperty('--stage-height', `${stage.height}px`)
     root.style.setProperty('--scene-sky', `${sky}px`)
     root.style.setProperty('--scene-road', `${road}px`)
-    root.style.setProperty('--ui-scale', `${layoutFraming(window.innerWidth, window.innerHeight, { editing: true }).scale}`)
+    root.style.setProperty(
+      '--ui-scale',
+      `${layoutFraming(window.innerWidth, window.innerHeight, { editing: true }).scale}`,
+    )
   }
 
   #registerLastKnownXPositionsListener(initialState: InitialState) {
-    const { data: lastKnownX } = useQuery(
-      api.gameState.getLastKnownXPositions,
-      {},
-      () => ({ enabled: !guest.playing() }),
-    )
+    const { data: lastKnownX } = useQuery(api.gameState.getLastKnownXPositions, {}, () => ({
+      enabled: !guest.playing(),
+    }))
     this.#lastKnownXPosition.set(initialState.scene, initialState.x ?? undefined)
 
     createEffect(
@@ -412,7 +439,9 @@ function createSceneStatic(scene: CurrentScene, geometry: () => SceneGeometry): 
     playerHeight,
     playerHalfWidth,
     playerHalfHeight,
-    get geometry() { return geometry() },
+    get geometry() {
+      return geometry()
+    },
     originalSceneWidth: initial.width,
     originalSceneHeight: initial.height,
     worldUnitX,

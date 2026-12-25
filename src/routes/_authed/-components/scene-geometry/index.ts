@@ -1,6 +1,13 @@
 import { SCENE } from '../../../../lib/constants'
 
-import type { AssetElement, Layout, Perspective, Point, Rect } from '../../../../../engine-bridge/layout-types'
+import {
+  obstacleRect,
+  type AssetElement,
+  type Layout,
+  type Perspective,
+  type Point,
+  type Rect,
+} from '../../../../../engine-bridge/layout-types'
 export type {
   AssetElement,
   EncounterElement,
@@ -41,6 +48,7 @@ export function sceneGeometry(layout: Layout, perspective: Perspective, footprin
   const boxes = new Map<string, Rect>()
   const obstacles: Rect[] = []
   for (const asset of layout.elements) {
+    if (asset.kind === 'obstacle') obstacles.push(obstacleRect(asset))
     if (asset.kind !== 'asset' || asset.disabled || !asset.obstacle) continue
     if (asset.obstacle.box === 'drawn') {
       obstacles.push(asset.obstacle.rect)

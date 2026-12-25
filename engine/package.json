@@ -11,7 +11,6 @@
     "@fontsource-variable/geist": "catalog:engine",
     "@solidjs/web": "catalog:engine",
     "@tanstack/hotkeys": "catalog:",
-    "@tanstack/solid-hotkeys": "catalog:",
     "@ui-sdk/core": "catalog:engine",
     "@ui-sdk/solid": "catalog:engine",
     "lucide": "catalog:engine",

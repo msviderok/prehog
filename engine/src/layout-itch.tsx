@@ -9,6 +9,7 @@ import {
   readReview,
   reviewKey,
   type Evidence,
+  type Review,
 } from "./credits";
 import { request, type Asset } from "./library-data";
 import type { LayoutBackend } from "../../engine-bridge/layout";
@@ -19,10 +20,9 @@ function review(asset: Asset) {
   );
 }
 
-async function layoutCredit(asset: Asset, signal: AbortSignal): Promise<LayoutCredit> {
+function layoutCredit(asset: Asset, evidence: Evidence): LayoutCredit {
   const { pack, image } = asset;
   if (!pack || !image) throw new Error("Image metadata is missing.");
-  const evidence = await request<Evidence>("evidence", { pack: pack.id }, signal);
   const credit = deriveCredit(asset, evidence, review(asset));
   if (!credit) throw new Error("Image metadata is missing.");
   return {
@@ -68,16 +68,28 @@ async function footprintOf(bytes: ArrayBuffer): Promise<Rect> {
 }
 
 export async function prepareItch(asset: Asset, signal: AbortSignal) {
-  const [credit, bytes] = await Promise.all([
-    layoutCredit(asset, signal),
+  const [evidence, bytes] = await Promise.all([
+    request<Evidence>("evidence", { pack: asset.pack!.id }, signal),
     selectedBytes(asset, signal),
   ]);
   const footprint = await footprintOf(bytes);
+  const credit = () => layoutCredit(asset, evidence);
   return {
     footprint,
+    credit,
+    evidence: [...evidence.licenseEvidence, ...evidence.notices.map(({ text }) => text)],
+    /** For the whole pack, so it is asked once. False when these rights don't allow using it. */
+    confirm(review: Review) {
+      const { image, pack } = asset;
+      const answer = JSON.stringify({ ...review, evidence: evidence.revision });
+      localStorage.removeItem(reviewKey(pack!.id, image!.sha256));
+      localStorage.setItem(reviewKey(pack!.id), answer);
+      return credit().confirmed;
+    },
     async upload(backend: LayoutBackend) {
       signal.throwIfAborted();
-      return { ...(await backend.upload(bytes, credit, footprint)), credit };
+      const confirmed = credit();
+      return { ...(await backend.upload(bytes, confirmed, footprint)), credit: confirmed };
     },
   };
 }

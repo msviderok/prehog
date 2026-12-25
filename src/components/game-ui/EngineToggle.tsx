@@ -1,37 +1,47 @@
-import { getHotkeyManager, getKeyStateTracker } from '@tanstack/solid-hotkeys'
-import { useConvexClient } from 'convex-solidjs'
+import { freeze } from '@/lib/freeze'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { layoutBackend, layoutSurface } from '@/routes/_authed/-components/layoutEditor'
-import { createEffect, createSignal, onCleanup, onMount } from 'solid-js'
+import { getHotkeyManager, getKeyStateTracker } from '@tanstack/solid-hotkeys'
+import { useConvexClient } from 'convex-solidjs'
+import { createEffect, createSignal, on, onCleanup, onMount } from 'solid-js'
 import { editorURL, gameURL } from '../../../engine-bridge/url'
 
 import { layout, type EngineHost } from '../../../engine/src/host'
 import { engine as engineSwitch } from './engine'
 import './engine-frame.css'
+import { phone } from './phone/phone'
+
+const onPhone = (event: Event) =>
+  event.composedPath().some((node) => node instanceof Element && node.matches('.hog-phone'))
 
 /** Mounts and unmounts the engine. It is opened from the phone, see `engine.ts`, or with `?engine` in the address. */
 export function EngineToggle() {
   if (typeof window === 'undefined' || window.parent !== window) return null
   const client = useConvexClient()
-  const { gameState, scene, player } = useGlobalState()
+  const { gameState, scene, player, interaction, popover } = useGlobalState()
   const { isOpen: open, setOpen } = engineSwitch
   const desktop = matchMedia('(min-width:900px) and (min-height:600px)')
   const [enabled, setEnabled] = createSignal(desktop.matches)
   let dispose: (() => void) | undefined
-  let removeKeyboardGuard: (() => void) | undefined
+  let releaseKeyboard: (() => void) | undefined
   let element: HTMLElement | undefined
   const url = (next: URL) => History.prototype.replaceState.call(history, history.state, '', next)
   function detach() {
     const disposeFrame = document.documentElement.hasAttribute('data-engine')
-    removeKeyboardGuard?.()
-    removeKeyboardGuard = undefined
+    releaseKeyboard?.()
+    releaseKeyboard = undefined
     dispose?.()
     dispose = undefined
+    freeze.stop()
+    engineSwitch.setDebugIn(undefined)
+    engineSwitch.setPhoneOut(false)
+    engineSwitch.setPreview(false)
+    engineSwitch.setCamera(undefined)
     element?.remove()
     element = undefined
     const root = document.documentElement
     root.removeAttribute('data-engine')
-    root.removeAttribute('data-engine-playing')
+    root.removeAttribute('data-engine-preview')
     for (const key of ['width', 'height', 'top', 'left', 'scale']) root.style.removeProperty('--engine-frame-' + key)
     if (disposeFrame) gameState.resizeFrame()
     setOpen(false)
@@ -40,6 +50,55 @@ export function EngineToggle() {
     detach()
     url(gameURL(location.href))
   }
+
+  /** The game and the engine share the keyboard. For every key that goes down, `mine` says if it is the game's. */
+  function shareKeyboard(host: HTMLElement, mine: (event: KeyboardEvent) => boolean) {
+    const listeners = new AbortController()
+    const { signal } = listeners
+    const tracker = getKeyStateTracker()
+    const setHeldKeys = tracker.store.setState
+    let decided: { event: Event; mine: boolean } | undefined
+    const isMine = (event: KeyboardEvent) => {
+      if (decided?.event !== event) decided = { event, mine: mine(event) }
+      return decided.mine
+    }
+    // The tracker listens on the window before anybody else, so it is asked here and not stopped on the way.
+    tracker.store.setState = (update) => {
+      const event = window.event
+      if (event instanceof KeyboardEvent && event.type === 'keydown' && !isMine(event)) return
+      setHeldKeys(update)
+    }
+    // Hotkeys listen on the document. They sit out the keys that are not theirs, also those from the engine's fields.
+    let release: (() => void) | undefined
+    const listen = () => {
+      release?.()
+      release = undefined
+    }
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        listen()
+        if (isMine(event)) return
+        release = getHotkeyManager().activateScope('engine', { exclusive: true })
+        setTimeout(listen)
+      },
+      { capture: true, signal },
+    )
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (!event.composedPath().includes(host) && !onPhone(event) && !isMine(event)) event.stopPropagation()
+      },
+      { capture: true, signal },
+    )
+    host.addEventListener('keydown', (event) => !isMine(event) && event.stopPropagation(), { signal })
+    return () => {
+      listeners.abort()
+      tracker.store.setState = setHeldKeys
+      listen()
+    }
+  }
+
   async function enter(playground = false) {
     if (!desktop.matches || element || !client) return
     const host = document.createElement('div')
@@ -49,65 +108,25 @@ export function EngineToggle() {
     document.body.append(host)
     setOpen(true)
     url(editorURL(location.href, playground))
-    const root = document.documentElement
-    const tracker = getKeyStateTracker()
-    const listeners = new AbortController()
-    const { signal } = listeners
-    let releaseScope: (() => void) | undefined
-    const setHeldState = tracker.store.setState
-    tracker.store.setState = (update) => {
-      // The tracker runs first on window capture. Suppress its synchronous game updates in Edit.
-      if (!releaseScope) setHeldState(update)
-    }
-    const releaseKey = (key: string, code?: string) => {
-      // Target only the window tracker, without reaching document hotkeys.
-      window.dispatchEvent(new KeyboardEvent('keyup', { key, code }))
-    }
-    const guard = (event: KeyboardEvent) => {
-      if (releaseScope) event.stopPropagation()
-    }
-    const guardOutsideHost = (event: KeyboardEvent) => {
-      if (!event.composedPath().includes(host)) guard(event)
-    }
-    for (const type of ['keydown', 'keyup'] as const) {
-      document.addEventListener(type, guardOutsideHost, { capture: true, signal })
-      host.addEventListener(type, guard, { signal })
-    }
-    window.addEventListener(
-      'keydown',
-      (event) => {
-        if (releaseScope) releaseKey(event.key, event.code)
-      },
-      { capture: true, signal },
-    )
-    const syncKeyboardGuard = () => {
-      const editing = root.hasAttribute('data-engine') && !root.hasAttribute('data-engine-playing')
-      if (editing === !!releaseScope) return
-      for (const key of tracker.getHeldKeys()) releaseKey(key)
-      if (editing) {
-        // Capture-phase game hotkeys see shadow-host events before the host does.
-        releaseScope = getHotkeyManager().activateScope('engine-edit', { exclusive: true })
-      } else {
-        releaseScope?.()
-        releaseScope = undefined
-      }
-    }
-    removeKeyboardGuard = () => {
-      listeners.abort()
-      tracker.store.setState = setHeldState
-      releaseScope?.()
-    }
+    let mine = (_event: KeyboardEvent) => true
+    releaseKeyboard = shareKeyboard(host, (event) => onPhone(event) || mine(event))
     const engine: EngineHost = {
       ...layoutSurface(gameState, player),
       backend: layoutBackend(client),
       layout(next) {
         layout(next)
-        syncKeyboardGuard()
+        engineSwitch.setPreview(!!next.preview)
         gameState.resizeFrame()
       },
+      camera: (at) => void engineSwitch.setCamera(at ?? undefined),
+      asking: () => (interaction.isActive() ? 'dialog' : popover.isOpen() ? 'prompt' : null),
+      jump: () => void player.jump(),
+      freeze: (on) => (on ? freeze.start((target) => !!target && host.contains(target)) : freeze.stop()),
+      keys: (next) => void (mine = next),
+      debug: (open) => void engineSwitch.setDebugIn(open ? host : undefined),
+      phone: engineSwitch.setPhoneOut,
       exit,
     }
-    const position = { x: player.x, y: player.y, scene: gameState.currentScene() }
     try {
       const path = '/engine/assets/editor.js'
       const { mount } = await import(/* @vite-ignore */ path)
@@ -116,11 +135,7 @@ export function EngineToggle() {
         dispose = () => {
           unmount()
           queueMicrotask(() => {
-            if (element || gameState.currentScene() !== position.scene || !scene.ref?.isConnected) return
-            const cache = gameState.scene()
-            const point = cache.static.geometry.move(position, { x: 0, y: 0 })
-            player.updatePosition(point.x, cache, point.y)
-            scene.centerCameraAtPlayer(player, cache)
+            if (!element && scene.ref?.isConnected) scene.centerCameraAtPlayer(player, gameState.scene())
           })
         }
       }
@@ -145,6 +160,12 @@ export function EngineToggle() {
       detach()
     })
   })
+  // Going through a door changes the address. A reload should still open the engine.
+  createEffect(on(gameState.currentScene, () => open() && url(editorURL(location.href)), { defer: true }))
+  // The phone can also be put away on the phone itself, so the engine's button follows it.
+  createEffect(
+    on(phone.isOpen, (out) => element?.dispatchEvent(new CustomEvent('phone', { detail: out })), { defer: true }),
+  )
   createEffect(() => engineSwitch.offer(enabled() && !open() ? () => void enter() : undefined))
   onCleanup(() => engineSwitch.offer(undefined))
   return null

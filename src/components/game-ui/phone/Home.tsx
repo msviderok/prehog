@@ -18,6 +18,7 @@ import {
 } from 'lucide-solid'
 import { Show, splitProps, type ComponentProps, type JSX } from 'solid-js'
 import { engine } from '../engine'
+import { duo } from './duo'
 import { phone } from './phone'
 import { useHere } from './useHere'
 import { news } from './news'
@@ -35,13 +36,53 @@ function App(
 ) {
   const [own, rest] = splitProps(props, ['name', 'label', 'color', 'icon', 'ink', 'children'])
   return (
-    <button type="button" class="app" data-key={own.name} {...rest}>
+    <button type="button" class="app" data-key={own.name} title={duo.on() ? own.label : undefined} {...rest}>
       <span class="tile" style={{ '--c': own.color, color: own.ink }}>
         {own.icon}
         {own.children}
       </span>
       <span class="label">{own.label}</span>
     </button>
+  )
+}
+
+/** The apps that the Doo-Oh has at the edge of its screen. */
+export function Dock() {
+  return (
+    <>
+      <App
+        name="chats"
+        label="Chats"
+        color="var(--ph-dark-cornflower-blue)"
+        ink="var(--ph-pure-white)"
+        icon={<MessageSquareIcon aria-hidden="true" />}
+        aria-label={
+          guest.playing() ? 'Chats. Sign in to unlock.' : news.count() ? `Chats, ${news.count()} new` : undefined
+        }
+        onClick={() => phone.go({ app: 'chats' })}
+      >
+        <Show when={guest.playing()}>
+          <span class="shut">
+            <LockIcon aria-hidden="true" />
+          </span>
+        </Show>
+        <Show when={!guest.playing() && news.count()}>{(count) => <span class="badge">{count()}</span>}</Show>
+      </App>
+      <App
+        name="browser"
+        label="Browser"
+        color="var(--ph-hedgehog-body)"
+        icon={<GlobeIcon aria-hidden="true" />}
+        onClick={() => phone.go({ app: 'browser' })}
+      />
+      <App
+        name="ping"
+        label="Ping me"
+        color="var(--ph-mustard-yellow)"
+        icon={<BellIcon aria-hidden="true" />}
+        onClick={() => phone.go({ app: 'ping' })}
+      />
+    </>
   )
 }
 
@@ -69,38 +110,9 @@ export function Home() {
         <StreetMap />
       </button>
       <div class="apps">
-        <App
-          name="chats"
-          label="Chats"
-          color="var(--ph-dark-cornflower-blue)"
-          ink="var(--ph-pure-white)"
-          icon={<MessageSquareIcon aria-hidden="true" />}
-          aria-label={
-            guest.playing() ? 'Chats. Sign in to unlock.' : news.count() ? `Chats, ${news.count()} new` : undefined
-          }
-          onClick={() => phone.go({ app: 'chats' })}
-        >
-          <Show when={guest.playing()}>
-            <span class="shut">
-              <LockIcon aria-hidden="true" />
-            </span>
-          </Show>
-          <Show when={!guest.playing() && news.count()}>{(count) => <span class="badge">{count()}</span>}</Show>
-        </App>
-        <App
-          name="browser"
-          label="Browser"
-          color="var(--ph-hedgehog-body)"
-          icon={<GlobeIcon aria-hidden="true" />}
-          onClick={() => phone.go({ app: 'browser' })}
-        />
-        <App
-          name="ping"
-          label="Ping me"
-          color="var(--ph-mustard-yellow)"
-          icon={<BellIcon aria-hidden="true" />}
-          onClick={() => phone.go({ app: 'ping' })}
-        />
+        <Show when={!duo.on()}>
+          <Dock />
+        </Show>
         <App
           name="account"
           label={guest.playing() ? 'Sign in' : 'Account'}

@@ -1,6 +1,6 @@
 import { sound } from '@/audio/sound'
 import { guest } from '@/lib/guest'
-import { framing, phoneCover } from '@/routes/_authed/-components/framing/framing'
+import { framing } from '@/routes/_authed/-components/framing/framing'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { ChevronLeftIcon, Volume2Icon, VolumeXIcon, XIcon } from 'lucide-solid'
 import {
@@ -29,6 +29,8 @@ import { Camera } from './Camera'
 import { Call, CallStrip, FullCall, ReturnBar } from './Call'
 import { Chat } from './Chat'
 import { Chats } from './Chats'
+import { DuoCase } from './DuoCase'
+import { coverOf, DUO, duo } from './duo'
 import { focusOn } from './focus'
 import { Home } from './Home'
 import { Logo, lookOf, Notch } from './looks'
@@ -39,6 +41,7 @@ import './phone.css'
 import { phone, routeKey, type PhoneRoute } from './phone'
 import { Ping } from './Ping'
 import { scan } from './scan'
+import { useClock } from './useClock'
 import { usePhoneKeys } from './usePhoneKeys'
 
 /** The sites are big, and most people get to them on foot. */
@@ -47,6 +50,8 @@ const Browser = lazy(() => import('./Browser'))
 const CALM = '(prefers-reduced-motion: reduce)'
 /** Longer than it takes to slide out, see `phone.css`. */
 const AWAY_MS = 260
+/** The Doo-Oh closes first. */
+const DUO_AWAY_MS = 760
 /** Clicks here don't put the phone away. */
 const BESIDE = '.hog-phone, .hog-strip, .hog-card, .hog-legend, .open-window, [role="menu"], .device-menu'
 /** What scrolls and starts where it was left. Messages start at the end, and the browser remembers it per page. */
@@ -60,6 +65,8 @@ const FIRST: Partial<Record<PhoneRoute['app'], string>> = {
   ping: 'ping-no',
 }
 
+const isSite = (route: PhoneRoute) => route.app === 'browser' && route.stage !== undefined
+
 /**
  * All of the game's controls, on the hedgehog's phone. It lies over the right side of the street while the camera makes
  * room, and over the whole screen where that is taller than wide. While it is out the keyboard belongs to it.
@@ -69,6 +76,12 @@ export function HogPhone() {
   const [root, setRoot] = createSignal<HTMLElement>()
   const [fullCall, setFullCall] = createSignal<HTMLElement>()
   const look = () => lookOf(player.phone())
+  createEffect(() => duo.measure(framing.layout(), !!look().duo))
+  /** Sites are on the big screen of the Doo-Oh. The small one keeps what it had. */
+  const onCover = createMemo<PhoneRoute>(
+    (before) => (duo.site() === undefined && !isSite(phone.route()) ? phone.route() : before),
+    { app: 'home' },
+  )
   usePhoneState()
   usePhoneKeys(root, fullCall)
 
@@ -84,51 +97,76 @@ export function HogPhone() {
         data-surface="scenery"
         data-interactive="true"
         data-look={look().id}
+        data-frame-kind={look().frame?.kind}
+        data-duo={duo.on() ? '' : undefined}
+        style={{ '--frame': look().frame && `url(${look().frame!.src})`, '--fit': duo.fit() || undefined }}
         data-out={phone.isOpen() ? '' : undefined}
         inert={!phone.isOpen()}
       >
-        <div class="extras" aria-hidden="true">
-          <Dynamic component={look().Extras} />
-        </div>
-        <div class="case">
-          <div class="art" aria-hidden="true">
-            <Dynamic component={look().Face} />
-          </div>
-          <div class="glass">
-            <Show when={look().id === 'ihog'}>
-              <div class="notch">
-                <Notch />
+        <Show
+          when={duo.on()}
+          fallback={
+            <>
+              <div class="extras" aria-hidden="true">
+                <Dynamic component={look().Extras} />
               </div>
-            </Show>
-            <Status />
+              <div class="case">
+                <div class="art" aria-hidden="true">
+                  <Dynamic component={look().Face} />
+                </div>
+                <div class="glass">
+                  <Show when={look().id === 'ihog'}>
+                    <div class="notch">
+                      <Notch />
+                    </div>
+                  </Show>
+                  <Status />
+                  <ReturnBar />
+                  <Screens root={root} route={phone.route()} />
+                  <NewsCard onPhone />
+                </div>
+                <Show when={look().frame}>
+                  <div class="frame" aria-hidden="true" />
+                </Show>
+                <div class="chin">
+                  <button
+                    type="button"
+                    class="side"
+                    data-key="chin-back"
+                    aria-label="Back"
+                    onClick={() => phone.back()}
+                  >
+                    <ChevronLeftIcon aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="home-key"
+                    data-key="chin-home"
+                    aria-label={phone.route().app === 'home' ? 'Back to the street' : 'Home screen'}
+                    onClick={() => phone.home()}
+                  >
+                    <Logo />
+                  </button>
+                  <button
+                    type="button"
+                    class="side"
+                    data-key="chin-close"
+                    aria-label="Put the phone away"
+                    onClick={() => phone.close()}
+                  >
+                    <XIcon aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </>
+          }
+        >
+          <DuoCase root={root}>
             <ReturnBar />
-            <Screens root={root} />
+            <Screens root={root} route={onCover()} />
             <NewsCard onPhone />
-          </div>
-          <div class="chin">
-            <button type="button" class="side" data-key="chin-back" aria-label="Back" onClick={() => phone.back()}>
-              <ChevronLeftIcon aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              class="home-key"
-              data-key="chin-home"
-              aria-label={phone.route().app === 'home' ? 'Back to the street' : 'Home screen'}
-              onClick={() => phone.home()}
-            >
-              <Logo />
-            </button>
-            <button
-              type="button"
-              class="side"
-              data-key="chin-close"
-              aria-label="Put the phone away"
-              onClick={() => phone.close()}
-            >
-              <XIcon aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+          </DuoCase>
+        </Show>
       </section>
       <Legend root={root} />
       <Show when={!guest.playing()}>
@@ -148,19 +186,31 @@ function usePhoneState() {
   const html = document.documentElement
   const street = () => document.querySelector<HTMLElement>('[data-game-frame] > main')
 
-  createEffect(() => phone.block(player.isLocked() || interaction.isActive() || engine.isOpen()))
+  const busy = createMemo(() => player.isLocked() || interaction.isActive())
+  // One effect, because it can only come out once it is not blocked anymore.
+  createEffect(() => {
+    const asked = engine.phoneOut()
+    phone.block(busy() || (engine.isOpen() && !asked))
+    if (asked && !untrack(phone.open)) engine.setPhoneOut(false)
+  })
+  createEffect(on(phone.isOpen, (out) => void (!out && engine.setPhoneOut(false)), { defer: true }))
   createEffect(on(gameState.currentScene, () => phone.close(), { defer: true }))
   createEffect(() => scan.busy() && void Browser.preload())
 
   createEffect(() => {
     const layout = framing.layout()
     const covers = phone.isOpen() && layout?.variant === 'full'
-    framing.coverTo(covers ? phoneCover(layout.stage.width, layout.stage.height) : 0, matchMedia(CALM).matches)
+    framing.coverTo(covers ? coverOf(layout.stage.width, layout.stage.height) : 0, matchMedia(CALM).matches)
+  })
+  createEffect(() => {
+    if (duo.on()) html.style.setProperty('--phone-width', `${DUO.closed * duo.fit()}px`)
+    else html.style.removeProperty('--phone-width')
   })
   createEffect(() => {
     html.toggleAttribute('data-phone-open', phone.isOpen())
     const main = street()
-    if (main) main.inert = phone.hasKeys()
+    // The canvas of the engine works on the street under it.
+    if (main) main.inert = phone.hasKeys() && !engine.isEditing()
   })
 
   // A click on the street gives the controls back to the hedgehog, and does nothing else.
@@ -168,6 +218,12 @@ function usePhoneState() {
     if (!phone.isOpen()) return
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0 || (event.target instanceof Element && event.target.closest(BESIDE))) return
+      // In the engine it stays out, to look at while something is changed. Only the keyboard goes back.
+      if (event.target instanceof Element && event.target.closest('[data-engine-host]')) {
+        const active = document.activeElement
+        if (active instanceof HTMLElement && active.closest('.hog-phone')) active.blur()
+        return
+      }
       event.preventDefault()
       event.stopPropagation()
       const swallow = (click: MouseEvent) => {
@@ -190,19 +246,21 @@ function usePhoneState() {
     phone.block(true)
     framing.coverTo(0, true)
     html.removeAttribute('data-phone-open')
+    html.style.removeProperty('--phone-width')
     const main = street()
     if (main) main.inert = false
   })
 }
 
 /** What is on the glass. Only while the phone is out, and until it has slid away. */
-function Screens(props: { root: () => HTMLElement | undefined }) {
+function Screens(props: { root: () => HTMLElement | undefined; route: PhoneRoute }) {
   const [there, setThere] = createSignal(false)
   const key = createMemo(() => routeKey(phone.route()))
+  const shown = createMemo(() => routeKey(props.route))
 
   createEffect(() => {
     if (phone.isOpen()) return void setThere(true)
-    const timer = setTimeout(() => setThere(false), AWAY_MS)
+    const timer = setTimeout(() => setThere(false), duo.on() ? DUO_AWAY_MS : AWAY_MS)
     onCleanup(() => clearTimeout(timer))
   })
   createEffect(
@@ -230,8 +288,8 @@ function Screens(props: { root: () => HTMLElement | undefined }) {
         },
       }}
     >
-      <Show when={there() && key()} keyed>
-        <Screen route={untrack(phone.route)} />
+      <Show when={there() && shown()} keyed>
+        <Screen route={untrack(() => props.route)} />
       </Show>
     </div>
   )
@@ -258,7 +316,7 @@ function settle(root: HTMLElement, route: PhoneRoute) {
     observer.disconnect()
     clearTimeout(timer)
   }
-  observer.observe(root.querySelector('.screen')!, { childList: true, subtree: true })
+  observer.observe(root, { childList: true, subtree: true })
   onCleanup(stop)
 }
 
@@ -300,14 +358,7 @@ function Screen(props: { route: PhoneRoute }): JSX.Element {
 }
 
 function Status() {
-  const time = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  const [now, setNow] = createSignal(time())
-  createEffect(() => {
-    if (!phone.isOpen()) return
-    setNow(time())
-    const timer = setInterval(() => setNow(time()), 5000)
-    onCleanup(() => clearInterval(timer))
-  })
+  const now = useClock()
   return (
     <div class="status">
       <span>{now()}</span>
@@ -332,6 +383,8 @@ function Corner() {
         data-surface="scenery"
         data-interactive="true"
         data-look={look().id}
+        data-frame-kind={look().frame?.kind}
+        style={{ '--frame': look().frame && `url(${look().frame!.src})` }}
         data-away={away() ? '' : undefined}
         inert={away()}
         aria-haspopup="dialog"

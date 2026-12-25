@@ -35,9 +35,11 @@ import type {
   AssetElement,
   EncounterElement,
   Layout,
+  ObstacleElement,
   Perspective,
   Rect,
 } from "../../engine-bridge/layout-types";
+import { obstacleRect } from "../../engine-bridge/layout-types";
 import { castsShadow } from "../../engine-bridge/asset-shadow";
 import type { EditorCamera } from "./camera";
 import { Adjustment, NumberField } from "./components/ui/Adjustment";
@@ -45,7 +47,7 @@ import { Button } from "./components/ui/Button";
 import { Action, Section, Segments, Select, Toggle, icon } from "./components/ui/Controls";
 import { EditorInput } from "./components/ui/Field";
 import type { LayoutEditor } from "./layout-editor";
-import { elementName, titleCase } from "./layout-outline";
+import { elementName, titleCase } from "./scenery";
 import { sideFields, sizeInPlace } from "./logic/in-place";
 import { defaultPerspective, type LayoutEdit } from "./logic/layout-edit";
 import { arrange, matchSize } from "./logic/selection";
@@ -136,10 +138,9 @@ function Choices<T extends string>(props: {
 function Head(
   props: ParentProps<{
     editor: LayoutEditor;
-    item?: AssetElement | EncounterElement;
+    item?: Layout["elements"][number];
     title?: string;
     picture?: JSX.Element;
-    sub: JSX.Element;
   }>,
 ) {
   const rename = (node: HTMLInputElement) => {
@@ -168,7 +169,6 @@ function Head(
             />
           )}
         </Show>
-        <small>{props.sub}</small>
       </div>
       <div class="ins-acts">{props.children}</div>
     </div>
@@ -182,12 +182,7 @@ function Common(props: { editor: LayoutEditor; camera: EditorCamera; copy?: bool
         {icon(Focus)}
       </Action>
       <Show when={props.copy}>
-        <Action
-          {...ghost}
-          tip="Duplicate"
-          hint="⌘D"
-          onClick={() => e.transfer("d", false, props.camera.gutter(), props.camera.foot())}
-        >
+        <Action {...ghost} tip="Duplicate" hint="⌘D" onClick={() => e.transfer("d")}>
           {icon(Copy)}
         </Action>
       </Show>
@@ -195,6 +190,57 @@ function Common(props: { editor: LayoutEditor; camera: EditorCamera; copy?: bool
         {icon(Trash2)}
       </Action>
     </>
+  );
+}
+
+const far = 1e6;
+/** Where a collision box is, in scene pixels. */
+function BoxFields(props: { editor: LayoutEditor; id: string; rect: Rect }) {
+  const e = props.editor;
+  const scene = () => e.host.dimensions();
+  const edit =
+    (key: "x" | "y" | "width" | "height") =>
+    (px: number): LayoutEdit => {
+      const r = props.rect;
+      const value = (px * 100) / scene()[key === "x" || key === "width" ? "width" : "height"];
+      const rect: Rect = {
+        ...r,
+        ...(key === "x" && { x1: value, x2: value + r.x2 - r.x1 }),
+        ...(key === "y" && { y1: value, y2: value + r.y2 - r.y1 }),
+        ...(key === "width" && { x2: r.x1 + value }),
+        ...(key === "height" && { y2: r.y1 + value }),
+      };
+      return { type: "box", id: props.id, rect };
+    };
+  return (
+    <div class="nums">
+      <Num
+        editor={e}
+        spec={{ label: "X", min: -far, max: far, step: 1, digits: 1 }}
+        value={(props.rect.x1 * scene().width) / 100}
+        edit={edit("x")}
+      />
+      <i />
+      <Num
+        editor={e}
+        spec={{ label: "Y", min: -far, max: far, step: 1, digits: 1 }}
+        value={(props.rect.y1 * scene().height) / 100}
+        edit={edit("y")}
+      />
+      <Num
+        editor={e}
+        spec={{ label: "W", min: 2, max: far, step: 1, digits: 0 }}
+        value={((props.rect.x2 - props.rect.x1) * scene().width) / 100}
+        edit={edit("width")}
+      />
+      <i />
+      <Num
+        editor={e}
+        spec={{ label: "H", min: 2, max: far, step: 1, digits: 0 }}
+        value={((props.rect.y2 - props.rect.y1) * scene().height) / 100}
+        edit={edit("height")}
+      />
+    </div>
   );
 }
 
@@ -249,29 +295,12 @@ function AssetInspector(props: {
     if (target) e.edit({ type: "order", id: props.asset.id, target });
   };
   const box = () => (props.asset.obstacle?.box === "drawn" ? props.asset.obstacle.rect : null);
-  const boxEdit =
-    (key: "x" | "y" | "width" | "height") =>
-    (px: number): LayoutEdit => {
-      const r = box() ?? { x1: 0, x2: 1, y1: 0, y2: 1 };
-      const horizontal = key === "x" || key === "width";
-      const value = (px * 100) / scene()[horizontal ? "width" : "height"];
-      const rect: Rect = {
-        ...r,
-        ...(key === "x" && { x1: value, x2: value + r.x2 - r.x1 }),
-        ...(key === "y" && { y1: value, y2: value + r.y2 - r.y1 }),
-        ...(key === "width" && { x2: r.x1 + value }),
-        ...(key === "height" && { y2: r.y1 + value }),
-      };
-      return fields({ obstacle: { ...e.selectedObstacle(), box: "drawn", rect } });
-    };
-  const far = 1e6;
   return (
     <>
       <Head
         editor={e}
         item={props.asset}
         picture={<Show when={src()}>{(url) => <img src={url()} alt="" draggable="false" />}</Show>}
-        sub={props.asset.upload?.credit.image ?? props.asset.asset}
       >
         <Toggle
           tip={props.asset.disabled ? "Off in the game" : "In the game"}
@@ -567,38 +596,7 @@ function AssetInspector(props: {
               });
             }}
           />
-          <Show when={box()}>
-            {(r) => (
-              <div class="nums">
-                <Num
-                  editor={e}
-                  spec={{ label: "X", min: -far, max: far, step: 1, digits: 1 }}
-                  value={(r().x1 * scene().width) / 100}
-                  edit={boxEdit("x")}
-                />
-                <i />
-                <Num
-                  editor={e}
-                  spec={{ label: "Y", min: -far, max: far, step: 1, digits: 1 }}
-                  value={(r().y1 * scene().height) / 100}
-                  edit={boxEdit("y")}
-                />
-                <Num
-                  editor={e}
-                  spec={{ label: "W", min: 2, max: far, step: 1, digits: 0 }}
-                  value={((r().x2 - r().x1) * scene().width) / 100}
-                  edit={boxEdit("width")}
-                />
-                <i />
-                <Num
-                  editor={e}
-                  spec={{ label: "H", min: 2, max: far, step: 1, digits: 0 }}
-                  value={((r().y2 - r().y1) * scene().height) / 100}
-                  edit={boxEdit("height")}
-                />
-              </div>
-            )}
-          </Show>
+          <Show when={box()}>{(r) => <BoxFields editor={e} id={props.asset.id} rect={r()} />}</Show>
         </Section>
       </Show>
       <Show when={e.host.registry().behaviours.includes(props.asset.id)}>
@@ -608,11 +606,8 @@ function AssetInspector(props: {
       </Show>
       <Show when={props.asset.upload?.credit}>
         {(credit) => (
-          <p class="ins-note" data-alert={credit().confirmed ? undefined : ""}>
+          <p class="ins-note">
             <span>
-              <Show when={!credit().confirmed}>
-                <strong>Credit not reviewed. It can't go live yet. </strong>
-              </Show>
               {[credit().pack, credit().creator, credit().license].filter(Boolean).join(" · ")}{" "}
               <Show when={credit().source}>
                 <a href={credit().source} target="_blank" rel="noopener noreferrer">
@@ -649,13 +644,12 @@ function EncounterInspector(props: {
     });
   return (
     <>
-      <Head editor={e} item={props.item} picture={<span class="lo-glyph lo-enc" />} sub="Encounter">
+      <Head editor={e} item={props.item} picture={<span class="lo-glyph lo-enc" />}>
         <Common editor={e} camera={props.camera} />
       </Head>
       <Show when={missing()}>
         <p class="ins-note" data-alert="" role="alert">
-          No code is registered for “{props.item.encounter}”. Players won't see it. Pick another one
-          below, or delete it.
+          Nothing in the game is called “{props.item.encounter}”.
         </p>
       </Show>
       <div class="secin first">
@@ -719,7 +713,6 @@ function EncounterInspector(props: {
             })}
           />
         </div>
-        <p class="lo-hint">Starts when the player's feet enter the dashed ring.</p>
       </div>
     </>
   );
@@ -772,7 +765,6 @@ function MultiInspector(props: { editor: LayoutEditor; camera: EditorCamera }) {
             {(a) => <img src={a.upload?.url ?? l.image(a)?.src} alt="" draggable="false" />}
           </For>
         }
-        sub="Shift + click adds or removes"
       >
         <Common editor={e} camera={props.camera} copy />
       </Head>
@@ -912,8 +904,8 @@ const edges = [
   ["top", "Top", "height"],
   ["bottom", "Bottom", "height"],
 ] as const;
-/** What belongs to the scene itself. Shown while nothing is selected. */
-function SceneInspector(props: { editor: LayoutEditor; layout: Layout; perspective: Perspective }) {
+/** What belongs to the scene itself. */
+function SceneSections(props: { editor: LayoutEditor; layout: Layout; perspective: Perspective }) {
   const e = props.editor;
   const scene = () => e.host.dimensions();
   const flat = () => props.layout.floor.top === props.layout.floor.bottom;
@@ -939,25 +931,20 @@ function SceneInspector(props: { editor: LayoutEditor; layout: Layout; perspecti
   }
   return (
     <>
-      <Head
-        editor={e}
+      <Section
+        id="ins-scene"
         title={titleCase(e.scene())}
-        sub={scene().width + " × " + scene().height + " px"}
-      />
-      <Part id="floor">
-        <Section
-          id="ins-floor"
-          title="Floor"
-          action={
-            <Toggle
-              tip="Walk left and right only"
-              on={flat()}
-              change={(value) => e.edit({ type: "flat", value })}
-            >
-              {icon(MoveHorizontal)}
-            </Toggle>
-          }
-        >
+        action={
+          <Toggle
+            tip="Walk left and right only"
+            on={flat()}
+            change={(value) => e.edit({ type: "flat", value })}
+          >
+            {icon(MoveHorizontal)}
+          </Toggle>
+        }
+      >
+        <Part id="floor">
           <div class="nums">
             <For each={edges}>
               {([edge, label, side], i) => (
@@ -976,11 +963,8 @@ function SceneInspector(props: { editor: LayoutEditor; layout: Layout; perspecti
               )}
             </For>
           </div>
-          <p class="lo-hint">Where the player's feet can go. Collision boxes cut out the rest.</p>
-        </Section>
-      </Part>
-      <Part id="spawn">
-        <Section id="ins-spawn" title="Spawn">
+        </Part>
+        <Part id="spawn">
           <div class="nums">
             <For each={["x", "y"] as const}>
               {(axis, i) => {
@@ -990,7 +974,7 @@ function SceneInspector(props: { editor: LayoutEditor; layout: Layout; perspecti
                     <Num
                       editor={e}
                       spec={{
-                        label: axis.toUpperCase(),
+                        label: "Spawn " + axis.toUpperCase(),
                         min: 0,
                         max: scene()[side],
                         step: 1,
@@ -1010,8 +994,8 @@ function SceneInspector(props: { editor: LayoutEditor; layout: Layout; perspecti
               }}
             </For>
           </div>
-        </Section>
-      </Part>
+        </Part>
+      </Section>
       <Part id="perspective">
         <Section
           id="ins-perspective"
@@ -1048,49 +1032,66 @@ function SceneInspector(props: { editor: LayoutEditor; layout: Layout; perspecti
               />
             )}
           </For>
-          <p class="lo-hint">
-            {flat()
-              ? "This floor is flat, so only Near counts."
-              : "Player size at the top and at the bottom of the floor."}
-          </p>
         </Section>
       </Part>
     </>
   );
 }
 
-/** One panel for whatever is selected. Nothing selected means the scene. */
-export function Inspector(props: { editor: LayoutEditor; camera: EditorCamera }) {
+/** Whatever is selected. */
+export function ObjectInspector(props: { editor: LayoutEditor; camera: EditorCamera }) {
   const e = props.editor;
+  const one = () => (e.layers.selected().length > 1 ? undefined : e.selected());
   const asset = () => {
-    const item = e.selected();
+    const item = one();
     return item?.kind === "asset" ? item : null;
   };
   const encounter = () => {
-    const item = e.selected();
+    const item = one();
     return item?.kind === "encounter" ? item : null;
   };
-  const world = () => {
-    const layout = e.layout();
-    const perspective = e.perspective();
-    return !e.selected() && layout && perspective ? { layout, perspective } : null;
+  const obstacle = (): ObstacleElement | null => {
+    const item = one();
+    return item?.kind === "obstacle" ? item : null;
   };
   return (
-    <div class="ins">
+    <>
+      <Show when={obstacle()}>
+        {(item) => (
+          <>
+            <Head editor={e} item={item()} picture={<span class="lo-glyph lo-obst" />}>
+              <Common editor={e} camera={props.camera} copy />
+            </Head>
+            <div class="secin first">
+              <BoxFields editor={e} id={item().id} rect={obstacleRect(item())} />
+            </div>
+          </>
+        )}
+      </Show>
       <Show when={e.layers.selected().length > 1}>
         <MultiInspector editor={e} camera={props.camera} />
       </Show>
-      <Show when={e.layers.selected().length <= 1 && asset()}>
+      <Show when={asset()}>
         {(item) => <AssetInspector editor={e} camera={props.camera} asset={item()} />}
       </Show>
       <Show when={encounter()}>
         {(item) => <EncounterInspector editor={e} camera={props.camera} item={item()} />}
       </Show>
-      <Show when={world()}>
-        {(data) => (
-          <SceneInspector editor={e} layout={data().layout} perspective={data().perspective} />
-        )}
-      </Show>
-    </div>
+    </>
+  );
+}
+export function SceneInspector(props: { editor: LayoutEditor }) {
+  const e = props.editor;
+  const world = () => {
+    const layout = e.layout();
+    const perspective = e.perspective();
+    return layout && perspective ? { layout, perspective } : null;
+  };
+  return (
+    <Show when={world()}>
+      {(data) => (
+        <SceneSections editor={e} layout={data().layout} perspective={data().perspective} />
+      )}
+    </Show>
   );
 }

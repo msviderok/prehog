@@ -47,6 +47,7 @@ const main: Layout = {
       plane: 'floor',
       obstacle: { box: 'drawn', detached: true, rect: { x1: 25, y1: 60, x2: 30, y2: 65 } },
     },
+    { kind: 'obstacle', id: 'box-1', x: 40, y: 70, width: 5, height: 4 },
     {
       kind: 'encounter',
       id: 'door',
@@ -87,6 +88,9 @@ it('exposes live publicly and restricts each editor function to admins', async (
     await expect(caller.query(publishing.history, { key: 'main' })).rejects.toThrow('Admin access required.')
     await expect(caller.mutation(publishing.saveDraft, save)).rejects.toThrow('Admin access required.')
     await expect(caller.mutation(publishing.publish, publish)).rejects.toThrow('Admin access required.')
+    await expect(caller.mutation(publishing.saveLive, { key: 'main', snapshot: main })).rejects.toThrow(
+      'Admin access required.',
+    )
     await expect(
       caller.mutation(publishing.rollback, { key: 'main', expectedHead: 0, confirmed: true, revision: 1 }),
     ).rejects.toThrow('Admin access required.')
@@ -189,7 +193,7 @@ it('paginates only the requested key with lightweight summaries', async () => {
   })
   const page = await admin.query(publishing.history, { key: 'main' })
   expect(page.map(({ revision }) => revision)).toEqual(Array.from({ length: 30 }, (_, i) => 32 - i))
-  expect(page[0]).toEqual({ revision: 32, date: 32, summary: { kind: 'layout', elementCount: 3 } })
+  expect(page[0]).toEqual({ revision: 32, date: 32, summary: { kind: 'layout', elementCount: 4 } })
   const next = await admin.query(publishing.history, { key: 'main', before: page[page.length - 1]!.revision })
   expect(next.map(({ revision }) => revision)).toEqual([2, 1])
 })
@@ -271,7 +275,7 @@ it('records a trimmed optional note and server-derived counts only on the publis
   await expect(admin.mutation(publishing.publish, { ...args, description: 'a'.repeat(281) })).rejects.toThrow('280')
   await admin.mutation(publishing.publish, { ...args, description: '  Clear the path  ' })
   const rows = await admin.query(publishing.history, { key: 'main' })
-  expect(rows[0]).toMatchObject({ revision: 2, description: 'Clear the path', changes: '3 removed · spawn' })
+  expect(rows[0]).toMatchObject({ revision: 2, description: 'Clear the path', changes: '4 removed · spawn' })
   expect(rows[1]).not.toHaveProperty('description')
   expect(await admin.query(publishing.history, { key: 'perspective' })).toEqual([])
   expect(await admin.query(publishing.live, { key: 'main' })).not.toHaveProperty('description')
@@ -289,4 +293,16 @@ it('guards a restore with the draft version and live head in one draft write', a
   await expect(admin.mutation(publishing.saveDraft, restore)).rejects.toThrow('Draft changed')
   expect(await admin.query(publishing.live, { key: 'main' })).toEqual({ revision: 1, snapshot: main })
   expect(await admin.query(publishing.history, { key: 'main' })).toHaveLength(1)
+})
+
+it('saves edits live and keeps one Revision per stretch of work', async () => {
+  const { admin } = await setup()
+  await admin.mutation(publishing.saveDraft, save)
+  await admin.mutation(publishing.publish, publish)
+  const moved = (x: number) => ({ ...main, spawn: { ...main.spawn, x } })
+  expect(await admin.mutation(publishing.saveLive, { key: 'main', snapshot: moved(11) })).toBe(2)
+  expect(await admin.mutation(publishing.saveLive, { key: 'main', snapshot: moved(12) })).toBe(3)
+  expect(await admin.query(publishing.live, { key: 'main' })).toEqual({ revision: 3, snapshot: moved(12) })
+  expect((await admin.query(publishing.history, { key: 'main' })).map(({ revision }) => revision)).toEqual([3, 1])
+  expect(await admin.query(publishing.revision, { key: 'main', revision: 1 })).toEqual({ revision: 1, snapshot: main })
 })

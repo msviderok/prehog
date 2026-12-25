@@ -2,7 +2,7 @@ import { assets, type RouteAsset } from '@/routeAssets.gen'
 import { createMemo, createUniqueId, For, Show } from 'solid-js'
 import { useGlobalState } from '../GlobalStateContext'
 import { useSceneContext } from '../Scene.context'
-import { zFor, type AssetElement, type EncounterElement } from '../scene-geometry'
+import { zFor, type AssetElement, type Layout } from '../scene-geometry'
 import outlinesJson from '../scene-geometry/outlines.gen.json'
 import type { BehaviourRegistry } from '../sceneRegistry'
 import './limelight.css'
@@ -60,24 +60,24 @@ export function AssetOutline(props: { d: string; element: AssetElement; size: Ro
 
 /** Shopkeepers are painted into their shops. The light cuts them out of the dark picture. */
 export function PaintedSpeakers(props: {
-  elements: readonly (AssetElement | EncounterElement)[]
+  elements: readonly Layout['elements'][number][]
   behaviours?: BehaviourRegistry
 }) {
   const { gameState } = useGlobalState()
   const sceneName = useSceneContext()
   const { nodes } = gameState.scene(sceneName)
   const painted = createMemo(() =>
-    props.elements.flatMap((element) => {
+    props.elements.flatMap((element, index) => {
       if (element.kind !== 'asset' || element.disabled || element.upload) return []
       const behaviour = props.behaviours?.[element.behaviour ?? element.id]
       const image = catalog[element.routeId]?.[element.asset]
       const outline = behaviour?.speaker?.outline
-      return image && outline ? [{ element, image, outline, encounter: behaviour.encounter }] : []
+      return image && outline ? [{ element, index, image, outline, encounter: behaviour.encounter }] : []
     }),
   )
   return (
     <For each={painted()}>
-      {({ element, image, outline, encounter }) => {
+      {({ element, index, image, outline, encounter }) => {
         const id = createUniqueId()
         const { width, height } = image.size
         const scale = element.scale ?? 1
@@ -92,7 +92,8 @@ export function PaintedSpeakers(props: {
             style={{
               '--x': element.x,
               '--y': element.y,
-              '--z': `${inTheLight(0)}px`,
+              // Right in front of their shop, which may be in the light itself.
+              '--z': `${inTheLight(index + 0.5)}px`,
               width: `${(element.width ?? width) * scale}px`,
               height: `${(element.height ?? height) * scale}px`,
             }}

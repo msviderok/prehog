@@ -3,7 +3,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import type { AssetElement } from "../../engine-bridge/layout-types";
 import type { LayoutEditor } from "./layout-editor";
 import { resizeHandle } from "./components/ui/gesture";
-import { elementName } from "./layout-outline";
+import { elementName } from "./scenery";
 import { layerBox } from "./logic/selection";
 
 const pct = (n: number) => n + "%";
@@ -13,9 +13,9 @@ const px = (n: number) => n + "px";
 export function Street(props: {
   editor: LayoutEditor;
   size: { width: number; height: number };
-  bottom: number;
   shown: { from: number; to: number };
-  player: number;
+  /** null while they are in another scene. */
+  player: number | null;
   travel: (percent: number) => void;
 }) {
   const e = props.editor;
@@ -52,6 +52,7 @@ export function Street(props: {
       const selected = e.hovered() !== a.id || e.selection() === a.id;
       if (a.kind === "encounter")
         return [{ x: a.trigger.x1, width: a.trigger.x2 - a.trigger.x1, selected }];
+      if (a.kind === "obstacle") return [{ x: a.x, width: a.width, selected }];
       const box = layerBox(a, a.upload ?? e.layers.image(a) ?? { width: 1, height: 1 }, scene);
       return [{ x: box.x, width: box.width, selected }];
     });
@@ -59,7 +60,7 @@ export function Street(props: {
   return (
     <div
       class="street"
-      style={{ bottom: px(props.bottom), height: px(props.size.height) }}
+      style={{ height: px(props.size.height) }}
       onWheel={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -179,7 +180,9 @@ export function Street(props: {
             />
           )}
         </For>
-        <i class="street-player" style={{ left: pct(props.player) }} />
+        <Show when={props.player !== null}>
+          <i class="street-player" style={{ left: pct(props.player!) }} />
+        </Show>
         <Show when={name()}>
           {(label) => (
             <span class="street-name" style={{ left: pct(label().x) }}>

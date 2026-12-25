@@ -1,42 +1,51 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
-import { createHeldKeys } from "@tanstack/solid-hotkeys";
-import { createEffect, createRoot, createSignal, For, Show, onCleanup } from "solid-js";
-import { escapeStep, focusShortcut, label as keyLabel, trackKeys } from "./logic/shortcuts";
-import { railKey } from "./logic/workspace";
-import { ShortcutHelp } from "./shortcut-help";
+import { createEffect, createSignal, For, Show, onCleanup } from "solid-js";
 import { render } from "@solidjs/web";
-import {
-  Layers,
-  LogOut,
-  Monitor,
-  Pencil,
-  Play,
-  Redo2,
-  SlidersHorizontal,
-  Smartphone,
-  Tablet,
-  Undo2,
-} from "lucide";
+import { Footprints, Hand, Monitor, Pause, Play, Smartphone, SquarePlus, Tablet, X } from "lucide";
 import type { EngineHost } from "./host";
-import { createCamera } from "./camera";
-import { createLayoutEditor } from "./layout-editor";
-import { SnapTools } from "./placement";
-import { Outline } from "./layout-outline";
-import { Inspector } from "./layout-inspector";
-import { Components } from "./components/Components";
-import { Overlays } from "./layout-overlays";
 import { AssetBrowser } from "./asset-browser";
-import { DraftChip, DraftPanel, Publish } from "./draft";
-import { Layer, Action, Segments, Toggle, icon } from "./components/ui/Controls";
+import { createCamera } from "./camera";
+import { Components } from "./components/Components";
+import { Button } from "./components/ui/Button";
+import { Action, Layer, Section, Segments, Toggle, icon, sections } from "./components/ui/Controls";
 import { RailHandle } from "./components/ui/RailHandle";
-import { readRail, toggleRail, type Side, type RailState } from "./logic/rails";
-import { resolveKey } from "./logic/keymap";
-import { fitFrame, frameLabel, type View } from "./logic/frame";
+import { CreditQuestion } from "./credit-question";
+import { createLayoutEditor, type LayoutEditor } from "./layout-editor";
+import { ObjectInspector, SceneInspector } from "./layout-inspector";
+import { Overlays } from "./layout-overlays";
+import { fitFrame, type View } from "./logic/frame";
+import { engineKey, resolveKey } from "./logic/keymap";
+import { readRail, toggleRail, type RailState } from "./logic/rails";
+import { escapeStep } from "./logic/shortcuts";
+import { railKey } from "./logic/workspace";
+import { SnapTools } from "./placement";
+import { Scenery } from "./scenery";
+import { ShortcutHelp } from "./shortcut-help";
 import css from "./styles/editor.css?inline";
 
-const toolbar = 36;
-/** Below this width Layers opens over the canvas instead of beside it. */
-const narrow = 1120;
+const ghost = { "data-variant": "ghost", "data-size": "icon" } as const;
+const views = [
+  { id: "fit", name: "Desktop", svg: Monitor },
+  { id: "tablet", name: "Tablet", svg: Tablet },
+  { id: "phone", name: "Phone", svg: Smartphone },
+] as const;
+const overlays = [
+  ["Obstacles", "Collision boxes", "lo-obst"],
+  ["Triggers", "Encounters", "lo-enc"],
+  ["Floor", "Floor and spawn", "lo-world"],
+  ["Perspective", "Perspective", "lo-depth"],
+] as const;
+const arrows: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+const popups = ".lo-popover:popover-open,.ctx:popover-open";
+const fields =
+  "input:not([type=range],[type=checkbox]),textarea,select,[role=combobox],[role=textbox]";
+/** They have the arrow keys, and nothing else. */
+const steppers = "input[type=range],[role=slider],[role=separator]";
 
 export function mount(
   host: HTMLElement,
@@ -55,11 +64,6 @@ export function mount(
   root.className = "ed";
   layer.className = "layer";
   shadow.append(style, root, layer);
-  // The game theme does not define the editor's Play outline token.
-  const frameNode = document.querySelector<HTMLElement>("[data-game-frame]");
-  const ring = "--sidebar-primary";
-  const previous = frameNode?.style.getPropertyValue(ring);
-  frameNode?.style.setProperty(ring, getComputedStyle(root).getPropertyValue(ring));
   let releaseCamera: (() => void) | undefined;
   const dispose = render(
     () => (
@@ -72,111 +76,95 @@ export function mount(
   return () => {
     releaseCamera?.();
     dispose();
-    if (previous) frameNode?.style.setProperty(ring, previous);
-    else frameNode?.style.removeProperty(ring);
     fonts.remove();
     shadow.replaceChildren();
   };
+
   function Shell() {
     const editor = options.playground ? undefined : createLayoutEditor(engine);
-    const camera = editor ? createCamera(engine, editor, root) : undefined;
-    releaseCamera = camera?.dispose;
-    const [playing, setPlaying] = createSignal(false);
+    const [paused, setPaused] = createSignal(false);
     const [view, setView] = createSignal<View>("fit");
+    const [phoneOut, setPhoneOut] = createSignal(false);
+    const [rail, setRail] = createSignal(readRail(localStorage.getItem(railKey)));
+    const [snapping, setSnapping] = createSignal(false);
+    const camera =
+      editor &&
+      createCamera(engine, editor, root, () => {
+        if (!paused()) engine.jump();
+      });
+    releaseCamera = camera?.dispose;
     const listen = new AbortController();
     const { signal } = listen;
     onCleanup(() => listen.abort());
-    const [focused, setFocused] = createSignal(false);
-    const [slim, setSlim] = createSignal(innerWidth < narrow);
-    /** In a narrow window Layers is only there while it is needed. */
-    const [sheet, setSheet] = createSignal(false);
-    const [draftOpen, setDraftOpen] = createSignal(false);
     let help: HTMLDialogElement | undefined;
-    let search: HTMLInputElement | undefined;
-    function rail(side: Side) {
-      const storageKey = railKey(side);
-      const [state, setState] = createSignal(readRail(side, localStorage.getItem(storageKey)));
-      const [snap, setSnap] = createSignal(false);
-      function update(s: RailState, snapping?: boolean) {
-        setState(s);
-        setSnap(!!snapping);
-        if (snapping === undefined) localStorage.setItem(storageKey, JSON.stringify(s));
-        queueMicrotask(layout);
-      }
-      return {
-        state,
-        snap,
-        update,
-        toggle: () => update(toggleRail(side, state())),
-        reset: () => setState(readRail(side, null)),
-      };
-    }
-    const left = rail("left"),
-      right = rail("right");
-    const rails = () => !focused() && !playing();
-    const layersOpen = () => rails() && (slim() ? sheet() : left.state().open);
-    const inspectorOpen = () => rails() && right.state().open;
-    function toggleLayers() {
-      if (slim()) setSheet((v) => !v);
-      else left.toggle();
-    }
-    const [label, setLabel] = createSignal("");
+
+    const preview = () => view() !== "fit";
     function layout() {
       if (signal.aborted) return;
-      root.style.setProperty("--lw", left.state().width + "px");
-      root.style.setProperty("--rw", right.state().width + "px");
-      const insets = {
-        top: toolbar,
-        left: layersOpen() && !slim() ? left.state().width : 0,
-        right: inspectorOpen() ? right.state().width : 0,
-        bottom: 0,
-      };
-      const available = {
-        width: innerWidth - insets.left - insets.right - 24,
-        height: innerHeight - toolbar - 24,
-      };
-      const width = Math.min(available.width, Math.floor((available.height * 16) / 9));
-      const frame = fitFrame(
-        view(),
-        view() === "fit" ? { width, height: Math.floor((width * 9) / 16) } : available,
-      );
-      setLabel(frameLabel(frame));
-      const editing = !!camera && !playing();
-      engine.layout({ insets, preview: editing ? null : frame, playing: playing() });
-      camera?.layout(editing, frame);
+      root.style.setProperty("--rw", rail().width + "px");
+      const right = rail().open ? rail().width : 0;
+      const available = { width: innerWidth - right - 24, height: innerHeight - 24 };
+      engine.layout({
+        insets: { top: 0, right, bottom: 0, left: 0 },
+        preview: preview() ? fitFrame(view(), available) : null,
+      });
+      camera?.layout(!preview());
     }
-    function mode(play: boolean) {
-      keys.reset();
-      if (play) {
-        editor?.placement.cancel();
-        editor?.interaction.cancel();
-        (shadow.activeElement as HTMLElement | null)?.blur();
-        editor?.clearPeek();
-        editor?.setCollision(false);
-        setDraftOpen(false);
-      }
-      setPlaying(play);
-      queueMicrotask(layout);
+    const relayout = () => queueMicrotask(layout);
+    function resizeRail(next: RailState, snap?: boolean) {
+      setRail(next);
+      setSnapping(!!snap);
+      if (snap === undefined) localStorage.setItem(railKey, JSON.stringify(next));
+      relayout();
     }
-    function size(v: View) {
-      setView(v);
-      queueMicrotask(layout);
+    function show(next: View) {
+      editor?.placement.cancel();
+      editor?.interaction.cancel();
+      setView(next);
+      relayout();
     }
-    const [held, setHeld] = createSignal("");
+    function pause(on: boolean) {
+      setPaused(on);
+      engine.freeze(on);
+    }
     function resetWorkspace() {
       editor?.resetWorkspace();
       camera?.resetWorkspace();
-      setFocused(false);
-      left.reset();
-      right.reset();
-      queueMicrotask(layout);
+      setRail(readRail(null));
+      relayout();
     }
-    function typing(active: Element | null) {
-      return !!active?.closest(
-        "input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=slider],[role=combobox],[role=separator],[role=textbox]",
-      );
+
+    /** What has the focus in the engine. The debug tools are the game's elements, so the shadow root misses them. */
+    function focused() {
+      if (shadow.activeElement) return shadow.activeElement;
+      const { activeElement } = document;
+      return activeElement !== host && host.contains(activeElement) ? activeElement : null;
     }
-    const popups = ".lo-popover:popover-open,.ctx:popover-open";
+    const open = () => help?.open || !!root.querySelector("dialog[open]");
+    const popup = () => root.querySelector(popups) ?? layer.querySelector(".menu:not([hidden])");
+    function ours(event: KeyboardEvent) {
+      if (!editor || !camera) return true;
+      const active = focused();
+      if (active?.closest(fields) || open() || popup()) return true;
+      if (active?.closest(steppers) && /^(Arrow|Home|End|Page|Escape)/.test(event.key)) return true;
+      // A question of the game that is being answered.
+      if (!active && document.activeElement?.closest(fields)) return false;
+      return engineKey(event, {
+        dialog: engine.asking() === "dialog",
+        preview: preview(),
+        walking: camera.walking(),
+        movable: !!editor.selected() || editor.selection() === "spawn",
+        leavable:
+          !!editor.gesture() ||
+          !!editor.selection() ||
+          editor.drawing() ||
+          !!editor.placement.busy() ||
+          camera.busy() ||
+          phoneOut(),
+      });
+    }
+    engine.keys((event) => !ours(event));
+
     function escape(field: HTMLElement | null) {
       escapeStep({
         cancel: () =>
@@ -185,19 +173,20 @@ export function mount(
           !!editor?.interaction.cancel() ||
           !!camera?.cancel(),
         dismiss: () => {
-          const popup = root.querySelector(popups);
-          if (popup) popup.dispatchEvent(new Event("dismiss"));
+          const shown = root.querySelector(popups);
+          if (shown) shown.dispatchEvent(new Event("dismiss"));
           else if (field) field.blur();
-          else if (editor?.peek()) editor.clearPeek();
-          else if (draftOpen()) setDraftOpen(false);
-          else if (slim() && sheet()) setSheet(false);
+          else if (phoneOut()) engine.phone(false);
           else return false;
           return true;
         },
         leaveMode: () => {
-          if (playing()) mode(false);
-          else if (editor?.collision()) editor.setCollision(false);
-          else return false;
+          if (editor?.drawing()) {
+            editor.setDrawing(false);
+            return true;
+          }
+          if (!editor?.collision()) return false;
+          editor.setCollision(false);
           return true;
         },
         deselect: () => {
@@ -209,18 +198,13 @@ export function mount(
     }
     /** One pixel, or one step of the grid. */
     function nudge(arrow: string, far: boolean) {
-      const direction = {
-        ArrowLeft: [-1, 0],
-        ArrowRight: [1, 0],
-        ArrowUp: [0, -1],
-        ArrowDown: [0, 1],
-      }[arrow];
+      const direction = arrows[arrow];
       if (!editor || !direction) return false;
       const scene = engine.host.dimensions();
       const step = far ? editor.placement.options().step : 1;
       const delta = {
-        x: (direction[0]! * step * 100) / scene.width,
-        y: (direction[1]! * step * 100) / scene.height,
+        x: (direction[0] * step * 100) / scene.width,
+        y: (direction[1] * step * 100) / scene.height,
       };
       const spawn = editor.layout()?.spawn;
       if (editor.selected()) editor.nudge(delta);
@@ -228,352 +212,218 @@ export function mount(
         editor.edit({ type: "spawn", point: { x: spawn.x + delta.x, y: spawn.y + delta.y } });
       return true;
     }
-    function key(e: KeyboardEvent) {
-      const inside = e.composedPath().includes(host);
-      const active = shadow.activeElement;
-      const field = typing(active ?? document.activeElement);
-      if (inside) e.stopPropagation();
-      else if (!playing() || e.key === "`" || e.key === "Escape") e.stopImmediatePropagation();
-      else return;
-      if (e.defaultPrevented || e.isComposing) return;
-      if (e.key === "Escape" && e.repeat) {
-        e.preventDefault();
-        return;
+    /** What only makes sense on the canvas. */
+    function edit(e: KeyboardEvent) {
+      if (!editor || e.altKey) return false;
+      const command = e.key.toLowerCase();
+      if (e.metaKey || e.ctrlKey) {
+        if (["c", "x", "v", "d"].includes(command)) {
+          if (!e.repeat) editor.transfer(command, e.shiftKey);
+        } else if (command === "a") editor.layers.choose(editor.layers.assets().map((a) => a.id));
+        else return false;
+      } else if (command === "h") {
+        if (!e.repeat) editor.toggleCollision();
+      } else if (command === "b") {
+        if (!e.repeat) editor.toggleDrawing();
+      } else if (["backspace", "delete"].includes(command)) editor.remove();
+      else return nudge(e.key, e.shiftKey);
+      return true;
+    }
+    function run(e: KeyboardEvent) {
+      const action = resolveKey(e);
+      switch (action) {
+        case "pause":
+          return pause(!paused());
+        case "walk":
+          return camera?.setWalking(!camera.walking());
+        case "help":
+          return help?.showModal();
+        case "sidebar":
+          return resizeRail(toggleRail(rail()));
+        case "phone":
+          return engine.phone(!phoneOut());
+        case "view-fit":
+          return show("fit");
+        case "view-tablet":
+          return show("tablet");
+        case "view-phone":
+          return show("phone");
       }
-      // Native modal and SDK select own dismissal and keyboard navigation.
-      if (help?.open || layer.querySelector(".menu:not([hidden])")) return;
+      return false;
+    }
+    function key(e: KeyboardEvent) {
+      const path = e.composedPath();
+      // The phone has its own keys, and what is written on it is not a shortcut.
+      if (path.some((node) => node instanceof Element && node.matches(".hog-phone"))) return;
+      if (!ours(e)) return;
+      if (!path.includes(host)) e.stopImmediatePropagation();
+      if (e.defaultPrevented || e.isComposing) return;
+      // Native dialogs and menus have their own keys.
+      if (open() || layer.querySelector(".menu:not([hidden])")) return;
+      const active = focused();
+      const field = active?.closest(fields);
       if (e.key === "Escape") {
         e.preventDefault();
-        escape(field && active instanceof HTMLElement ? active : null);
+        if (!e.repeat) escape(field && active instanceof HTMLElement ? active : null);
         return;
       }
-      if (root.querySelector(popups)) return;
+      if (field || active?.closest(steppers) || root.querySelector(popups)) return;
       editor?.placement.modifiers(e);
-      if (!field && (editor?.gesture() || camera?.busy())) {
+      if (editor?.gesture() || camera?.busy()) return e.preventDefault();
+      if (active?.matches("button,a[href]") && ["Space", "Enter"].includes(e.code)) return;
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        return;
-      }
-      if (active?.matches("button,a[href]") && e.code === "Space") return;
-      if (!field && !playing() && camera?.keydown(e)) {
+        void editor?.travel(e.shiftKey ? "redo" : "undo");
+      } else if ((!preview() && (camera?.keydown(e) || edit(e))) || run(e) !== false)
         e.preventDefault();
-        return;
-      }
-      if (editor && !field && !playing() && !e.altKey) {
-        const command = e.key.toLowerCase();
-        const mod = e.metaKey || e.ctrlKey;
-        if (mod && ["c", "x", "v", "d"].includes(command)) {
-          e.preventDefault();
-          if (!e.repeat)
-            editor.transfer(command, e.shiftKey, camera?.gutter() ?? 0, camera?.foot() ?? 0);
-          return;
-        }
-        if (!mod && command === "h" && !e.repeat) {
-          e.preventDefault();
-          editor.toggleCollision();
-          return;
-        }
-        if (mod && command === "a") {
-          e.preventDefault();
-          editor.layers.choose(editor.layers.assets().map((a) => a.id));
-          return;
-        }
-        if (mod && command === "z") {
-          e.preventDefault();
-          editor.travel(e.shiftKey ? "redo" : "undo");
-          return;
-        }
-        if (!mod && ["Backspace", "Delete"].includes(e.key)) {
-          e.preventDefault();
-          editor.remove();
-          return;
-        }
-        if (!mod && nudge(e.key, e.shiftKey)) {
-          e.preventDefault();
-          return;
-        }
-      }
-      const action = resolveKey(e, playing() ? "play" : "edit", field);
-      if (!action) return;
-      if (
-        action === "focus" &&
-        (!editor || !focusShortcut(e, !!active || document.activeElement !== document.body))
-      )
-        return;
-      if (focused() && ["toggle-left", "toggle-right", "search", "assets"].includes(action))
-        setFocused(false);
-      e.preventDefault();
-      switch (action) {
-        case "focus":
-          setFocused((v) => !v);
-          queueMicrotask(layout);
-          break;
-        case "help":
-          help?.showModal();
-          break;
-        case "toggle-mode":
-          mode(!playing());
-          break;
-        case "toggle-left":
-          toggleLayers();
-          break;
-        case "toggle-right":
-          right.toggle();
-          break;
-        case "search":
-          showLayers();
-          queueMicrotask(() => search?.focus());
-          break;
-        case "assets":
-          if (layersOpen()) editor?.setAssetsOpen(!editor.assetsOpen());
-          else {
-            showLayers();
-            editor?.setAssetsOpen(true);
-          }
-          break;
-        case "view-fit":
-          size("fit");
-          break;
-        case "view-tablet":
-          size("tablet");
-          break;
-        case "view-phone":
-          size("phone");
-          break;
-      }
-    }
-    function showLayers() {
-      if (slim()) setSheet(true);
-      else if (!left.state().open) left.toggle();
-      queueMicrotask(layout);
     }
     host.addEventListener("keydown", key, { signal });
-    const keys = trackKeys(
-      () =>
-        createRoot((disposeKeys) => {
-          const heldKeys = createHeldKeys();
-          createEffect(heldKeys, (names) => {
-            setHeld(
-              editor && !playing() && !typing(shadow.activeElement) && !help?.open
-                ? names.map(keyLabel).join(" ")
-                : "",
-            );
-          });
-          return disposeKeys;
-        }),
-      (event) => {
-        if (!event.composedPath().includes(host)) key(event);
-      },
-    );
-    onCleanup(keys.dispose);
+    window.addEventListener("keydown", (e) => !e.composedPath().includes(host) && key(e), {
+      capture: true,
+      signal,
+    });
+    host.addEventListener("phone", (e) => setPhoneOut((e as CustomEvent<boolean>).detail), {
+      signal,
+    });
     root.addEventListener(
       "pointerdown",
       (e) => {
-        const target = e.target as Element;
-        const canvas = target.closest(".lo-canvas");
         // Canvas and scrub gestures prevent the usual pointer focus transfer.
-        if (canvas || target.closest(".sl-label"))
-          (shadow.activeElement as HTMLElement | null)?.blur();
-        if (canvas) setSheet(false);
-        if (playing() && !target.closest(".tb")) mode(false);
+        if ((e.target as Element).closest(".lo-canvas,.sl-label"))
+          (focused() as HTMLElement | null)?.blur();
       },
       { capture: true, signal },
     );
-    window.addEventListener(
-      "resize",
-      () => {
-        setSlim(innerWidth < narrow);
-        queueMicrotask(layout);
+    // After a click the keys go back to the game, or Space would press the same button again.
+    root.addEventListener(
+      "click",
+      (e) => {
+        const active = focused();
+        if (e.detail && active?.matches("button") && !active.closest("dialog," + popups))
+          (active as HTMLElement).blur();
       },
       { signal },
     );
-    queueMicrotask(layout);
-    // What is picked on the canvas or in Layers shows up in the inspector, so the draft steps aside.
-    let fromDraft = false;
-    if (editor)
-      createEffect(
-        () => editor.selection(),
-        (id) => {
-          if (id && !fromDraft) setDraftOpen(false);
-          fromDraft = false;
-        },
-      );
-    const views = [
-      { id: "fit", name: "Desktop", svg: Monitor },
-      { id: "tablet", name: "Tablet", svg: Tablet },
-      { id: "phone", name: "Phone", svg: Smartphone },
-    ] as const;
-    const overlays = [
-      ["Obstacles", "Collision boxes", "lo-obst"],
-      ["Triggers", "Encounters", "lo-enc"],
-      ["Floor", "Floor and spawn", "lo-world"],
-      ["Perspective", "Perspective", "lo-depth"],
-    ] as const;
-    const sceneName = () => editor?.scene() ?? engine.host.scene();
-    const ghost = { "data-variant": "ghost", "data-size": "icon" } as const;
+    window.addEventListener("resize", relayout, { signal });
+    relayout();
+    if (editor && (sections()["ins-debug"] ?? false)) engine.debug(true);
+    let inspector: HTMLDivElement | undefined;
+    // Picked on the canvas: show its settings. Picked in the sidebar: the list stays put.
+    createEffect(
+      () => editor?.selected()?.id,
+      (id) => {
+        if (id && inspector && !inspector.matches(":hover, :focus-within")) inspector.scrollTop = 0;
+      },
+    );
+
     return (
       <>
-        <header
-          class="tb"
-          role="toolbar"
-          aria-label="Engine"
-          data-playing={playing() ? "" : undefined}
-        >
-          <div class="tb-group">
-            {editor && (
-              <Toggle tip="Layers" hint="[" class="edit" on={layersOpen()} change={toggleLayers}>
-                {icon(Layers)}
-              </Toggle>
-            )}
-            <b class="tb-scene">/{sceneName()}</b>
-            {editor && (
-              <span class="tb-group edit" role="group" aria-label="History">
-                <Action
-                  {...ghost}
-                  tip="Undo"
-                  hint="⌘Z"
-                  disabled={!editor.target("undo")}
-                  onClick={() => editor.travel("undo")}
-                >
-                  {icon(Undo2)}
-                </Action>
-                <Action
-                  {...ghost}
-                  tip="Redo"
-                  hint="⇧⌘Z"
-                  disabled={!editor.target("redo")}
-                  onClick={() => editor.travel("redo")}
-                >
-                  {icon(Redo2)}
-                </Action>
-              </span>
-            )}
-          </div>
-          <div class="tb-group">
-            <Segments label="Screen" value={view()}>
-              <For each={views}>
-                {(v, i) => (
-                  <Action
-                    tip={v.name + (view() === v.id ? " · " + label() : "")}
-                    hint={String(i() + 1)}
-                    data-view={v.id}
-                    aria-label={v.name}
-                    aria-pressed={view() === v.id ? "true" : "false"}
-                    onClick={() => size(v.id)}
-                  >
-                    {icon(v.svg)}
-                  </Action>
-                )}
-              </For>
-            </Segments>
-            {editor && (
-              <span class="tb-group edit" role="group" aria-label="Show on the canvas">
-                <For each={overlays}>
-                  {([name, tip, glyph]) => (
-                    <Toggle
-                      tip={tip}
-                      on={editor.overlays()[name]}
-                      change={() => editor.toggle(name)}
-                    >
-                      <span class={"lo-glyph " + glyph} />
-                    </Toggle>
-                  )}
-                </For>
-              </span>
-            )}
-            {editor && <SnapTools editor={editor} />}
-          </div>
-          <div class="tb-group">
-            {editor && (
+        <main class="hole" aria-label="Game" />
+        <RailHandle state={rail()} update={resizeRail} />
+        <Show when={rail().open}>
+          <aside class="rail" aria-label="Engine" data-snapping={snapping() ? "" : undefined}>
+            {editor && camera ? (
               <>
-                <DraftChip
-                  editor={editor}
-                  open={draftOpen()}
-                  toggle={() => setDraftOpen((v) => !v)}
-                />
-                <Publish editor={editor} />
-              </>
-            )}
-            <Action
-              class="button tb-play"
-              data-on={playing() ? "" : undefined}
-              tip={playing() ? "Back to editing" : "Walk through the draft"}
-              hint="`"
-              onClick={() => mode(!playing())}
-            >
-              {playing() ? icon(Pencil) : icon(Play)}
-              {playing() ? "Edit" : "Play"}
-            </Action>
-            <span class="sep" />
-            <Toggle
-              tip="Inspector"
-              hint="]"
-              class="edit"
-              on={inspectorOpen()}
-              change={right.toggle}
-            >
-              {icon(SlidersHorizontal)}
-            </Toggle>
-            <Action {...ghost} tip="Close the engine" onClick={engine.exit}>
-              {icon(LogOut)}
-            </Action>
-          </div>
-        </header>
-        <div class="body">
-          <Show when={editor && layersOpen()}>
-            <aside
-              class="rail left"
-              aria-label="Layers"
-              data-sheet={slim() ? "" : undefined}
-              data-snapping={left.snap() ? "" : undefined}
-            >
-              <Outline editor={editor!} camera={camera!} field={(node) => (search = node)} />
-              <AssetBrowser editor={editor!} />
-            </aside>
-          </Show>
-          <Show when={editor && rails() && !slim()}>
-            <RailHandle side="left" state={left.state()} update={left.update} />
-          </Show>
-          <main class="hole" aria-label="Game" />
-          <Show when={rails()}>
-            <RailHandle side="right" state={right.state()} update={right.update} />
-          </Show>
-          <Show when={inspectorOpen()}>
-            <aside
-              class="rail right"
-              aria-label="Inspector"
-              data-snapping={right.snap() ? "" : undefined}
-            >
-              {editor ? (
-                <Inspector editor={editor} camera={camera!} />
-              ) : (
-                <div class="ins">
-                  <Components />
+                <div class="top">
+                  <div class="group">
+                    <Toggle
+                      tip={paused() ? "Resume" : "Pause"}
+                      hint="F8"
+                      class="pause"
+                      on={paused()}
+                      change={pause}
+                    >
+                      {paused() ? icon(Play) : icon(Pause)}
+                    </Toggle>
+                    <Toggle
+                      tip={camera.walking() ? "WASD walks" : "WASD moves the canvas"}
+                      hint="`"
+                      on={!camera.walking()}
+                      change={(on) => camera.setWalking(!on)}
+                    >
+                      {camera.walking() ? icon(Footprints) : icon(Hand)}
+                    </Toggle>
+                    <SnapTools editor={editor} />
+                  </div>
+                  <Action {...ghost} tip="Close" onClick={engine.exit}>
+                    {icon(X)}
+                  </Action>
                 </div>
-              )}
-            </aside>
-          </Show>
-          <Show when={editor && draftOpen() && !playing()}>
-            <DraftPanel
-              editor={editor!}
-              close={() => setDraftOpen(false)}
-              show={(id) => {
-                fromDraft = editor!.selection() !== id;
-                editor!.select(id);
-                camera!.reveal(id);
-              }}
-            />
-          </Show>
-        </div>
-        {editor && (
+                <div class="top">
+                  <Segments label="Screen" value={view()}>
+                    <For each={views}>
+                      {(v, i) => (
+                        <Action
+                          tip={v.name}
+                          hint={String(i() + 1)}
+                          data-view={v.id}
+                          aria-pressed={view() === v.id ? "true" : "false"}
+                          onClick={() => show(v.id)}
+                        >
+                          {icon(v.svg)}
+                        </Action>
+                      )}
+                    </For>
+                  </Segments>
+                  <div class="group" role="group" aria-label="Show on the canvas">
+                    <For each={overlays}>
+                      {([name, tip, glyph]) => (
+                        <Toggle
+                          tip={tip}
+                          on={editor.overlays()[name]}
+                          change={() => editor.toggle(name)}
+                        >
+                          <span class={"lo-glyph " + glyph} />
+                        </Toggle>
+                      )}
+                    </For>
+                  </div>
+                </div>
+                <div class="ins" ref={(node) => (inspector = node)}>
+                  <ObjectInspector editor={editor} camera={camera} />
+                  <SceneInspector editor={editor} />
+                  <Section
+                    id="ins-scenery"
+                    title="Scenery"
+                    action={
+                      <Toggle
+                        tip="Draw collision boxes"
+                        hint="B"
+                        on={editor.drawing()}
+                        change={editor.toggleDrawing}
+                      >
+                        {icon(SquarePlus)}
+                      </Toggle>
+                    }
+                  >
+                    <Scenery editor={editor} camera={camera} />
+                  </Section>
+                  <AssetBrowser editor={editor} />
+                  <Section id="ins-debug" title="Debug" closed change={engine.debug}>
+                    <slot name="debug" />
+                  </Section>
+                </div>
+              </>
+            ) : (
+              <div class="ins">
+                <Components />
+              </div>
+            )}
+          </aside>
+        </Show>
+        {editor && camera && (
           <>
             <ShortcutHelp ref={(node) => (help = node)} reset={resetWorkspace} />
+            <Show when={editor.asking()} keyed>
+              {(question) => <CreditQuestion question={question} />}
+            </Show>
             <Overlays
-              held={held()}
-              help={() => help?.showModal()}
-              camera={camera!}
+              camera={camera}
               engine={engine}
               editor={editor}
-              playing={playing()}
+              preview={preview()}
+              paused={paused()}
+              resume={() => pause(false)}
             />
           </>
         )}
@@ -581,3 +431,5 @@ export function mount(
     );
   }
 }
+
+/** Temporary: two ways to show the selected object, until one is picked. */

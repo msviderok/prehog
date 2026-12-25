@@ -186,7 +186,7 @@ export function Layout(props: {
 const catalog: Record<string, Record<string, RouteAsset>> = assets
 const spriteFootprints: SpriteFootprints = footprintsJson
 
-function LayoutAsset(props: { element: AssetElement; index: number; behaviours?: BehaviourRegistry }) {
+export function LayoutAsset(props: { element: AssetElement; index: number; behaviours?: BehaviourRegistry }) {
   const { gameState } = useGlobalState()
   const sceneName = useSceneContext()
   const cache = gameState.scene(sceneName)

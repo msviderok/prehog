@@ -77,11 +77,28 @@ export type EncounterElement = {
   trigger: Rect
 }
 
+/** A collision box of its own, with no picture. `x` and `y` are its top left corner. */
+export type ObstacleElement = {
+  kind: 'obstacle'
+  name?: string
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+export const obstacleRect = ({ x, y, width, height }: ObstacleElement): Rect => ({
+  x1: x,
+  y1: y,
+  x2: x + width,
+  y2: y + height,
+})
+
 export type Layout = {
   scene: CurrentScene
   floor: FloorEdges
   spawn: Point
-  elements: (AssetElement | EncounterElement)[]
+  elements: (AssetElement | EncounterElement | ObstacleElement)[]
 }
 export type Snapshot = Layout | Perspective
 
@@ -184,6 +201,9 @@ export function validateSnapshot(key: LayoutKey, snapshot: Snapshot, allowPendin
     switch (element.kind) {
       case 'encounter':
         if (!element.encounter.trim() || !validRect(element.trigger)) return 'Invalid Encounter.'
+        break
+      case 'obstacle':
+        if (!positive(element.width) || !positive(element.height)) return 'Invalid collision box.'
         break
       case 'asset': {
         const {

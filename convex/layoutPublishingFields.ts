@@ -4,6 +4,7 @@ import type {
   EncounterElement,
   Layout,
   LayoutKey,
+  ObstacleElement,
   Perspective,
   Snapshot,
 } from '../engine-bridge/layout-types'
@@ -82,11 +83,18 @@ const encounterElement = point.extend({
   encounter: v.string(),
   trigger: rect,
 })
+const obstacleElement = point.extend({
+  kind: v.literal('obstacle'),
+  name: v.optional(v.string()),
+  id: v.string(),
+  width: v.number(),
+  height: v.number(),
+})
 const layout = v.object({
   scene: sceneSchema,
   floor: v.object({ left: v.number(), right: v.number(), top: v.number(), bottom: v.number() }),
   spawn: point,
-  elements: v.array(v.union(assetElement, encounterElement)),
+  elements: v.array(v.union(assetElement, encounterElement, obstacleElement)),
 })
 export const snapshot = v.union(layout, perspective)
 
@@ -98,10 +106,11 @@ export type ValidatorTypesMatch = Assert<
       Infer<typeof layoutKey>,
       Infer<typeof assetElement>,
       Infer<typeof encounterElement>,
+      Infer<typeof obstacleElement>,
       Infer<typeof layout>,
       Perspective extends Infer<typeof perspective> ? true : false,
       Snapshot extends Infer<typeof snapshot> ? true : false,
     ],
-    [LayoutKey, AssetElement, EncounterElement, Layout, true, true]
+    [LayoutKey, AssetElement, EncounterElement, ObstacleElement, Layout, true, true]
   >
 >

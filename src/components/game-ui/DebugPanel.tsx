@@ -15,24 +15,20 @@ import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { useLocation, useNavigate } from '@tanstack/solid-router'
 import { cn } from 'cn'
 import {
-  BugIcon,
   CheckIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
   CopyIcon,
-  GripHorizontalIcon,
   PlayIcon,
   RotateCcwIcon,
   SquareIcon,
   UnlockIcon,
   Volume2Icon,
   VolumeXIcon,
-  XIcon,
 } from 'lucide-solid'
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { Button } from '../ui/button'
-import { LOOKS } from './phone/looks'
+import { engine } from './engine'
+import { LookPicture, LOOKS } from './phone/looks'
 
 interface FloatShadowConfig {
   lift: number
@@ -103,7 +99,6 @@ function applyVoidCssVars(cfg: VoidTransitionConfig) {
 }
 
 const DEFAULTS_ENDPOINT = '/__dev/asset-float-defaults'
-const STORAGE_POS_KEY = 'prehog:debug-panel-pos'
 const ROUTES = [
   { label: 'Main', scene: 'main', to: '/main' },
   { label: 'Tour', scene: 'tour', to: '/tour' },
@@ -112,25 +107,6 @@ const ROUTES = [
   { label: 'Personal', scene: 'personal', to: '/personal' },
 ] as const
 const SKIN_ENTRIES = Object.entries(SKIN_INDEX) as Array<[keyof typeof SKIN_INDEX, number]>
-
-function loadSavedPos(): { x: number; y: number } {
-  if (typeof window === 'undefined') return { x: 16, y: 16 }
-  try {
-    const raw = window.localStorage.getItem(STORAGE_POS_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as { x?: number; y?: number }
-      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-        return {
-          x: Math.max(8, Math.min(window.innerWidth - 320, parsed.x)),
-          y: Math.max(8, Math.min(window.innerHeight - 64, parsed.y)),
-        }
-      }
-    }
-  } catch {
-    // ignore invalid storage
-  }
-  return { x: Math.max(16, window.innerWidth - 336), y: 16 }
-}
 
 function applyCssVars(cfg: FloatShadowConfig) {
   if (typeof document === 'undefined') return
@@ -170,6 +146,7 @@ function clearCssVars() {
   }
 }
 
+/** The game's debug tools. They show up in the engine, on the right. */
 export function DebugPanel() {
   const { gameState, player, scene, popover, dialog, interaction, animations } = useGlobalState()
   const navigate = useNavigate()
@@ -178,10 +155,8 @@ export function DebugPanel() {
   const updateVisuals = useSingleFlightMutation(api.gameState.updateVisuals)
   const updatePhone = useSingleFlightMutation(api.gameState.updatePhone)
 
-  const [open, setOpen] = createSignal(false)
-  const [collapsed, setCollapsed] = createSignal(false)
   const [tab, setTab] = createSignal<'touch' | 'float' | 'scene' | 'void' | 'audio'>(
-    import.meta.env.DEV ? 'void' : 'touch',
+    import.meta.env.DEV ? 'scene' : 'touch',
   )
   const [audioGroup, setAudioGroup] = createSignal<'All' | DebugSoundEntry['group']>('Effects')
   const soundsMuted = () => !sound.on()
@@ -318,8 +293,6 @@ export function DebugPanel() {
       // ignore clipboard errors
     }
   }
-  const [pos, setPos] = createSignal(loadSavedPos())
-  const [dragging, setDragging] = createSignal(false)
   const [config, setConfig] = createSignal<FloatShadowConfig>({ ...DEFAULT_CONFIG })
   const [forceFloatAll, setForceFloatAll] = createSignal(false)
   const [showHitboxes, setShowHitboxes] = createSignal(false)
@@ -344,8 +317,6 @@ export function DebugPanel() {
     }
   }
 
-  let panelRef: HTMLDivElement | undefined
-  let dragStart = { pointerX: 0, pointerY: 0, startX: 0, startY: 0 }
   let saveTimer: number | undefined
   let savedResetTimer: number | undefined
   let saveSeq = 0
@@ -403,16 +374,8 @@ export function DebugPanel() {
         })
         .catch(() => {})
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && e.key.toLowerCase() === 'd') {
-        e.preventDefault()
-        setOpen((v) => !v)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-
     const timer = window.setInterval(() => {
-      if (!open() || collapsed() || tab() !== 'scene') return
+      if (!engine.debugIn() || tab() !== 'scene') return
       const scaleVal = getComputedStyle(document.documentElement).getPropertyValue('--scale').trim() || '1'
       setTelemetry({
         x: Math.round(player.__gameloop.tx * 100) / 100,
@@ -422,7 +385,6 @@ export function DebugPanel() {
     }, 150)
 
     onCleanup(() => {
-      window.removeEventListener('keydown', onKeyDown)
       window.clearInterval(timer)
       if (saveTimer) window.clearTimeout(saveTimer)
       if (savedResetTimer) window.clearTimeout(savedResetTimer)
@@ -473,123 +435,12 @@ export function DebugPanel() {
     }
   }
 
-  const handlePointerDown = (e: PointerEvent) => {
-    const target = e.target as HTMLElement | null
-    if (target?.closest('button')) return
-    e.preventDefault()
-    const handle = e.currentTarget as HTMLElement
-    handle.setPointerCapture(e.pointerId)
-    setDragging(true)
-    const current = pos()
-    dragStart = { pointerX: e.clientX, pointerY: e.clientY, startX: current.x, startY: current.y }
-  }
-
-  const handlePointerMove = (e: PointerEvent) => {
-    if (!dragging()) return
-    const width = panelRef?.offsetWidth ?? 310
-    const height = panelRef?.offsetHeight ?? 48
-    const nextX = Math.max(
-      8,
-      Math.min(window.innerWidth - width - 8, dragStart.startX + (e.clientX - dragStart.pointerX)),
-    )
-    const nextY = Math.max(
-      8,
-      Math.min(window.innerHeight - height - 8, dragStart.startY + (e.clientY - dragStart.pointerY)),
-    )
-    setPos({ x: nextX, y: nextY })
-  }
-
-  const handlePointerUp = (e: PointerEvent) => {
-    if (!dragging()) return
-    setDragging(false)
-    try {
-      const handle = e.currentTarget as HTMLElement
-      handle.releasePointerCapture(e.pointerId)
-    } catch {
-      // ignore if not captured
-    }
-    try {
-      window.localStorage.setItem(STORAGE_POS_KEY, JSON.stringify(pos()))
-    } catch {
-      // ignore storage failure
-    }
-  }
-
   return (
-    <Portal>
-      <Show when={open()}>
-        <div
-          ref={panelRef}
-          data-surface="hud"
-          data-interactive="true"
-          style={{ transform: `translate3d(${pos().x}px, ${pos().y}px, 0)` }}
-          class={cn(
-            'fixed top-0 left-0 z-(--z-tooltip) flex w-78 flex-col overflow-hidden rounded-base border border-border bg-card/95 font-hud text-xs text-card-foreground shadow-lg backdrop-blur-sm select-none',
-            dragging() && 'ring-2 ring-ring',
-          )}
-          onKeyDown={(e) => {
-            if ((e.target as HTMLElement | null)?.tagName === 'INPUT') e.stopPropagation()
-          }}
-        >
-          {/* Draggable header */}
-          <div
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            class={cn(
-              'flex items-center justify-between gap-2 border-b border-border bg-background/70 px-2.5 py-2',
-              dragging() ? 'cursor-grabbing' : 'cursor-grab',
-            )}
-          >
-            <div class="flex items-center gap-1.5">
-              <GripHorizontalIcon class="size-3.5 text-muted-foreground" />
-              <BugIcon class="size-3.5 text-accent" />
-              <span class="font-mono text-xs font-semibold tracking-tight text-foreground">Prehog Debug</span>
-              <Show when={saveState() !== 'idle'}>
-                <span
-                  class={cn(
-                    'rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-medium',
-                    saveState() === 'saving' && 'bg-muted text-muted-foreground',
-                    saveState() === 'saved' && 'bg-ph-soft-green/20 text-ph-soft-green',
-                    saveState() === 'error' && 'bg-destructive/20 text-destructive',
-                  )}
-                >
-                  {saveState() === 'saving' ? 'saving…' : saveState() === 'saved' ? 'saved' : 'save failed'}
-                </span>
-              </Show>
-            </div>
-
-            <div class="flex items-center gap-0.5">
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={soundsMuted() ? 'Unmute all sounds' : 'Mute all sounds'}
-                aria-pressed={soundsMuted()}
-                title={soundsMuted() ? 'Unmute all sounds' : 'Mute all sounds'}
-                class={cn(soundsMuted() && 'text-destructive hover:text-destructive')}
-                onClick={() => toggleSoundsMuted()}
-              >
-                <Show when={soundsMuted()} fallback={<Volume2Icon />}>
-                  <VolumeXIcon />
-                </Show>
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={collapsed() ? 'Expand debug panel' : 'Collapse debug panel'}
-                onClick={() => setCollapsed((v) => !v)}
-              >
-                <Show when={collapsed()} fallback={<ChevronUpIcon />}>
-                  <ChevronDownIcon />
-                </Show>
-              </Button>
-              <Button variant="ghost" size="icon-xs" aria-label="Hide debug panel" onClick={() => setOpen(false)}>
-                <XIcon />
-              </Button>
-            </div>
-          </div>
-
-          <Show when={!collapsed()}>
+    <Show when={engine.debugIn()} keyed>
+      {(host) => (
+        <Portal mount={host} ref={(node) => (node.slot = 'debug')}>
+          {/* No surface of its own: the engine's colors and font come through the slot. */}
+          <div class="text-xs text-card-foreground select-none [--accent:var(--sidebar-primary)]">
             {/* Tabs */}
             <Show when={import.meta.env.DEV}>
               <div class="grid grid-cols-5 border-b border-border bg-background/40 p-1">
@@ -622,7 +473,7 @@ export function DebugPanel() {
               </div>
             </Show>
 
-            <div class="flex max-h-[70dvh] flex-col gap-3 overflow-y-auto p-3">
+            <div class="flex flex-col gap-3 p-3">
               <Show when={tab() === 'touch'}>
                 <DebugTouchTab />
               </Show>
@@ -770,6 +621,14 @@ export function DebugPanel() {
               </Show>
 
               <Show when={tab() === 'float'}>
+                <Show when={saveState() !== 'idle'}>
+                  <span
+                    role="status"
+                    class={cn('text-[11px] text-muted-foreground', saveState() === 'error' && 'text-destructive')}
+                  >
+                    {saveState() === 'saving' ? 'Saving…' : saveState() === 'saved' ? 'Saved' : 'Save failed'}
+                  </span>
+                </Show>
                 {/* Preview toggle */}
                 <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-background/50 px-2.5 py-1.5">
                   <span class="text-xs font-medium text-foreground">Force float all statues</span>
@@ -942,7 +801,7 @@ export function DebugPanel() {
                 {/* Room teleport */}
                 <div class="flex flex-col gap-1.5">
                   <span class="font-mono text-[11px] font-semibold text-muted-foreground">Teleport Room</span>
-                  <div class="grid grid-cols-5 gap-1">
+                  <div class="grid grid-cols-3 gap-1">
                     <For each={ROUTES}>
                       {(route) => (
                         <Button
@@ -981,17 +840,20 @@ export function DebugPanel() {
 
                 <div class="flex flex-col gap-1.5">
                   <span class="font-mono text-[11px] font-semibold text-muted-foreground">Player Phone</span>
-                  <div class="grid grid-cols-2 gap-1">
+                  <div class="grid grid-cols-3 gap-1">
                     <For each={LOOKS}>
                       {(look, index) => (
                         <Button
                           variant={player.phone() === index() ? 'default' : 'outline'}
                           size="xs"
+                          class="h-auto flex-col px-1 py-1.5 whitespace-normal"
                           onClick={() => {
                             player.setPhone(index())
+                            engine.setPhoneOut(true)
                             void updatePhone.mutate({ phone: index() })
                           }}
                         >
+                          <LookPicture look={look} />
                           {look.name}
                         </Button>
                       )}
@@ -1168,10 +1030,10 @@ export function DebugPanel() {
                 </div>
               </Show>
             </div>
-          </Show>
-        </div>
-      </Show>
-    </Portal>
+          </div>
+        </Portal>
+      )}
+    </Show>
   )
 }
 

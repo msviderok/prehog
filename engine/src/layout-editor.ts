@@ -1,18 +1,23 @@
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import type { LayoutKey, Snapshot } from "../../engine-bridge/layout";
+import type { Review } from "./credits";
 import type { Source } from "./logic/placement";
 
 import { copies, createClipboard, pasteOffset } from "./logic/clipboard";
-import type { AssetElement, Point } from "../../engine-bridge/layout-types";
+import type {
+  AssetElement,
+  CurrentScene,
+  LayoutCredit,
+  Point,
+} from "../../engine-bridge/layout-types";
 import { createLayers } from "./layers";
 import { translate } from "./logic/selection";
 import { createLibrary } from "./library";
 import type { EngineHost } from "./host";
-import { sceneChanges } from "../../engine-bridge/revision";
-import { describeChange } from "./logic/describe-change";
-import { elementName } from "./layout-outline";
-import { DraftSession, historyTarget, type Direction } from "./logic/draft-status";
-import { applyEdit, type LayoutEdit, type Selection } from "./logic/layout-edit";
+import { createHistory, takeStep, type Direction } from "./logic/history";
+import { LiveSession } from "./logic/live-session";
+import { obstacleRect } from "../../engine-bridge/layout-types";
+import { applyEdit, newObstacle, type LayoutEdit, type Selection } from "./logic/layout-edit";
 
 import {
   clearWorkspace,
@@ -21,6 +26,9 @@ import {
   remember,
   restoreSelection,
 } from "./logic/workspace";
+
+/** Which editor is there now. One that has just closed may still be saving. */
+let latest = 0;
 
 export function createLayoutEditor(engine: EngineHost) {
   const resets = new Set<() => void>();
@@ -47,11 +55,11 @@ export function createLayoutEditor(engine: EngineHost) {
   const [collisionMode, setCollision] = createSignal(false);
   const collision = () =>
     collisionMode() && layers.selected().length === 1 && layers.selected()[0]?.plane === "floor";
-  const [action, setAction] = createSignal("");
+  /** Every drag on the canvas makes a collision box of its own. */
+  const [drawing, setDrawing] = createSignal(false);
   const [selection, setSelection] = createSignal<Selection>(null);
   /** The element under the pointer in the Outline, highlighted on the canvas. */
   const [hovered, setHovered] = createSignal<string | null>(null);
-  const [assetsOpen, setAssetsOpen] = setting<boolean>("assets", false);
   const [worldHover, setWorldHover] = createSignal<string | null>(null);
   // The editor has its own bundle. Read DEV from the game that mounted it.
   const library = backend.dev ? untrack(createLibrary) : undefined;
@@ -60,18 +68,20 @@ export function createLayoutEditor(engine: EngineHost) {
   const [uploads, setUploads] = createSignal<Awaited<ReturnType<typeof backend.uploads>>>([]);
   const refreshUploads = () => void backend.uploads().then(setUploads, () => {});
   refreshUploads();
-  const [overlays, setOverlays] = createSignal(readOverlays(scene()));
+  const [overlays, setOverlays] = createSignal(readOverlays());
   const [updated, update] = createSignal(0);
-  const sessions = new Map<LayoutKey, DraftSession>();
+  const id = ++latest;
+  const notify = () => {
+    if (!closed) update((n) => n + 1);
+  };
+  const history = createHistory(localStorage);
+  const sessions = new Map<LayoutKey, LiveSession>();
+  let closed = false;
   function get(key: LayoutKey) {
     let session = sessions.get(key);
     if (!session) {
-      session = new DraftSession(key, backend, () => update((n) => n + 1));
-      session.onCommit = () =>
-        sessions.get(key === "perspective" ? scene() : "perspective")?.clearRedo();
+      session = new LiveSession(key, backend, notify, history.record);
       sessions.set(key, session);
-      const created = session;
-      queueMicrotask(() => void created.load());
     }
     return session;
   }
@@ -79,72 +89,41 @@ export function createLayoutEditor(engine: EngineHost) {
     updated();
     return get(key);
   };
-  const drafts = () => [session(scene()), session("perspective")];
-  /** Everything a Publish would send, and what stands in the way. */
-  const changes = () =>
-    drafts().flatMap((draft) => {
-      const { live, snapshot } = draft;
-      if (!snapshot || !live || snapshot === live) return [];
-      if (!("scene" in snapshot) || !("scene" in live)) {
-        if ("scene" in snapshot || "scene" in live) return [];
-        return (["far", "near"] as const)
-          .filter((key) => live[key].scale !== snapshot[key].scale)
-          .map((key) => ({ id: "perspective", name: "Perspective", what: key + " scale" }));
-      }
-      const { added, removed, changed, reordered, floor, spawn } = sceneChanges(live, snapshot);
-      return [
-        ...changed.map(({ previous, item }) => ({
-          id: item.id,
-          name: elementName(item),
-          what: describeChange(previous, item),
-        })),
-        ...added.map((item) => ({ id: item.id, name: elementName(item), what: "added" })),
-        ...removed.map((item) => ({ id: null, name: elementName(item), what: "removed" })),
-        ...(floor ? [{ id: "floor", name: "Floor", what: "edges" }] : []),
-        ...(spawn ? [{ id: "spawn", name: "Spawn", what: "moved" }] : []),
-        ...(reordered ? [{ id: null, name: "Backdrop", what: "order" }] : []),
-      ];
-    });
-  const publishable = (draft: DraftSession) =>
-    draft.status === "differs" && !draft.busy && !draft.loading && draft.stale === null;
-  /** Assets whose credit nobody has confirmed. They may be in a draft, but not live. */
-  const uncredited = () =>
-    drafts().reduce((sum, { snapshot }) => {
-      if (!snapshot || !("scene" in snapshot)) return sum;
-      return (
-        sum +
-        snapshot.elements.filter(
-          (a) => a.kind === "asset" && a.upload && !a.upload.credit.confirmed,
-        ).length
-      );
-    }, 0);
-  const canPublish = () => drafts().some(publishable) && !uncredited() && !gesture();
-  /** The scene and the perspective go live together. */
-  async function publish() {
-    if (!canPublish()) return;
-    for (const draft of drafts().filter(publishable)) {
-      draft.setConfirm({ kind: "publish" });
-      await draft.confirmChange();
-    }
-  }
-  /** Back to what is live. One undo brings the draft back. */
-  function discard() {
-    if (gesture()) return;
-    select(null);
-    for (const draft of drafts()) {
-      if (!draft.live || draft.busy || draft.loading) continue;
-      draft.commit();
-      draft.commit(draft.live);
-    }
-  }
   const active = () => session(selection() === "perspective" ? "perspective" : scene());
-  const target = (direction: Direction) =>
-    historyTarget(session(scene()), session("perspective"), direction);
-  function travel(direction: Direction) {
-    if (gesture()) return;
-    session(scene()).commit();
-    session("perspective").commit();
-    target(direction)?.[direction]();
+  /** What didn't work, if anything: a scene that isn't there or a change that isn't live. */
+  const problem = () => {
+    updated();
+    return [...sessions.values()].find((one) => one.error) ?? null;
+  };
+  /** Set by the camera. */
+  const view = { reveal: (_ids: string[], _scene: CurrentScene) => {} };
+  let travelling = false;
+  /** Goes through one history for all scenes, and to the scene that changes. */
+  async function travel(direction: Direction) {
+    if (gesture() || travelling) return;
+    clearTimeout(nudgeTimer);
+    for (const one of sessions.values()) one.commit();
+    travelling = true;
+    try {
+      for (let step = history.next(direction); step; step = history.next(direction)) {
+        const { key } = step;
+        const one = get(key);
+        await one.ready;
+        // Not loaded. The step waits until it is.
+        if (!one.snapshot) return;
+        const next = takeStep(one.snapshot, step, direction);
+        history.pass(direction, !!next);
+        if (!next) continue;
+        one.replace(next);
+        if (key === "perspective") return;
+        if (key !== host.scene()) engine.activate(key);
+        const ids = Object.keys(step.elements);
+        queueMicrotask(() => view.reveal(ids, key));
+        return;
+      }
+    } finally {
+      travelling = false;
+    }
   }
   const [gesture, setGesture] = createSignal<Snapshot | null>(null);
   const layout = () => {
@@ -159,51 +138,11 @@ export function createLayoutEditor(engine: EngineHost) {
   };
   const elements = () => layout()?.elements.filter(({ id }) => !host.locked().includes(id)) ?? [];
   const selected = () => elements().find(({ id }) => id === selection());
-  // The comparison is editor-only. Never send historical snapshots to the game.
-  const [peek, setPeek] = createSignal<{
-    key: LayoutKey;
-    revision: number;
-    pinned: boolean;
-    snapshot?: Snapshot | null;
-  } | null>(null);
-  const revisionCache = new Map<string, Promise<Snapshot | null>>();
-  const clearPeek = () => setPeek(null);
-  function peekRevision(key: LayoutKey, revision: number, pinned = false) {
-    const current = untrack(peek);
-    if (current?.pinned && !pinned) return;
-    if (current?.key === key && current.revision === revision) {
-      if (pinned) setPeek(current.pinned ? null : { ...current, pinned });
-      return;
-    }
-    const id = `${key}:${revision}`;
-    let pending = revisionCache.get(id);
-    if (!pending) {
-      pending = backend.revision(key, revision).catch(() => null);
-      revisionCache.set(id, pending);
-      if (revisionCache.size > 60) revisionCache.delete(revisionCache.keys().next().value!);
-    }
-    setPeek({ key, revision, pinned });
-    void pending.then((snapshot) => {
-      if (!snapshot) revisionCache.delete(id);
-      setPeek((now) =>
-        now?.key === key && now.revision === revision ? { ...now, snapshot } : now,
-      );
-    });
-  }
-  async function restore() {
-    const shown = peek();
-    if (!shown?.pinned || !shown.snapshot || gesture()) return;
-    if ((await session(shown.key).restore(shown.revision, shown.snapshot)) && peek() === shown)
-      select(shown.key === "perspective" ? "perspective" : null);
-  }
   const select = (id: Selection, group?: string[], persist = true) => {
     if (id && !layers.eligible(id)) return;
-    setPeek(null);
     setWorldHover(null);
     clearTimeout(nudgeTimer);
-    const previous = active();
-    previous.commit();
-    if (id !== selection()) previous.setConfirm(null);
+    active().commit();
     if (id !== selection()) setCollision(false);
     setSelection(id && !host.locked().includes(id) ? id : null);
     const ids = group ?? (id && layers.assets().some((a) => a.id === id) ? [id] : []);
@@ -223,6 +162,11 @@ export function createLayoutEditor(engine: EngineHost) {
       const ids = layers.ids();
       const saved = first ? readPreference("selection." + key) : ids.length ? ids : [selection()];
       const next = restoreSelection(saved, elements(), layers.eligible);
+      // Only when the engine opens. A scene that is clicked doesn't bring up an object.
+      if (first && loadedScene !== undefined) {
+        loadedScene = key;
+        return;
+      }
       if (first || next.selection !== selection() || next.ids.length !== ids.length) {
         setSelection(next.selection);
         layers.setIds(next.ids);
@@ -238,9 +182,9 @@ export function createLayoutEditor(engine: EngineHost) {
     layers.reset();
     setSelection(null);
     setCollision(false);
-    setPeek(null);
+    setDrawing(false);
     setWorldHover(null);
-    setOverlays(readOverlays(scene()));
+    setOverlays(readOverlays());
   }
   let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
   function nudge(delta: { x: number; y: number }) {
@@ -278,38 +222,45 @@ export function createLayoutEditor(engine: EngineHost) {
   onCleanup(
     host.onScene((next) => {
       if (next === scene()) return;
-      const previous = scene();
-      for (const draft of drafts()) draft.setConfirm(null);
       clipboard.reset();
       pointer = undefined;
       placement.cancel();
       setGesture(null);
       select(null, undefined, false);
-      loadedScene = undefined;
-      setOverlays(readOverlays(next));
-      host.preview(previous, null);
+      setDrawing(false);
       setScene(next);
     }),
   );
-  const preview = (key: LayoutKey) => {
-    const draft = session(key);
-    return draft.snapshot === draft.live ? null : draft.snapshot;
-  };
   createEffect(
-    () => ({
-      key: scene(),
-      layout: gesture() && layout() === gesture() ? gesture() : preview(scene()),
-      perspective: gesture() && perspective() === gesture() ? gesture() : preview("perspective"),
-    }),
-    ({ key, layout: layoutDraft, perspective: perspectiveDraft }) => {
-      host.preview(key, layoutDraft);
-      host.preview("perspective", perspectiveDraft);
+    () => {
+      updated();
+      const held = gesture();
+      const now = [...sessions].map(
+        ([key, one]) => [key, one.edited ? one.snapshot : null] as [LayoutKey, Snapshot | null],
+      );
+      return held ? [...now, ["scene" in held ? held.scene : "perspective", held] as const] : now;
+    },
+    (shown) => {
+      for (const [key, snapshot] of shown) host.preview(key, snapshot);
     },
   );
+  const leave = (event: BeforeUnloadEvent) => {
+    const open = [...sessions.values()].filter((one) => one.unsaved);
+    if (!open.length) return;
+    event.preventDefault();
+    for (const one of open) void one.flush();
+  };
+  window.addEventListener("beforeunload", leave);
   onCleanup(() => {
-    for (const [key, draft] of sessions) {
-      draft.commit();
-      host.preview(key, null);
+    closed = true;
+    window.removeEventListener("beforeunload", leave);
+    for (const [key, one] of sessions) {
+      one.commit();
+      // Until it is live, the game shows what was edited here.
+      host.preview(key, one.edited ? one.snapshot : null);
+      void one.flush().then(() => {
+        if (id === latest) host.preview(key, null);
+      });
     }
   });
   function edit(
@@ -335,7 +286,11 @@ export function createLayoutEditor(engine: EngineHost) {
         ? { type: "batch", edits: layers.selected().map(({ id }) => ({ type: "remove", id })) }
         : { type: "remove", id: element.id },
     );
-    if (!active().busy) select(null);
+    select(null);
+  }
+  function toggleDrawing() {
+    if (!drawing()) select(null);
+    setDrawing(!drawing());
   }
   function toggleCollision() {
     if (collision()) {
@@ -356,10 +311,27 @@ export function createLayoutEditor(engine: EngineHost) {
     const foot = host.footY(item);
     return spriteRect(item) ?? { x1: item.x, y1: foot - 1, x2: item.x + 1, y2: foot };
   }
-  function transfer(command: string, inPlace: boolean, gutter: number, foot: number) {
+  function transfer(command: string, inPlace = false) {
     const current = layout(),
       draft = session(scene());
-    if (!current || draft.busy || draft.loading || peek() || gesture()) return;
+    if (!current || gesture()) return;
+    const one = selected();
+    if (command === "d" && one?.kind === "obstacle") {
+      const { step } = placement.options(),
+        { width, height } = host.dimensions(),
+        rect = obstacleRect(one),
+        x = (step * 100) / width,
+        y = (step * 100) / height;
+      const element = newObstacle(current.elements, {
+        x1: rect.x1 + x,
+        x2: rect.x2 + x,
+        y1: rect.y1 + y,
+        y2: rect.y2 + y,
+      });
+      edit({ type: "add", element });
+      select(element.id);
+      return;
+    }
     const items = command === "v" ? clipboard.read(current) : layers.selected();
     if (!items.length) return;
     if (command === "c" || command === "x") {
@@ -372,8 +344,8 @@ export function createLayoutEditor(engine: EngineHost) {
       clip = engine.clip();
     if (!frame.width || !frame.height) return;
     const client = pointer ?? {
-      x: clip.x + (clip.width + gutter) / 2,
-      y: clip.y + (clip.height + gutter - foot) / 2,
+      x: clip.x + clip.width / 2,
+      y: clip.y + clip.height / 2,
     };
     const pastePoint = {
       x: ((client.x - frame.x) * 100) / frame.width,
@@ -399,10 +371,13 @@ export function createLayoutEditor(engine: EngineHost) {
     pixels: setting<boolean>("pixelSnap", true),
     step: setting<number>("gridStep", 8),
   };
+  /** Something nobody has checked the rights of. It waits for an answer before it is placed. */
+  const [asking, setAsking] = createSignal<CreditQuestion | null>(null);
   const placement = {
     modifiers: (_event: KeyboardEvent) => {},
     begin: (_source: Source, _event?: PointerEvent) => {},
     cancel: (): boolean => false,
+    busy: () => false,
     plane,
     setPlane,
     snapping,
@@ -414,11 +389,20 @@ export function createLayoutEditor(engine: EngineHost) {
     }),
   };
   return {
-    changes,
-    canPublish,
-    uncredited,
-    publish,
-    discard,
+    problem,
+    view,
+    asking,
+    /** true when the rights are confirmed. */
+    ask: (question: Omit<CreditQuestion, "answer">) =>
+      new Promise<boolean>((resolve) => {
+        setAsking({
+          ...question,
+          answer(yes) {
+            setAsking(null);
+            resolve(yes);
+          },
+        });
+      }),
     setting,
     resetWorkspace,
     selectedObstacle: () => {
@@ -433,8 +417,9 @@ export function createLayoutEditor(engine: EngineHost) {
     collision,
     setCollision,
     toggleCollision,
-    action,
-    setAction,
+    drawing,
+    setDrawing,
+    toggleDrawing,
     trackPointer: (p: Point | undefined) => (pointer = p),
     gesture,
     field(change: LayoutEdit, commit: boolean) {
@@ -452,15 +437,13 @@ export function createLayoutEditor(engine: EngineHost) {
     layers,
     nudge,
     setGesture,
-    assetsOpen,
-    setAssetsOpen,
     setWorldHover,
     visibleOverlays: () => {
       const shown = overlays();
       const reveal = (id: string) => worldHover() === id || selection() === id;
       return {
         ...shown,
-        Obstacles: collision() || shown.Obstacles,
+        Obstacles: collision() || drawing() || shown.Obstacles || selected()?.kind === "obstacle",
         Floor: shown.Floor || reveal("floor") || reveal("spawn"),
         Perspective: shown.Perspective || reveal("perspective"),
         Triggers: shown.Triggers || selected()?.kind === "encounter",
@@ -474,11 +457,7 @@ export function createLayoutEditor(engine: EngineHost) {
     host,
     scene,
     session,
-    drafts,
-    target,
     travel,
-    clearPeek,
-    restore,
     layout,
     perspective,
     elements,
@@ -487,17 +466,39 @@ export function createLayoutEditor(engine: EngineHost) {
     select,
     hovered,
     setHovered,
-    peek,
-    peekRevision,
     overlays,
     toggle(key: keyof ReturnType<typeof overlays>) {
       const next = { ...overlays(), [key]: !overlays()[key] };
+      // What is selected is always shown, so hiding it also lets go of it.
+      if (!next[key]) {
+        const id = selection();
+        const kind = selected()?.kind;
+        if (key === "Obstacles") {
+          setDrawing(false);
+          setCollision(false);
+        }
+        if (
+          (key === "Floor" && (id === "floor" || id === "spawn")) ||
+          (key === "Perspective" && id === "perspective") ||
+          (key === "Triggers" && kind === "encounter") ||
+          (key === "Obstacles" && kind === "obstacle")
+        )
+          select(null);
+      }
       setOverlays(next);
-      remember("overlays." + scene(), next);
+      remember("overlays", next);
     },
     edit,
     remove,
   };
 }
 
+export type CreditQuestion = {
+  credit: LayoutCredit;
+  src: string;
+  evidence: readonly string[];
+  /** Keeps the answer for the whole pack. */
+  confirm: (review: Review) => boolean;
+  answer: (yes: boolean) => void;
+};
 export type LayoutEditor = ReturnType<typeof createLayoutEditor>;

@@ -3,6 +3,7 @@ import { validateSnapshot, scenes } from "../../../engine-bridge/layout-types.ts
 import {
   applyEdit,
   frameToWorldDelta,
+  newObstacle,
   spriteToDrawn,
   uploadElementId,
   worldToFrame,
@@ -177,4 +178,20 @@ test("validateSnapshot rejects an upload element with an unconfirmed or restrict
     validateSnapshot("main", with_({ license: "CC BY-NC 4.0", licenseLink: undefined })),
     undefined,
   );
+});
+
+test("a collision box of its own is added, moved, resized and removed", () => {
+  const box = newObstacle(layout.elements, { x1: 20, y1: 86, x2: 24, y2: 88 });
+  assert.equal(box.id, "box-1");
+  assert.equal(newObstacle([box], { x1: 0, y1: 0, x2: 1, y2: 1 }).id, "box-2");
+  const added = applyEdit(layout, { type: "add", element: box });
+  assert.equal(validateSnapshot("main", { ...added, elements: [box] }), undefined);
+  const at = (next) => next.elements.find(({ id }) => id === box.id);
+  const moved = at(applyEdit(added, { type: "move", id: box.id, delta: { x: 1, y: -2 } }));
+  assert.deepEqual([moved.x, moved.y, moved.width, moved.height], [21, 84, 4, 2]);
+  const sized = at(applyEdit(added, { type: "box-edge", id: box.id, edge: "x1", value: 22 }));
+  assert.deepEqual([sized.x, sized.width], [22, 2]);
+  const thin = at(applyEdit(added, { type: "box-edge", id: box.id, edge: "x2", value: 0 }));
+  assert.ok(thin.width > 0);
+  assert.equal(at(applyEdit(added, { type: "remove", id: box.id })), undefined);
 });

@@ -95,7 +95,8 @@ function EventMarker(props: ParentProps<{ id: string; worldUnitX: number; worldU
     if (!rootRef || typeof IntersectionObserver === 'undefined') return
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[0]
+        // On a busy page several arrive at once, the oldest first.
+        const entry = entries.at(-1)
         if (entry) setOffscreen(!entry.isIntersecting)
       },
       { rootMargin: '200px' },

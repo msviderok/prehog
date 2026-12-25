@@ -1,3 +1,4 @@
+import { engine } from '@/components/game-ui/engine'
 import { GameUI } from '@/components/game-ui/GameUI'
 import { api } from '@/convex/api'
 import { boot } from '@/lib/boot'
@@ -6,7 +7,10 @@ import { sceneTravel } from '@/lib/sceneTravel'
 import { Loading } from '@/routes/_authed/-components/Loading'
 import { createFileRoute, Outlet, redirect } from '@tanstack/solid-router'
 import { cn } from 'cn'
+import { lazy, Show, Suspense } from 'solid-js'
 import { GameEngine } from './-components/GlobalStateProvider'
+
+const EngineBoard = lazy(() => import('./-components/EngineBoard'))
 
 export const Route = createFileRoute('/_authed')({
   staticData: { scene: null },
@@ -38,6 +42,11 @@ export const Route = createFileRoute('/_authed')({
               'flex h-dvh max-h-dvh min-h-dvh w-screen max-w-screen min-w-screen items-center justify-center overflow-hidden',
             )}
           >
+            <Show when={engine.isOpen()}>
+              <Suspense>
+                <EngineBoard />
+              </Suspense>
+            </Show>
             <Outlet />
           </main>
           <GameUI />

@@ -5,7 +5,7 @@ import { scan } from '@/components/game-ui/phone/scan'
 import { PopoverDescription, PopoverFooter, PopoverHeader, PopoverTitle } from '@/components/ui/popover'
 import * as InteractiveNode from '@/routes/_authed/-components/interactive-layer'
 import { cn } from 'cn'
-import { createEffect, on, onCleanup } from 'solid-js'
+import { createEffect, For, on, onCleanup, Show } from 'solid-js'
 import { useGlobalState } from '../-components/GlobalStateContext'
 import { PostHogImaginationDialog } from './-PostHogImaginationDialog'
 import { StageDialog } from './-StageDialog'
@@ -54,15 +54,15 @@ export function StageAudio() {
 
 export function Introduction() {
   return (
-        <div class="absolute top-10 left-20">
-          <div class="flex max-w-200 flex-col gap-4 text-3xl leading-snug text-ph-light-beige">
-            <p class="text-[6rem] leading-none comic">Experience</p>
-            <p>
-              Welcome to the walkthrour (walkthrough + tour, get it?). Feel free to roam around to check out my
-              evolution from being a PHP dev working to whatever I am today.
-            </p>
-          </div>
-        </div>
+    <div class="absolute top-10 left-20">
+      <div class="flex max-w-200 flex-col gap-4 text-3xl leading-snug text-ph-light-beige">
+        <p class="text-[6rem] leading-none comic">Experience</p>
+        <p>
+          Welcome to the walkthrour (walkthrough + tour, get it?). Feel free to roam around to check out my evolution
+          from being a PHP dev working to whatever I am today.
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -74,9 +74,12 @@ export const encounters = {
       <InteractiveNode.Hint choice={{ key: 'E', label: 'Go back', goTo: 'main' }} />
     </InteractiveNode.Root>
   ),
-  ...Object.fromEntries(TOUR_STAGES.map((stage, index) => [
-    stage.id, (point: EncounterElement) => <TourStage stage={stage} index={index} point={point} />,
-  ])),
+  ...Object.fromEntries(
+    TOUR_STAGES.map((stage, index) => [
+      stage.id,
+      (point: EncounterElement) => <TourStage stage={stage} index={index} point={point} />,
+    ]),
+  ),
   stage5: Stage5,
 } satisfies EncounterRegistry
 
@@ -92,6 +95,25 @@ export const behaviours: BehaviourRegistry = {
   stage5: stageBehaviour('stage5'),
 }
 
+/** The years as they stand on the sign, one below the other. */
+const yearsOf = ({ period }: TourStageConfig) => (period.label ?? String(period.from)).split(/(?=–)/)
+
+/** What is painted on this scene besides its layout, while nobody is in it. */
+export function Still(props: { encounters: readonly EncounterElement[] }) {
+  return (
+    <>
+      <Introduction />
+      <For each={props.encounters}>
+        {(point) => (
+          <Show when={TOUR_STAGES.find((stage) => stage.id === point.encounter)}>
+            {(stage) => <StageSign stage={stage().id} years={yearsOf(stage())} x={point.x} y={point.y - 20} />}
+          </Show>
+        )}
+      </For>
+    </>
+  )
+}
+
 /** How far next to the sign the hedgehog stands, so it is not in front of what it reads. In px of the scene. */
 const ASIDE_PX = 205
 
@@ -102,8 +124,7 @@ function TourStage(props: { stage: TourStageConfig; index: number; point: Encoun
     props.stage.period.label ??
     (props.stage.period.to ? `${props.stage.period.from} ${props.stage.period.to}` : String(props.stage.period.from))
 
-  /** The years as they stand on the sign, one below the other. */
-  const years = () => (props.stage.period.label ?? String(props.stage.period.from)).split(/(?=–)/)
+  const years = () => yearsOf(props.stage)
 
   const handleScan = () =>
     void scan.start({ stage: props.stage.id, years: years(), domain: props.stage.sites()[0]!.domain }, async () => {
@@ -112,6 +133,10 @@ function TourStage(props: { stage: TourStageConfig; index: number; point: Encoun
       if (there) player.face(1)
       return there
     })
+
+  createEffect(() => {
+    if (popover.activeNodeId() === props.point.id && !interaction.isActive()) onCleanup(scan.standAt(handleScan))
+  })
 
   return (
     <InteractiveNode.Root id={props.point.id}>
