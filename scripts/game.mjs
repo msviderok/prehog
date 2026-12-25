@@ -32,6 +32,8 @@ export const launch = () =>
 /** A guest in the game, ready to play. Errors the page reports are collected in `page.errors`. */
 export async function open(browser, options = {}) {
   const { size = 'desktop', at, path = '/main', base = BASE, storage, session, hmr = false, ...rest } = options
+  if (typeof size === 'string' && !Object.hasOwn(sizes, size))
+    throw new Error(`Unknown size "${size}". Choose from: ${Object.keys(sizes).join(', ')}`)
   const { width, height, touch = false, dpr = 1 } = sizes[size] ?? size
   const context = await browser.newContext({
     viewport: { width, height },
@@ -41,43 +43,48 @@ export async function open(browser, options = {}) {
     permissions: ['microphone', 'camera'],
     ...rest,
   })
-  await context.addInitScript(
-    (stores) => {
-      for (const [name, values] of Object.entries(stores))
-        for (const key in values) if (window[name].getItem(key) === null) window[name].setItem(key, values[key])
-    },
-    {
-      localStorage: { 'prehog:guest': '1', 'prehog.touchHintSeen': '1', ...storage },
-      sessionStorage: { ...session },
-    },
-  )
-  // Others edit the same checkout. Their hot updates must not reload a page in the middle of a check.
-  if (!hmr)
-    await context.routeWebSocket(
-      (url) => url.host === new URL(base).host,
-      () => {},
+  try {
+    await context.addInitScript(
+      (stores) => {
+        for (const [name, values] of Object.entries(stores))
+          for (const key in values) if (window[name].getItem(key) === null) window[name].setItem(key, values[key])
+      },
+      {
+        localStorage: { 'prehog:guest': '1', 'prehog.touchHintSeen': '1', ...storage },
+        sessionStorage: { ...session },
+      },
     )
-  const page = await context.newPage()
-  page.setDefaultTimeout(10_000)
-  page.errors = []
-  page.on('pageerror', (error) => page.errors.push(error.message))
-  page.on('console', (message) => message.type() === 'error' && page.errors.push(message.text()))
+    // Others edit the same checkout. Their hot updates must not reload a page in the middle of a check.
+    if (!hmr)
+      await context.routeWebSocket(
+        (url) => url.host === new URL(base).host,
+        () => {},
+      )
+    const page = await context.newPage()
+    page.setDefaultTimeout(10_000)
+    page.errors = []
+    page.on('pageerror', (error) => page.errors.push(error.message))
+    page.on('console', (message) => message.type() === 'error' && page.errors.push(message.text()))
 
-  const url = new URL(path, base)
-  url.searchParams.set('loader', 'off')
-  await page.goto(url.href, { waitUntil: 'commit' })
-  const state = await page.waitForFunction(
-    () => {
-      const boot = document.getElementById('boot')
-      if (boot?.querySelector('[data-retry]:not([hidden])')) return 'failed'
-      return boot?.hidden && document.querySelector('.player[data-me]') && 'ready'
-    },
-    undefined,
-    { timeout: 30_000 },
-  )
-  if ((await state.jsonValue()) === 'failed') throw new Error(`The game did not load.\n${page.errors.join('\n')}`)
-  if (at !== undefined) await stand(page, at)
-  return page
+    const url = new URL(path, base)
+    url.searchParams.set('loader', 'off')
+    await page.goto(url.href, { waitUntil: 'commit' })
+    const state = await page.waitForFunction(
+      () => {
+        const boot = document.getElementById('boot')
+        if (boot?.querySelector('[data-retry]:not([hidden])')) return 'failed'
+        return boot?.hidden && document.querySelector('.player[data-me]') && 'ready'
+      },
+      undefined,
+      { timeout: 30_000 },
+    )
+    if ((await state.jsonValue()) === 'failed') throw new Error(`The game did not load.\n${page.errors.join('\n')}`)
+    if (at !== undefined) await stand(page, at)
+    return page
+  } catch (error) {
+    await context.close()
+    throw error
+  }
 }
 
 const encounters = (page) =>
@@ -93,7 +100,7 @@ export async function stand(page, place) {
     (detail) => !dispatchEvent(new CustomEvent('prehog:teleport', { detail, cancelable: true })),
     id ?? place,
   )
-  if (!moved) throw new Error('This page has no `prehog:teleport`. Is it a dev build, and is the checkout up to date?')
+  if (!moved) throw new Error('Teleport failed. Check the dev build, player lock and destination.')
   if (id) await page.locator(`.marker[data-layout-id="${id}"][data-collided="1"]`).waitFor({ state: 'attached' })
 }
 
@@ -102,27 +109,34 @@ export async function stand(page, place) {
  * It skips to that end instead of waiting for it. When the motion is what you check, pass `{ skip: false }`.
  * Endless loops, like idling, don't count.
  */
-export const settled = (page, { skip = true, max = 6000 } = {}) =>
-  page.evaluate(
-    async (options) => {
-      const until = performance.now() + options.max
-      const ends = (a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime)
-      // Quiet for a few frames in a row, because one animation often starts the next.
-      for (let quiet = 0; quiet < 6;) {
-        if (performance.now() > until) throw new Error(`Still moving after ${options.max}ms`)
-        await new Promise(requestAnimationFrame)
-        const moving = document.getAnimations().filter(ends)
+export async function settled(page, { skip = true, max = 6000 } = {}) {
+  // Playwright owns the timeout so it still fires if the page stops producing frames.
+  const state = await page.evaluateHandle(() => ({ quiet: 0 }))
+  try {
+    await page.waitForFunction(
+      ({ state: frames, skip: fastForward }) => {
+        const moving = document
+          .getAnimations()
+          .filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
         const talking = document.querySelectorAll('[data-encounter-ui] .balloon:not(.ready)')
-        if (options.skip) {
+        if (fastForward) {
           for (const animation of moving) animation.finish()
-          // What a click by the player does: the rest of the text appears at once.
-          for (const balloon of talking) balloon.click()
+          // The choices stay disabled briefly after the final letter appears.
+          for (const balloon of talking)
+            if (balloon.querySelector('.ch:not(.v), .site-unsaid:not(:empty)')) balloon.click()
         }
-        quiet = moving.length || talking.length ? 0 : quiet + 1
-      }
-    },
-    { skip, max },
-  )
+        // Helper tips enable Q and Escape together, a little after the text appears.
+        const waiting = document.querySelector('[data-encounter-ui] .lit .balloon.ready .choice.mute:disabled')
+        frames.quiet = moving.length || talking.length || waiting ? 0 : frames.quiet + 1
+        return frames.quiet >= 6
+      },
+      { state, skip },
+      { timeout: Math.max(1, max) },
+    )
+  } finally {
+    await state.dispose()
+  }
+}
 
 /** Independent checks, a few at a time. Each gets `ok(what, value)`. Closes the browser and sets the exit code. */
 export async function cases(browser, parts, { parallel = 6, only = process.argv.slice(2) } = {}) {
@@ -135,11 +149,21 @@ export async function cases(browser, parts, { parallel = 6, only = process.argv.
         if (!value) failed++
         console.log(`${value ? 'ok  ' : 'FAIL'} ${name}: ${what}${value ? '' : ` ${JSON.stringify(note)}`}`)
       }
-      await check(ok).catch((error) => ok(error.message.split('\n').slice(0, 4).join(' | '), false))
+      try {
+        await check(ok)
+      } catch (error) {
+        ok(String(error).split('\n').slice(0, 4).join(' | '), false)
+      }
     }
   }
-  await Promise.all(Array.from({ length: parallel }, next))
-  await browser.close()
+  try {
+    if (!Number.isInteger(parallel) || parallel < 1) throw new Error('Expected a positive number of workers')
+    if (!queue.length || only.some((name) => !Object.hasOwn(parts, name)))
+      throw new Error(`Invalid check selection. Available: ${Object.keys(parts).join(', ')}`)
+    await Promise.all(Array.from({ length: Math.min(parallel, queue.length) }, next))
+  } finally {
+    await browser.close()
+  }
   console.log(failed ? `${failed} failed` : 'all good')
   process.exitCode = failed ? 1 : 0
 }
@@ -162,7 +186,7 @@ async function main() {
         const page = await open(browser, { size, base: values.base })
         const places = values.at === 'all' ? await encounters(page) : (values.at?.split(',') ?? [undefined])
         for (const place of places) {
-          if (place) await stand(page, place)
+          if (place !== undefined) await stand(page, place)
           await settled(page)
           const file = resolve(values.out, `${size}-${(place ?? 'start').replace('encounter-', '')}.png`)
           await page.screenshot({ path: file })

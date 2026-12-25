@@ -15,8 +15,6 @@
   const REVEAL_MS = 950
   const STALL_MS = 8000
   const WAVE_EVERY_MS = 14000
-  // The name of a picture shows that picture. `off` is for scripts that only want the game: no run to 100%, no reveal.
-  const ASKED = new URLSearchParams(location.search).get('loader')
 
   const store = {
     get: (key) => {
@@ -42,8 +40,8 @@
   }
 
   // Deal the pictures like cards: see them all before one repeats, never the same twice in a row.
-  function deal() {
-    if (VARIANTS.includes(ASKED)) return ASKED
+  function deal(asked) {
+    if (VARIANTS.includes(asked)) return asked
     const [last = '', rest = ''] = (store.get(BAG_KEY) ?? '').split('|')
     let bag = rest.split(',').filter((name) => VARIANTS.includes(name))
     if (!bag.length) {
@@ -74,7 +72,7 @@
   let bytes = 0
   let lastFileAt = 0
   let knownFiles = Number(store.get(FILES_KEY)) || 0
-  let variant, shown, state, lastProgressAt, frame, lastFrame, timer
+  let variant, skipReveal, shown, state, lastProgressAt, frame, lastFrame, timer
   let signingIn = false
   let hadSignIn = false
   let byCard = false
@@ -467,7 +465,9 @@
     if (state === 'loading' || state === 'finishing') return
     cancelAnimationFrame(frame)
     clearTimeout(timer)
-    variant = deal()
+    const asked = new URLSearchParams(location.search).get('loader')
+    skipReveal = asked === 'off'
+    variant = deal(asked)
     // Signing in has its own arrangement. Otherwise stand where the player last stood.
     byCard = location.pathname === '/login'
     shown = 0
@@ -508,7 +508,7 @@
     finish() {
       if (state !== 'loading') return
       state = 'finishing'
-      if (ASKED !== 'off') return
+      if (!skipReveal) return
       cancelAnimationFrame(frame)
       clearTimeout(timer)
       leave()

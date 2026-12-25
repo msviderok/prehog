@@ -48,7 +48,7 @@ import { paintPlayer } from './paintPlayer'
 import footprints from './scene-geometry/footprints.gen.json'
 import { sceneGeometry, type Point } from './scene-geometry'
 import type { SceneRevisions } from './liveScene'
-import { useGameLoop } from './useGameLoop'
+import { collisionDetected, useGameLoop } from './useGameLoop'
 import { createTouchPhysics } from './useTouchPhysics'
 import { useWarmScenes } from './useWarmScenes'
 import { useGuestUpgrade } from './useGuestUpgrade'
@@ -165,15 +165,17 @@ function GlobalStateProvider(
   if (import.meta.env.DEV) {
     // Walking somewhere takes seconds, so `scripts/game.mjs` and other tools put the player there with this.
     const teleport = (event: Event) => {
+      if (player.isLocked()) return
       const place = (event as CustomEvent<string | Point>).detail
       const trigger = gameState.encounters().find((encounter) => encounter.id === place)?.trigger
       const target = trigger ? { x: (trigger.x1 + trigger.x2) / 2, y: (trigger.y1 + trigger.y2) / 2 } : place
-      if (typeof target === 'string') return
+      if (!target || typeof target === 'string' || !Number.isFinite(target.x) || !Number.isFinite(target.y)) return
       const cache = gameState.scene()
       const { geometry } = cache.static
       // From the walkway towards the target, so the player ends up where they could have walked to.
       const from = { x: target.x, y: geometry.spawn().y }
       const point = geometry.move(from, { x: 0, y: target.y - from.y })
+      if (trigger && !collisionDetected(geometry.footBox(point), trigger)) return
       player.updatePosition(point.x, cache, point.y)
       scene.centerCameraAtPlayer(player, cache)
       event.preventDefault()
