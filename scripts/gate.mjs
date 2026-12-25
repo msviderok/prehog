@@ -5,15 +5,28 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { globSync } from 'node:fs'
 
-const git = (...args) => spawnSync('git', args, { encoding: 'utf8' }).stdout
+function git(...args) {
+  const { status, stdout, stderr, error } = spawnSync('git', args, { encoding: 'utf8' })
+  if (error) throw error
+  if (status !== 0) throw new Error(`git ${args.join(' ')} failed: ${stderr.trim()}`)
+  return stdout
+}
 const list = (out) => out.split('\0').filter(Boolean)
 
 // Only what this branch touches: older files are not all formatted, and that is not this change's fault.
-const base = git('merge-base', 'HEAD', 'origin/main').trim() || 'HEAD'
+const base = git('merge-base', 'HEAD', 'origin/main').trim()
 const changed = [
   ...list(git('diff', '--name-only', '-z', '--diff-filter=d', base)),
   ...list(git('ls-files', '-z', '--others', '--exclude-standard')),
-].filter((file) => /\.(?:[cm]?[jt]sx?|css|json|md|html|ya?ml)$/.test(file))
+]
+  .filter((file) => /\.(?:[cm]?[jt]sx?|css|json|md|html|ya?ml)$/.test(file))
+  .map((file) => `./${file}`) // A leading ! is an exclusion pattern to the formatter.
+
+// Match the Vitest exclusions. Bare `node --test` would discover unrelated suites.
+const engineTests = globSync(['engine/**/*.test.mjs', 'engine-bridge/**/*.test.mjs'], {
+  exclude: ['**/node_modules/**'],
+})
+if (!engineTests.length) throw new Error('No engine tests found')
 
 const checks = {
   format: changed.length ? ['vp', 'fmt', '--check', '--no-error-on-unmatched-pattern', ...changed] : null,
@@ -21,7 +34,7 @@ const checks = {
   'engine types': ['pnpm', '--dir', 'engine', 'run', 'check'],
   tests: ['vp', 'test', 'run'],
   // These use `node:test`, which Vitest can't run.
-  'engine tests': ['node', '--test', ...globSync(['engine/src/**/*.test.mjs', 'engine-bridge/**/*.test.mjs'])],
+  'engine tests': ['node', '--test', ...engineTests],
   'design system': ['node', 'scripts/verify-design-system.mjs'],
   'engine design system': ['pnpm', '--dir', 'engine', 'run', 'verify:ds'],
   ...(process.argv.includes('--build') && { build: ['vp', 'build'] }),
