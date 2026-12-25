@@ -1,6 +1,5 @@
 import imageSize from 'image-size'
-import { PNG } from 'pngjs'
-import { alphaFootprint } from './src/routes/_authed/-components/alphaFootprint'
+import { readFootprint } from './scripts/read-footprint'
 import type { SpriteFootprints } from './src/routes/_authed/-components/scene-geometry'
 import type { ISize } from 'image-size/types/interface'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
@@ -71,19 +70,7 @@ export function routeAssetsPlugin(): Plugin {
       const route = (footprints[`${routeId}/`] ??= {})
       for (const { name: asset } of files) {
         if (!asset.toLowerCase().endsWith('.png')) continue
-        const png = await readFile(resolve(assetDir, asset))
-        const { width, height, data } = await new Promise<PNG>((resolve, reject) => {
-          new PNG().parse(png, (error, image) => (error ? reject(error) : resolve(image)))
-        })
-        const rows = Array.from({ length: height }, (_, y) =>
-          Uint8Array.from({ length: width }, (_pixel, x) => data[(y * width + x) * 4 + 3]!),
-        )
-        route[asset] = {
-          width,
-          height,
-          rect: alphaFootprint(rows, width, height),
-          contact: alphaFootprint(rows, width, height, 0.04),
-        }
+        route[asset] = await readFootprint(resolve(assetDir, asset))
       }
     }
     const json = resolve(routesDir, '_authed/-components/scene-geometry/footprints.gen.json')

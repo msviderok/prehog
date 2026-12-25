@@ -11,7 +11,8 @@ import { devCompressPlugin } from './dev-compress.plugin.ts'
 import { devReconnectPlugin } from './dev-reconnect.plugin.ts'
 import { lucidePlugin } from './lucide.plugin.ts'
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode, isPreview }) => {
+  const isVitest = command === 'serve' && !isPreview && process.env.VITEST
   const env = loadEnv(mode, process.cwd(), '')
   return {
     staged: {
@@ -159,7 +160,7 @@ export default defineConfig(({ mode }) => {
       tsconfigPaths: true,
     },
     // Unit tests need JSX, nothing else. Setting up the whole app first takes longer than running them.
-    plugins: process.env.VITEST
+    plugins: isVitest
       ? [solidPlugin({ ssr: true })]
       : [
           devCompressPlugin(),

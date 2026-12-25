@@ -1,9 +1,8 @@
 import { expect, test } from 'vitest'
+import { readFootprint } from '../../../../../scripts/read-footprint'
 import { castsShadow } from '../../../../../engine-bridge/asset-shadow'
 import { assetShadow } from './assetShadow'
-import footprints from './footprints.gen.json'
 
-const main = footprints['/_authed/main/']
 const at = (asset: string, routeId = '/_authed/main/', plane: 'floor' | 'backdrop' = 'floor') => ({
   routeId,
   asset,
@@ -22,8 +21,8 @@ test('tour hogs keep their shadow on the backdrop plane', () => {
   expect(castsShadow(at('evolution.png', '/_authed/tour/', 'backdrop'))).toBe(false)
 })
 
-test('the shadow is centered on the feet, not on the body, and follows a flip', () => {
-  const sprite = main['pet.png']
+test('the shadow is centered on the feet, not on the body, and follows a flip', async () => {
+  const sprite = await readFootprint(new URL('../../main/-assets/pet.png', import.meta.url))
   const shadow = assetShadow({}, sprite)
   // Feet span roughly x 104..206 of 264; the body starts at 9.
   expect((shadow.left / 100) * sprite.width).toBeCloseTo(154, -1)
