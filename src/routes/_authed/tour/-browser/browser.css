@@ -641,8 +641,14 @@
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 14px;
+  /* iOS zooms in on inputs smaller than 16px. */
+  font-size: 16px;
   font-weight: 500;
+}
+@media (min-width: 640px) {
+  .hb-omni input {
+    font-size: 14px;
+  }
 }
 .hb-omni .hb-shown {
   position: absolute;

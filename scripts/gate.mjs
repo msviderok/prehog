@@ -36,6 +36,7 @@ const checks = {
   // These use `node:test`, which Vitest can't run.
   'engine tests': ['node', '--test', ...engineTests],
   'design system': ['node', 'scripts/verify-design-system.mjs'],
+  'convex rules': ['node', 'scripts/verify-convex.mjs'],
   'engine design system': ['pnpm', '--dir', 'engine', 'run', 'verify:ds'],
   ...(process.argv.includes('--build') && { build: ['vp', 'build'] }),
 }
