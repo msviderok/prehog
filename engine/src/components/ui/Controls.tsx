@@ -257,7 +257,7 @@ export function Segments(p: ParentProps<{ label: string; value: string }>) {
   );
 }
 const key = "prehog.engine.sections.v1";
-function sections(): Record<string, boolean> {
+export function sections(): Record<string, boolean> {
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? "null");
     if (
@@ -271,13 +271,22 @@ function sections(): Record<string, boolean> {
   return {};
 }
 export function Section(
-  p: ParentProps<{ id: string; title: string; count?: number; action?: JSX.Element }>,
+  p: ParentProps<{
+    id: string;
+    title: string;
+    count?: number;
+    action?: JSX.Element;
+    /** Until somebody opens it. */
+    closed?: boolean;
+    change?: (open: boolean) => void;
+  }>,
 ) {
-  const [open, setOpen] = createSignal(sections()[p.id] ?? true);
+  const [open, setOpen] = createSignal(untrack(() => sections()[p.id] ?? !p.closed));
   function toggle() {
     const next = !open();
     setOpen(next);
     localStorage.setItem(key, JSON.stringify({ ...sections(), [p.id]: next }));
+    p.change?.(next);
   }
   return (
     <Collapsible open={open()} class={"sec " + p.id} data-open={String(open())}>

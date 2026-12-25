@@ -111,10 +111,10 @@ const [layout, setLayout] = createSignal<FramingLayout>()
 export const TOUCH_ONLY = '(hover: none) and (pointer: coarse)'
 let thumbs = typeof window !== 'undefined' && matchMedia(TOUCH_ONLY).matches
 
-/** The engine editor brings its own frame, so it always gets the plain layout. */
+/** The canvas of the engine brings its own frame, so it gets the plain layout. Its phone and tablet get their own. */
 function fit(): FramingLayout {
   const frame = document.querySelector<HTMLElement>('[data-game-frame]')
-  const editing = document.documentElement.hasAttribute('data-engine')
+  const editing = document.documentElement.matches('[data-engine]:not([data-engine-preview])')
   const width = frame?.clientWidth || window.innerWidth
   const height = frame?.clientHeight || window.innerHeight
   const style = getComputedStyle(document.documentElement)

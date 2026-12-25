@@ -199,6 +199,7 @@
 .hog-corner,
 .hog-strip,
 .hog-card,
+.hog-look,
 .hog-paw {
   --shell: color-mix(in oklab, var(--ph-soft-green), var(--ph-grey) 38%);
   --shell-edge: color-mix(in oklab, var(--shell), black 38%);

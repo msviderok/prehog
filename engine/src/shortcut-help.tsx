@@ -20,14 +20,14 @@ export function ShortcutHelp(props: { ref: (node: HTMLDialogElement) => void; re
       onClose={() => setQuery("")}
     >
       <header>
-        <h1 id="shortcut-title">Keyboard shortcuts</h1>
+        <h1 id="shortcut-title">Shortcuts</h1>
         <Button onClick={() => dialog.close()}>Close</Button>
       </header>
       <EditorInput
         autofocus
         class="lo-layer-input"
         aria-label="Search shortcuts"
-        placeholder="Search shortcuts"
+        placeholder="Search"
         value={query()}
         onInput={(event) => setQuery(event.currentTarget.value)}
       />
@@ -49,19 +49,13 @@ export function ShortcutHelp(props: { ref: (node: HTMLDialogElement) => void; re
         </For>
       </div>
       <footer>
-        <small id="reset-note">
-          Clear local preferences for all scenes.
-          <br />
-          Drafts and published layouts stay unchanged.
-        </small>
         <Button
-          aria-describedby="reset-note"
           onClick={() => {
             dialog.close();
             props.reset();
           }}
         >
-          Reset workspace
+          Reset the sidebar and the view
         </Button>
       </footer>
     </dialog>

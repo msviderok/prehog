@@ -2,10 +2,17 @@ import type { Speaker } from '../-components/sceneRegistry'
 
 /**
  * The hedgehogs you can talk to on the street. Positions are pixels in the character's picture.
- * The clerk and the barista are painted into their shops, so they need an outline of their own.
+ * The shopkeeper, the clerk and the barista are painted into their shops, so they need an outline of their own.
  */
 export const cast = {
   hawg: { piece: 'experience', name: 'Hawg', headX: 108 },
+  shopkeeper: {
+    piece: 'intro',
+    name: 'Shopkeeper',
+    headX: 600,
+    outline:
+      'M507 371L511 362L517 356L522 350L529 345L536 341L544 338L551 335L559 333L574 332L584 333L593 335L600 338L608 342L614 347L620 353L626 358L628 362L634 363L640 367L644 373L645 381L642 389L641 393L644 396L646 402L647 410L649 416L650 423L651 430L659 428L657 440L653 452L650 462L647 472L645 479L639 480L632 483L626 487L623 492L625 500L625 527L541 527L541 468L540 463L533 461L528 460L524 455L520 447L518 436L515 424L512 412L509 404L506 396L505 388L506 380Z',
+  },
   projects: { piece: 'pet', name: 'Personal Projects', headX: 172 },
   clerk: {
     piece: 'application',

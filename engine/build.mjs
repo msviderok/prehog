@@ -9,6 +9,14 @@ export async function bundle() {
     base: "/engine/",
     resolve: { alias: { "solid-js/web": "@solidjs/web" } },
     plugins: [solid()],
+    // The engine stops the game by stopping the page's clock. Its own code goes on, see `src/lib/freeze.ts`.
+    define: Object.fromEntries(
+      Object.entries({
+        requestAnimationFrame: "request",
+        cancelAnimationFrame: "cancel",
+        "performance.now": "now",
+      }).flatMap(([from, to]) => ["", "window."].map((on) => [on + from, "prehogClock." + to])),
+    ),
     build: {
       rollupOptions: { output: { chunkFileNames: "assets/[name]-[hash].js" } },
       lib: { entry: "src/main.tsx", formats: ["es"], fileName: () => "assets/editor.js" },

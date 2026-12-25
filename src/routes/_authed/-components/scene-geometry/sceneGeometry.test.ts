@@ -155,3 +155,18 @@ it('disabled assets leave no sprite collision or drawn obstacle in the game', ()
     expect(disabled.move(point, delta)).toEqual(withoutAssets.move(point, delta))
   }
 })
+
+it('a collision box of its own stops the player like one that belongs to an asset', () => {
+  const { x1, y1, x2, y2 } = wall
+  const own = sceneGeometry(
+    {
+      ...layout,
+      elements: [{ kind: 'obstacle', id: 'box-1', x: x1, y: y1, width: x2 - x1, height: y2 - y1 }],
+    } as Layout,
+    perspective,
+    footprints,
+  )
+  const from = { x: 30, y: 70 }
+  expect(own.move(from, { x: 20, y: 0 })).toEqual(walled.move(from, { x: 20, y: 0 }))
+  expect(own.move(from, { x: 20, y: 0 }).x).toBeLessThan(x1)
+})

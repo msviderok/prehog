@@ -23,6 +23,8 @@ export default defineSchema({
     description: v.optional(v.string()),
     changes: v.optional(v.string()),
     restoredFrom: v.optional(v.number()),
+    /** Written by the engine while somebody edits, see `saveLive`. */
+    autosaved: v.optional(v.boolean()),
     snapshot,
   }).index('by_key_revision', ['key', 'revision']),
   layout_live: defineTable({

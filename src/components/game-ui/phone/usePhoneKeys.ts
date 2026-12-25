@@ -1,5 +1,6 @@
 import { getHotkeyManager } from '@tanstack/solid-hotkeys'
 import { createEffect, createSignal, onCleanup, onMount } from 'solid-js'
+import { engine } from '../engine'
 import { aim, controls, focusOn, move, trapTab, WAYS } from './focus'
 import { phone } from './phone'
 
@@ -52,6 +53,8 @@ export function usePhoneKeys(root: () => HTMLElement | undefined, fullCall: () =
     const inside = el.contains(active)
     // A chat in a window, or a menu that hangs in another place.
     if (!inside && active && active !== document.body) return false
+    // In Edit the keys are the engine's, until somebody is on the phone.
+    if (!inside && engine.isEditing()) return false
     if (document.querySelector('[role="menu"]')) return false
     const key = event.key.toLowerCase()
     if (phone.keysWait()) return true

@@ -1,18 +1,7 @@
 import * as Scene from '../-components/Scene'
 import { loadScene } from '../-components/liveScene'
 import { createFileRoute } from '@tanstack/solid-router'
-import * as InteractiveNode from '../-components/interactive-layer'
-import type { EncounterRegistry } from '../-components/sceneRegistry'
-
-const encounters = {
-  'go-back': (point) => (
-    <InteractiveNode.Root id={point.id}>
-      <InteractiveNode.Preload.Route route="main" />
-      <InteractiveNode.Marker.Root {...point} />
-      <InteractiveNode.Hint choice={{ key: 'E', label: 'Go back', goTo: 'main' }} />
-    </InteractiveNode.Root>
-  ),
-} satisfies EncounterRegistry
+import { encounters } from './-scenery'
 
 export const Route = createFileRoute('/_authed/personal/')({
   staticData: { scene: 'personal' },

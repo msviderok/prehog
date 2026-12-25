@@ -184,9 +184,7 @@ export const encounters = {
   temp1: (point) => (
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Marker.Root {...point} />
-      <InteractiveNode.Talk speaker={cast.stranger}>
-        hey, yo
-      </InteractiveNode.Talk>
+      <InteractiveNode.Talk speaker={cast.stranger}>hey, yo</InteractiveNode.Talk>
     </InteractiveNode.Root>
   ),
   temp2: (point) => (
@@ -228,6 +226,7 @@ export const behaviours = {
   experience: { encounter: 'intro', speaker: cast.hawg },
   intro: {
     encounter: 'experience',
+    speaker: cast.shopkeeper,
     light: 'parts',
     parts: (props) => <ExperienceDoor active={props.active} />,
   },

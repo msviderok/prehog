@@ -19,6 +19,7 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const [code, setCode] = createSignal<Code>()
 const [found, setFound] = createSignal(false)
 const [busy, setBusy] = createSignal(false)
+const [near, setNear] = createSignal<() => void>()
 
 const looking = () => phone.isOpen() && phone.route().app === 'scan'
 
@@ -28,6 +29,13 @@ export const scan = {
   found: () => looking() && found(),
   /** From the first step towards the sign until the site is open. */
   busy,
+  /** Starts to scan the code the hedgehog stands at, if there is one. */
+  near,
+  /** Returns how to walk away from it. */
+  standAt(start: () => void) {
+    setNear(() => start)
+    return () => void setNear((now) => (now === start ? undefined : now))
+  },
 
   /** `walk` brings the hedgehog next to the sign. It returns `false` when they went somewhere else instead. */
   async start(next: Code, walk: () => Promise<boolean>) {

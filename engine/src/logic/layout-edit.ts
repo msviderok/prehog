@@ -1,8 +1,10 @@
 import { followBox } from "./transforms.ts";
+import { obstacleRect } from "../../../engine-bridge/layout-types.ts";
 import type {
   AssetElement,
   EncounterElement,
   FloorEdges,
+  ObstacleElement,
   Perspective,
   Point,
   Rect,
@@ -10,8 +12,7 @@ import type {
 } from "../../../engine-bridge/layout-types";
 
 export type Selection = string | null;
-export type DraftState = "live" | "syncing" | "differs" | "error";
-type Element = AssetElement | EncounterElement;
+type Element = AssetElement | EncounterElement | ObstacleElement;
 type BoxEdge = keyof Rect;
 type Anchor = keyof Perspective;
 
@@ -36,6 +37,7 @@ export type LayoutEdit =
   | { type: "encounter"; id: string; code: string }
   | { type: "trigger"; id: string; axis: "x" | "y"; span: number }
   | { type: "obstacle"; id: string; mode: "off" | "sprite" | "drawn"; sprite?: Rect }
+  | { type: "box"; id: string; rect: Rect }
   | { type: "box-edge"; id: string; edge: BoxEdge; value: number; initial?: Rect }
   | { type: "edge"; edge: keyof FloorEdges; value: number }
   | { type: "flat"; value: boolean }
@@ -82,7 +84,11 @@ function editElement(element: Element, edit: LayoutEdit): Element {
     const delta = { x: x - element.x, y: y - element.y };
     if (element.kind === "encounter")
       return { ...element, x, y, trigger: shiftRect(element.trigger, delta) };
-    if (element.obstacle?.box === "drawn" && !element.obstacle.detached) {
+    if (
+      element.kind === "asset" &&
+      element.obstacle?.box === "drawn" &&
+      !element.obstacle.detached
+    ) {
       return {
         ...element,
         x,
@@ -102,6 +108,31 @@ function editElement(element: Element, edit: LayoutEdit): Element {
         : { ...element.trigger, y1: element.y - span, y2: element.y + span };
     return { ...element, trigger };
   }
+  if (edit.type === "box") {
+    const { x1, y1, x2, y2 } = edit.rect;
+    if (element.kind === "obstacle")
+      return { ...element, x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+    return { ...element, obstacle: { ...element.obstacle, box: "drawn", rect: edit.rect } };
+  }
+  if (edit.type === "box-edge") {
+    const own = element.kind === "obstacle" ? obstacleRect(element) : null;
+    const rect =
+      own ??
+      (element.kind === "asset" && element.obstacle?.box === "drawn"
+        ? element.obstacle.rect
+        : edit.initial);
+    if (!rect) return element;
+    const { edge, value } = edit;
+    const bounds = {
+      x1: [-Infinity, rect.x2 - 0.1],
+      y1: [-Infinity, rect.y2 - 0.1],
+      x2: [rect.x1 + 0.1, Infinity],
+      y2: [rect.y1 + 0.1, Infinity],
+    } as const;
+    const next = { ...rect, [edge]: clamp(value, ...bounds[edge]) };
+    return editElement(element, { type: "box", id: element.id, rect: next });
+  }
+  if (element.kind === "obstacle") return element;
   if (edit.type === "asset") {
     const next = { ...element, ...edit.fields };
     if (next.plane === "backdrop") delete next.obstacle;
@@ -119,26 +150,21 @@ function editElement(element: Element, edit: LayoutEdit): Element {
     }
     return next;
   }
-  if (edit.type === "box-edge") {
-    const rect = element.obstacle?.box === "drawn" ? element.obstacle.rect : edit.initial;
-    if (!rect) return element;
-    const { edge, value } = edit;
-    const bounds = {
-      x1: [-Infinity, rect.x2 - 0.1],
-      y1: [-Infinity, rect.y2 - 0.1],
-      x2: [rect.x1 + 0.1, Infinity],
-      y2: [rect.y1 + 0.1, Infinity],
-    } as const;
-    return {
-      ...element,
-      obstacle: {
-        ...element.obstacle,
-        box: "drawn",
-        rect: { ...rect, [edge]: clamp(value, ...bounds[edge]) },
-      },
-    };
-  }
   return element;
+}
+
+/** `box-1`, `box-2`…: the name in Scenery comes from it. */
+export function newObstacle(elements: readonly { id: string }[], rect: Rect): ObstacleElement {
+  let n = 1;
+  while (elements.some(({ id }) => id === "box-" + n)) n++;
+  return {
+    kind: "obstacle",
+    id: "box-" + n,
+    x: rect.x1,
+    y: rect.y1,
+    width: rect.x2 - rect.x1,
+    height: rect.y2 - rect.y1,
+  };
 }
 
 export function applyEdit(

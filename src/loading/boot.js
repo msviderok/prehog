@@ -8,7 +8,7 @@
   const BAG_KEY = 'prehog:loader-bag'
   const FILES_KEY = 'prehog:loader-files'
   const OUTFIT_KEY = 'prehog:loader-outfit'
-  const SPOT_KEY = 'prehog:loader-spot'
+  const SPOT_KEY = 'prehog:loader-spot:v2'
   const RUN_MS = 1100 // Even an instant load plays the whole run.
   const HOLD_MS = 300
   const PLAYER_WAIT_MS = 1000
@@ -275,6 +275,8 @@
   }
 
   function rememberSpot() {
+    // On the engine's canvas the hedgehog is as big as the zoom makes it.
+    if (document.documentElement.hasAttribute('data-engine')) return
     const live = state === 'gone' && player()
     if (!live) return
     const { x, feet, size, dir } = measure(live)

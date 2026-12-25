@@ -11,8 +11,7 @@
 }
 /* ================= TARGET STYLES (spec source) ================= */
 .ed {
-  display: grid;
-  grid-template-rows: 36px minmax(0, 1fr);
+  display: flex;
   width: 100%;
   height: 100%;
   background: transparent;
@@ -29,60 +28,6 @@
 .ed :focus-visible {
   outline: 2px solid var(--sidebar-primary);
   outline-offset: -2px;
-}
-
-/* toolbar */
-.tb {
-  display: grid;
-  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 0 6px;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
-}
-.tb-group {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.tb > .tb-group {
-  gap: 6px;
-}
-.tb > .tb-group:last-child {
-  justify-content: flex-end;
-}
-.tb-scene {
-  padding: 0 2px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-/* Kept in place, so the rest of the toolbar doesn't jump. */
-.tb[data-playing] .edit {
-  visibility: hidden;
-}
-.tb-play[data-on] {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-.draft-chip {
-  padding: 0 8px;
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
-}
-.draft-chip[aria-expanded="true"] {
-  background: var(--muted);
-}
-[data-state="draft"] > .draft-chip {
-  color: var(--foreground);
-}
-[data-state="problem"] > .button {
-  color: var(--destructive);
-}
-.sep {
-  width: 1px;
-  height: 16px;
-  background: var(--border);
 }
 
 /* buttons (ui-sdk Button, Mira) */
@@ -140,7 +85,6 @@
 }
 .sech .tgl,
 .ins .tgl,
-.asset-dock .tgl,
 .sech > .button {
   width: 24px;
   min-width: 24px;
@@ -450,12 +394,7 @@ kbd {
   color: var(--foreground);
 }
 
-/* body + rails */
-.body {
-  display: flex;
-  min-height: 0;
-  min-width: 0;
-}
+/* the sidebar */
 .rail {
   display: flex;
   flex-direction: column;
@@ -463,20 +402,7 @@ kbd {
   min-height: 0;
   background: var(--card);
 }
-.rail.left {
-  width: var(--lw);
-  border-right: 1px solid var(--border);
-}
-/* A narrow window has no room for two rails, so this one lies on the canvas. */
-.rail[data-sheet] {
-  position: absolute;
-  top: 36px;
-  bottom: 0;
-  left: 0;
-  z-index: 6;
-  max-width: 60%;
-}
-.rail.right {
+.rail {
   width: var(--rw);
   border-left: 1px solid var(--border);
 }
@@ -512,36 +438,10 @@ kbd {
   background: var(--sidebar-primary);
 }
 /* A closed rail can still be pulled back in from the edge. */
-.handle:first-child {
-  margin-left: 0;
-}
 .handle:last-child {
   margin-right: 0;
 }
 
-/* left rail */
-.lhead {
-  display: grid;
-  gap: 8px;
-  padding: 10px 10px 8px;
-  border-bottom: 1px solid var(--border);
-}
-.lrow {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-}
-.lrow .select {
-  flex: 1;
-}
-.lscroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
-  padding: 8px 6px 8px 10px;
-}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
@@ -577,38 +477,6 @@ kbd {
 @media (hover: hover) and (pointer: fine) {
   .sw:hover {
     border-color: color-mix(in oklch, var(--foreground), transparent 40%);
-  }
-}
-.fav {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  background: color-mix(in oklch, var(--background), transparent 40%);
-  color: var(--foreground);
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity 120ms ease;
-}
-.fav svg {
-  width: 11px;
-  height: 11px;
-}
-.fav[aria-pressed="true"] {
-  opacity: 1;
-  color: var(--chart-1);
-}
-.fav[aria-pressed="true"] svg {
-  fill: currentColor;
-}
-@media (hover: hover) and (pointer: fine) {
-  .sw:hover .fav {
-    opacity: 1;
   }
 }
 .empty {
@@ -647,20 +515,6 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.lfoot {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-top: 1px solid var(--border);
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.lfoot span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* sections (ui-sdk Collapsible) */
@@ -716,57 +570,11 @@ kbd {
   padding-top: 10px;
 }
 
-/* right rail */
 .rscroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-}
-.obj {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 44px;
-  padding: 0 6px 0 10px;
-  border-bottom: 1px solid var(--border);
-}
-.obj .select {
-  flex: 1;
-  margin-right: 4px;
-  font-weight: 600;
-}
-.tex {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: center;
-}
-.tex img {
-  width: 40px;
-  height: 40px;
-  object-fit: cover;
-  image-rendering: pixelated;
-  border: 1px solid var(--border);
-}
-.tex b {
-  display: block;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tex small {
-  display: block;
-  color: var(--muted-foreground);
-  font-size: 11px;
-  font-weight: 400;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tex-actions {
-  display: flex;
 }
 .badge {
   display: inline-flex;
@@ -786,44 +594,6 @@ kbd {
 .badge[data-tone="warn"] {
   background: color-mix(in oklch, var(--destructive), transparent 82%);
   color: var(--destructive);
-}
-.sheet {
-  position: relative;
-  justify-self: start;
-  width: min(100%, 192px);
-  aspect-ratio: 1;
-  background: var(--background);
-  border: 1px solid var(--border);
-  cursor: crosshair;
-}
-.sheet img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-}
-.sheet .cells {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--cols), 1fr);
-  grid-template-rows: repeat(var(--rows), 1fr);
-}
-.sheet .cells button {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  outline: 1px solid color-mix(in oklch, var(--foreground), transparent 80%);
-  outline-offset: -1px;
-  cursor: crosshair;
-}
-.sheet .cells button:hover {
-  outline-color: var(--foreground);
-}
-.sheet .cells button[aria-pressed="true"] {
-  outline: 2px solid var(--sidebar-primary);
-  outline-offset: -2px;
 }
 .sl {
   display: grid;
@@ -878,18 +648,6 @@ kbd {
 .track:focus-visible {
   outline-offset: 2px;
 }
-.status {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin: 0;
-  color: var(--muted-foreground);
-  font-weight: 400;
-}
-.status b {
-  color: var(--foreground);
-  font-weight: 500;
-}
 .credit {
   margin: 0;
   color: var(--muted-foreground);
@@ -900,74 +658,14 @@ kbd {
   color: var(--foreground);
   font-weight: 500;
 }
-.licfix {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px;
-  align-items: center;
-  padding: 8px;
-  border: 1px solid color-mix(in oklch, var(--destructive), transparent 60%);
-  background: var(--background);
-}
-.licfix span {
-  color: var(--destructive);
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.revs {
-  display: grid;
-}
-.rev {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  border-top: 1px solid var(--border);
-}
-.rev:first-child {
-  border-top: 0;
-}
-.rev b {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.rev span {
-  color: var(--muted-foreground);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rail.right .live {
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  border-bottom: 0;
-}
-.rail.right .live .revs {
-  max-height: 192px;
-  overflow: auto;
-  scrollbar-width: thin;
-}
 
-.ed > .tb,
 .rail,
-.handle,
-.draft-panel,
-.shield {
+.handle {
   pointer-events: auto;
 }
 .hole {
   flex: 1;
   min-width: 0;
-}
-.shield {
-  position: fixed;
-  z-index: 3;
-  cursor: default;
-}
-.shield[data-over] {
-  cursor: crosshair;
 }
 
 /* tooltip (ui-sdk Tooltip) */
@@ -1034,14 +732,7 @@ kbd {
   --edge: var(--sidebar-primary);
 }
 .lo-outline {
-  overflow: auto;
-  padding: 0 4px 10px;
-  flex: 1;
-  scrollbar-width: thin;
-}
-.lo-search {
-  flex: none;
-  margin: 6px;
+  padding: 0 4px;
 }
 .lo-ohead {
   position: sticky;
@@ -1154,10 +845,6 @@ kbd {
   border-inline: 0;
   border-block-style: dashed;
 }
-.lo-empty {
-  padding: 10px 6px;
-  color: var(--muted-foreground);
-}
 .lo-assets {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1185,20 +872,6 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.lo-hint {
-  color: var(--muted-foreground);
-  margin: 4px 0 0;
-  font-weight: 400;
-}
-.lo-alert {
-  border: 1px solid color-mix(in oklch, var(--destructive) 50%, transparent);
-  background: color-mix(in oklch, var(--destructive) 10%, transparent);
-  padding: 8px;
-  margin: 0 8px 8px;
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-}
 .lo-confirm {
   display: grid;
   gap: 6px;
@@ -1206,11 +879,6 @@ kbd {
   background: var(--card);
   border: 1px solid var(--border);
   margin-bottom: 8px;
-}
-.lo-confirm .lo-acts {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
 }
 .lo-ov,
 .lo-pbox,
@@ -1367,17 +1035,6 @@ kbd {
 .lo-pline.lo-near span {
   border-color: var(--chart-4);
 }
-.lo-canvas-empty {
-  position: absolute;
-  inset: auto 0 18% 0;
-  text-align: center;
-  pointer-events: none;
-}
-.lo-canvas-empty span {
-  background: var(--background);
-  border: 1px solid var(--border);
-  padding: 4px 10px;
-}
 
 .ed {
   position: relative;
@@ -1409,6 +1066,13 @@ kbd {
   pointer-events: auto;
   cursor: grab;
 }
+/* The selected object's box is over its neighbours', and one click away. */
+.lo-box[data-state="selected"] {
+  z-index: 1;
+}
+.lo-box[data-asset][data-state="selected"] {
+  cursor: pointer;
+}
 .lo-box-handle {
   border-color: var(--obst);
   z-index: 4;
@@ -1427,9 +1091,6 @@ kbd {
 .lo-sel {
   z-index: 4;
 }
-.lo-canvas-empty {
-  z-index: 4;
-}
 .lo-assets {
   flex: 1;
   align-content: start;
@@ -1441,7 +1102,15 @@ kbd {
   overflow: auto;
   scrollbar-width: thin;
 }
+/* Counted from the end, so the scene's sections keep their shade whatever is selected. */
+.ins > :nth-last-child(even of .sec, .part) {
+  background-color: color-mix(in oklch, var(--foreground) 7%, var(--card));
+}
 .ins-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--card);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1554,24 +1223,6 @@ kbd {
 .lo-inline input {
   accent-color: var(--sidebar-primary);
 }
-.lo-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  background: var(--muted-foreground);
-}
-[data-state="draft"] > .draft-chip .lo-dot {
-  background: var(--hot);
-}
-[data-state="problem"] > .draft-chip .lo-dot {
-  background: var(--destructive);
-}
-/* Hollow until the draft is stored. */
-[data-state] > .draft-chip .lo-dot[data-saving] {
-  background: transparent;
-  outline: 2px solid var(--hot);
-  outline-offset: -2px;
-}
 
 .lo-orow,
 .lo-asset {
@@ -1579,16 +1230,6 @@ kbd {
   font: inherit;
 }
 
-/* Ticket 06: Assets source switch, uploaded group and the itch.io panel */
-.lo-source {
-  padding: 0 10px 8px;
-}
-.lo-source [role="group"] {
-  width: 100%;
-}
-.lo-source button {
-  flex: 1;
-}
 .lo-agroup {
   grid-column: 1 / -1;
   margin: 6px 0 0;
@@ -1596,36 +1237,8 @@ kbd {
   font-weight: 500;
   color: var(--muted-foreground);
 }
-.lo-itch {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-.lo-itch .lscroll {
-  flex: 1;
-  min-height: 0;
-}
-.lo-itch-foot {
-  display: grid;
-  gap: 8px;
-  padding: 8px 10px 10px;
-  border-top: 1px solid var(--border);
-}
-.lo-itch-foot .lo-add {
-  width: 100%;
-}
-.lo-credit {
-  margin: 0;
-  color: var(--muted-foreground);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.lo-credit a {
-  color: inherit;
-}
 
-/* Canvas emphasis: idle boxes recede; Outline hover lifts one; selection is unmistakable. */
+/* Canvas emphasis: idle boxes recede; Scenery hover lifts one; selection is unmistakable. */
 :host {
   --hot: var(--chart-1);
   --halo: color-mix(in oklch, var(--background) 70%, transparent);
@@ -1704,233 +1317,8 @@ kbd {
   background: var(--hot);
 }
 
-/* Revision comparison shares the camera frame and leaves editing preferences intact. */
 .lo-canvas[data-peek] .lo-frame > :not(.revision-overlay) {
   visibility: hidden;
-}
-.cmp.lo-peek {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 4px 12px;
-  top: 0;
-  margin-top: 22px;
-  padding: 6px 10px;
-  background: var(--card);
-  color: var(--foreground);
-}
-.rev-old {
-  color: var(--destructive);
-  --stroke: dashed;
-}
-.rev-new {
-  color: var(--hot);
-  --stroke: solid;
-}
-.lo-peek span {
-  border-bottom: 2px var(--stroke) currentColor;
-}
-.lo-peek small {
-  color: var(--muted-foreground);
-}
-.revision-overlay,
-.rev-ghost,
-.ed svg.rev-moves {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.rev-ghost {
-  opacity: 0.42;
-}
-.rev-floor,
-.rev-hit,
-.rev-trigger,
-.rev-art,
-.rev-anchor,
-.rev-spawn,
-.rev-pin {
-  position: absolute;
-  outline: 2px var(--stroke) currentColor;
-  background: color-mix(in oklch, currentColor 15%, transparent);
-  box-shadow: var(--hover-ring);
-}
-.rev-old .rev-floor,
-.rev-old .rev-hit,
-.rev-old .rev-trigger,
-.rev-old .rev-art,
-.rev-old .rev-spawn,
-.rev-old .rev-pin {
-  outline-offset: 2px;
-}
-.rev-floor {
-  min-height: 1px;
-  background: transparent;
-}
-.rev-hit {
-  background: repeating-linear-gradient(135deg, transparent 0 4px, currentColor 4px 5px);
-}
-.rev-pin,
-.rev-spawn,
-.rev-mark {
-  display: grid;
-  place-content: center;
-  width: 16px;
-  height: 16px;
-  translate: -50% -50%;
-  background: var(--card);
-  font-size: 16px;
-}
-.rev-mark {
-  position: absolute;
-  outline: 1px solid currentColor;
-}
-.rev-pin {
-  width: 8px;
-  height: 8px;
-  rotate: 45deg;
-}
-.rev-spawn {
-  border-radius: var(--round);
-}
-.rev-anchor {
-  width: 100%;
-  outline-width: 1px;
-}
-.rev-old .rev-anchor {
-  translate: 0 -2px;
-}
-.rev-anchor span {
-  position: absolute;
-  background: var(--card);
-  padding: 1px 5px;
-  translate: 0 -100%;
-}
-.rev-new .rev-anchor span {
-  margin-left: 86px;
-}
-.rev-moves line {
-  stroke: var(--background);
-  stroke-width: 2;
-  stroke-dasharray: 5 3;
-}
-.rev-moves circle {
-  fill: currentColor;
-  stroke: var(--background);
-}
-.draft-panel {
-  position: absolute;
-  z-index: 7;
-  top: 36px;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  width: max(280px, var(--rw));
-  border-left: 1px solid var(--border);
-  background: var(--card);
-}
-.draft-panel > header,
-.draft-panel > h3 {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  margin: 0;
-  padding: 0 6px 0 10px;
-  font: 600 0.75rem var(--font-heading);
-}
-.draft-panel > header b {
-  flex: 1;
-  font-weight: 600;
-}
-.draft-panel > h3 {
-  border-top: 1px solid var(--border);
-}
-.draft-panel > h3 svg {
-  color: var(--muted-foreground);
-}
-.draft-panel > h3 small {
-  margin-left: auto;
-  padding-right: 4px;
-  color: var(--muted-foreground);
-  font-size: 11px;
-  font-weight: 400;
-}
-.draft-list {
-  flex: 0 1 auto;
-  max-height: 40%;
-  min-height: 0;
-  margin: 0;
-  padding: 0 4px 8px;
-  overflow: auto;
-  list-style: none;
-  scrollbar-width: thin;
-}
-.draft-past {
-  flex: 1 1 0;
-  max-height: none;
-}
-.draft-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 8px;
-  width: 100%;
-  height: auto;
-  min-height: 28px;
-  align-items: center;
-  justify-content: stretch;
-  padding: 0 6px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.draft-row > span,
-.draft-row > small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.draft-row small,
-.draft-row time {
-  color: var(--muted-foreground);
-  font-size: 11px;
-}
-.draft-row[aria-disabled="true"] {
-  cursor: default;
-}
-.draft-row:not([aria-disabled="true"]):hover,
-[data-peek] > .draft-row {
-  background: var(--accent);
-}
-.draft-row[aria-pressed="true"] {
-  background: var(--accent);
-  background-image: linear-gradient(90deg, var(--hot) 2px, transparent 2px);
-}
-.draft-past .draft-row {
-  grid-template-columns: minmax(0, 1fr);
-  padding-block: 5px;
-}
-.draft-past .draft-row > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.draft-past .draft-row .badge {
-  height: 16px;
-}
-.draft-past time {
-  margin-left: auto;
-}
-.draft-past li > .button {
-  margin: 4px 6px 8px;
 }
 .lo-popover label:not(.lo-inline) {
   display: grid;
@@ -1959,44 +1347,17 @@ kbd {
 .cmp.lo-popover:popover-open {
   display: grid;
 }
-
-.dock-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  min-height: 34px;
-  padding: 0 6px 0 4px;
-}
-.dock-head .sect[aria-expanded="false"] svg {
-  transform: rotate(-90deg);
-}
-.dock-head input {
-  min-width: 0;
-  width: 72px;
-  accent-color: var(--muted-foreground);
-}
-.asset-dock,
 .asset-body {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-.asset-dock {
-  position: relative;
-  flex: none;
-  max-height: calc(100% - 120px);
-  border-top: 1px solid var(--border);
-  background: var(--card);
-}
-.asset-dock[data-open="false"] .asset-body {
-  display: none;
 }
 .asset-body {
   flex: 1;
 }
 .asset-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
@@ -2004,7 +1365,8 @@ kbd {
   color: var(--muted-foreground);
 }
 .asset-tools .input {
-  flex: 1;
+  flex: 1 0 100%;
+  box-sizing: border-box;
   min-width: 0;
 }
 .asset-tools .select {
@@ -2016,25 +1378,6 @@ kbd {
 }
 .asset-tools .seg .button {
   height: 22px;
-}
-.dock-grip {
-  position: absolute;
-  top: -4px;
-  width: 100%;
-  height: 8px;
-  cursor: ns-resize;
-  touch-action: none;
-}
-.dock-grip::after {
-  content: "";
-  display: block;
-  height: 2px;
-  margin-top: 3px;
-  background: transparent;
-}
-.dock-grip:hover::after,
-.dock-grip:focus-visible::after {
-  background: var(--sidebar-primary);
 }
 .asset-body .lo-assets {
   grid-template-columns: repeat(auto-fill, minmax(var(--thumb), 1fr));
@@ -2060,130 +1403,11 @@ kbd {
 .lo-canvas[data-pan] * {
   cursor: grab;
 }
-.cam-device {
-  position: absolute;
-  outline: 1px dashed var(--muted-foreground);
-  pointer-events: none;
-  z-index: 5;
-}
-.cam-status,
-.cam-ruler {
-  position: absolute;
-  pointer-events: auto;
-  background: var(--card);
-  z-index: 8;
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
-}
-.cam-status {
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 28px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  padding: 0 6px;
-}
-.cam-status .select {
-  width: 72px;
-  height: 24px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--foreground);
-}
-.cam-status .button {
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
-}
-.cam-status .sep {
-  margin-inline: 4px;
-}
-.cam-ruler {
-  overflow: hidden;
-  font-size: 10px;
-  touch-action: none;
-}
-.cam-ruler.cam-x {
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 20px;
-  cursor: row-resize;
-  border-bottom: 1px solid var(--border);
-}
-.cam-ruler.cam-y {
-  top: 0;
-  left: 0;
-  width: 20px;
-  cursor: col-resize;
-  border-right: 1px solid var(--border);
-}
-.cam-ruler span {
-  position: absolute;
-  pointer-events: none;
-  border-inline-start: 1px solid var(--border);
-  padding-inline-start: 4px;
-}
-.cam-y span {
-  writing-mode: vertical-rl;
-}
-.cam-guide {
-  position: absolute;
-  z-index: 6;
-  pointer-events: auto;
-  touch-action: none;
-}
-.cam-guide.cam-x {
-  top: 0;
-  width: 7px;
-  margin-left: -3px;
-  cursor: col-resize;
-}
-.cam-guide.cam-y {
-  left: 0;
-  right: 0;
-  height: 7px;
-  margin-top: -3px;
-  cursor: row-resize;
-}
-.cam-guide:after {
-  content: "";
-  position: absolute;
-  background: var(--sidebar-primary);
-}
-.cam-guide.cam-x:after {
-  inset: 0 3px;
-}
-.cam-guide.cam-y:after {
-  inset: 3px 0;
-}
-
-.cam-guide-input {
-  position: absolute;
-  z-index: 1;
-  top: 26px;
-  left: 6px;
-  width: 64px;
-  height: 24px;
-  padding: 0 6px;
-  border: 1px solid var(--sidebar-primary);
-  background: var(--card);
-  color: var(--foreground);
-  font: inherit;
-  cursor: text;
-}
-.cam-guide.cam-y .cam-guide-input {
-  top: 6px;
-  left: 26px;
-}
 
 /* The whole scene, to travel along. */
 .street {
   position: absolute;
+  bottom: 0;
   z-index: 8;
   left: 0;
   right: 0;
@@ -2253,10 +1477,9 @@ kbd {
   background: var(--hot);
 }
 .street-player {
-  bottom: 4px;
   width: 8px;
   height: 8px;
-  translate: -50% 0;
+  translate: -50% 50%;
   border: 1px solid var(--background);
   border-radius: var(--round);
   background: var(--foreground);
@@ -2465,6 +1688,12 @@ kbd {
   opacity: 0.25;
   pointer-events: none;
 }
+.lo-canvas[data-drawing] {
+  cursor: crosshair;
+}
+.lo-canvas[data-drawing] .lo-frame > :not(.lo-box-handle) {
+  pointer-events: none;
+}
 .lo-canvas[data-collision="true"] .lo-frame .lo-box-handle {
   background: var(--obst);
   border: 2px solid var(--background);
@@ -2517,7 +1746,8 @@ kbd {
   color: var(--hot);
 }
 .asset-body .rscroll {
-  min-height: 40px;
+  flex: none;
+  height: 280px;
 }
 .asset-detail {
   flex: none;
@@ -2600,29 +1830,6 @@ kbd {
   right: 0;
   height: 1px;
 }
-
-.cam-info {
-  display: flex;
-  min-width: 0;
-  margin-right: auto;
-  white-space: nowrap;
-  gap: 10px;
-  font-size: 11px;
-}
-.cam-info > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cam-info strong {
-  color: var(--foreground);
-  flex-shrink: 0;
-  max-width: 100%;
-}
-.cam-info small {
-  font-size: inherit;
-  flex-shrink: 10;
-}
-.cam-keys,
 .shortcut-help kbd {
   font: inherit;
   color: var(--foreground);
@@ -2631,10 +1838,6 @@ kbd {
   border-radius: var(--radius);
   padding: 1px 6px;
   white-space: nowrap;
-}
-.cam-keys {
-  max-width: 22%;
-  overflow: hidden;
 }
 .shortcut-help {
   pointer-events: auto;
@@ -2697,4 +1900,215 @@ kbd {
 }
 .shortcut-results section > div {
   padding: 4px 0;
+}
+
+.top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 36px;
+  padding: 0 6px;
+}
+.top + .top {
+  border-bottom: 1px solid var(--border);
+}
+.top > .button:last-child {
+  margin-left: auto;
+}
+.top > .seg {
+  gap: 0;
+  padding: 1px;
+}
+.sech input {
+  width: 72px;
+  min-width: 0;
+  accent-color: var(--muted-foreground);
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.tgl.pause[aria-pressed="true"] {
+  background: var(--halt);
+  color: var(--background);
+}
+/* A closed section is only its name. */
+.sec[data-open="false"]:not(.ins-scenery) .sech > :not(.sect) {
+  display: none;
+}
+.ins-assets .secin,
+.ins-scenery .secin {
+  padding-inline: 0;
+}
+
+/* the board */
+:host {
+  --halt: orange;
+}
+.lo-scene {
+  position: absolute;
+  outline: 1px solid var(--border);
+}
+.lo-scene:not([data-active]) {
+  background: color-mix(in oklch, var(--background) 55%, transparent);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.lo-scene[data-active] {
+  outline: 2px solid var(--sidebar-primary);
+  outline-offset: 1px;
+  pointer-events: none;
+}
+.lo-scene b {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.lo-scene[data-active] b {
+  color: var(--foreground);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lo-scene:not([data-active]):hover {
+    outline-color: var(--foreground);
+    background: color-mix(in oklch, var(--background) 30%, transparent);
+  }
+}
+/* The game asks something. It is under the canvas. */
+.lo-canvas[data-dialog] {
+  visibility: hidden;
+}
+.lo-seek {
+  position: absolute;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  translate: -50% -50%;
+  border: 2px solid var(--background);
+  border-radius: var(--round);
+  background: var(--foreground);
+  color: var(--background);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.lo-seek span {
+  display: grid;
+}
+.lo-paused {
+  position: fixed;
+  z-index: 9;
+  box-sizing: border-box;
+  border: 3px solid var(--halt);
+  pointer-events: none;
+}
+.lo-pill {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  translate: -50% 0;
+  border: 0;
+  background: var(--halt);
+  color: var(--background);
+  font: 600 0.75rem var(--font-sans);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* The same ring as a pause, in the color of the boxes. */
+.lo-drawing {
+  --halt: var(--obst);
+}
+.lo-drawing[data-below] {
+  border-width: 6px;
+}
+.lo-drawing[data-below] .lo-pill {
+  top: 44px;
+}
+.lo-pill kbd {
+  font: inherit;
+  opacity: 0.7;
+}
+.ins-scenery .sech .tgl[aria-pressed="true"] {
+  background: var(--obst);
+  color: var(--background);
+}
+.lo-pill.lo-note {
+  position: fixed;
+  z-index: 9;
+  top: auto;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--foreground);
+  cursor: default;
+}
+
+/* the rights of a picture */
+.credit-question {
+  width: 340px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  pointer-events: auto;
+}
+.credit-question::backdrop {
+  background: color-mix(in oklch, var(--background) 65%, transparent);
+}
+.credit-question form {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+.credit-question :is(header, footer) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.credit-question b {
+  flex: 1;
+  font-weight: 600;
+}
+.credit-question img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.credit-question a {
+  color: inherit;
+}
+.credit-question label {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+}
+.credit-question label > span,
+.credit-question details {
+  color: var(--muted-foreground);
+}
+.credit-question .lo-layer-input {
+  margin: 0;
+}
+.credit-question details p {
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.credit-question p[role="alert"] {
+  margin: 0;
+  color: var(--destructive);
+}
+.credit-question footer {
+  justify-content: flex-end;
 }

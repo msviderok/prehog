@@ -1,6 +1,6 @@
 const workspace = "prehog.engine.workspace.";
-export const cameraKey = (scene: string) => "prehog.engine.camera.v1." + scene;
-export const railKey = (side: "left" | "right") => "prehog.engine.rail." + side + ".v1";
+export const cameraKey = "prehog.engine.camera.v2";
+export const railKey = "prehog.engine.rail.right.v1";
 
 export function readPreference(name: string) {
   try {
@@ -23,10 +23,7 @@ export function clearWorkspace() {
       if (
         key &&
         (key.startsWith(workspace) ||
-          key.startsWith(cameraKey("")) ||
-          key === "prehog.engine.sections.v1" ||
-          key === railKey("left") ||
-          key === railKey("right"))
+          [cameraKey, railKey, "prehog.engine.sections.v1"].includes(key))
       )
         localStorage.removeItem(key);
     }
@@ -34,8 +31,8 @@ export function clearWorkspace() {
 }
 
 export const defaultOverlays = { Obstacles: true, Triggers: true, Floor: true, Perspective: false };
-export function readOverlays(scene: string) {
-  const saved = readPreference("overlays." + scene);
+export function readOverlays() {
+  const saved = readPreference("overlays");
   const result = { ...defaultOverlays };
   for (const key of Object.keys(result) as (keyof typeof result)[]) {
     if (typeof saved?.[key] === "boolean") result[key] = saved[key];

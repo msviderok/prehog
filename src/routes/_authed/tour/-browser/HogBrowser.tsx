@@ -5,13 +5,19 @@ import { BookmarksBar } from './BookmarksBar'
 import { BrowserActionsContext, type TermAnchor } from './HogLink'
 import { NativeTooltip, NATIVE_TOOLTIP_DELAY_MS, type TooltipPosition } from './NativeTooltip'
 import { PageFrame } from './pages/PageFrame'
-import { homeRef } from './sites'
+import { homeRef, titleOf } from './sites'
 import * as history from './state'
 import { StatusBar } from './StatusBar'
 import { useBrowserSession } from './store'
 import { TabStrip, type BrowserStage } from './TabStrip'
 import { Toolbar } from './Toolbar'
 import type { BrowserSite, PageRef } from './types'
+
+/** What the phone's own Back button does in here. Both return whether there was something to do. */
+export interface BrowserControls {
+  dismiss: () => boolean
+  back: () => boolean
+}
 
 interface HogBrowserProps {
   actionTooltip: ActionTooltipController
@@ -24,6 +30,8 @@ interface HogBrowserProps {
   onCloseRequest: () => void
   onEdgeToggle: () => void
   escapeLatch: (consumeEscape: () => boolean) => void
+  /** On the big screen of a phone. The buttons go to `rail`, at the edge of that screen, and Back is the phone's. */
+  onPhone?: { rail: () => HTMLElement | undefined; register: (controls: BrowserControls) => void }
 }
 
 export function HogBrowser(props: HogBrowserProps) {
@@ -189,6 +197,32 @@ export function HogBrowser(props: HogBrowserProps) {
     return recent
   }
 
+  /** Closes what lies over the page. Returns whether there was anything. */
+  function dismissTop() {
+    const dismissedAction = props.actionTooltip.dismissAction()
+    const term = openTerm()
+    if (settingsMenu() || tabMenu()) {
+      if (settingsMenu())
+        props.actionTooltip.frame().querySelector<HTMLButtonElement>('button[data-tip="Settings"]')?.focus()
+      setSettingsMenu(false)
+      setTabMenu(false)
+    } else if (term) {
+      term.element.focus()
+      hideTerm()
+    } else if (!dismissOmnibox?.() && !dismissedAction) return false
+    props.actionTooltip.hideTip()
+    return true
+  }
+
+  props.onPhone?.register({
+    dismiss: dismissTop,
+    back() {
+      if (tab().index === 0) return false
+      changePage(history.goBack, true)
+      return true
+    },
+  })
+
   onMount(() => {
     props.escapeLatch(consumeEscape)
     restoreScroll()
@@ -203,26 +237,15 @@ export function HogBrowser(props: HogBrowserProps) {
       if (!win.isConnected || event.key.toLowerCase() !== 't' || !event.shiftKey) return
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return
       const target = event.target
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable || target.matches('input, textarea, select'))
-      )
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select')))
         return
       if (reopenClosed()) event.preventDefault()
     }
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !win.isConnected) return
-      const dismissedAction = props.actionTooltip.dismissAction()
-      const term = openTerm()
-      if (settingsMenu() || tabMenu()) {
-        if (settingsMenu()) win.querySelector<HTMLButtonElement>('button[data-tip="Settings"]')?.focus()
-        setSettingsMenu(false)
-        setTabMenu(false)
-      } else if (term) {
-        term.element.focus()
-        hideTerm()
-      } else if (!dismissOmnibox?.() && !dismissedAction) return
-      props.actionTooltip.hideTip()
+      // The phone took it already.
+      if (props.onPhone && event.defaultPrevented) return
+      if (!dismissTop()) return
       escapedAt = performance.now()
       event.preventDefault()
     }
@@ -313,6 +336,7 @@ export function HogBrowser(props: HogBrowserProps) {
           back={() => changePage(history.goBack, true)}
           forward={() => changePage(history.goForward, true)}
           reload={playLoad}
+          rail={props.onPhone?.rail}
           menu={settingsMenu()}
           setMenu={setSettingsMenu}
           sidebar={session.sidebar()}
@@ -331,6 +355,8 @@ export function HogBrowser(props: HogBrowserProps) {
         <div class="hb-viewport" ref={viewport}>
           <div
             class="hb-scroller"
+            {...(props.onPhone && { 'data-scroller': 'page', 'data-key': 'page', tabindex: 0, role: 'region' })}
+            aria-label={props.onPhone && titleOf(page(), props.sites)}
             ref={scroller}
             onScroll={() => {
               hideTooltip()

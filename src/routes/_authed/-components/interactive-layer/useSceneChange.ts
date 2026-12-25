@@ -1,4 +1,5 @@
 import { api } from '@/convex/api'
+import { engine } from '@/components/game-ui/engine'
 import { guest } from '@/lib/guest'
 import { sceneTravel } from '@/lib/sceneTravel'
 import { signInPrompt } from '@/lib/signInPrompt'
@@ -73,15 +74,16 @@ export function useSceneChange(): (opts: {
     void setScene.mutate({ scene: goTo, x: lastKnownX })
     sceneTravel.begin(newScene)
 
-    const transition = document.startViewTransition({
-      types: ['slide-top'],
-      update: async () => {
-        await navigate({ to: `/${newScene}` })
-        gameState.update(newScene)
-        animations.cancelEnterMarker()
-        animations.prepareExitMarker()
-      },
-    })
+    const update = async () => {
+      await navigate({ to: `/${newScene}` })
+      gameState.update(newScene)
+      animations.cancelEnterMarker()
+      animations.prepareExitMarker()
+    }
+    // On the engine's board both scenes are there already, and its camera makes the trip.
+    const transition = engine.isEditing()
+      ? { finished: update() }
+      : document.startViewTransition({ types: ['slide-top'], update })
 
     try {
       await transition.finished

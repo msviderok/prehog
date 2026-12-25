@@ -1,3 +1,4 @@
+import { engine } from '@/components/game-ui/engine'
 import { phone } from '@/components/game-ui/phone/phone'
 import { api } from '@/convex/api'
 import { guest } from '@/lib/guest'
@@ -8,7 +9,7 @@ import { createEffect } from 'solid-js'
 export function useShowPhone() {
   const setPhoneOut = useMutation(api.gameState.setPhoneOut)
   createEffect(() => {
-    const out = phone.isOpen()
+    const out = phone.isOpen() && !engine.isOpen()
     if (!guest.playing()) void setPhoneOut.mutate({ out })
   })
 }

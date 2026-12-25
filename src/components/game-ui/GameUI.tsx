@@ -1,7 +1,7 @@
 import { api } from '@/convex/api'
 import type { Id } from '@/convex/dataModel'
 import { guest } from '@/lib/guest'
-import { framing, phoneCover } from '@/routes/_authed/-components/framing/framing'
+import { framing } from '@/routes/_authed/-components/framing/framing'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { SnapModifier } from '@dnd-kit/abstract/modifiers'
 import { Accessibility, Feedback, PointerSensor } from '@dnd-kit/dom'
@@ -13,6 +13,7 @@ import { Portal } from 'solid-js/web'
 import { DeckControls } from './DeckControls'
 import { FloatingPanel } from './FloatingPanel'
 import { openWindows } from './openWindows'
+import { coverOf } from './phone/duo'
 import { HogPhone } from './phone/HogPhone'
 import { phone } from './phone/phone'
 import { SignInModal } from './SignInModal'
@@ -46,7 +47,7 @@ function OpenChats(props: { screen: ReturnType<typeof measureScreen> }) {
   let area!: HTMLDivElement
 
   // They step aside for the phone, and come back to where they were put.
-  const covered = createMemo(() => (phone.isOpen() ? phoneCover(props.screen.width, props.screen.height) : 0))
+  const covered = createMemo(() => (phone.isOpen() ? coverOf(props.screen.width, props.screen.height) : 0))
   const room = () => ({ width: props.screen.width - covered(), height: props.screen.height })
   createEffect(
     on(

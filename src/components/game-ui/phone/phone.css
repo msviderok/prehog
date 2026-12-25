@@ -14,6 +14,7 @@ html {
 
 .hog-phone,
 .hog-corner,
+.hog-look,
 .hog-paw {
   --body: var(--shell);
   --body-edge: var(--shell-edge);
@@ -32,6 +33,35 @@ html {
     --body: color-mix(in oklch, var(--ph-very-dark-cornflower-blue), var(--ph-dark-cornflower-blue) 42%);
     --body-edge: var(--ph-very-dark-cornflower-blue);
     --home: var(--ph-mustard-yellow);
+  }
+  /* The colors of the pictures in `frames/`. */
+  &:is([data-look='brick'], [data-look='notch']) {
+    --body: #b63c35;
+    --body-edge: #82211d;
+  }
+  &[data-look='planet'] {
+    --body: #328ca7;
+    --body-edge: #004d5e;
+  }
+  &[data-look='homebody'] {
+    --body: #ebf0f6;
+    --body-edge: #bac7db;
+  }
+  &[data-look='island'] {
+    --body: #434549;
+    --body-edge: #222323;
+  }
+  &[data-look='pinhole'] {
+    --body: #55b67d;
+    --body-edge: #498960;
+  }
+  &[data-look='duo-night'] {
+    --body: #3b4767;
+    --body-edge: #1d2437;
+  }
+  &[data-look='duo-white'] {
+    --body: #f3f1ec;
+    --body-edge: #bfc0c4;
   }
 }
 
@@ -62,8 +92,27 @@ html {
       transform 380ms var(--ease-drawer),
       visibility 0s;
   }
+  /* Over the canvas, in the corner of the game's frame. It fades, or it would slide across the inspector. */
   html[data-engine] & {
-    display: none;
+    z-index: calc(var(--z-tooltip) + 1);
+    right: calc(
+      100vw - var(--engine-frame-left) - var(--engine-frame-width) * var(--engine-frame-scale, 1) + var(--phone-gap) *
+        var(--engine-frame-scale, 1)
+    );
+    bottom: calc(
+      100vh - var(--engine-frame-top) - var(--engine-frame-height) * var(--engine-frame-scale, 1) + 26px *
+        var(--engine-frame-scale, 1)
+    );
+    width: min(var(--phone-width), var(--engine-frame-width) - var(--phone-gap) * 2);
+    height: min(var(--engine-frame-height) - 52px, 800px);
+    scale: var(--engine-frame-scale, 1);
+    transform: none;
+    transform-origin: 100% 100%;
+    opacity: 0;
+    transition: opacity var(--duration-fast) ease;
+  }
+  html[data-engine] &[data-out] {
+    opacity: 1;
   }
   button {
     touch-action: manipulation;
@@ -97,6 +146,9 @@ html {
   }
   .art {
     display: contents;
+  }
+  .frame {
+    display: none;
   }
   .glass {
     position: relative;
@@ -1507,4 +1559,131 @@ html[data-frame='deck'][data-keyboard] .hog-phone {
     opacity: 1;
     animation: none;
   }
+}
+
+/* A phone from a picture. Every pixel of it is `--dot` big, and only the straight sides get longer or shorter. Screens
+   without room for that, and wide ones that are all phone, keep the plain case in the same color. */
+@media (min-height: 481px) and (min-aspect-ratio: 1 / 1), (min-height: 481px) and (max-width: 620px) {
+  html:not([data-keyboard]) .hog-phone[data-frame-kind][data-look] {
+    --dot: calc(var(--phone-width) / 160);
+    --top: 5;
+    --side: 5;
+    --bottom: 11;
+    --cut: 32 12 20;
+    --cut-width: calc(32 * var(--dot)) calc(12 * var(--dot)) calc(20 * var(--dot));
+    --chin: 56px;
+    --ink: var(--ph-pure-black);
+
+    &[data-frame-kind='bezel'] {
+      --top: 27;
+      --side: 9;
+      --bottom: 0;
+      --cut: 30 10 50;
+      --cut-width: calc(30 * var(--dot)) calc(10 * var(--dot)) calc(50 * var(--dot));
+      --chin: calc(48 * var(--dot));
+    }
+    &:is([data-look='brick'], [data-look='planet']) {
+      --ink: var(--ph-pure-white);
+    }
+
+    .frame {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      display: block;
+      border: 0 solid transparent;
+      border-width: var(--cut-width);
+      border-image: var(--frame) var(--cut) stretch;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+    .case {
+      grid-template-rows: calc(var(--top) * var(--dot)) minmax(0, 1fr) var(--chin);
+      padding: 0 calc(var(--side) * var(--dot)) calc(var(--bottom) * var(--dot));
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    /* A little of it goes on under the picture, so there is no seam. */
+    .glass {
+      margin-bottom: -2px;
+      border: 0;
+      border-radius: 0;
+    }
+    .chin {
+      position: relative;
+      padding-bottom: 0;
+    }
+    /* The buttons are the ones in the picture. */
+    .chin :is(.side, .home-key) {
+      border: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--ink);
+    }
+    .chin .home-key svg {
+      margin: 0;
+      fill: var(--ink);
+    }
+    .chin .side svg {
+      width: 24px;
+      height: 24px;
+      margin: 0;
+    }
+    .chin button:focus-visible {
+      box-shadow: 0 0 0 3px var(--ph-mustard-yellow);
+    }
+
+    &[data-frame-kind='bezel'] .chin {
+      z-index: 2;
+      padding-bottom: calc(7 * var(--dot));
+    }
+    /* The camera is in the screen, so the time and the sound go next to it. */
+    &[data-frame-kind='edge'] {
+      .glass {
+        grid-template-rows: 48px auto minmax(0, 1fr);
+      }
+      .status {
+        padding: 0 20px;
+      }
+      .chin {
+        background: var(--glass);
+      }
+      .hog-card {
+        top: 50px;
+      }
+    }
+  }
+  /* All of the screen is phone. */
+  html[data-frame='deck']:not([data-keyboard]) .hog-phone[data-frame-kind][data-look] {
+    --phone-width: 100vw;
+
+    .frame {
+      inset: var(--safe-top) 0 var(--safe-bottom);
+    }
+    .case {
+      padding-top: var(--safe-top);
+      padding-bottom: calc(var(--bottom) * var(--dot) + var(--safe-bottom));
+      background: var(--ph-pure-black);
+    }
+    .glass,
+    .chin {
+      max-width: none;
+    }
+  }
+}
+
+.hog-corner[data-frame-kind] .top {
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--frame) 0 0 / 100% auto no-repeat;
+  box-shadow: none;
+}
+.hog-corner[data-frame-kind] .top::before {
+  z-index: -1;
+  inset: 4px 4px 0;
+  border: 0;
+  border-radius: 6px 6px 0 0;
 }

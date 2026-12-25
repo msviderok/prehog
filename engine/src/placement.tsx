@@ -30,7 +30,7 @@ export function SnapTools(p: { editor: LayoutEditor }) {
   let trigger!: HTMLElement;
   return (
     <>
-      <span class="tb-group edit" role="group" aria-label="Snapping">
+      <span class="group" role="group" aria-label="Snapping">
         <Toggle tip="Snap to the grid" on={s.grid[0]()} change={s.grid[1]}>
           {icon(Magnet)}
         </Toggle>
@@ -58,7 +58,7 @@ export function SnapTools(p: { editor: LayoutEditor }) {
             [
               ["grid", "Snap to grid"],
               ["visible", "Show grid"],
-              ["objects", "Objects and guides"],
+              ["objects", "Objects"],
               ["pixels", "Whole pixels"],
             ] as const
           }
@@ -93,7 +93,6 @@ export function SnapTools(p: { editor: LayoutEditor }) {
             commit={s.step[1]}
           />
         </label>
-        <small>Hold ⌘ to move freely</small>
       </Popover>
     </>
   );
@@ -108,7 +107,6 @@ type Ghost = {
   foot: Rect | null;
   replace: boolean;
 };
-type Hint = Result & { mode: string };
 const pct = (n: number) => n + "%";
 
 export function createPlacement(
@@ -120,14 +118,13 @@ export function createPlacement(
 ) {
   const tools = e.placement;
   const [ghost, setGhost] = createSignal<Ghost | null>(null);
-  const [hint, setHint] = createSignal<Hint | null>(null);
+  const [hint, setHint] = createSignal<Result | null>(null);
   const [message, setMessage] = createSignal("");
   const zoom = () => frame().width / e.host.dimensions().width;
   const size = () => e.host.dimensions();
   const inside = (x: number, y: number) => {
-    const c = clip(),
-      g = camera.gutter();
-    return x >= c.left + g && x < c.right && y >= c.top + g && y < c.bottom - camera.foot();
+    const c = clip();
+    return x >= c.left && x < c.right && y >= c.top && y < c.bottom - camera.foot();
   };
   function targets(exclude: string[]): Targets {
     const floor = e.layout()!.floor,
@@ -136,8 +133,6 @@ export function createPlacement(
       x: [0, 100, floor.left, floor.right],
       y: [0, 100, floor.top, floor.bottom],
     };
-    for (const g of camera.guides())
-      out[g.axis].push((g.value * 100) / (g.axis === "x" ? d.width : d.height));
     for (const a of e.layers.assets()) {
       if (exclude.includes(a.id) || a.disabled || e.layers.flags().hidden.includes(a.id)) continue;
       const image = a.upload ?? e.layers.image(a);
@@ -149,21 +144,14 @@ export function createPlacement(
     }
     return out;
   }
-  function solve(
-    point: Point,
-    box: Box,
-    exclude: string[],
-    bypass: boolean,
-    mode: string,
-    feet: number[] = [],
-  ) {
+  function solve(point: Point, box: Box, exclude: string[], bypass: boolean, feet: number[] = []) {
     const moving = features(box);
     moving.x.unshift(point.x);
     moving.y.unshift(point.y, ...feet);
     const options = tools.options();
     const candidates = options.objects && !bypass ? targets(exclude) : { x: [], y: [] };
     const result = snap(point, moving, candidates, size(), zoom(), options, bypass);
-    setHint({ ...result, mode: mode + (bypass ? " · Snap off" : "") });
+    setHint(result);
     return result.point;
   }
   function move(group: AssetElement[], delta: Point, bypass: boolean) {
@@ -178,12 +166,11 @@ export function createPlacement(
       { ...box, ...point },
       group.map((a) => a.id),
       bypass,
-      "Move",
       group.filter((a) => a.plane === "floor").map((a) => e.host.footY(a) + delta.y),
     );
     return { x: snapped.x - box.x, y: snapped.y - box.y };
   }
-  function edge(axis: "x" | "y", point: Point, exclude: string[], bypass: boolean, mode: string) {
+  function edge(axis: "x" | "y", point: Point, exclude: string[], bypass: boolean) {
     const options = tools.options();
     const candidates = options.objects && !bypass ? targets(exclude) : { x: [], y: [] };
     const result = snap(
@@ -199,12 +186,11 @@ export function createPlacement(
     setHint({
       point: axis === "x" ? { x: value, y: point.y } : { x: point.x, y: value },
       guides: result.guides.filter((g) => g.axis === axis),
-      mode: mode + (bypass ? " · Snap off" : ""),
     });
     return value;
   }
-  function corner(point: Point, exclude: string[], bypass: boolean, mode: string) {
-    return solve(point, { x: point.x, y: point.y, width: 0, height: 0 }, exclude, bypass, mode);
+  function corner(point: Point, exclude: string[], bypass: boolean) {
+    return solve(point, { x: point.x, y: point.y, width: 0, height: 0 }, exclude, bypass);
   }
   function boxMove(rect: Rect, delta: Point, exclude: string[], bypass: boolean) {
     const box: Box = {
@@ -213,7 +199,7 @@ export function createPlacement(
       width: rect.x2 - rect.x1,
       height: rect.y2 - rect.y1,
     };
-    const snapped = solve({ x: box.x, y: box.y }, box, exclude, bypass, "Move obstacle");
+    const snapped = solve({ x: box.x, y: box.y }, box, exclude, bypass);
     return { x: snapped.x - rect.x1, y: snapped.y - rect.y1 };
   }
   let controller: AbortController | undefined,
@@ -236,12 +222,13 @@ export function createPlacement(
     return true;
   }
   tools.cancel = cancel;
+  tools.busy = () => !!controller || !!message();
   onCleanup(() => {
     cancel();
     tools.begin = () => {};
   });
   tools.begin = (source: Source, start?: PointerEvent) => {
-    if (playing() || e.peek() || !e.layout() || e.session(e.scene()).busy) return;
+    if (playing() || !e.layout()) return;
     cancel();
     e.interaction.cancel();
     setMessage("");
@@ -251,8 +238,8 @@ export function createPlacement(
     const scene = e.scene(),
       plane = tools.plane(),
       viewport = clip();
-    let x = start?.clientX ?? (viewport.left + viewport.right + camera.gutter()) / 2,
-      y = start?.clientY ?? (viewport.top + viewport.bottom + camera.gutter() - camera.foot()) / 2;
+    let x = start?.clientX ?? (viewport.left + viewport.right) / 2,
+      y = start?.clientY ?? (viewport.top + viewport.bottom - camera.foot()) / 2;
     let active = !start,
       stamp = false,
       busy = false,
@@ -286,7 +273,7 @@ export function createPlacement(
     }
     function paint() {
       if (signal.aborted || !active || busy) return;
-      if (scene !== e.scene() || playing() || !e.layout() || e.peek()) return void cancel();
+      if (scene !== e.scene() || playing() || !e.layout()) return void cancel();
       const f = e.host.frame(),
         d = size();
       const point = { x: ((x - f.left) * 100) / f.width, y: ((y - f.top) * 100) / f.height };
@@ -302,9 +289,6 @@ export function createPlacement(
         preview = null;
         setGhost(null);
         setHint(null);
-        setMessage(
-          inside(x, y) ? "Outside scene · Esc to cancel" : "Drag onto the scene · Esc to cancel",
-        );
         return;
       }
       setMessage("");
@@ -318,18 +302,10 @@ export function createPlacement(
       let asset: AssetElement;
       if (target) {
         asset = replaceImage(target, source);
-        setHint({ point: { x: asset.x, y: asset.y }, guides: [], mode: "Replace" });
+        setHint({ point: { x: asset.x, y: asset.y }, guides: [] });
       } else {
         const initial = newAsset(source, plane, point, d, "preview");
-        const anchor = !start
-          ? point
-          : solve(
-              point,
-              layerBox(initial, source, d),
-              [],
-              bypass,
-              (alt || stamp ? "Stamp" : "Place") + " · " + plane,
-            );
+        const anchor = !start ? point : solve(point, layerBox(initial, source, d), [], bypass);
         asset = newAsset(source, plane, anchor, d, "preview");
       }
       const foot =
@@ -357,11 +333,10 @@ export function createPlacement(
       scroll = 0;
       if (signal.aborted || !active || busy || stamp || !inside(x, y)) return;
       const c = clip(),
-        g = camera.gutter(),
         dt = Math.min(40, now - last) / 1000;
       last = now;
-      const dx = edgeVelocity(x - c.left - g, c.width - g) * dt,
-        dy = edgeVelocity(y - c.top - g, c.height - g - camera.foot()) * dt;
+      const dx = edgeVelocity(x - c.left, c.width) * dt,
+        dy = edgeVelocity(y - c.top, c.height - camera.foot()) * dt;
       if (dx || dy) {
         camera.pan(dx, dy);
         scroll = requestAnimationFrame((t) => {
@@ -394,22 +369,26 @@ export function createPlacement(
       busy = true;
       try {
         if (prepared) {
-          setMessage("Uploading image…");
-          const upload = await (await prepared).upload(e.backend);
+          const picture = await prepared;
+          if (!picture.credit().confirmed) {
+            const confirmed = await e.ask({
+              ...picture,
+              credit: picture.credit(),
+              src: source.src,
+            });
+            if (signal.aborted) return;
+            if (!confirmed) return void cancel();
+          }
+          setMessage("Uploading…");
+          const upload = await picture.upload(e.backend);
           if (signal.aborted) return;
           source = { ...source, upload, name: uploadedName(upload), itch: undefined };
           prepared = undefined;
           e.refreshUploads();
         }
         if (signal.aborted) return;
-        if (
-          e.scene() !== scene ||
-          draft.busy ||
-          draft.snapshot !== base ||
-          !e.layout() ||
-          playing()
-        )
-          throw new Error("Scene changed. Place the asset again.");
+        if (e.scene() !== scene || draft.snapshot !== base || !e.layout() || playing())
+          throw new Error("The scene changed meanwhile. Place it again.");
         const element = replaceImage(drop.asset, source);
         if (!drop.replace)
           element.id = source.upload
@@ -448,7 +427,7 @@ export function createPlacement(
     window.addEventListener(
       "pointerdown",
       (ev) => {
-        if (!stamp) return;
+        if (!stamp || busy) return;
         if (!inside(ev.clientX, ev.clientY) || ev.button !== 0) {
           cancel();
           return;

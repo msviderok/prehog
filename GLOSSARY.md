@@ -25,15 +25,15 @@ Where every element of a **Scene** sits: assets, **Encounter** markers, **Obstac
 _Avoid_: scenery, positions, config
 
 **Obstacle**:
-An asset that blocks the **Player**'s feet. Its collision box comes from the sprite or is drawn by hand.
+Anything that blocks the **Player**'s feet: an asset, with a box from its sprite or drawn by hand, or a box of its own with no picture.
 _Avoid_: collider, on-the-way asset, wall
 
 **Revision**:
-A published, numbered snapshot of a **Scene**'s **Layout**, or of the **Perspective**. Exactly one is live, and you can roll back to an earlier one.
+A numbered snapshot of a **Scene**'s **Layout**, or of the **Perspective**. Exactly one is live. The engine saves its changes straight into the live one.
 _Avoid_: version, release
 
 **Draft**:
-The unpublished **Layout** (or **Perspective**) being edited. Publishing it creates a new **Revision**.
+An unpublished **Layout** (or **Perspective**) in Convex. The engine no longer makes any.
 _Avoid_: working copy, staging
 
 **Encounter**:

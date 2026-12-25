@@ -1,15 +1,23 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createPlacement } from "./placement";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import type { FloorEdges, Point, Rect } from "../../engine-bridge/layout-types";
+import { ArrowRight, Play, X } from "lucide";
+import {
+  obstacleRect,
+  type AssetElement,
+  type ObstacleElement,
+  type FloorEdges,
+  type Point,
+  type Rect,
+} from "../../engine-bridge/layout-types";
 import type { EditorCamera } from "./camera";
-import { label as keyLabel } from "./logic/shortcuts";
 import { edgeVelocity } from "./logic/camera";
 import type { EngineHost } from "./host";
 import type { LayoutEditor } from "./layout-editor";
-import { elementName, emptyAssets } from "./layout-outline";
+import { elementName, titleCase } from "./scenery";
 import { copies } from "./logic/clipboard";
-import { ContextMenu, type MenuEntry } from "./components/ui/Controls";
+import { Button } from "./components/ui/Button";
+import { Action, ContextMenu, icon, type MenuEntry } from "./components/ui/Controls";
 import { objectMenu } from "./object-menu";
 import {
   handles,
@@ -21,10 +29,13 @@ import {
   type Modifiers,
 } from "./logic/transforms";
 import { enclosing, intersects, translate } from "./logic/selection";
-import { applyEdit, frameToWorldDelta, worldToFrame, type LayoutEdit } from "./logic/layout-edit";
-import { scope } from "./logic/revision-diff";
-import { changeSummary } from "../../engine-bridge/revision";
-import { RevisionOverlay } from "./revision-overlay";
+import {
+  applyEdit,
+  frameToWorldDelta,
+  newObstacle,
+  worldToFrame,
+  type LayoutEdit,
+} from "./logic/layout-edit";
 
 const pct = (n: number) => `${n}%`;
 const px = (n: number) => `${n}px`;
@@ -65,13 +76,17 @@ const obstacleCorners = [
   ["x2", "y2", "Bottom-right", "nwse-resize"],
 ] as const;
 
+/** Whatever has a collision box, or is one. */
+type Blocker = { item: AssetElement | ObstacleElement; rect: Rect; drawn: boolean };
+
 export function Overlays(props: {
   camera: EditorCamera;
   engine: EngineHost;
   editor: LayoutEditor;
-  playing: boolean;
-  held: string;
-  help: () => void;
+  /** The game as it is on a phone or a tablet. There is nothing to edit on it. */
+  preview: boolean;
+  paused: boolean;
+  resume: () => void;
 }) {
   const e = props.editor;
   const camera = props.camera;
@@ -80,40 +95,55 @@ export function Overlays(props: {
   const [selectedBounds, setSelectedBounds] = createSignal<DOMRect | null>(null);
   const [hoveredBounds, setHoveredBounds] = createSignal<DOMRect | null>(null);
   const [players, setPlayers] = createSignal<ReturnType<EngineHost["players"]>>([]);
-  const [playBounds, setPlayBounds] = createSignal(new DOMRect());
+  const [gameFrame, setGameFrame] = createSignal(new DOMRect());
+  const [dialog, setDialog] = createSignal(false);
   const layers = e.layers;
   const [cloneIds, setCloneIds] = createSignal<string[]>([]);
   const oriented = createMemo(() =>
     layers.boxes().length === 1 ? transformFrame(layers.boxes(), e.host.dimensions()) : null,
   );
-  const placement = createPlacement(e, camera, frame, clip, () => props.playing);
+  const placement = createPlacement(e, camera, frame, clip, () => props.preview);
   const [marquee, setMarquee] = createSignal<DOMRect | null>(null);
   const [picker, setPicker] = createSignal<{ x: number; y: number; ids: string[] } | null>(null);
   const style = document.createElement("style");
   document.head.append(style);
-  const selector = (id: string) => '[data-scene] [data-layout-id="' + CSS.escape(id) + '"]';
+  const live = () => e.scene() === camera.home();
   createEffect(
     () => ({
       hidden: layers.flags().hidden.slice(),
       hover: e.hovered(),
       replace: placement.replacing(),
-      play: props.playing,
-      peek: e.peek(),
+      preview: props.preview,
+      root: live() ? "[data-scene]" : '[data-board-scene="' + e.scene() + '"]',
     }),
-    ({ hidden, hover, play, peek, replace }) => {
-      style.textContent =
-        play || peek
-          ? ""
-          : hidden.map((id) => selector(id) + "{visibility:hidden!important}").join("") +
-            (replace ? selector(replace) + "{opacity:0!important}" : "") +
-            (hover && layers.eligible(hover)
-              ? selector(hover) + "::before{opacity:1!important}"
-              : "");
+    ({ hidden, hover, preview, replace, root }) => {
+      const selector = (id: string) => root + ' [data-layout-id="' + CSS.escape(id) + '"]';
+      style.textContent = preview
+        ? ""
+        : hidden.map((id) => selector(id) + "{visibility:hidden!important}").join("") +
+          (replace ? selector(replace) + "{opacity:0!important}" : "") +
+          (hover && layers.eligible(hover)
+            ? selector(hover) + "::before{opacity:1!important}"
+            : "");
     },
   );
   onCleanup(() => style.remove());
+  const worldAt = (event: MouseEvent) => ({
+    x: ((event.clientX - frame().left) * 100) / frame().width,
+    y: ((event.clientY - frame().top) * 100) / frame().height,
+  });
+  function boxesAt(event: MouseEvent) {
+    const at = worldAt(event);
+    return obstacles().filter(
+      ({ rect }) => at.x >= rect.x1 && at.x <= rect.x2 && at.y >= rect.y1 && at.y <= rect.y2,
+    );
+  }
   function hits(event: MouseEvent) {
-    return e.host.elementsAt(event.clientX, event.clientY).filter(layers.eligible);
+    const own = boxesAt(event).filter(({ item }) => item.kind === "obstacle");
+    return [
+      ...own.map(({ item }) => item.id).reverse(),
+      ...e.host.elementsAt(event.clientX, event.clientY).filter(layers.eligible),
+    ];
   }
   function menu(event: MouseEvent) {
     event.preventDefault();
@@ -139,8 +169,8 @@ export function Overlays(props: {
   let disposed = false;
   function update() {
     if (disposed) return;
-    const playersNow = props.playing ? [] : props.engine.players();
-    camera.sync(playersNow);
+    camera.sync();
+    const playersNow = props.preview ? [] : props.engine.players();
     const nextFrame = props.engine.host.frame();
     const nextClip = props.engine.clip();
     const item = e.selected();
@@ -163,14 +193,15 @@ export function Overlays(props: {
         : undefined;
     const hoverBounds = hovered?.kind === "asset" ? props.engine.bounds(hovered.id) : null;
     const nextPlayers = e.visibleOverlays().Floor ? playersNow : [];
-    const gameFrame =
+    const nextGame =
       document.querySelector("[data-game-frame]")?.getBoundingClientRect() ?? nextClip;
     setFrame((previous) => (sameRect(previous, nextFrame) ? previous : nextFrame));
     setClip((previous) => (sameRect(previous, nextClip) ? previous : nextClip));
     setSelectedBounds((previous) => (sameRect(previous, bounds) ? previous : bounds));
     setHoveredBounds((previous) => (sameRect(previous, hoverBounds) ? previous : hoverBounds));
     setPlayers((previous) => (samePlayers(previous, nextPlayers) ? previous : nextPlayers));
-    setPlayBounds((previous) => (sameRect(previous, gameFrame) ? previous : gameFrame));
+    setGameFrame((previous) => (sameRect(previous, nextGame) ? previous : nextGame));
+    setDialog(props.engine.asking() === "dialog");
     animation = requestAnimationFrame(update);
   }
   queueMicrotask(update);
@@ -185,6 +216,8 @@ export function Overlays(props: {
     event: PointerEvent,
     id: string | null,
     change?: (delta: Point, keys: Modifiers, bypass: boolean) => LayoutEdit,
+    /** The drag makes it. Without one there is nothing. */
+    adding = false,
   ) {
     if (drag || event.button !== 0 || !frame().width || !frame().height) return;
     const original = layers.ids();
@@ -200,7 +233,7 @@ export function Overlays(props: {
     const session = e.session(id === "perspective" ? "perspective" : e.scene());
     session.commit();
     const base = session.snapshot;
-    if (!base || session.busy) return;
+    if (!base) return;
     const scene = e.scene();
     const initial = frame();
     event.preventDefault();
@@ -231,8 +264,7 @@ export function Overlays(props: {
       e.placement.modifiers = () => {};
       placement.clear();
       setCloneIds([]);
-      e.setAction("");
-      if (id && commit && session.snapshot === base && e.scene() === scene && !props.playing) {
+      if (id && commit && session.snapshot === base && e.scene() === scene && !props.preview) {
         if (moved) {
           session.commit(preview);
           if (duplicate) {
@@ -240,7 +272,11 @@ export function Overlays(props: {
             e.clipboard.remember(copies(group, offset, ids), offset);
           }
         } else if (group.length > 1) e.select(id);
+        // A second click goes to the object's own box, a click beside the box goes back.
+        else if (!change && !fresh && group[0]?.plane === "floor")
+          e.setCollision(boxesAt(event).some(({ item }) => item.id === id));
       }
+      if (adding && !(commit && moved)) e.select(null);
       if (!id) {
         const rect = marquee();
         if (commit && rect) {
@@ -252,7 +288,7 @@ export function Overlays(props: {
             })
             .map((a) => a.id);
           layers.choose(event.shiftKey ? [...original, ...found] : found);
-        } else if (!commit && scene === e.scene() && !props.playing) layers.choose(original);
+        } else if (!commit && scene === e.scene() && !props.preview) layers.choose(original);
         setMarquee(null);
       }
       if (drag === controller) {
@@ -266,7 +302,7 @@ export function Overlays(props: {
       dy = 0,
       last = 0;
     function apply() {
-      if (e.scene() !== scene || (id && e.selection() !== before) || props.playing) return finish();
+      if (e.scene() !== scene || (id && e.selection() !== before) || props.preview) return finish();
       if (
         !moved &&
         Math.hypot(pointer.clientX - event.clientX, pointer.clientY - event.clientY) < 3
@@ -295,9 +331,7 @@ export function Overlays(props: {
         offset = placement.move(group, delta, bypass);
         preview = { ...base, elements: [...base.elements, ...copies(group, offset, ids)] };
         setCloneIds(ids);
-        e.setAction("Duplicate");
       } else {
-        if (!change) e.setAction("Move");
         const command =
           change?.(delta, keys, bypass) ?? translate(group, placement.move(group, delta, bypass));
         preview = applyEdit(base!, command, e.host.locked());
@@ -309,10 +343,9 @@ export function Overlays(props: {
       if (signal.aborted) return;
       const dt = Math.min(40, now - last) / 1000;
       last = now;
-      const r = clip(),
-        g = camera.gutter();
-      const x = edgeVelocity(pointer.clientX - r.left - g, r.width - g) * dt;
-      const y = edgeVelocity(pointer.clientY - r.top - g, r.height - g - camera.foot()) * dt;
+      const r = clip();
+      const x = edgeVelocity(pointer.clientX - r.left, r.width) * dt;
+      const y = edgeVelocity(pointer.clientY - r.top, r.height - camera.foot()) * dt;
       if (!x && !y) return;
       dx += x;
       dy += y;
@@ -358,19 +391,7 @@ export function Overlays(props: {
     };
     start(event, e.selection(), (world, keys) => {
       const delta = { x: (world.x * size.width) / 100, y: (world.y * size.height) / 100 };
-      if (turn) {
-        const result = rotation(boxes, size, origin, delta, keys.shift);
-        e.setAction(
-          "Rotate · " + Number(result.angle.toFixed(1)) + "°" + (keys.shift ? " · 15° steps" : ""),
-        );
-        return result.edit;
-      }
-      const mode = keys.shift
-        ? "Freeform"
-        : boxes.length === 1 && boxes[0]!.asset.sizing === "stretch"
-          ? "Stretch"
-          : "Proportional";
-      e.setAction(mode + (keys.alt ? " · From centre" : ""));
+      if (turn) return rotation(boxes, size, origin, delta, keys.shift).edit;
       return resize(boxes, size, handle, delta, keys);
     });
   }
@@ -378,17 +399,30 @@ export function Overlays(props: {
     start(event, id, (delta, _keys, bypass) => {
       const { x, y } = placement.boxMove(rect, delta, [id], bypass);
       return {
-        type: "asset",
+        type: "box",
         id,
-        fields: {
-          obstacle: {
-            ...e.selectedObstacle(),
-            box: "drawn",
-            rect: { x1: rect.x1 + x, x2: rect.x2 + x, y1: rect.y1 + y, y2: rect.y2 + y },
-          },
-        },
+        rect: { x1: rect.x1 + x, x2: rect.x2 + x, y1: rect.y1 + y, y2: rect.y2 + y },
       };
     });
+  }
+  function draw(event: PointerEvent) {
+    const bypass = event.metaKey || event.ctrlKey;
+    const from = placement.corner(worldAt(event), [], bypass);
+    const at = worldAt(event);
+    const { id } = newObstacle(e.layout()?.elements ?? [], { x1: 0, y1: 0, x2: 1, y2: 1 });
+    start(
+      event,
+      id,
+      (delta, _keys, free) => {
+        const to = placement.corner({ x: at.x + delta.x, y: at.y + delta.y }, [], free);
+        const x = Math.min(from.x, to.x),
+          y = Math.min(from.y, to.y);
+        const width = Math.max(0.1, Math.abs(to.x - from.x)),
+          height = Math.max(0.1, Math.abs(to.y - from.y));
+        return { type: "add", element: { kind: "obstacle", id, x, y, width, height } };
+      },
+      true,
+    );
   }
   function move(event: PointerEvent, id: string) {
     if (event.button !== 0 || !layers.eligible(id)) return;
@@ -397,12 +431,15 @@ export function Overlays(props: {
       layers.pick(id, true);
       return;
     }
+    const box = e.elements().find((a) => a.id === id);
+    if (box?.kind === "obstacle") return collisionMove(event, id, obstacleRect(box));
     const asset = layers.assets().some((a) => a.id === id);
     start(event, id, asset ? undefined : (delta) => ({ type: "move", id, delta }));
   }
   function background(event: PointerEvent) {
     if (event.button !== 0) return;
     setPicker(null);
+    if (e.drawing()) return draw(event);
     const ids = hits(event);
     if (!ids.length) return start(event, null);
     if (event.metaKey || event.ctrlKey) {
@@ -416,13 +453,14 @@ export function Overlays(props: {
   const selected = () => e.selected();
   const obstacles = createMemo(() => {
     if (!e.visibleOverlays().Obstacles) return [];
-    return e.elements().flatMap((item) => {
-      if (item.kind !== "asset" || !layers.eligible(item.id)) return [];
+    return e.elements().flatMap((item): Blocker[] => {
+      if (item.kind === "encounter" || !layers.eligible(item.id)) return [];
+      if (item.kind === "obstacle") return [{ item, rect: obstacleRect(item), drawn: true }];
       if (e.collision() && item.id === e.selection())
-        return [{ item, rect: e.collisionRect(item) }];
+        return [{ item, rect: e.collisionRect(item), drawn: item.obstacle?.box === "drawn" }];
       if (item.disabled || !item.obstacle) return [];
       const rect = item.obstacle.box === "drawn" ? item.obstacle.rect : e.spriteRect(item);
-      return rect ? [{ item, rect }] : [];
+      return rect ? [{ item, rect, drawn: item.obstacle.box === "drawn" }] : [];
     });
   });
   const encounters = () =>
@@ -439,15 +477,6 @@ export function Overlays(props: {
     width: px(frame().width),
     height: px(frame().height),
   });
-  const emptyStyle = () => ({
-    left: px(Math.max(0, clip().left - frame().left)),
-    right: px(Math.max(0, frame().right - clip().right)),
-  });
-  const playStyle = () => {
-    const r = playBounds();
-    return { left: px(r.left + r.width / 2), top: px(r.top + 8) };
-  };
-
   function floorHandle(edge: keyof FloorEdges) {
     const f = floor();
     if (!f) return { x: 0, y: 0 };
@@ -479,498 +508,460 @@ export function Overlays(props: {
       ...objectMenu(e, camera),
     ];
   });
-  const [cursor, setCursor] = createSignal<Point>();
-  const coordinates = (p: Point) => "X " + tenth(p.x) + "  Y " + tenth(p.y);
-  const status = createMemo(() => {
-    const h = placement.hint(),
-      rect = marquee(),
-      action = e.action(),
-      point = cursor();
-    const size = e.host.dimensions(),
-      selection = enclosing(layers.boxes());
-    const dimensions = (w: number, height: number) => tenth(w) + " × " + tenth(height) + " px";
-    const xy = point ? coordinates(point) : "";
-    if (camera.panning()) return ["Pan", xy, "Release to stop"];
-    if (e.peek()) return ["Compare r" + e.peek()!.revision, xy, "Esc to exit"];
-    if (placement.message()) return [placement.message()];
-    if (h) {
-      const guides = h.guides
-        .map((g) => g.axis.toUpperCase() + " " + g.kind + " " + tenth(g.distance) + " px")
-        .join(" · ");
-      const hint =
-        h.mode.startsWith("Move") || h.mode.startsWith("Resize")
-          ? keyLabel("Mod") + " bypass snap"
-          : keyLabel("Alt") + " stamp · " + keyLabel("Shift") + " replace";
-      return [
-        action === "Duplicate" ? h.mode.replace("Move", action) : h.mode,
-        coordinates(h.point),
-        [guides, hint].filter(Boolean).join(" · "),
-      ];
-    }
-    if (rect)
-      return [
-        "Marquee",
-        dimensions(
-          (rect.width * size.width) / frame().width,
-          (rect.height * size.height) / frame().height,
-        ),
-        "Esc cancel",
-      ];
-    const info = selection
-      ? dimensions((selection.width * size.width) / 100, (selection.height * size.height) / 100)
-      : xy;
-    if (action.startsWith("Rotate")) return [action, info, keyLabel("Shift") + " 15° steps"];
-    if (action) return [action, info, keyLabel("Shift") + " free · " + keyLabel("Alt") + " centre"];
-    if (e.collision()) {
-      const item = e.selected();
-      const box = item?.kind === "asset" && e.collisionRect(item);
-      return [
-        "Collision",
-        box
-          ? dimensions(
-              ((box.x2 - box.x1) * size.width) / 100,
-              ((box.y2 - box.y1) * size.height) / 100,
-            )
-          : xy,
-        e.gesture() ? "Esc cancel" : "H or Esc to exit",
-      ];
-    }
-    if (e.gesture()) return ["Adjust", xy || info, "Esc cancel"];
-    if (e.selection())
-      return [
-        layers.ids().length > 1 ? layers.ids().length + " selected" : "Selected",
-        info,
-        "Arrows nudge · F fit",
-      ];
-    return ["", xy, "WASD or Space + drag to pan"];
-  });
+  /** What went wrong, or what takes a moment. */
+  const note = () => {
+    const one = e.problem();
+    if (one) return { text: one.error!, retry: () => void one.retry() };
+    const text = placement.message();
+    return text ? { text } : null;
+  };
 
   return (
-    <Show
-      when={!props.playing}
-      fallback={
-        <div class="cmp" style={playStyle()}>
-          Playing the draft · Esc to edit
-        </div>
-      }
-    >
-      <Show when={e.peek()}>
-        {(shown) => (
-          <div
-            class="cmp lo-peek"
-            role="status"
-            style={{ ...playStyle(), "max-width": px(Math.max(0, clip().width - 64)) }}
-          >
-            <span class="rev-old">
-              {scope(shown().key)} r{shown().revision}
-            </span>
-            <span class="rev-new">Draft</span>
-            {shown().snapshot === null
-              ? "Revision unavailable"
-              : shown().snapshot && e.session(shown().key).snapshot
-                ? changeSummary(shown().snapshot!, e.session(shown().key).snapshot!)
-                : "Loading…"}
-            <small>{shown().pinned ? "Pinned · Esc to exit" : "Click to pin"}</small>
-          </div>
-        )}
-      </Show>
-      <div
-        class="lo-canvas"
-        data-collision={String(!e.peek() && e.collision())}
-        data-far={camera.far() ? "" : undefined}
-        onContextMenu={(event) => {
-          if (!e.peek()) menu(event);
-        }}
-        onPointerMove={(event) => {
-          const f = frame();
-          setCursor({
-            x: (100 * (event.clientX - f.x)) / f.width,
-            y: (100 * (event.clientY - f.y)) / f.height,
-          });
-          e.trackPointer({ x: event.clientX, y: event.clientY });
-          if (!drag && !picker()) e.setHovered(hits(event)[0] ?? null);
-        }}
-        onPointerLeave={() => {
-          setCursor(undefined);
-          e.trackPointer(undefined);
-          e.setHovered(null);
-        }}
-        data-pan={camera.panning() ? "true" : undefined}
-        style={clientStyle(clip())}
-        data-peek={e.peek() ? "true" : undefined}
-      >
+    <>
+      <Show when={!props.preview}>
         <div
-          class="lo-shield"
-          onPointerDown={(event) => {
-            if (!e.peek()) background(event);
+          class="lo-canvas"
+          data-collision={String(e.collision())}
+          data-drawing={e.drawing() ? "" : undefined}
+          data-far={camera.far() ? "" : undefined}
+          data-dialog={dialog() ? "" : undefined}
+          onContextMenu={menu}
+          onPointerMove={(event) => {
+            e.trackPointer({ x: event.clientX, y: event.clientY });
+            if (!drag && !picker()) e.setHovered(hits(event)[0] ?? null);
           }}
-        />
-        <camera.Chrome help={props.help}>
-          <div class="cam-info" title={status().join(" · ")}>
-            <strong>{status()[0]}</strong>
-            <span>{status()[1]}</span>
-            <small>{status()[2]}</small>
-          </div>
-          <Show when={props.held}>
-            <kbd class="cam-keys">{props.held}</kbd>
+          onPointerLeave={() => {
+            e.trackPointer(undefined);
+            e.setHovered(null);
+          }}
+          data-pan={camera.panning() || !camera.walking() ? "true" : undefined}
+          style={clientStyle(clip())}
+        >
+          <div class="lo-shield" onPointerDown={background} />
+          <For each={camera.scenes()}>
+            {(scene) => {
+              const active = () => scene.scene === e.scene();
+              const at = () => camera.rect(scene);
+              return (
+                <div
+                  class="lo-scene"
+                  data-active={active() ? "" : undefined}
+                  style={{
+                    left: px(at().left),
+                    top: px(at().top),
+                    width: px(at().width),
+                    height: px(at().height),
+                  }}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0 || active()) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    props.engine.activate(scene.scene);
+                  }}
+                >
+                  <b>{titleCase(scene.scene)}</b>
+                </div>
+              );
+            }}
+          </For>
+          <camera.Strip />
+          <Show when={camera.pointer()}>
+            {(at) => (
+              <Action
+                class="lo-seek"
+                data-size="icon"
+                tip="Go to the player"
+                style={{ left: px(at().left), top: px(at().top) }}
+                onClick={camera.seek}
+              >
+                <span style={{ transform: "rotate(" + at().angle + "deg)" }}>
+                  {icon(ArrowRight)}
+                </span>
+              </Action>
+            )}
           </Show>
-        </camera.Chrome>
-        <Show when={marquee()}>
-          {(r) => (
-            <div
-              class="lo-marquee"
-              style={{
-                ...clientStyle(r()),
-                left: px(r().left - clip().left),
-                top: px(r().top - clip().top),
-              }}
-            />
-          )}
-        </Show>
-        <div class="lo-frame" style={frameStyle()}>
-          <RevisionOverlay editor={e} inset={Math.max(0, clip().left - frame().left) + 28} />
-          <placement.Art />
-          <For each={obstacles()}>
-            {({ item, rect }) => (
+          <Show when={marquee()}>
+            {(r) => (
               <div
-                class={`lo-ov lo-box${item.obstacle?.box === "drawn" ? " lo-drawn" : ""}`}
-                style={boxStyle(rect)}
-                data-state={state(item.id)}
-                onPointerDown={(event) =>
-                  e.collision() && item.id === e.selection()
-                    ? collisionMove(event, item.id, rect)
-                    : move(event, item.id)
-                }
+                class="lo-marquee"
+                style={{
+                  ...clientStyle(r()),
+                  left: px(r().left - clip().left),
+                  top: px(r().top - clip().top),
+                }}
               />
             )}
-          </For>
-          <Show when={e.visibleOverlays().Floor && floor()}>
-            {(edges) => (
-              <>
+          </Show>
+          <div class="lo-frame" style={frameStyle()}>
+            <placement.Art />
+            <For each={obstacles()}>
+              {({ item, rect, drawn }) => (
                 <div
-                  class="lo-floorbox"
-                  data-flat={edges().top === edges().bottom}
-                  data-state={
-                    e.selection() === "floor"
-                      ? "selected"
-                      : e.hovered() === "floor"
-                        ? "hovered"
-                        : undefined
+                  class={`lo-ov lo-box${drawn ? " lo-drawn" : ""}`}
+                  style={boxStyle(rect)}
+                  data-state={state(item.id)}
+                  data-asset={item.kind === "asset" ? "" : undefined}
+                  onPointerDown={(event) =>
+                    e.collision() && item.id === e.selection()
+                      ? collisionMove(event, item.id, rect)
+                      : move(event, item.id)
                   }
-                  style={boxStyle({
-                    x1: edges().left,
-                    x2: edges().right,
-                    y1: edges().top,
-                    y2: edges().bottom,
-                  })}
                 />
-                <For each={floorEdges}>
-                  {(edge) => {
-                    const horizontal = edge === "left" || edge === "right";
-                    const position = () => floorHandle(edge);
-                    const title = `${edge[0]!.toUpperCase()}${edge.slice(1)} edge`;
+              )}
+            </For>
+            <Show when={e.visibleOverlays().Floor && floor()}>
+              {(edges) => (
+                <>
+                  <div
+                    class="lo-floorbox"
+                    data-flat={edges().top === edges().bottom}
+                    data-state={
+                      e.selection() === "floor"
+                        ? "selected"
+                        : e.hovered() === "floor"
+                          ? "hovered"
+                          : undefined
+                    }
+                    style={boxStyle({
+                      x1: edges().left,
+                      x2: edges().right,
+                      y1: edges().top,
+                      y2: edges().bottom,
+                    })}
+                  />
+                  <For each={floorEdges}>
+                    {(edge) => {
+                      const horizontal = edge === "left" || edge === "right";
+                      const position = () => floorHandle(edge);
+                      const title = `${edge[0]!.toUpperCase()}${edge.slice(1)} edge`;
+                      return (
+                        <Show when={edge !== "bottom" || edges().top !== edges().bottom}>
+                          <div
+                            class={`lo-hdl ${horizontal ? "lo-x" : "lo-y"}`}
+                            style={pointStyle(position().x, position().y)}
+                            title={title}
+                            onPointerDown={(event) => {
+                              const initial = edges()[edge];
+                              start(event, "floor", (delta) => ({
+                                type: "edge",
+                                edge,
+                                value: tenth(initial + (horizontal ? delta.x : delta.y)),
+                              }));
+                            }}
+                          />
+                        </Show>
+                      );
+                    }}
+                  </For>
+                  <Show when={spawn()}>
+                    {(point) => (
+                      <div
+                        class="lo-spawn"
+                        title="Spawn"
+                        style={pointStyle(point().x, point().y)}
+                        onPointerDown={(event) => {
+                          const initial = point();
+                          start(event, "spawn", (delta) => ({
+                            type: "spawn",
+                            point: { x: tenth(initial.x + delta.x), y: tenth(initial.y + delta.y) },
+                          }));
+                        }}
+                      />
+                    )}
+                  </Show>
+                </>
+              )}
+            </Show>
+            <Show when={e.visibleOverlays().Perspective && floor() && e.perspective()}>
+              {(perspective) => (
+                <For
+                  each={
+                    floor()?.top === floor()?.bottom
+                      ? (["near"] as const)
+                      : (["far", "near"] as const)
+                  }
+                >
+                  {(anchor) => {
+                    const value = () => perspective()[anchor];
+                    const y = () => floor()![anchor === "far" ? "top" : "bottom"];
+                    const ghost = () => props.engine.ghost();
+                    const label = anchor === "far" ? "Far" : "Near";
                     return (
-                      <Show when={edge !== "bottom" || edges().top !== edges().bottom}>
-                        <div
-                          class={`lo-hdl ${horizontal ? "lo-x" : "lo-y"}`}
-                          style={pointStyle(position().x, position().y)}
-                          title={title}
-                          onPointerDown={(event) => {
-                            const initial = edges()[edge];
-                            start(event, "floor", (delta) => ({
-                              type: "edge",
-                              edge,
-                              value: tenth(initial + (horizontal ? delta.x : delta.y)),
-                            }));
-                          }}
-                        />
-                      </Show>
+                      <>
+                        <div class={`lo-pline lo-${anchor}`} style={{ top: pct(y()) }}>
+                          <span style={{ left: px(Math.max(0, clip().left - frame().left) + 8) }}>
+                            {label} · {value().scale.toFixed(2)}×
+                          </span>
+                        </div>
+                        <For each={[22, 50, 78]}>
+                          {(x) => (
+                            <div
+                              class="lo-hog"
+                              style={{
+                                ...pointStyle(x + (anchor === "near" ? 6 : 0), y()),
+                                width: pct(ghost().width * value().scale),
+                                height: pct(ghost().height * value().scale),
+                                "background-image": `url("${ghost().src}")`,
+                                "background-size": "8600% 100%",
+                              }}
+                            />
+                          )}
+                        </For>
+                      </>
                     );
                   }}
                 </For>
-                <Show when={spawn()}>
-                  {(point) => (
-                    <div
-                      class="lo-spawn"
-                      title="Spawn"
-                      style={pointStyle(point().x, point().y)}
-                      onPointerDown={(event) => {
-                        const initial = point();
-                        start(event, "spawn", (delta) => ({
-                          type: "spawn",
-                          point: { x: tenth(initial.x + delta.x), y: tenth(initial.y + delta.y) },
-                        }));
-                      }}
-                    />
-                  )}
-                </Show>
-              </>
-            )}
-          </Show>
-          <Show when={e.visibleOverlays().Perspective && floor() && e.perspective()}>
-            {(perspective) => (
-              <For
-                each={
-                  floor()?.top === floor()?.bottom
-                    ? (["near"] as const)
-                    : (["far", "near"] as const)
-                }
-              >
-                {(anchor) => {
-                  const value = () => perspective()[anchor];
-                  const y = () => floor()![anchor === "far" ? "top" : "bottom"];
-                  const ghost = () => props.engine.ghost();
-                  const label = anchor === "far" ? "Far" : "Near";
+              )}
+            </Show>
+            <Show when={e.visibleOverlays().Triggers}>
+              <For each={encounters()}>
+                {(item) => {
+                  const bad = !e.host.registry().encounters.includes(item.encounter);
                   return (
                     <>
-                      <div class={`lo-pline lo-${anchor}`} style={{ top: pct(y()) }}>
-                        <span style={{ left: px(Math.max(0, clip().left - frame().left) + 8) }}>
-                          {label} · {value().scale.toFixed(2)}×
-                        </span>
+                      <div
+                        class={`lo-ov lo-trig${bad ? " lo-bad" : ""}`}
+                        style={boxStyle(item.trigger)}
+                        data-state={state(item.id)}
+                        onPointerDown={(event) => move(event, item.id)}
+                      />
+                      <div
+                        class={`lo-pin${bad ? " lo-bad" : ""}`}
+                        aria-selected={e.selection() === item.id ? "true" : "false"}
+                        data-state={state(item.id)}
+                        title={elementName(item)}
+                        style={pointStyle(item.x, item.y)}
+                        onPointerDown={(event) => move(event, item.id)}
+                      >
+                        <span>{bad ? `⚠ ${item.encounter}` : elementName(item)}</span>
+                        <i />
                       </div>
-                      <For each={[22, 50, 78]}>
-                        {(x) => (
-                          <div
-                            class="lo-hog"
-                            style={{
-                              ...pointStyle(x + (anchor === "near" ? 6 : 0), y()),
-                              width: pct(ghost().width * value().scale),
-                              height: pct(ghost().height * value().scale),
-                              "background-image": `url("${ghost().src}")`,
-                              "background-size": "8600% 100%",
-                            }}
-                          />
-                        )}
-                      </For>
                     </>
                   );
                 }}
               </For>
-            )}
-          </Show>
-          <Show when={e.visibleOverlays().Triggers}>
-            <For each={encounters()}>
-              {(item) => {
-                const bad = !e.host.registry().encounters.includes(item.encounter);
-                return (
+            </Show>
+            <Show when={e.collision() || selected()?.kind === "obstacle"}>
+              <For each={obstacles().filter(({ item }) => item.id === e.selection())}>
+                {({ item, rect }) => (
                   <>
-                    <div
-                      class={`lo-ov lo-trig${bad ? " lo-bad" : ""}`}
-                      style={boxStyle(item.trigger)}
-                      data-state={state(item.id)}
-                      onPointerDown={(event) => move(event, item.id)}
-                    />
-                    <div
-                      class={`lo-pin${bad ? " lo-bad" : ""}`}
-                      aria-selected={e.selection() === item.id ? "true" : "false"}
-                      data-state={state(item.id)}
-                      title={elementName(item)}
-                      style={pointStyle(item.x, item.y)}
-                      onPointerDown={(event) => move(event, item.id)}
-                    >
-                      <span>{bad ? `⚠ ${item.encounter}` : elementName(item)}</span>
-                      <i />
-                    </div>
-                  </>
-                );
-              }}
-            </For>
-          </Show>
-          <Show when={e.collision() && selected()?.kind === "asset"}>
-            <For each={obstacles().filter(({ item }) => item.id === e.selection())}>
-              {({ item, rect }) => (
-                <>
-                  <For each={obstacleEdges}>
-                    {([edge, label]) => {
-                      const horizontal = edge === "x1" || edge === "x2";
-                      return (
+                    <For each={obstacleEdges}>
+                      {([edge, label]) => {
+                        const horizontal = edge === "x1" || edge === "x2";
+                        return (
+                          <div
+                            class={`lo-hdl lo-box-handle ${horizontal ? "lo-x" : "lo-y"}`}
+                            style={pointStyle(
+                              horizontal ? rect[edge] : (rect.x1 + rect.x2) / 2,
+                              horizontal ? (rect.y1 + rect.y2) / 2 : rect[edge],
+                            )}
+                            title={`${label} obstacle edge`}
+                            onPointerDown={(event) =>
+                              start(event, item.id, (delta, _keys, bypass) => {
+                                const point = horizontal
+                                  ? { x: rect[edge] + delta.x, y: (rect.y1 + rect.y2) / 2 }
+                                  : { x: (rect.x1 + rect.x2) / 2, y: rect[edge] + delta.y };
+                                const value = placement.edge(
+                                  horizontal ? "x" : "y",
+                                  point,
+                                  [item.id],
+                                  bypass,
+                                );
+                                return {
+                                  type: "box-edge",
+                                  id: item.id,
+                                  edge,
+                                  initial: rect,
+                                  value,
+                                };
+                              })
+                            }
+                          />
+                        );
+                      }}
+                    </For>
+                    <For each={obstacleCorners}>
+                      {([ex, ey, label, resizeCursor]) => (
                         <div
-                          class={`lo-hdl lo-box-handle ${horizontal ? "lo-x" : "lo-y"}`}
-                          style={pointStyle(
-                            horizontal ? rect[edge] : (rect.x1 + rect.x2) / 2,
-                            horizontal ? (rect.y1 + rect.y2) / 2 : rect[edge],
-                          )}
-                          title={`${label} obstacle edge`}
+                          class="lo-hdl lo-box-handle"
+                          style={{ ...pointStyle(rect[ex], rect[ey]), cursor: resizeCursor }}
+                          title={`${label} obstacle corner`}
                           onPointerDown={(event) =>
                             start(event, item.id, (delta, _keys, bypass) => {
-                              const point = horizontal
-                                ? { x: rect[edge] + delta.x, y: (rect.y1 + rect.y2) / 2 }
-                                : { x: (rect.x1 + rect.x2) / 2, y: rect[edge] + delta.y };
-                              const value = placement.edge(
-                                horizontal ? "x" : "y",
-                                point,
+                              const snapped = placement.corner(
+                                { x: rect[ex] + delta.x, y: rect[ey] + delta.y },
                                 [item.id],
                                 bypass,
-                                "Resize obstacle",
                               );
-                              return {
-                                type: "box-edge",
-                                id: item.id,
-                                edge,
-                                initial: rect,
-                                value,
+                              const next: Rect = {
+                                ...rect,
+                                [ex]:
+                                  ex === "x1"
+                                    ? Math.min(snapped.x, rect.x2 - 0.1)
+                                    : Math.max(snapped.x, rect.x1 + 0.1),
+                                [ey]:
+                                  ey === "y1"
+                                    ? Math.min(snapped.y, rect.y2 - 0.1)
+                                    : Math.max(snapped.y, rect.y1 + 0.1),
                               };
+                              return { type: "box", id: item.id, rect: next };
                             })
                           }
                         />
-                      );
-                    }}
-                  </For>
-                  <For each={obstacleCorners}>
-                    {([ex, ey, label, resizeCursor]) => (
-                      <div
-                        class="lo-hdl lo-box-handle"
-                        style={{ ...pointStyle(rect[ex], rect[ey]), cursor: resizeCursor }}
-                        title={`${label} obstacle corner`}
-                        onPointerDown={(event) =>
-                          start(event, item.id, (delta, _keys, bypass) => {
-                            const snapped = placement.corner(
-                              { x: rect[ex] + delta.x, y: rect[ey] + delta.y },
-                              [item.id],
-                              bypass,
-                              "Resize obstacle",
-                            );
-                            const next: Rect = {
-                              ...rect,
-                              [ex]:
-                                ex === "x1"
-                                  ? Math.min(snapped.x, rect.x2 - 0.1)
-                                  : Math.max(snapped.x, rect.x1 + 0.1),
-                              [ey]:
-                                ey === "y1"
-                                  ? Math.min(snapped.y, rect.y2 - 0.1)
-                                  : Math.max(snapped.y, rect.y1 + 0.1),
-                            };
-                            return {
-                              type: "asset",
-                              id: item.id,
-                              fields: {
-                                obstacle: {
-                                  ...e.selectedObstacle(),
-                                  box: "drawn",
-                                  rect: next,
-                                },
-                              },
-                            };
-                          })
-                        }
-                      />
-                    )}
-                  </For>
+                      )}
+                    </For>
+                  </>
+                )}
+              </For>
+            </Show>
+            <For each={players()}>
+              {(player) => (
+                <>
+                  <div
+                    class="lo-pbox"
+                    data-me={player.me ? "true" : undefined}
+                    style={boxStyle(player.rect)}
+                    title={`${player.me ? "You" : "Player"} · foot y ${tenth(player.foot.y)}`}
+                  />
+                  <div
+                    class="lo-pfoot"
+                    data-me={player.me ? "true" : undefined}
+                    style={pointStyle(player.foot.x, player.foot.y)}
+                  />
                 </>
               )}
             </For>
-          </Show>
-          <Show when={e.layout() && !e.elements().some((item) => item.kind === "asset")}>
-            <div class="lo-canvas-empty" style={emptyStyle()}>
-              <span>{emptyAssets}</span>
-            </div>
-          </Show>
-          <For each={players()}>
-            {(player) => (
-              <>
-                <div
-                  class="lo-pbox"
-                  data-me={player.me ? "true" : undefined}
-                  style={boxStyle(player.rect)}
-                  title={`${player.me ? "You" : "Player"} · foot y ${tenth(player.foot.y)}`}
-                />
-                <div
-                  class="lo-pfoot"
-                  data-me={player.me ? "true" : undefined}
-                  style={pointStyle(player.foot.x, player.foot.y)}
-                />
-              </>
-            )}
-          </For>
-          <Show when={hoveredBounds()}>
-            {(r) => {
-              const origin = () => worldToFrame({ x: 0, y: 0 }, frame());
-              return (
-                <div
-                  class="lo-hov"
-                  style={{
-                    left: px(r().left - origin().x),
-                    top: px(r().top - origin().y),
-                    width: px(r().width),
-                    height: px(r().height),
-                  }}
-                />
-              );
-            }}
-          </Show>
-          <Show when={!e.collision() && selectedBounds()}>
-            {(r) => {
-              const origin = () => worldToFrame({ x: 0, y: 0 }, frame());
-              return (
-                <div
-                  class="lo-sel"
-                  style={{
-                    left: px(r().left - origin().x),
-                    top: px(r().top - origin().y),
-                    width: px(r().width),
-                    height: px(r().height),
-                    transform:
-                      "rotate(" +
-                      (oriented()?.angle ?? 0) +
-                      "deg) skewX(" +
-                      (oriented()?.skew ?? 0) +
-                      "deg)",
-                  }}
-                >
-                  <For each={handles}>
-                    {(handle) => {
-                      const d = direction(handle),
-                        pos = { left: pct(50 + 50 * d.x), top: pct(50 + 50 * d.y) };
-                      return (
-                        <>
-                          <Show when={handle.length === 2}>
-                            <i
-                              class="turn-handle"
-                              data-turn={handle}
-                              title="Rotate · Shift snaps to 15°"
-                              style={{
-                                ...pos,
-                                transform:
-                                  "translate(-50%,-50%) translate(" +
-                                  d.x * 12 +
-                                  "px," +
-                                  d.y * 12 +
-                                  "px)",
-                              }}
-                              onPointerDown={(ev) => transform(ev, handle, true)}
-                            />
-                          </Show>
-                          <i
-                            class="size-handle"
-                            data-handle={handle}
-                            title="Resize · Shift frees axes · Option from centre"
-                            style={{ ...pos, cursor: handle + "-resize" }}
-                            onPointerDown={(ev) => transform(ev, handle)}
-                          />
-                        </>
-                      );
+            <Show when={hoveredBounds()}>
+              {(r) => {
+                const origin = () => worldToFrame({ x: 0, y: 0 }, frame());
+                return (
+                  <div
+                    class="lo-hov"
+                    style={{
+                      left: px(r().left - origin().x),
+                      top: px(r().top - origin().y),
+                      width: px(r().width),
+                      height: px(r().height),
                     }}
-                  </For>
-                  <span>
-                    {Math.round((r().width * e.host.dimensions().width) / frame().width)} ×{" "}
-                    {Math.round((r().height * e.host.dimensions().height) / frame().height)} px
-                  </span>
-                </div>
-              );
-            }}
-          </Show>
+                  />
+                );
+              }}
+            </Show>
+            <Show when={!e.collision() && selectedBounds()}>
+              {(r) => {
+                const origin = () => worldToFrame({ x: 0, y: 0 }, frame());
+                return (
+                  <div
+                    class="lo-sel"
+                    style={{
+                      left: px(r().left - origin().x),
+                      top: px(r().top - origin().y),
+                      width: px(r().width),
+                      height: px(r().height),
+                      transform:
+                        "rotate(" +
+                        (oriented()?.angle ?? 0) +
+                        "deg) skewX(" +
+                        (oriented()?.skew ?? 0) +
+                        "deg)",
+                    }}
+                  >
+                    <For each={handles}>
+                      {(handle) => {
+                        const d = direction(handle),
+                          pos = { left: pct(50 + 50 * d.x), top: pct(50 + 50 * d.y) };
+                        return (
+                          <>
+                            <Show when={handle.length === 2}>
+                              <i
+                                class="turn-handle"
+                                data-turn={handle}
+                                title="Rotate · Shift snaps to 15°"
+                                style={{
+                                  ...pos,
+                                  transform:
+                                    "translate(-50%,-50%) translate(" +
+                                    d.x * 12 +
+                                    "px," +
+                                    d.y * 12 +
+                                    "px)",
+                                }}
+                                onPointerDown={(ev) => transform(ev, handle, true)}
+                              />
+                            </Show>
+                            <i
+                              class="size-handle"
+                              data-handle={handle}
+                              title="Resize · Shift frees axes · Option from centre"
+                              style={{ ...pos, cursor: handle + "-resize" }}
+                              onPointerDown={(ev) => transform(ev, handle)}
+                            />
+                          </>
+                        );
+                      }}
+                    </For>
+                    <span>
+                      {Math.round((r().width * e.host.dimensions().width) / frame().width)} ×{" "}
+                      {Math.round((r().height * e.host.dimensions().height) / frame().height)} px
+                    </span>
+                  </div>
+                );
+              }}
+            </Show>
+          </div>
         </div>
-      </div>
-      <ContextMenu
-        label="Object"
-        at={picker()}
-        close={() => {
-          setPicker(null);
-          e.setHovered(null);
-        }}
-        entries={entries()}
-      />
-    </Show>
+        <ContextMenu
+          label="Object"
+          at={picker()}
+          close={() => {
+            setPicker(null);
+            e.setHovered(null);
+          }}
+          entries={entries()}
+        />
+      </Show>
+      <Show when={e.drawing() && !props.preview}>
+        <div
+          class="lo-paused lo-drawing"
+          data-below={props.paused ? "" : undefined}
+          style={clientStyle(gameFrame())}
+        >
+          <Button class="lo-pill" aria-label="Stop drawing" onClick={() => e.setDrawing(false)}>
+            Drawing collision boxes
+            <kbd>Esc</kbd>
+            {icon(X)}
+          </Button>
+        </div>
+      </Show>
+      <Show when={props.paused}>
+        <div class="lo-paused" style={clientStyle(gameFrame())}>
+          <Button class="lo-pill" onClick={props.resume}>
+            {icon(Play)}
+            Resume
+          </Button>
+        </div>
+      </Show>
+      <Show when={note()}>
+        {(one) => (
+          <div
+            class="lo-pill lo-note"
+            role="status"
+            style={{
+              left: px(gameFrame().left + gameFrame().width / 2),
+              bottom: px(innerHeight - gameFrame().bottom + camera.foot() + 12),
+            }}
+          >
+            {one().text}
+            <Show when={one().retry}>
+              {(retry) => (
+                <Button data-variant="ghost" onClick={retry()}>
+                  Retry
+                </Button>
+              )}
+            </Show>
+          </div>
+        )}
+      </Show>
+    </>
   );
 }

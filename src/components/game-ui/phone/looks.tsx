@@ -1,13 +1,25 @@
 import { SKINS_BY_INDEX } from '@/lib/constants'
-import { For, type JSX } from 'solid-js'
+import { For, Show, type JSX } from 'solid-js'
+import brick from './frames/brick.png'
+import homebody from './frames/homebody.png'
+import island from './frames/island.png'
+import notch from './frames/notch.png'
+import pinhole from './frames/pinhole.png'
+import planet from './frames/planet.png'
 
 /**
- * Placeholder artwork, all of it in this file: the phones, the logo, and the small phone in the paw. The colors of a
- * look are in `phone.css` under `[data-look]`. `ihog` is what everybody has. The number of a look is stored per player.
+ * The phones, the logo, and the small phone in the paw. The colors of a look are in `phone.css` under `[data-look]`.
+ * `ihog` is what everybody has. The number of a look is stored per player, so new ones go to the end.
+ *
+ * The pixel frames are from https://ashizian.itch.io/pixelized-phone, CC0.
  */
 export type Look = {
-  id: 'ihog' | 'hog' | 'post' | 'hawk'
+  id: string
   name: string
+  /** A picture with a hole for the screen. `bezel` has a chin with room for the buttons, `edge` is all screen. */
+  frame?: { src: string; kind: 'bezel' | 'edge' }
+  /** Opens like a book, see `DuoCase.tsx`. Where it has no room for that it is a plain phone. */
+  duo?: true
   Face?: () => JSX.Element
   Extras?: () => JSX.Element
 }
@@ -112,6 +124,14 @@ export const LOOKS: readonly [Look, ...Look[]] = [
     ),
     Extras: () => <For each={['left', 'right'] as const}>{(side) => <Wing side={side} />}</For>,
   },
+  { id: 'brick', name: 'Brick', frame: { src: brick, kind: 'bezel' } },
+  { id: 'planet', name: 'Planet', frame: { src: planet, kind: 'bezel' } },
+  { id: 'homebody', name: 'Homebody', frame: { src: homebody, kind: 'bezel' } },
+  { id: 'island', name: 'Island', frame: { src: island, kind: 'edge' } },
+  { id: 'pinhole', name: 'Pinhole', frame: { src: pinhole, kind: 'edge' } },
+  { id: 'notch', name: 'Notch', frame: { src: notch, kind: 'edge' } },
+  { id: 'duo-night', name: 'Doo-Oh Night Sky', duo: true },
+  { id: 'duo-white', name: 'Doo-Oh Star White', duo: true },
 ]
 export const lookOf = (index: number | undefined) => LOOKS[index ?? 0] ?? LOOKS[0]
 
@@ -122,9 +142,10 @@ export const Notch = (props: { stretch?: boolean }) => (
   </svg>
 )
 
+const LOGO = 'M3 25 1 19l4-1-3-6 5 1-1-7 5 4 2-7 4 5 5-4 1 6 5-1-2 5 4 4-1 3 2 3-3 2Z'
 export const Logo = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
-    <path d="M3 25 1 19l4-1-3-6 5 1-1-7 5 4 2-7 4 5 5-4 1 6 5-1-2 5 4 4-1 3 2 3-3 2Z" />
+    <path d={LOGO} />
   </svg>
 )
 
@@ -137,6 +158,55 @@ export const lensOf = (skin: number) => {
   const [x, y] = pawOf(skin)
   return { x: (x + 8) / 80, y: (y - 2) / 80 }
 }
+
+/** Drawn in 10 x 15 px. */
+const SmallPhone = () => (
+  <>
+    <path d="M1 0h8v1h1v13h-1v1h-8v-1h-1v-13h1z" />
+    <path d="M1 1h8v13h-8z" fill="var(--body)" />
+    <path d="M2 2h6v8h-6z" fill="var(--ph-light-cornflower-blue)" />
+    <path d="M4 11h2v2h-2z" />
+  </>
+)
+
+/** Open and from behind: the cameras on the left, the small screen on the right. */
+const DuoPicture = (props: { look: Look }) => (
+  <svg class="hog-look h-14! w-auto!" viewBox="0 0 80 58" aria-hidden="true" data-look={props.look.id}>
+    <g stroke="#000" stroke-width="2.5">
+      <path d="M40 2H11Q2 2 2 11V47Q2 56 11 56H40Z" fill="var(--body)" />
+      <path d="M40 2H69Q78 2 78 11V47Q78 56 69 56H40Z" fill="var(--ph-light-cornflower-blue)" />
+      <rect x="5.5" y="5.5" width="25" height="12" rx="6" fill="var(--body-edge)" stroke-width="1.5" />
+    </g>
+    <circle cx="11.5" cy="11.5" r="4" />
+    <circle cx="20.5" cy="11.5" r="4" />
+    <circle cx="71" cy="9" r="2.5" />
+    <svg x="13" y="26" width="16" height="16" viewBox="0 0 32 32" fill="var(--body-edge)">
+      <path d={LOGO} />
+    </svg>
+  </svg>
+)
+
+/** What a look looks like, to pick one. */
+export const LookPicture = (props: { look: Look }) => (
+  <Show
+    when={props.look.frame}
+    fallback={
+      <Show when={!props.look.duo} fallback={<DuoPicture look={props.look} />}>
+        <svg
+          class="hog-look h-14! w-auto!"
+          viewBox="0 0 10 15"
+          shape-rendering="crispEdges"
+          aria-hidden="true"
+          data-look={props.look.id}
+        >
+          <SmallPhone />
+        </svg>
+      </Show>
+    }
+  >
+    {(frame) => <img class="h-14 w-auto rounded-md bg-ph-pure-white" src={frame().src} alt="" />}
+  </Show>
+)
 
 /** The small phone. It sits over the paw of every skin and moves with the player, see `player.css`. */
 export const PawPhone = (props: { skin: number; look: number }) => {
@@ -151,10 +221,7 @@ export const PawPhone = (props: { skin: number; look: number }) => {
       data-look={lookOf(props.look).id}
     >
       <g transform={`translate(${at()[0]} ${at()[1]})`}>
-        <path d="M1 0h8v1h1v13h-1v1h-8v-1h-1v-13h1z" />
-        <path d="M1 1h8v13h-8z" fill="var(--body)" />
-        <path d="M2 2h6v8h-6z" fill="var(--ph-light-cornflower-blue)" />
-        <path d="M4 11h2v2h-2z" />
+        <SmallPhone />
       </g>
     </svg>
   )

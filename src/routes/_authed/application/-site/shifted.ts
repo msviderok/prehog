@@ -17,7 +17,7 @@ export function shifted<E extends Layout['elements'][number]>(element: E, { dx =
   })
   const next = { ...element, x: element.x + x, y: element.y + y }
   if (next.kind === 'encounter') next.trigger = rect(next.trigger)
-  else {
+  else if (next.kind === 'asset') {
     if (next.depthY !== undefined) next.depthY += y
     if (next.obstacle?.box === 'drawn') next.obstacle = { ...next.obstacle, rect: rect(next.obstacle.rect) }
   }

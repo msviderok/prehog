@@ -1,0 +1,429 @@
+/* The Doo-Oh, a phone that opens like a book. All measures are in px of its full size and follow the real one, see `DUO`
+   in `duo.ts`. `--fit` makes the whole thing smaller. */
+html .hog-phone[data-duo][data-look] {
+  --half: 461px;
+  --line: 3px;
+  --rim: 7px;
+  --corner: 74px;
+  --strip: 80px;
+  --stand: 1;
+  bottom: 26px;
+  width: 471px;
+  height: 660px;
+  scale: calc(var(--fit) * var(--stand));
+  transform-origin: 100% 100%;
+  transition:
+    transform var(--duration-normal) var(--ease-out),
+    visibility 0s var(--duration-normal);
+
+  &[data-out] {
+    transition:
+      transform 380ms var(--ease-drawer),
+      visibility 0s;
+  }
+  /* It closes before it goes. */
+  &:not([data-out]):has(.duo:not([data-phase='closed'])) {
+    transition:
+      transform var(--duration-normal) var(--ease-out) 300ms,
+      visibility 0s 520ms;
+  }
+  html[data-engine] & {
+    --stand: var(--engine-frame-scale, 1);
+    bottom: calc(
+      100vh - var(--engine-frame-top) - var(--engine-frame-height) * var(--engine-frame-scale, 1) + 26px * var(--stand)
+    );
+    transition: opacity var(--duration-fast) ease;
+  }
+}
+
+.hog-phone .duo {
+  position: absolute;
+  inset: 0;
+  perspective: 2100px;
+  perspective-origin: 10px 50%;
+
+  /* --- The body --- */
+  .base,
+  .front {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--half);
+    height: 100%;
+    border: var(--line) solid var(--ph-pure-black);
+    border-radius: 5px var(--corner) var(--corner) 5px;
+    background: var(--body);
+  }
+  .base {
+    box-shadow: var(--shadow-md);
+  }
+  .hinge {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 0;
+    width: 16px;
+    border: var(--line) solid var(--ph-pure-black);
+    border-radius: 6px 0 0 6px;
+    background: linear-gradient(90deg, var(--body-edge) 45%, transparent 45% 58%, var(--body-edge) 58%), var(--body);
+  }
+  &[data-phase='open'] .hinge {
+    visibility: hidden;
+  }
+
+  /* --- The cover --- */
+  .cover {
+    position: absolute;
+    top: 0;
+    left: 10px;
+    width: var(--half);
+    height: 100%;
+    transform-origin: 0 50%;
+  }
+  &:is([data-phase='opening'], [data-phase='closing']) .cover {
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  &[data-phase='open'] .cover,
+  &:not([data-phase='opening'], [data-phase='closing']) .back {
+    display: none;
+  }
+  .front,
+  .back {
+    backface-visibility: hidden;
+  }
+  .back {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    /* Seen from the other side its round corners are on the left. */
+    border-radius: var(--corner) 5px 5px var(--corner);
+    transform: rotateY(180deg);
+  }
+  .glass {
+    position: absolute;
+    inset: var(--rim) var(--rim) var(--rim) 4px;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) var(--strip);
+    border: 3px solid var(--ph-pure-black);
+    border-radius: 4px calc(var(--corner) - var(--rim) - var(--line)) calc(var(--corner) - var(--rim) - var(--line)) 4px;
+  }
+  .glass > .return {
+    grid-row: 1;
+  }
+  .glass > .screen {
+    grid-row: 2;
+    padding-top: 10px;
+  }
+  .glass > .strip {
+    grid-row: 1 / -1;
+    grid-column: 2;
+  }
+  .glass .hog-card {
+    top: 10px;
+    right: calc(var(--strip) + 2px);
+  }
+
+  /* --- The big screen --- */
+  .inner {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: calc(var(--half) * 2);
+    height: 100%;
+    padding: var(--rim);
+    border: var(--line) solid var(--ph-pure-black);
+    border-radius: var(--corner);
+    background: var(--body);
+    clip-path: inset(0 0 0 50%);
+  }
+  .inner.copy {
+    right: auto;
+    left: 0;
+    clip-path: none;
+  }
+  &[data-phase='closed'] .inner {
+    visibility: hidden;
+  }
+  &[data-phase='open'] .inner {
+    clip-path: none;
+    box-shadow: var(--shadow-md);
+  }
+  /* Where it folds. */
+  .inner::after {
+    content: '';
+    position: absolute;
+    top: var(--rim);
+    bottom: var(--rim);
+    left: calc(50% - 16px);
+    width: 32px;
+    background: linear-gradient(90deg, transparent, rgb(0 0 0 / 7%) 45%, rgb(255 255 255 / 16%) 55%, transparent);
+    pointer-events: none;
+  }
+  .site {
+    position: relative;
+    flex-direction: row;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border: 3px solid var(--ph-pure-black);
+    border-radius: calc(var(--corner) - var(--rim) - var(--line));
+    background: var(--notebook-bg);
+    isolation: isolate;
+  }
+  /* The same as the browser: `--card` of the HUD, which doesn't reach out here. */
+  .site:has(> .hb-win.hb-dark) {
+    background: oklch(0.247 0.013 285.37);
+  }
+  .site > .hb-win {
+    min-width: 0;
+    border-top: 0;
+  }
+  .hb-lights {
+    display: none;
+  }
+  .hb-strip {
+    padding-left: 44px;
+  }
+  .hb-scroller:focus-visible {
+    outline: 3px solid var(--ph-mustard-yellow);
+    outline-offset: -3px;
+    box-shadow: none;
+  }
+  /* The definitions float over the text here, as in the big browser. */
+  .hb-termpop {
+    right: auto;
+    bottom: auto;
+    left: auto;
+    max-width: 320px;
+  }
+
+  /* --- The strip. A part of the screen, not of the phone. --- */
+  .strip {
+    position: relative;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    width: var(--strip);
+    padding: 32px 0 30px;
+    color: var(--ph-pure-black);
+  }
+  .site:has(> .hb-win.hb-dark) .strip {
+    color: var(--ph-pure-white);
+  }
+  .strip .lens {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 42% 40%, #38405c 0 14%, #11131c 16% 36%, var(--ph-pure-black) 38%);
+  }
+  .strip .time {
+    margin-top: 9px;
+    font: 700 14.5px/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .strip .ring {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    margin-top: 6px;
+    border: 3px solid currentColor;
+    border-radius: 50%;
+  }
+  .strip .ring svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.75;
+  }
+  .strip .space {
+    flex: 1;
+  }
+  .strip .round,
+  .strip .pill {
+    border: 2.5px solid var(--ph-pure-black);
+    border-radius: 99px;
+    background: var(--notebook-bg);
+    color: var(--ph-pure-black);
+  }
+  .strip .round {
+    width: 46px;
+    height: 46px;
+    margin-top: 14px;
+  }
+  .strip .pill {
+    display: grid;
+    width: 46px;
+    margin-top: 10px;
+  }
+  .strip :is(.round, .pill button) {
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .strip .pill button {
+    width: 41px;
+    height: 42px;
+    border: 0;
+    border-radius: 99px;
+    background: none;
+    box-shadow: none;
+    translate: none;
+  }
+  .strip .pill button:disabled {
+    opacity: 0.32;
+    cursor: default;
+  }
+  .strip .pill button:is([aria-pressed='true'], [aria-expanded='true']) {
+    background: var(--ph-mustard-yellow);
+  }
+  .strip svg {
+    width: 21px;
+    height: 21px;
+    stroke-width: 2.75;
+  }
+  .strip [data-key='chin-home'] svg {
+    width: 25px;
+    height: 25px;
+  }
+  .strip .rail > div {
+    display: contents;
+  }
+  .strip :is(button):focus-visible {
+    z-index: 1;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 1px var(--ph-mustard-yellow);
+  }
+  .strip .dock {
+    gap: 8px;
+    width: 58px;
+    padding: 7px 0;
+    border-radius: 24px;
+    justify-items: center;
+  }
+  .strip .dock .app {
+    width: 42px;
+    border-radius: 13px;
+  }
+  .strip .dock .tile {
+    width: 42px;
+    height: 42px;
+    border-width: 2.5px;
+    border-radius: 13px;
+    box-shadow: inset 0 -3px 0 color-mix(in oklch, var(--c), black 22%);
+  }
+  .strip .dock .tile > svg {
+    width: 20px;
+    height: 20px;
+    margin-bottom: 2px;
+  }
+  .strip .dock .label {
+    display: none;
+  }
+  .strip .dock .badge {
+    min-width: 21px;
+    height: 21px;
+    padding: 0 4px;
+    border-width: 2px;
+    font-size: 11px;
+  }
+  .strip .dock .shut {
+    width: 20px;
+    height: 20px;
+    border-width: 2px;
+  }
+  .strip .dock .shut svg {
+    width: 10px;
+    height: 10px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .strip :is(.round, .pill:not(.dock) button:not(:disabled)):hover {
+      background: var(--ph-light-cornflower-blue);
+    }
+  }
+
+  /* --- The buttons in the metal --- */
+  .edge button {
+    position: absolute;
+    border: var(--line) solid var(--ph-pure-black);
+    background: var(--body);
+    cursor: pointer;
+    transition: translate var(--duration-fast) var(--ease-out);
+  }
+  .edge :is(.louder, .quieter) {
+    top: -6px;
+    width: 64px;
+    height: 14px;
+    border-radius: 6px 6px 0 0;
+  }
+  .edge .louder {
+    right: 192px;
+  }
+  .edge .quieter {
+    right: 117px;
+  }
+  .edge :is(.power, .shutter) {
+    right: -6px;
+    width: 14px;
+    border-radius: 0 6px 6px 0;
+  }
+  .edge .power {
+    top: 185px;
+    height: 108px;
+  }
+  .edge .shutter {
+    top: 432px;
+    right: -4px;
+    height: 74px;
+  }
+  .edge button::before {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+  .edge :is(.louder, .quieter):active {
+    translate: 0 3px;
+  }
+  .edge :is(.power, .shutter):active {
+    translate: -3px 0;
+  }
+}
+
+/* The street waits longer behind a big screen. */
+html[data-duo-open][data-phone-open] .hog-dim {
+  background: color-mix(in oklch, var(--ph-pure-black), transparent 58%);
+}
+html[data-duo-open] .hog-legend {
+  display: none;
+}
+
+/* Its two halves peek out of the pocket. */
+.hog-corner:is([data-look='duo-night'], [data-look='duo-white']) .top {
+  border-radius: 5px 26px 0 0;
+
+  &::before {
+    border-radius: 3px 18px 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .hog-phone[data-duo][data-look],
+  html .hog-phone[data-duo][data-look][data-out] {
+    transition:
+      opacity var(--duration-fast) ease,
+      visibility 0s var(--duration-fast);
+  }
+  html .hog-phone[data-duo][data-look][data-out] {
+    transition-delay: 0s;
+  }
+  .hog-phone .duo[data-phase='open'] .inner {
+    animation: duo-fade 160ms ease;
+  }
+}
+@keyframes duo-fade {
+  from {
+    opacity: 0;
+  }
+}

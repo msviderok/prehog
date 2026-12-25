@@ -1,5 +1,6 @@
 import { createMemo, createSignal, onCleanup, Show, type Accessor, type JSX } from 'solid-js'
 import { assets, type RouteAsset } from '@/routeAssets.gen'
+import { engine } from '@/components/game-ui/engine'
 import { framing } from '../framing/framing'
 import { getCameraOffset } from '../GameState'
 import { useGlobalState } from '../GlobalStateContext'
@@ -35,6 +36,20 @@ function useStreet() {
     const layout = framing.layout()
     if (!layout) return
     const { scale, sky, stage } = layout
+    const canvas = engine.camera()
+    if (canvas) {
+      const { x, y, zoom } = canvas
+      return {
+        x: (at: number) => x + at * zoom,
+        box: (box: { x: number; y: number } & Size) => ({
+          x: x + box.x * zoom,
+          y: y + box.y * zoom,
+          width: box.width * zoom,
+          height: box.height * zoom,
+        }),
+        stage: { width: stage.width, height: stage.y * 2 + stage.height },
+      }
+    }
     const camera = getCameraOffset(player.floorPosition(), cache) * worldUnitX
     return {
       x: (x: number) => (x - camera) * scale,

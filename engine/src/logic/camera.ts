@@ -21,15 +21,12 @@ export function zoomAt(c: Camera, offset: Point, value: number): Camera {
   const anchor = logicalAt(c, offset);
   return { x: anchor.x - offset.x / zoom, y: anchor.y - offset.y / zoom, zoom };
 }
-export function ticks(start: number, length: number, zoom: number) {
-  const power = 10 ** Math.floor(Math.log10(64 / zoom));
-  const step = [1, 2, 5, 10].find((n) => n * power * zoom >= 64)! * power;
-  const result = [];
-  for (let i = 0; i <= Math.ceil(length / (step * zoom)) + 1; i++) {
-    const value = (Math.floor(start / step) + i) * step;
-    result.push({ value, px: (value - start) * zoom });
-  }
-  return result;
+/** From one view to another in one move. `t` goes from 0 to 1. */
+export function glideAt(from: Camera, to: Camera, t: number): Camera {
+  if (t >= 1) return to;
+  const eased = 1 - (1 - Math.max(0, t)) ** 4;
+  const between = (a: number, b: number) => a + (b - a) * eased;
+  return { x: between(from.x, to.x), y: between(from.y, to.y), zoom: between(from.zoom, to.zoom) };
 }
 export function edgeVelocity(p: number, size: number) {
   const band = Math.min(44, size / 3);

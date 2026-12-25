@@ -1,11 +1,11 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { resizeHandle } from "./components/ui/gesture";
 import { Button } from "./components/ui/Button";
-import { ChevronDown, Plus, Search, Star, Type, X } from "lucide";
+import { Plus, Search, Star, Type, X } from "lucide";
 import {
   Action,
   Input,
+  Section,
   Segments,
   Select,
   ThumbnailRange,
@@ -28,8 +28,6 @@ type Entry = {
 export function AssetBrowser(props: { editor: LayoutEditor }) {
   const e = props.editor;
   const lib = e.itch() ? e.itchLibrary() : undefined;
-  const open = e.assetsOpen;
-  const [height, setHeight] = e.setting<number>("height", 320);
   const [size, setSize] = e.setting<number>("thumb", 64);
   const [names, setNames] = e.setting<boolean>("names", false);
   const [favorites, setFavorites] = preference("favorites");
@@ -57,16 +55,13 @@ export function AssetBrowser(props: { editor: LayoutEditor }) {
     }));
     for (const { upload, name } of e.uploads()) {
       const c = upload.credit;
+      if (!c.confirmed) continue;
       data.push({
         id: "uploaded:" + name,
         source: "Uploaded",
         name: c.image,
         src: upload.url,
-        info: [
-          upload.width + " × " + upload.height,
-          c.creator,
-          c.confirmed ? c.license : "Pending review",
-        ]
+        info: [upload.width + " × " + upload.height, c.creator, c.license]
           .filter(Boolean)
           .join(" · "),
         image: {
@@ -123,67 +118,27 @@ export function AssetBrowser(props: { editor: LayoutEditor }) {
     lib?.select(a.source === "itch.io" ? a.id : undefined);
     setRecent(pushRecent(recent(), a.id));
   }
-  const dragHeight = resizeHandle();
-  function resize(n: number) {
-    setHeight(Math.max(156, Math.round(Math.min(n, innerHeight - 160))));
-  }
   return (
-    <div
-      class="asset-dock"
-      data-open={open() ? "true" : "false"}
-      style={{ height: open() ? height() + "px" : "auto", "--thumb": size() + "px" }}
-    >
-      <Show when={open()}>
-        <div
-          class="dock-grip"
-          role="separator"
-          tabindex="0"
-          aria-label="Resize assets"
-          aria-orientation="horizontal"
-          aria-valuemin={156}
-          aria-valuemax={Math.max(156, innerHeight - 160)}
-          aria-valuenow={height()}
-          onPointerDown={(ev) => {
-            const initial = height();
-            const start = ev.currentTarget.parentElement!.offsetHeight + ev.clientY;
-            const adjust = (move: PointerEvent) => resize(start - move.clientY);
-            dragHeight(ev, adjust, adjust, () => setHeight(initial));
-          }}
-          onKeyDown={(ev) => {
-            if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
-              ev.preventDefault();
-              resize(height() + (ev.key === "ArrowUp" ? 16 : -16));
-            }
-          }}
-        />
-      </Show>
-      <div class="dock-head">
-        <Action
-          class="sect"
-          tip={open() ? "Close" : "Drag a picture onto the scene"}
-          hint="I"
-          aria-label="Assets"
-          aria-expanded={open() ? "true" : "false"}
-          onClick={() => e.setAssetsOpen(!open())}
-        >
-          {icon(ChevronDown)}
-          Assets
-        </Action>
-        <Show when={open()}>
+    <Section
+      id="ins-assets"
+      title="Assets"
+      action={
+        <>
           <ThumbnailRange size={size()} change={setSize} />
           <Toggle tip="File names" on={names()} change={setNames}>
             {icon(Type)}
           </Toggle>
-        </Show>
-      </div>
-      <div class="asset-body">
+        </>
+      }
+    >
+      <div class="asset-body" style={{ "--thumb": size() + "px" }}>
         <div class="asset-tools">
           <label class="input">
             {icon(Search)}
             <Input
               value={query()}
               aria-label="Search assets"
-              placeholder="Assets"
+              placeholder="Search"
               onValueChange={(v) => {
                 (lib?.query ?? setSearch)(v);
                 reset();
@@ -199,9 +154,6 @@ export function AssetBrowser(props: { editor: LayoutEditor }) {
               reset();
             }}
           />
-        </div>
-        <div class="asset-tools">
-          <span>Goes on the</span>
           <Segments label="Goes on the" value={e.placement.plane()}>
             <For each={["floor", "backdrop"] as const}>
               {(plane) => (
@@ -219,7 +171,7 @@ export function AssetBrowser(props: { editor: LayoutEditor }) {
           <div class="lo-assets">
             <For
               each={results().slice(0, limit())}
-              fallback={<div class="lo-agroup">No matching images</div>}
+              fallback={<div class="lo-agroup">Nothing found</div>}
             >
               {(a) => (
                 <Button
@@ -283,6 +235,6 @@ export function AssetBrowser(props: { editor: LayoutEditor }) {
           )}
         </Show>
       </div>
-    </div>
+    </Section>
   );
 }

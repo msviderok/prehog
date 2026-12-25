@@ -3,7 +3,7 @@ import type { EditorCamera } from "./camera";
 import type { MenuEntry } from "./components/ui/Controls";
 import type { LayoutEditor } from "./layout-editor";
 
-/** What can be done with the selection. The same list on the canvas and in Layers. */
+/** What can be done with the selection. The same list on the canvas and in Scenery. */
 export function objectMenu(e: LayoutEditor, camera: EditorCamera): MenuEntry[] {
   const item = e.selected();
   if (!item) return [];
@@ -16,13 +16,13 @@ export function objectMenu(e: LayoutEditor, camera: EditorCamera): MenuEntry[] {
   };
   return [
     { label: "Fit on screen", hint: "F", icon: Focus, run: () => camera.fit(true) },
-    ...(asset
+    ...(asset || item.kind === "obstacle"
       ? [
           {
             label: "Duplicate",
             hint: "⌘D",
             icon: Copy,
-            run: () => e.transfer("d", false, camera.gutter(), camera.foot()),
+            run: () => e.transfer("d"),
           },
         ]
       : []),

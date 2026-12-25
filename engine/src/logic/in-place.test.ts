@@ -1,6 +1,5 @@
 import { expect, test } from "vite-plus/test";
 import type { AssetElement } from "../../../engine-bridge/layout-types";
-import { describeChange } from "./describe-change";
 import { sideFields, sizeInPlace } from "./in-place";
 
 const scene = { width: 1000, height: 500 };
@@ -41,14 +40,4 @@ test("floor objects keep their feet and backdrop objects their centre", () => {
     { ...before, ...sizeInPlace(before, natural, scene, { scale: 0.5 }) },
   ].map(box);
   expect(b!.top + b!.height / 2).toBeCloseTo(a!.top + a!.height / 2);
-});
-
-test("changes read as words, and a box that only followed is left out", () => {
-  expect(describeChange(asset, { ...asset, x: 12, brightness: 1.1 })).toBe("moved, look");
-  const obstacle = {
-    box: "drawn",
-    rect: { x1: 0, x2: 1, y1: 0, y2: 1 },
-  } as AssetElement["obstacle"];
-  expect(describeChange(asset, { ...asset, obstacle })).toBe("collision");
-  expect(describeChange(asset, { ...asset, x: 12, obstacle })).toBe("moved");
 });

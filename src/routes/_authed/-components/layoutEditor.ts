@@ -2,9 +2,10 @@ import { api } from '@/convex/api'
 import { PLAYER_SIZE, SCENE } from '@/lib/constants'
 import { assets, type RouteAsset } from '@/routeAssets.gen'
 import type { ConvexClient } from 'convex/browser'
-import { createRenderEffect, createRoot } from 'solid-js'
+import { createRenderEffect, createRoot, createSignal } from 'solid-js'
 import type { LayoutBackend, LayoutHost } from '../../../../engine-bridge/layout'
-import type { AssetElement, CurrentScene } from '../../../../engine-bridge/layout-types'
+import { scenes, type AssetElement } from '../../../../engine-bridge/layout-types'
+import { board } from './board'
 import type { GameState } from './GameState'
 import { withHelperPieces } from './helperPieces'
 import { sceneGeometry, sceneFootprint, type SpriteFootprints } from './scene-geometry'
@@ -22,49 +23,20 @@ export function layoutBackend(client: ConvexClient): LayoutBackend {
     dev: import.meta.env.DEV,
     async live(key) {
       const live = await client.query(publishing.live, { key })
-      return live && { ...live, snapshot: withHelperPieces(live.snapshot) }
+      return live && withHelperPieces(live.snapshot)
     },
-    async state(key) {
-      const { draft, head } = await client.query(publishing.state, { key })
-      return { draft: draft && { ...draft, snapshot: withHelperPieces(draft.snapshot) }, head }
-    },
-    async history(key, before) {
-      const rows = await client.query(publishing.history, { key, ...(before === undefined ? {} : { before }) })
-      return rows.map(({ summary, changes, ...row }) => ({
-        ...row,
-        summary: changes ?? (summary.kind === 'layout' ? `${summary.elementCount} elements` : 'Perspective'),
-      }))
-    },
-    async revision(key, revision) {
-      const past = await client.query(publishing.revision, { key, revision })
-      return past ? withHelperPieces(past.snapshot) : null
-    },
-    saveDraft: (key, snapshot, expectedDraft, expectedHead) =>
-      client.mutation(publishing.saveDraft, {
-        key,
-        snapshot,
-        expectedDraft,
-        ...(expectedHead !== undefined && { expectedHead }),
-      }),
-    publish: (key, expectedDraft, expectedHead, description) =>
-      client.mutation(publishing.publish, {
-        key,
-        expectedDraft,
-        expectedHead,
-        confirmed: true,
-        ...(description && { description }),
-      }),
+    save: (key, snapshot) => client.mutation(publishing.saveLive, { key, snapshot }),
     upload: (bytes, credit, footprint) => client.action(api.layoutUpload.upload, { bytes, credit, footprint }),
     uploads: () => client.query(api.layoutUploads.used, {}),
   }
 }
 
-export function layoutSurface(
-  game: GameState,
-  player: Pick<GlobalState['player'], 'x' | 'y'>,
-) {
-  const current = () => game.renderedLayout()
-  const root = () => document.querySelector<HTMLElement>('[data-scene]')
+export function layoutSurface(game: GameState, player: Pick<GlobalState['player'], 'x' | 'y'>) {
+  /** The one that is edited. The player can be in another. */
+  const [active, setActive] = createSignal(game.liveScene())
+  const current = () => game.layoutOf(active())
+  const root = (scene = active()) =>
+    document.querySelector<HTMLElement>(scene === game.liveScene() ? '[data-scene]' : `[data-board-scene="${scene}"]`)
   const find = (id: string) => root()?.querySelector<HTMLElement>(`[data-layout-id="${CSS.escape(id)}"]`)
   function locked() {
     const layout = current()?.layout.snapshot
@@ -84,7 +56,7 @@ export function layoutSurface(
   }
 
   const host: LayoutHost = {
-    scene: () => current()?.layout.snapshot.scene ?? game.currentScene(),
+    scene: active,
     onScene(cb) {
       return createRoot((dispose) => {
         createRenderEffect((previous?: CurrentScene) => {
@@ -95,7 +67,7 @@ export function layoutSurface(
         return dispose
       })
     },
-    dimensions: () => SCENE[current()?.layout.snapshot.scene ?? game.currentScene()],
+    dimensions: () => SCENE[active()],
     frame() {
       const node = root()
       // Moves with the camera, both the game's and the editor's.
@@ -107,10 +79,18 @@ export function layoutSurface(
       const layout = current()?.layout.snapshot
       if (!layout) return []
       const skip = new Set(locked())
+      const scene = root()
       for (const node of document.elementsFromPoint(x, y)) {
         const target = node.closest<HTMLElement>('[data-layout-id]')
         const id = target?.dataset.layoutId
-        if (!target || !id || skip.has(id) || hits.has(id) || !layout.elements.some((element) => element.id === id))
+        if (
+          !target ||
+          !id ||
+          !scene?.contains(target) ||
+          skip.has(id) ||
+          hits.has(id) ||
+          !layout.elements.some((element) => element.id === id)
+        )
           continue
         // elementsFromPoint can return DOM order inside a preserve-3d scene.
         // LayoutAsset writes the rendered depth (including active backdrops) to translate.
@@ -150,7 +130,7 @@ export function layoutSurface(
   return {
     host,
     clip() {
-      const viewport = root()?.closest('[data-viewport]')?.getBoundingClientRect()
+      const viewport = root(game.liveScene())?.closest('[data-viewport]')?.getBoundingClientRect()
       const frame = document.querySelector('[data-game-frame]')?.getBoundingClientRect()
       if (!viewport || !frame) return new DOMRect()
       const left = Math.max(viewport.left, frame.left)
@@ -163,21 +143,24 @@ export function layoutSurface(
       )
     },
     bounds: (id: string) => find(id)?.getBoundingClientRect() ?? null,
-    /** Every Player's collision foot box in Scene percent; `me` marks the local Player. */
+    activate: setActive,
+    scenes: () => {
+      const places = board()
+      return places ? scenes.map((scene) => ({ scene, ...places[scene], ...SCENE[scene] })) : []
+    },
+    /** Whoever is in the active Scene: their collision foot box in Scene percent. `me` marks the local Player. */
     players() {
-      const revisions = current()
-      if (!revisions) return []
-      const cache = game.scene(revisions.layout.snapshot.scene)
-      const { geometry } = cache.static
-      const others = [...cache.nodes.byType('player').values()].map(({ data }) => ({
+      if (!current() || active() !== game.liveScene()) return []
+      const { nodes, static: shape } = game.scene(active())
+      const others = [...nodes.byType('player').values()].map(({ data }) => ({
         me: false,
         foot: { x: data.x, y: data.y },
-        rect: geometry.footBox(data),
+        rect: shape.geometry.footBox(data),
       }))
-      if (revisions.layout.snapshot.scene !== game.currentScene()) return others
       const foot = { x: player.x, y: player.y }
-      return [...others, { me: true, foot, rect: geometry.footBox(foot) }]
+      return [...others, { me: true, foot, rect: shape.geometry.footBox(foot) }]
     },
+    player: () => ({ scene: game.liveScene(), x: player.x, y: player.y }),
     ghost: () => ({
       src: ghost,
       width: (100 * PLAYER_SIZE.width) / SCENE[host.scene()].width,

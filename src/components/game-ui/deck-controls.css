@@ -24,7 +24,7 @@
   user-select: none;
   -webkit-touch-callout: none;
 
-  html[data-engine] & {
+  html[data-engine]:not([data-engine-preview]) & {
     display: none;
   }
   /* Dialogs of the street take the whole screen. */

@@ -1,9 +1,9 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createMemo, createSignal, For, Show } from "solid-js";
-import type { AssetElement } from "../../engine-bridge/layout-types";
+import type { AssetElement, Point } from "../../engine-bridge/layout-types";
 import type { LayoutEditor } from "./layout-editor";
 import { resizeHandle } from "./components/ui/gesture";
-import { elementName } from "./layout-outline";
+import { elementName } from "./scenery";
 import { layerBox } from "./logic/selection";
 
 const pct = (n: number) => n + "%";
@@ -13,9 +13,9 @@ const px = (n: number) => n + "px";
 export function Street(props: {
   editor: LayoutEditor;
   size: { width: number; height: number };
-  bottom: number;
   shown: { from: number; to: number };
-  player: number;
+  /** null while they are in another scene. */
+  player: Point | null;
   travel: (percent: number) => void;
 }) {
   const e = props.editor;
@@ -28,6 +28,12 @@ export function Street(props: {
     const { width, height } = e.host.dimensions();
     return Math.min(props.size.width / width, props.size.height / (0.45 * height));
   };
+  /** From the bottom of the strip, in px. A point in the scene, but never cut off. */
+  const above = (y: number) =>
+    Math.min(
+      props.size.height - 5,
+      Math.max(5, ((100 - y) / 100) * e.host.dimensions().height * scale()),
+    );
   const assets = createMemo(() => {
     const floor = (a: AssetElement) =>
       a.plane === "floor" ? (a.depthY ?? e.host.footY(a)) + 1 : 0;
@@ -52,6 +58,7 @@ export function Street(props: {
       const selected = e.hovered() !== a.id || e.selection() === a.id;
       if (a.kind === "encounter")
         return [{ x: a.trigger.x1, width: a.trigger.x2 - a.trigger.x1, selected }];
+      if (a.kind === "obstacle") return [{ x: a.x, width: a.width, selected }];
       const box = layerBox(a, a.upload ?? e.layers.image(a) ?? { width: 1, height: 1 }, scene);
       return [{ x: box.x, width: box.width, selected }];
     });
@@ -59,7 +66,7 @@ export function Street(props: {
   return (
     <div
       class="street"
-      style={{ bottom: px(props.bottom), height: px(props.size.height) }}
+      style={{ height: px(props.size.height) }}
       onWheel={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -179,7 +186,11 @@ export function Street(props: {
             />
           )}
         </For>
-        <i class="street-player" style={{ left: pct(props.player) }} />
+        <Show when={props.player}>
+          {(foot) => (
+            <i class="street-player" style={{ left: pct(foot().x), bottom: px(above(foot().y)) }} />
+          )}
+        </Show>
         <Show when={name()}>
           {(label) => (
             <span class="street-name" style={{ left: pct(label().x) }}>

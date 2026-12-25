@@ -7,7 +7,7 @@ export function Button(props: ButtonProps) {
       ? { "justify-content": "flex-start" }
       : props.class === "sw"
         ? { width: "100%", height: "auto", "min-width": "0" }
-        : ["lo-orow", "lo-asset", "ctx-item", "draft-row"].includes(String(props.class))
+        : ["lo-orow", "lo-ohead", "lo-asset", "ctx-item"].includes(String(props.class))
           ? { width: "100%", height: props.class === "lo-asset" ? "auto" : undefined }
           : props.class === "cell" || props.class?.toString().startsWith("strip")
             ? { height: "auto" }

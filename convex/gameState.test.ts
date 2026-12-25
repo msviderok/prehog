@@ -2,6 +2,7 @@
 
 import { convexTest } from 'convex-test'
 import { expect, it } from 'vite-plus/test'
+import { PHONES_COUNT } from '../src/lib/constants'
 import { paintPlayer } from '../src/routes/_authed/-components/paintPlayer'
 import { sceneGeometry } from '../src/routes/_authed/-components/scene-geometry'
 import { layouts, perspective } from '../scripts/layout-seed'
@@ -49,7 +50,9 @@ it('replicates vertical-only movement to another Player and clears Y on Scene ch
     paintPlayer(target, target, point, '192px', scene)
     expect(styles.get('--tx')).toBe('192px')
     expect(styles.get('--depth')).toBe(String(geometry.depth(y!).order))
-    expect(styles.get('--ty')).toBe(`calc(${(y! - scene.playerHalfHeight) * scene.worldUnitY}px - var(--hop-lift, 0px))`)
+    expect(styles.get('--ty')).toBe(
+      `calc(${(y! - scene.playerHalfHeight) * scene.worldUnitY}px - var(--hop-lift, 0px))`,
+    )
   }
 
   expect(await observer.mutation(api.gameState.getInitialState, { userId: senderId })).toMatchObject({ x: 10, y: 77 })
@@ -86,6 +89,7 @@ it('shows other Players the phone, and puts it away on Scene change', async () =
   await owner.mutation(api.gameState.setScene, { scene: 'application', x: 2 })
   expect(await seen()).toMatchObject({ phone: 2, phoneOut: false })
 
-  for (const phone of [-1, 4, 1.5]) await expect(owner.mutation(api.gameState.updatePhone, { phone })).rejects.toThrow()
+  for (const phone of [-1, PHONES_COUNT, 1.5])
+    await expect(owner.mutation(api.gameState.updatePhone, { phone })).rejects.toThrow()
   await expect(t.mutation(api.gameState.setPhoneOut, { out: true })).rejects.toThrow()
 })

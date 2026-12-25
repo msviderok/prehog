@@ -54,6 +54,29 @@ function validate(key: LayoutKey, snapshot: Snapshot, allowPending = false) {
   if (error) fail(error)
 }
 
+async function checkUploads(ctx: QueryCtx, snapshot: Snapshot) {
+  if (!('scene' in snapshot)) return
+  const uploads = new Map<string, Awaited<ReturnType<typeof uploadFor>>>()
+  for (const element of snapshot.elements) {
+    if (element.kind !== 'asset' || !element.upload) continue
+    const { sha256, url, key: uploadKey, width, height, footprint } = element.upload
+    if (!uploads.has(sha256)) uploads.set(sha256, await uploadFor(ctx, sha256))
+    const row = uploads.get(sha256)
+    if (
+      !row ||
+      row.url !== url ||
+      row.key !== uploadKey ||
+      row.width !== width ||
+      row.height !== height ||
+      row.footprint.x1 !== footprint.x1 ||
+      row.footprint.y1 !== footprint.y1 ||
+      row.footprint.x2 !== footprint.x2 ||
+      row.footprint.y2 !== footprint.y2
+    )
+      fail('Upload the image again.')
+  }
+}
+
 export const live = query({
   args: { key: layoutKey },
   handler: async (ctx, { key }) => {
@@ -125,27 +148,7 @@ export const saveDraft = mutation({
     expectDraft(draft, expectedDraft)
     if (expectedHead !== undefined) expectHead(await headFor(ctx, key), expectedHead)
     validate(key, snapshot, true)
-    if ('scene' in snapshot) {
-      const uploads = new Map<string, Awaited<ReturnType<typeof uploadFor>>>()
-      for (const element of snapshot.elements) {
-        if (element.kind !== 'asset' || !element.upload) continue
-        const { sha256, url, key: uploadKey, width, height, footprint } = element.upload
-        if (!uploads.has(sha256)) uploads.set(sha256, await uploadFor(ctx, sha256))
-        const row = uploads.get(sha256)
-        if (
-          !row ||
-          row.url !== url ||
-          row.key !== uploadKey ||
-          row.width !== width ||
-          row.height !== height ||
-          row.footprint.x1 !== footprint.x1 ||
-          row.footprint.y1 !== footprint.y1 ||
-          row.footprint.x2 !== footprint.x2 ||
-          row.footprint.y2 !== footprint.y2
-        )
-          fail('Upload the image again.')
-      }
-    }
+    await checkUploads(ctx, snapshot)
     const fields = {
       owner,
       key,
@@ -159,6 +162,15 @@ export const saveDraft = mutation({
   },
 })
 
+function checkLive(key: LayoutKey, snapshot: Snapshot) {
+  if (
+    'scene' in snapshot &&
+    snapshot.elements.some((a) => a.kind === 'asset' && a.upload && !a.upload.credit.confirmed)
+  )
+    fail('Review pending asset credits before publishing.')
+  validate(key, snapshot)
+}
+
 async function advance(
   ctx: MutationCtx,
   key: LayoutKey,
@@ -166,13 +178,9 @@ async function advance(
   snapshot: Snapshot,
   restoredFrom?: number,
   description?: string,
+  autosaved = false,
 ) {
-  if (
-    'scene' in snapshot &&
-    snapshot.elements.some((a) => a.kind === 'asset' && a.upload && !a.upload.credit.confirmed)
-  )
-    fail('Review pending asset credits before publishing.')
-  validate(key, snapshot)
+  checkLive(key, snapshot)
   const nextRevision = (head?.revision ?? 0) + 1
   const fields = { key, revision: nextRevision, snapshot: normalizeSnapshot(snapshot) }
   await ctx.db.insert('layout_revisions', {
@@ -180,12 +188,42 @@ async function advance(
     date: Date.now(),
     changes: changeSummary(head?.snapshot ?? null, snapshot),
     ...(description && { description }),
+    ...(autosaved && { autosaved }),
     ...(restoredFrom !== undefined && { restoredFrom }),
   })
   if (head) await ctx.db.replace('layout_live', head._id, fields)
   else await ctx.db.insert('layout_live', fields)
   return nextRevision
 }
+
+/** Edits this close together count as one entry in the history. */
+const autosaveWindowMs = 10 * 60 * 1000
+
+/**
+ * Puts the engine's edits live as they are made. The last one wins. The history gets one Revision per stretch of work,
+ * which grows with every save, and never touches one that was published by hand.
+ */
+export const saveLive = mutation({
+  args: { key: layoutKey, snapshot: snapshotValidator },
+  returns: v.number(),
+  handler: async (ctx, { key, snapshot }) => {
+    await admin(ctx)
+    await checkUploads(ctx, snapshot)
+    const head = await headFor(ctx, key)
+    const latest = await ctx.db
+      .query('layout_revisions')
+      .withIndex('by_key_revision', (q) => q.eq('key', key))
+      .order('desc')
+      .first()
+    if (!head || !latest?.autosaved || Date.now() - latest.date > autosaveWindowMs)
+      return advance(ctx, key, head, snapshot, undefined, undefined, true)
+    checkLive(key, snapshot)
+    const fields = { key, revision: head.revision + 1, snapshot: normalizeSnapshot(snapshot) }
+    await ctx.db.patch('layout_revisions', latest._id, { revision: fields.revision, snapshot: fields.snapshot })
+    await ctx.db.replace('layout_live', head._id, fields)
+    return fields.revision
+  },
+})
 
 export const publish = mutation({
   args: {
