@@ -2,7 +2,14 @@ import { defineSchema, defineTable } from 'convex/server'
 import type { Validator } from 'convex/values'
 import { v } from 'convex/values'
 import { layoutKey, snapshot, uploadFields } from './layoutPublishingFields'
-import { sceneSchema, touchPhysicsSettings, walkthroughStopId } from './fields'
+import {
+  introTourStatus,
+  introTourStep,
+  introTourTrack,
+  sceneSchema,
+  touchPhysicsSettings,
+  walkthroughStopId,
+} from './fields'
 
 export default defineSchema({
   layout_uploads: defineTable(uploadFields.extend({ uploadedAt: v.number() })).index('by_sha256', ['sha256']),
@@ -43,6 +50,15 @@ export default defineSchema({
     userId: v.id('users'),
     visited: v.array(walkthroughStopId),
   }).index('by_user', ['userId']),
+  /** Where somebody is on Hawg's walk down the street, for users (`user:<id>`) and guests (`visitor:<uuid>`). */
+  intro_guide_state: defineTable({
+    ownerKey: v.string(),
+    introSeen: v.boolean(),
+    tourStatus: introTourStatus,
+    tourTrack: v.optional(introTourTrack), // absent in rows saved before there were two
+    tourStep: introTourStep,
+    updatedAt: v.number(),
+  }).index('by_owner', ['ownerKey']),
   users: defineTable({
     // Clerk ID, stored in the subject JWT field
     externalId: v.string(),

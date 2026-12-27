@@ -17,6 +17,29 @@ export const walkthroughStopId = v.union(
   v.literal('nice'),
 )
 
+export const introTourStatus = v.union(
+  v.literal('idle'),
+  v.literal('active'),
+  v.literal('paused'),
+  v.literal('completed'),
+)
+
+/** `quick` is the two doors and the phone, `full` is everybody on the street. */
+export const introTourTrack = v.union(v.literal('quick'), v.literal('full'))
+
+/** Whom Hawg introduces next. The shops go by the names of their encounters. */
+export const introTourStep = v.union(
+  v.literal('experience'),
+  v.literal('wardrobe'),
+  v.literal('pet'),
+  v.literal('application'),
+  v.literal('drawboard'),
+  v.literal('personal'),
+  v.literal('temp2'),
+  v.literal('phone'),
+  v.literal('done'),
+)
+
 export const touchPhysicsSettings = v.object({
   basePxPerSec: v.number(),
   mobileMod: v.optional(v.number()), // absent in settings saved before it existed

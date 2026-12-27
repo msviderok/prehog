@@ -3,7 +3,6 @@ import { guest } from '@/lib/guest'
 import { SKINS_BY_INDEX } from '@/lib/constants'
 import { assets } from '@/routeAssets.gen'
 import { StreetMap } from '@/routes/_authed/-components/framing/FramingChrome'
-import { framing } from '@/routes/_authed/-components/framing/framing'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { useUser } from 'clerk-solidjs-tanstack-start'
 import {
@@ -146,13 +145,7 @@ export function Home() {
               color="var(--ph-very-dark-cornflower-blue)"
               ink="var(--ph-mustard-yellow)"
               icon={<BoxIcon aria-hidden="true" />}
-              onClick={() => {
-                const start = enter()
-                phone.close()
-                // The editor measures the street, so nothing on it may still be moving.
-                framing.coverTo(0, true)
-                start()
-              }}
+              onClick={() => enter()()}
             />
           )}
         </Show>

@@ -8,6 +8,7 @@ import { Dynamic } from 'solid-js/web'
 import { useQuery } from 'convex-solidjs'
 import { Asset } from './Asset'
 import { useGlobalState } from './GlobalStateContext'
+import { introGuide } from './introGuide'
 import { Player } from './Player'
 import { SceneContext, useSceneContext } from './Scene.context'
 import { Beyond } from './framing/Beyond'
@@ -199,16 +200,26 @@ export function LayoutAsset(props: { element: AssetElement; index: number; behav
   const behaviourKey = () => props.element.behaviour ?? props.element.id
   const behaviour = () =>
     props.behaviours && Object.hasOwn(props.behaviours, behaviourKey()) ? props.behaviours[behaviourKey()] : undefined
+  const isHawg = () => sceneName === 'main' && behaviour()?.encounter === 'intro'
   const active = () => {
     const key = behaviour()?.encounter
     if (!key) return false
+    if (isHawg()) return introGuide.asking()
     return gameState
       .encounters(sceneName)
       .some(({ encounter, id }) => encounter === key && cache.nodes.slots[id] && cache.nodes.get(id)?.collided())
   }
 
   const light = () => (behaviour()?.encounter ? (behaviour()?.light ?? 'outline') : 'none')
-  const lit = () => light() !== 'none' && active()
+  /** Hawg has introduced them, or he is the one who walks along. */
+  const introduced = () =>
+    sceneName === 'main' && introGuide.night() && (isHawg() || introGuide.isLit(behaviour()?.encounter))
+  const lit = () => {
+    if (props.element.plane === 'floor' && introduced()) return true
+    // On his walk the darkness has holes in it. A building stays behind it, or it would get dark twice.
+    if (light() === 'parts' && sceneName === 'main' && introGuide.night()) return false
+    return light() !== 'none' && active()
+  }
 
   const shadowStyle = (size: { width: number; height: number }) => {
     const { upload, routeId, asset } = props.element
@@ -284,7 +295,7 @@ export function LayoutAsset(props: { element: AssetElement; index: number; behav
           <Show when={light() === 'parts'}>
             <div class="limelight-shade" />
           </Show>
-          <Dynamic component={behaviour()?.parts} element={props.element} active={active()} />
+          <Dynamic component={behaviour()?.parts} element={props.element} active={active() || introduced()} />
         </Asset>
       )}
     </Show>

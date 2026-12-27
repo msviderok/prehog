@@ -1,0 +1,68 @@
+// The phone inside the engine, in Edit and in Play. About 30 s.
+import { checks, launch, open, shot } from './harness.mjs'
+const { ok, run } = checks()
+const browser = await launch()
+const start = async (width, height, guest) => {
+  const page = await open(browser, { width, height, guest, engine: true })
+  await page.goto(page.url() + '?engine'); await page.locator('.tb').waitFor(); await page.waitForTimeout(5000)
+  return page
+}
+await run(browser, {
+  edit: async () => {
+    const page = await start(1440, 900, true)
+    const button = page.locator(`.tb [aria-label="Hedgehog's phone"]`)
+    const attr = (n) => page.evaluate((n) => document.documentElement.hasAttribute(n), n)
+    ok('in the pocket at first', !(await page.out()))
+    await page.key('p', 600); ok('P takes it out in Edit', await page.out() && !(await attr('data-engine-playing')))
+    ok('the button shows it', (await button.getAttribute('aria-pressed')) === 'true', await button.evaluate((b) => b.outerHTML.slice(0, 200)))
+    await page.screenshot({ path: shot('engine-phone-edit') })
+    const box = await page.locator('.hog-phone').boundingBox()
+    const frame = await page.locator('[data-game-frame]').boundingBox()
+    ok('lies inside the frame', box.x > frame.x && box.x + box.width < frame.x + frame.width && box.y > frame.y && box.y + box.height < frame.y + frame.height, [box, frame])
+    const map = page.locator('.hog-phone [data-key="map"]')
+    await map.click(); await page.waitForTimeout(400)
+    ok('its apps open', await page.evaluate(() => !document.querySelector('.hog-phone .home')))
+    await page.screenshot({ path: shot('engine-phone-map') })
+    await page.key('Escape', 300); ok('Esc goes back on it', await page.out() && await page.evaluate(() => !!document.querySelector('.hog-phone .home')))
+    await page.mouse.click(frame.x + 300, frame.y + frame.height / 2); await page.waitForTimeout(300)
+    ok('a click on the canvas leaves it out', await page.out())
+    ok('and gives the keys back', !(await page.evaluate(() => !!document.activeElement.closest('.hog-phone'))))
+    await page.key('\\', 500); ok('so the engine shortcuts work', await page.locator('.debug-panel').count() === 1)
+    for (const name of ['Planet', 'Notch']) {
+      await page.locator('[slot=debug]').getByRole('button', { name }).click(); await page.waitForTimeout(300)
+      ok('changes to ' + name, (await page.locator('.hog-phone').getAttribute('data-look')) === name.toLowerCase() && await page.out())
+      await page.screenshot({ path: shot('engine-phone-' + name.toLowerCase()) })
+    }
+    await button.click(); await page.waitForTimeout(300); ok('the button puts it away', !(await page.out()))
+    await page.locator('[slot=debug]').getByRole('button', { name: 'Planet' }).click(); await page.waitForTimeout(400)
+    ok('picking one takes it out', await page.out())
+    await page.locator('.hog-phone [data-key="chin-close"]').click(); await page.waitForTimeout(300)
+    ok('its own button puts it away, and the engine knows', !(await page.out()) && (await button.getAttribute('aria-pressed')) === 'false')
+    await page.key('p', 400); await page.mouse.click(frame.x + 300, frame.y + frame.height / 2); await page.key('`', 700)
+    ok('Play puts it away', !(await page.out()) && await attr('data-engine-playing'))
+    const at = () => page.evaluate(() => document.querySelector('[data-me]').getBoundingClientRect().x)
+    const x = await at(); await page.keyboard.down('d'); await page.waitForTimeout(500); await page.keyboard.up('d')
+    ok('the hog walks', Math.abs((await at()) - x) > 20, [x, await at()])
+    await page.key('p', 600); ok('P works in Play', await page.out() && await attr('data-engine-playing'))
+    await page.screenshot({ path: shot('engine-phone-play') })
+    await page.key('p', 400); ok('and again', !(await page.out()))
+    await page.key('`', 400); await page.key('p', 400)
+    await page.locator('.tb [aria-label="Close the engine"]').click(); await page.waitForTimeout(500)
+    ok('put away with the engine', !(await page.out()))
+    await page.key('p', 600); ok('and the normal phone still works', await page.out())
+    await page.screenshot({ path: shot('engine-phone-after') })
+    console.log('errors:', [...new Set(page.errors)].map((e) => e.slice(0, 160)))
+  },
+  write: async () => {
+    const page = await start(1100, 700, false)
+    await page.key('p', 600)
+    await page.locator('.hog-phone [data-key="chats"]').click(); await page.waitForTimeout(500)
+    await page.locator('.hog-phone .row').first().click(); await page.waitForTimeout(600)
+    const field = page.locator('.hog-phone textarea'); await field.click()
+    await page.keyboard.type('pip \\ `1'); await page.waitForTimeout(200)
+    ok('shortcuts are letters while writing', (await field.inputValue()) === 'pip \\ `1', await field.inputValue())
+    await page.screenshot({ path: shot('engine-phone-small') })
+    await page.key('Enter', 500)
+    ok('Enter sends', (await field.inputValue()) === '' && await page.locator('.hog-phone .messages').getByText('pip \\ `1').count() > 0)
+  },
+})

@@ -3,7 +3,7 @@ import { Dynamic, Portal } from 'solid-js/web'
 import { useGlobalState } from '../GlobalStateContext'
 import { EncounterUiContext, InteractiveNodeContext } from '../interactive-layer/context'
 import { useSceneContext } from '../Scene.context'
-import { framing } from '../framing/framing'
+import { useStreetRect } from './useStreetRect'
 import './encounter-ui.css'
 
 export function EncounterUiLayer() {
@@ -11,31 +11,15 @@ export function EncounterUiLayer() {
   const nodes = gameState.scene(useSceneContext()).nodes
   const [renderedId, setRenderedId] = createSignal<string>()
   const [reduced, setReduced] = createSignal(false)
-  const [rect, setRect] = createSignal<DOMRect>()
-  let anchor!: HTMLSpanElement
+  // Conversations happen on top of the street, never on top of the controls below it.
+  const { rect, anchor } = useStreetRect()
 
   onMount(() => {
-    const viewport = anchor.closest('[data-viewport]')
-    if (!viewport) return
-    // Conversations happen on top of the street, never on top of the controls below it.
-    const update = () => setRect(viewport.getBoundingClientRect())
-    createEffect(on(framing.layout, () => requestAnimationFrame(update)))
-    const observer = new ResizeObserver(update)
-    observer.observe(viewport)
-    window.addEventListener('resize', update)
-    window.addEventListener('scroll', update, true)
-
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const updateMotion = () => setReduced(motion.matches)
     motion.addEventListener('change', updateMotion)
     updateMotion()
-    update()
-    onCleanup(() => {
-      observer.disconnect()
-      window.removeEventListener('resize', update)
-      window.removeEventListener('scroll', update, true)
-      motion.removeEventListener('change', updateMotion)
-    })
+    onCleanup(() => motion.removeEventListener('change', updateMotion))
   })
 
   const activeId = createMemo(() => {

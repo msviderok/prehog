@@ -42,7 +42,7 @@ export function useSceneChange(): (opts: {
   const setScene = useSingleFlightMutation(api.gameState.setScene)
 
   return async ({ nodeId, goTo, dramatic, fromScene }) => {
-    if (guest.playing() && goTo !== 'main') return signInPrompt.open(goTo)
+    if (guest.playing() && goTo !== 'main' && !guest.canVisit(goTo)) return signInPrompt.open(goTo)
 
     const newScene = goTo
     const lastKnownX = goTo === 'main' ? gameState.scene(fromScene).static.geometry.spawn().x : player.x
@@ -71,7 +71,7 @@ export function useSceneChange(): (opts: {
       return
     }
 
-    void setScene.mutate({ scene: goTo, x: lastKnownX })
+    if (!guest.playing()) void setScene.mutate({ scene: goTo, x: lastKnownX })
     sceneTravel.begin(newScene)
 
     const update = async () => {

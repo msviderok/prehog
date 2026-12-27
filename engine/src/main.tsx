@@ -99,8 +99,16 @@ export function mount(
     let help: HTMLDialogElement | undefined;
 
     const preview = () => view() !== "fit";
+    let opened = false;
     function layout() {
       if (signal.aborted) return;
+      if (!opened) {
+        const seen = engine.view();
+        // Until the board is there the game keeps its own camera, so nothing jumps.
+        if (seen && !engine.scenes().length) return void requestAnimationFrame(layout);
+        if (seen?.width) camera?.open(seen);
+        opened = true;
+      }
       root.style.setProperty("--rw", rail().width + "px");
       const right = rail().open ? rail().width : 0;
       const available = { width: innerWidth - right - 24, height: innerHeight - 24 };
@@ -345,7 +353,7 @@ export function mount(
                     </Toggle>
                     <SnapTools editor={editor} />
                   </div>
-                  <Action {...ghost} tip="Close" onClick={engine.exit}>
+                  <Action {...ghost} tip="Close" hint="Shift+Enter" onClick={engine.exit}>
                     {icon(X)}
                   </Action>
                 </div>

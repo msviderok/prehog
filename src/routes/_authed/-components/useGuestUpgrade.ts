@@ -11,17 +11,20 @@ export function useGuestUpgrade() {
   const auth = useConvexClerkAuth()
   const clerk = useClerk()
   const client = useConvexClient()
-  const { player } = useGlobalState()
+  const { player, gameState } = useGlobalState()
   let upgrading = false
 
   async function upgrade(clerkUserId: string) {
     if (!client) throw new Error('Convex client is not ready.')
     await client.mutation(api.users.ensureCurrent, { clerkUserId })
+    await client.mutation(api.introGuide.claimVisitor, { visitorId: guest.visitorId() })
     const saved = await client.query(api.gameState.getMyInitialState, {})
     const claimed = await guest.claimLook((look) => client.mutation(api.gameState.updateVisuals, look))
     const look = claimed ?? saved
-    // Their account may have been left in another room. They are on the street now.
-    if (saved.scene !== 'main') await client.mutation(api.gameState.setScene, { scene: 'main', x: saved.x ?? 0 })
+    const currentScene = gameState.currentScene()
+    // Keep them in the room they were visiting as a guest.
+    if (saved.scene !== currentScene)
+      await client.mutation(api.gameState.setScene, { scene: currentScene, x: player.x })
     await client.mutation(api.gameState.updateMyPosition, { x: player.x, y: player.y })
     batch(() => {
       player.setSkin(look.skin)

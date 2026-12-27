@@ -41,8 +41,8 @@ export function useWarmScenes() {
       const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
       if (connection?.saveData) return
       for (const scene of SCENES) {
-        // Every other door is locked for guests.
-        if (stopped || guest.playing()) return
+        if (stopped) return
+        if (guest.playing() && !guest.canVisit(scene)) continue
         await warm(scene).loaded.catch((error: unknown) => console.warn('Could not warm scene', scene, error))
       }
     })

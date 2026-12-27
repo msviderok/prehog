@@ -1,6 +1,9 @@
 {
   "$schema": "node_modules/convex/schemas/convex.schema.json",
   "aiFiles": {
-    "enabled": true
+    "enabled": true,
+    "skills": {
+      "agents": []
+    }
   }
 }
