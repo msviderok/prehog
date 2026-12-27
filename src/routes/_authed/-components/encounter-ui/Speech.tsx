@@ -141,6 +141,8 @@ export function Speech(props: {
   children: JSX.Element
   /** How far they have walked from their place in the layout, in scene px. */
   walked?: number
+  /** Hide the bubble and name tag instead of clamping them to the screen edge when the speaker is off-screen. */
+  hideOffscreen?: boolean
 }) {
   const spot = useSpot()
   const { view, worldUnitX } = useStreet()
@@ -155,10 +157,18 @@ export function Speech(props: {
   const [size, measure] = useSize()
   const [tag, measureTag] = useSize()
 
+  const onScreen = createMemo(() => {
+    if (!props.hideOffscreen) return true
+    const street = view()
+    if (!street) return false
+    const box = street.box(speaker().box)
+    return box.x + box.width > 40 && box.x < street.stage.width - 40
+  })
+
   const place = createMemo(() => {
     const street = view()
     const bubble = size()
-    if (!street || !bubble) return
+    if (!street || !bubble || !onScreen()) return
     const box = street.box(speaker().box)
     const { headX } = speaker()
     const head = headX === undefined ? undefined : street.x(headX)
@@ -176,7 +186,7 @@ export function Speech(props: {
   const name = createMemo(() => {
     const street = view()
     const width = tag()?.width
-    if (!street || !width) return
+    if (!street || !width || !onScreen()) return
     const { box, headX = box.x + box.width / 2 } = speaker()
     const head = street.x(headX)
     const x = within(EDGE + width / 2, head, street.stage.width - EDGE - width / 2)
@@ -186,7 +196,7 @@ export function Speech(props: {
 
   return (
     <>
-      <div class="speech" data-side={place()?.side} style={at(place())} ref={measure}>
+      <div class="speech" data-side={place()?.side} style={at(place())} inert={!onScreen()} ref={measure}>
         {props.children}
       </div>
       <Show when={props.speaker.name}>

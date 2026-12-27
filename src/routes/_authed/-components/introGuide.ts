@@ -1,8 +1,9 @@
+import { useAudioManager } from '@/audio/context'
 import { api } from '@/convex/api'
 import { guest } from '@/lib/guest'
 import type { FunctionArgs, FunctionReturnType } from 'convex/server'
 import { useMutation, useQuery } from 'convex-solidjs'
-import { batch, createEffect, createSignal, on } from 'solid-js'
+import { batch, createEffect, createSignal, on, onCleanup } from 'solid-js'
 import { useGlobalState } from './GlobalStateContext'
 
 type Saved = NonNullable<FunctionReturnType<typeof api.introGuide.get>>
@@ -37,6 +38,10 @@ const [asking, setAsking] = createSignal(false)
 const [pools, setPools] = createSignal<Readonly<Record<string, Pool>>>({})
 const [phoneCue, setPhoneCue] = createSignal(false)
 const [visiting, setVisiting] = createSignal<CurrentScene>()
+/** Live horizontal offset & facing of Hawg while he walks away from his home spot on `main`. */
+const [hawgWalk, setHawgWalk] = createSignal<{ dx: number; flipX: boolean } | undefined>(undefined, {
+  equals: (a, b) => a?.dx === b?.dx && a?.flipX === b?.flipX,
+})
 let persist: ((patch: Patch) => void) | undefined
 
 const active = () => saved()?.tourStatus === 'active'
@@ -53,6 +58,11 @@ export const introGuide = {
     persist?.(patch)
   },
 
+  /** Out of the walk, from anywhere. Hawg keeps their place. */
+  leave() {
+    if (active()) introGuide.save({ tourStatus: 'paused' })
+  },
+
   /** Hawg asked how long they have, and waits for an answer. */
   asking,
   setAsking,
@@ -66,6 +76,8 @@ export const introGuide = {
 
   phoneCue,
   setPhoneCue,
+  hawgWalk,
+  setHawgWalk,
   /** The room Hawg sent them into, until they are back on the street. */
   visiting,
   /** Were they in a room just now? Only true once. */
@@ -79,6 +91,7 @@ export const introGuide = {
 /** Loads and saves the walk, and notices when somebody goes into the shop it is about. */
 export function useIntroGuideSync() {
   const { gameState } = useGlobalState()
+  const { setBgMusic } = useAudioManager()
   const visitor = () => (guest.playing() ? { visitorId: guest.visitorId() } : {})
   const query = useQuery(api.introGuide.get, visitor)
   const mutation = useMutation(api.introGuide.save)
@@ -93,6 +106,8 @@ export function useIntroGuideSync() {
     if (data && !saved()) setSaved(data)
   })
   createEffect(() => document.documentElement.toggleAttribute('data-hawg-calls', phoneCue()))
+  createEffect(() => setBgMusic(active()))
+  onCleanup(() => setBgMusic(false))
 
   createEffect(
     on(gameState.currentScene, (scene) => {

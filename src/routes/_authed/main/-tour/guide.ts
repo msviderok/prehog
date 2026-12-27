@@ -2,7 +2,7 @@ import { engine } from '@/components/game-ui/engine'
 import { phone } from '@/components/game-ui/phone/phone'
 import { SCENE } from '@/lib/constants'
 import { createRAFLoop } from '@/lib/createRAFLoop'
-import { createContext, createEffect, createSignal, onCleanup, untrack, useContext } from 'solid-js'
+import { createContext, createEffect, createSignal, on, onCleanup, untrack, useContext } from 'solid-js'
 import type { Hotkey } from '@tanstack/solid-hotkeys'
 import { useGlobalState } from '../../-components/GlobalStateContext'
 import { introGuide, metBefore, ROOMS, stepAfter, type TourStop, type TourTrack } from '../../-components/introGuide'
@@ -26,6 +26,8 @@ export type Line = {
   text: string
   options?: readonly Option[]
   asks?: boolean
+  /** Idle waiting quip: clears the moment the player moves again. */
+  waiting?: boolean
   /** The place it is about, in scene px. Once they are well past it, it is old news. */
   about?: number
 }
@@ -165,6 +167,7 @@ export function createGuide() {
     // In the picture he looks to the left. At home he always does.
     const right = away() && (walking ? speed > 0 : me() > x + 60)
     body.style.setProperty('--asset-flip-x', right ? '-1' : '1')
+    introGuide.setHawgWalk(away() ? { dx: Math.round(walked()), flipX: right } : undefined)
   }
 
   /* ---------- light ---------- */
@@ -195,13 +198,17 @@ export function createGuide() {
       introGuide.clearPools()
     })
   }
-  function leave() {
+  function letGo() {
     forget()
-    introGuide.save({ tourStatus: 'paused' })
     say('No hard feelings. You know where I live.', { brief: true })
     later(goHome, 1500)
   }
-  const enough: Option = { key: 'Escape', label: 'I’ll take it from here', run: leave }
+  // The way out is on the sign, see `TourSign.tsx`.
+  createEffect(
+    on(introGuide.active, (walking, before) => {
+      if (before && !walking && introGuide.saved()?.tourStatus === 'paused') letGo()
+    }),
+  )
 
   /** The door they were told about, until they go in or walk on. */
   let door: { at: number; bye: string } | undefined
@@ -226,10 +233,16 @@ export function createGuide() {
         if (hawg() < at + 500) say(text, { brief: true })
       }
       const now = performance.now()
-      if (speed || busy() || visiting()) standing = now
-      else if (now - standing > 7000) {
+      const near = Math.abs(me() - hawg()) < NEAR * 1.4
+      if (speed || player.isWalking() || busy() || visiting() || !near) {
         standing = now
-        say(WAITING[waited++ % WAITING.length]!, { options: [enough] })
+        if (line()?.waiting && (speed || player.isWalking())) setLine(undefined)
+      } else if (now - standing > 7000) {
+        standing = now
+        const text = WAITING[waited++ % WAITING.length]!
+        say(text, { waiting: true })
+        const mine = line()
+        later(() => line() === mine && setLine(undefined), reading(text) + 3000)
       }
       return arrived()
     })
@@ -246,7 +259,7 @@ export function createGuide() {
     // The doors are what this walk is for, so he interrupts himself for them.
     if (!ROOMS[stop]) await until(() => !talking() || passing() || past())
     if (past() || (!ROOMS[stop] && talking())) return
-    say(text, { options: [enough], about: at })
+    say(text, { about: at })
     if (bye) door = { at, bye }
     const start = performance.now()
     await until(() => {
@@ -265,7 +278,7 @@ export function createGuide() {
     const x = hawg()
     await until(() => !busy() && (Math.abs(me() - x) < NEAR || me() > x))
     introGuide.setPhoneCue(true)
-    say('Last one. That buzzing is your pocket. Go on, take it out.', { options: [enough] })
+    say('Last one. That buzzing is your pocket. Go on, take it out.')
     await until(() => phone.isOpen())
     introGuide.setPhoneCue(false)
     say('Map, chats, calls. And a button that pings a real person.')
@@ -378,9 +391,10 @@ export function createGuide() {
       return
     }
     if (!introGuide.active()) return
+    if (line()?.waiting && (player.isWalking() || speed)) setLine(undefined)
     const about = line()?.about
     if (about !== undefined && x > about + 600) setLine(undefined)
-    if (!goal?.follow || busy()) return
+    if (!goal?.follow || busy() || visiting()) return
     const once = (what: string, text: string) => {
       if (noticed.has(what) || line()) return
       noticed.add(what)
@@ -433,6 +447,7 @@ export function createGuide() {
   onCleanup(() => {
     forget()
     introGuide.setAsking(false)
+    introGuide.setHawgWalk(undefined)
     introGuide.clearPools()
   })
 

@@ -1,0 +1,73 @@
+/* Whoever carries the music on the walk. `transform` is where the feet are, see `MusicHog.tsx`. */
+.music-hog {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  &::before {
+    content: '';
+    position: absolute;
+    top: -14px;
+    left: calc(var(--height) * var(--ratio) * -0.4);
+    width: calc(var(--height) * var(--ratio) * 0.8);
+    height: 34px;
+    border-radius: 50%;
+    background: oklch(0 0 0 / 0.235);
+  }
+  img {
+    position: absolute;
+    bottom: -4px;
+    left: calc(var(--height) * var(--ratio) * -0.5);
+    width: calc(var(--height) * var(--ratio));
+    max-width: none;
+    height: var(--height);
+    transform: translateY(var(--lift, 0)) rotate(var(--lean, 0deg)) scale(var(--flip, 1), var(--squash, 1));
+    transform-origin: 50% 100%;
+  }
+  .music-notes {
+    bottom: var(--height);
+  }
+}
+
+.music-notes span {
+  position: absolute;
+  bottom: 0;
+  left: -34px;
+  color: var(--ph-mustard-yellow);
+  font: 800 44px/1 var(--font-display);
+  -webkit-text-stroke: 7px var(--ph-pure-black);
+  paint-order: stroke fill;
+  opacity: 0;
+  animation: music-note 2.18s ease-out infinite;
+  &:last-child {
+    left: 22px;
+    animation-delay: 1.09s;
+  }
+}
+.music-notes {
+  position: absolute;
+  left: 50%;
+}
+@keyframes music-note {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) rotate(-10deg);
+  }
+  20%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-64px) rotate(12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-notes span {
+    opacity: 1;
+    animation: none;
+  }
+}

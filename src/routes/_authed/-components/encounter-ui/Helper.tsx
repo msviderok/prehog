@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, Index, onCleanup, Show, type JSX } from 'solid-js'
 import { registerEncounterSlot, useEncounterUi, useInteractiveNode } from '../interactive-layer/context'
+import { introGuide } from '../introGuide'
 import { ChoiceRow, type Choice } from './Choice'
 import { encounterPrefs } from './encounterPrefs'
 import { HintView } from './Hint'
@@ -42,7 +43,8 @@ function Tip(props: HelperProps) {
       <h3>{props.head}</h3>
       <p>{props.line}</p>
       <div class="choices">
-        <For each={props.choices}>
+        {/* On the walk, Esc ends the walk. */}
+        <For each={props.choices.filter((choice) => choice.key !== 'Escape' || !introGuide.active())}>
           {(choice, index) => (
             <ChoiceRow
               choice={choice}

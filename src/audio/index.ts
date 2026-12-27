@@ -16,6 +16,7 @@ import matchSynth2 from './files/match_synth_2.webm'
 import oblivion_npc_piano from './files/oblpiano.mp3'
 import pop1 from './files/pop_1.webm'
 import pop3 from './files/pop_3.webm'
+import prehogLoop1 from './files/prehog_loop_1.webm'
 import reject from './files/reject.m4a'
 import sciFiHoverHigh from './files/sci_fi_hover_high.webm'
 import toggleOn from './files/toggle_on.webm'
@@ -36,6 +37,7 @@ function createSounds() {
     reject: new Howl({ src: reject, loop: false, volume: VOLUME }),
     accept: new Howl({ src: accept, loop: false, volume: VOLUME }),
     music: {
+      prehog_loop_1: new Howl({ src: prehogLoop1, loop: true, volume: VOLUME * 0.5 }),
       oblivion_npc_piano: new Howl({ src: oblivion_npc_piano, loop: true, volume: VOLUME }),
       dramatic: new Howl({ src: dramaticMusic, loop: false, volume: VOLUME }),
     },
@@ -82,13 +84,20 @@ type SoundsMap = ReturnType<typeof createSounds>
 const globalSoundsHolder = globalThis as typeof globalThis & {
   __PREHOG_SOUNDS__?: SoundsMap
 }
-export const SOUNDS: SoundsMap = (globalSoundsHolder.__PREHOG_SOUNDS__ ??= createSounds())
+// Guard against stale HMR/SSR caches created before new sounds were added.
+export const SOUNDS: SoundsMap =
+  globalSoundsHolder.__PREHOG_SOUNDS__?.music?.prehog_loop_1 !== undefined
+    ? globalSoundsHolder.__PREHOG_SOUNDS__
+    : (globalSoundsHolder.__PREHOG_SOUNDS__ = createSounds())
 
 if (typeof window !== 'undefined') {
   Howler.mute(!sound.on())
   const stop = sound.onChange((on) => Howler.mute(!on))
   import.meta.hot?.dispose(stop)
 }
+import.meta.hot?.dispose(() => {
+  delete globalSoundsHolder.__PREHOG_SOUNDS__
+})
 
 const soundBaseRates = new WeakMap<object, number>()
 
@@ -199,6 +208,7 @@ export const DEBUG_SOUND_ENTRIES: DebugSoundEntry[] = [
   makeDebugEntry('footsteps.floor', 'Footsteps', 'floor', SOUNDS.footsteps.floor, { isLoop: true }),
   makeDebugEntry('footsteps.stone', 'Footsteps', 'stone', SOUNDS.footsteps.stone, { isLoop: true }),
   // Music
+  makeDebugEntry('music.prehogLoop1', 'Music', 'prehog_loop_1', SOUNDS.music.prehog_loop_1, { isLoop: true }),
   makeDebugEntry('music.oblivion', 'Music', 'oblivion_piano', SOUNDS.music.oblivion_npc_piano, { isLoop: true }),
   makeDebugEntry('music.dramatic', 'Music', 'dramatic', SOUNDS.music.dramatic),
   // Calls

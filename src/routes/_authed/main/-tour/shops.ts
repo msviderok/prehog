@@ -55,8 +55,8 @@ export const SHOPS: Record<TourStop, Shop> = {
 export const PASSING: Partial<Record<TourTrack, Partial<Record<TourStop, string>>>> = {
   quick: { wardrobe: 'Free outfits. Not on the short tour. Don’t look at them.' },
 }
-/** Where the short walk ends: next to a closed door, so he is in nobody's way. From the last marker. */
-export const LAST_STOP = 1330
+/** Where the short walk ends: next to the closed brown door, clear of Wardrobe 2 and Drawboard. From the last marker. */
+export const LAST_STOP = 1580
 
 export const WAITING = [
   'Take your time. I’m only standing here.',
