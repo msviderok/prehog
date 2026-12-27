@@ -4,6 +4,8 @@ import { guest } from '@/lib/guest'
 import { framing } from '@/routes/_authed/-components/framing/framing'
 import { useIntroGuideSync } from '@/routes/_authed/-components/introGuide'
 import { HawgCall } from '@/routes/_authed/main/-tour/HawgCall'
+import { TourCinema } from '@/routes/_authed/main/-tour/TourCinema'
+import { TourSign } from '@/routes/_authed/main/-tour/TourSign'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { SnapModifier } from '@dnd-kit/abstract/modifiers'
 import { Accessibility, Feedback, PointerSensor } from '@dnd-kit/dom'
@@ -35,6 +37,8 @@ export function GameUI() {
         <OpenChats screen={screen()} />
       </Show>
       <HawgCall />
+      <TourCinema />
+      <TourSign />
       <DeckControls />
       <HogPhone />
       <SignInModal />

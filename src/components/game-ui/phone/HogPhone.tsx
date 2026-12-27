@@ -201,7 +201,10 @@ function usePhoneState() {
   createEffect(() => {
     const layout = framing.layout()
     const covers = phone.isOpen() && layout?.variant === 'full'
-    framing.coverTo(covers ? coverOf(layout.stage.width, layout.stage.height) : 0, matchMedia(CALM).matches)
+    framing.coverTo(
+      covers ? coverOf(layout.stage.width, layout.stage.height + layout.stage.y * 2) : 0,
+      matchMedia(CALM).matches,
+    )
   })
   createEffect(() => {
     if (duo.on()) html.style.setProperty('--phone-width', `${DUO.closed * duo.fit()}px`)

@@ -1,5 +1,5 @@
 import { expect, it } from 'vite-plus/test'
-import { framingShape, layoutFraming } from './framing'
+import { barsZoom, cameraEdge, framingShape, layoutFraming } from './framing'
 
 const SCREENS = [
   [390, 844],
@@ -54,6 +54,35 @@ it('fills wide screens with the picture alone, however large they are', () => {
       sky: 0,
       road: 0,
     })
+})
+
+it('makes room for the bars above and below, without cutting anything off the street', () => {
+  const { stage, scale, sky, road } = layoutFraming(1440, 900, { bars: 1 })
+  expect(stage.y).toBeGreaterThan(60)
+  expect(stage.y * 2 + stage.height).toBe(900)
+  expect(scale * 1080 + sky + road).toBeCloseTo(stage.height)
+  // Not on a phone on its side, not on a tall screen, and not in the editor.
+  for (const [width, height, editing] of [
+    [844, 390, false],
+    [390, 844, false],
+    [1440, 900, true],
+  ] as const)
+    expect(layoutFraming(width, height, { bars: 1, editing })).toEqual(layoutFraming(width, height, { editing }))
+})
+
+it('zooms out from the middle of the screen, also at both ends of the street', () => {
+  const seen = (bars: number) => {
+    const layout = layoutFraming(1440, 900, { bars })
+    return { half: (layout.stage.width / layout.scale / 9785) * 50, zoom: barsZoom(layout) }
+  }
+  const whole = seen(0).half
+  for (const x of [0, 2, 8, 50, 97, 100])
+    for (const bars of [0.2, 0.5, 1]) {
+      const { half, zoom } = seen(bars)
+      expect(half * zoom).toBeCloseTo(whole)
+      expect(cameraEdge(x, half, whole) + half).toBeCloseTo(cameraEdge(x, whole) + whole)
+    }
+  expect(barsZoom(layoutFraming(1920, 1200, { editing: true }))).toBe(1)
 })
 
 const PHONES = [

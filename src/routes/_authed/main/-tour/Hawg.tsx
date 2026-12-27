@@ -13,6 +13,8 @@ import { introGuide } from '../../-components/introGuide'
 import { zFor, type EncounterElement } from '../../-components/scene-geometry'
 import { cast } from '../-cast'
 import { useGuide, type Line } from './guide'
+import { HawgPointer } from './HawgPointer'
+import { MusicHog } from './MusicHog'
 import './hawg.css'
 
 const { width: W, height: H } = SCENE.main
@@ -58,6 +60,7 @@ export function HawgOnTheStreet() {
           <For each={['W', 'A', 'S', 'D']}>{(key) => <kbd data-key={key}>{key}</kbd>}</For>
         </div>
       </Show>
+      <MusicHog />
       <Voice />
     </>
   )
@@ -78,7 +81,10 @@ function Halo(props: { x: number; y: number; wide?: boolean }) {
 /** Over the street like every other conversation, but it goes where he goes. */
 function Voice() {
   const guide = useGuide()
+  const { interaction } = useGlobalState()
   const { rect, anchor } = useStreetRect()
+  const yielded = (line: Line) =>
+    interaction.isActive() || (!line.asks && !!guide.visiting() && guide.visiting() !== 'intro')
   return (
     <>
       <span hidden ref={anchor} />
@@ -96,14 +102,18 @@ function Voice() {
                 height: `${rect().height}px`,
               }}
             >
+              <HawgPointer />
               <Show when={guide.line()} keyed>
-                {(line) => (
-                  <div class="lit">
-                    <Speech speaker={cast.hawg} walked={guide.walked()}>
-                      <Words line={line} />
-                    </Speech>
-                  </div>
-                )}
+                {(line) => {
+                  const shown = () => !yielded(line)
+                  return (
+                    <div classList={{ lit: shown() }} inert={!shown()}>
+                      <Speech speaker={cast.hawg} walked={guide.walked()} hideOffscreen>
+                        <Words line={line} />
+                      </Speech>
+                    </div>
+                  )
+                }}
               </Show>
             </div>
           </Portal>

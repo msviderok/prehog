@@ -100,12 +100,15 @@ export function AudioManagerProvider(props: ParentProps) {
     }),
   )
 
-  const bgMusicSound = SOUNDS.music.oblivion_npc_piano
+  const bgMusicSound = SOUNDS.music.prehog_loop_1
   const [bgMusic, setBgMusic] = createSignal(false)
   createEffect(
     on(bgMusic, (isPlaying) => {
-      if (isPlaying && !bgMusicSound.playing()) bgMusicSound.play()
-      else bgMusicSound.stop()
+      if (isPlaying) {
+        if (!bgMusicSound.playing()) bgMusicSound.play()
+      } else {
+        bgMusicSound.stop()
+      }
     }),
   )
 

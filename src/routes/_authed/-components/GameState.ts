@@ -1,5 +1,5 @@
 import type { LayoutKey, Snapshot } from '../../../../engine-bridge/layout'
-import { framing, layoutFraming } from './framing/framing'
+import { barsZoom, cameraEdge, framing, layoutFraming } from './framing/framing'
 import { sceneGeometry, type SceneGeometry } from './scene-geometry'
 import footprints from './scene-geometry/footprints.gen.json'
 import type { SceneRevisions } from './liveScene'
@@ -23,7 +23,6 @@ import {
   SCENE,
 } from '@/lib/constants'
 import { guest } from '@/lib/guest'
-import { clamp } from '@/lib/utils'
 import { useQuery } from 'convex-solidjs'
 import type { FunctionReturnType } from 'convex/server'
 import {
@@ -469,14 +468,20 @@ function createSceneScaled(staticCache: SceneCache['static']): SceneCache['scale
 }
 
 /** Half of the street that can be seen, in world units. The phone covers a part of it. */
-export function seenHalf({ scaled }: SceneCache) {
+export function seenHalf({ scaled }: SceneCache, zoom = 1) {
+  const screen = framing.layout()?.stage.width ?? 0
+  const width = scaled.width / zoom
   // A scene that is narrower than the screen has room beside it.
-  const beside = Math.max(0, ((framing.layout()?.stage.width ?? 0) - scaled.width) / 2)
+  const beside = Math.max(0, (screen - width) / 2)
   const covered = Math.max(0, framing.cover() - beside)
-  return scaled.s50WU - (covered / scaled.width) * 50
+  const seen = zoom === 1 ? scaled.s50WU : (Math.min(screen, width) / width) * 50
+  return seen - (covered / width) * 50
 }
 
 export function getCameraOffset(player: { x: number }, sceneCache: SceneCache) {
+  const layout = framing.layout()
   const half = seenHalf(sceneCache)
-  return clamp(0, player.x - half, 100 - half * 2)
+  // All of it is on the screen, in the middle.
+  if (!layout || sceneCache.scaled.width <= layout.stage.width) return cameraEdge(player.x, half)
+  return cameraEdge(player.x, half, seenHalf(sceneCache, barsZoom(layout)))
 }

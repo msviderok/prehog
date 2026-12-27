@@ -2,6 +2,7 @@ import { assets, type RouteAsset } from '@/routeAssets.gen'
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from 'solid-js'
 import { maskFor, propsInFront, type Prop } from './behindProps'
 import { useGlobalState } from './GlobalStateContext'
+import { introGuide } from './introGuide'
 import { mirrored, silhouetteSheet } from './spriteCutouts'
 
 const catalog: Record<string, Record<string, RouteAsset>> = assets
@@ -13,7 +14,7 @@ const catalog: Record<string, Record<string, RouteAsset>> = assets
 export function PlayerBehind() {
   const { gameState, player, interaction } = useGlobalState()
 
-  const props = createMemo((): Prop[] => {
+  const staticProps = createMemo(() => {
     const layout = gameState.renderedLayout()?.layout.snapshot
     if (!layout) return []
     const { worldUnitX, worldUnitY, geometry } = gameState.scene(layout.scene).static
@@ -28,15 +29,25 @@ export function PlayerBehind() {
         : catalog[element.routeId]?.[element.asset]
       if (!image) return []
       return {
-        src: image.src,
-        flipX: !!element.flipX,
-        x: element.x * worldUnitX,
-        y: element.y * worldUnitY,
-        width: (element.width ?? image.size.width) * element.scale,
-        height: (element.height ?? image.size.height) * element.scale,
-        footY: (element.depthY ?? geometry.assetFootY(element, image.size)) * worldUnitY,
+        isHawg: layout.scene === 'main' && (element.behaviour ?? element.id) === 'experience',
+        prop: {
+          src: image.src,
+          flipX: !!element.flipX,
+          x: element.x * worldUnitX,
+          y: element.y * worldUnitY,
+          width: (element.width ?? image.size.width) * element.scale,
+          height: (element.height ?? image.size.height) * element.scale,
+          footY: (element.depthY ?? geometry.assetFootY(element, image.size)) * worldUnitY,
+        } satisfies Prop,
       }
     })
+  })
+
+  const props = createMemo((): Prop[] => {
+    const walk = introGuide.hawgWalk()
+    return staticProps().map(({ isHawg, prop }) =>
+      isHawg && walk ? { ...prop, x: prop.x + walk.dx, flipX: walk.flipX } : prop,
+    )
   })
 
   const foot = () => {

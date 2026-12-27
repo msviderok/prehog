@@ -28,7 +28,7 @@ function bounds(outline: string) {
 }
 
 /** From the px of the scene to the px of the visible street. Plain numbers: nothing on the page is measured. */
-function useStreet() {
+export function useStreet() {
   const { gameState, player } = useGlobalState()
   const cache = gameState.scene(useSceneContext())
   const { worldUnitX, worldUnitY, playerWidth, playerHeight } = cache.static
@@ -92,6 +92,10 @@ const at = (place: { x: number; y: number; tail?: number } | undefined) =>
     '--tail': `${Math.round(place?.tail ?? 0)}px`,
   }) as const
 
+/** Enough of them is on the visible street to be noticed. Both in px of the street. */
+export const inView = (box: { x: number; width: number }, stage: { width: number }) =>
+  box.x + box.width > 40 && box.x < stage.width - 40
+
 type Talker = Pick<Speaker, 'piece'> & Partial<Speaker>
 
 /** The marker it belongs to. Somebody who talks without one talks to the player, wherever that is. */
@@ -102,7 +106,7 @@ function useSpot() {
 }
 
 /** Where they are, in scene px. Without their piece in the layout, the player's own spot has to do. */
-function useSpeaker(who: Accessor<Talker>) {
+export function useSpeaker(who: Accessor<Talker>) {
   const { gameState } = useGlobalState()
   const spot = useSpot()
   const { standing, worldUnitX, worldUnitY } = useStreet()
@@ -141,6 +145,8 @@ export function Speech(props: {
   children: JSX.Element
   /** How far they have walked from their place in the layout, in scene px. */
   walked?: number
+  /** Hide the bubble and name tag instead of clamping them to the screen edge when the speaker is off-screen. */
+  hideOffscreen?: boolean
 }) {
   const spot = useSpot()
   const { view, worldUnitX } = useStreet()
@@ -155,10 +161,17 @@ export function Speech(props: {
   const [size, measure] = useSize()
   const [tag, measureTag] = useSize()
 
+  const onScreen = createMemo(() => {
+    if (!props.hideOffscreen) return true
+    const street = view()
+    if (!street) return false
+    return inView(street.box(speaker().box), street.stage)
+  })
+
   const place = createMemo(() => {
     const street = view()
     const bubble = size()
-    if (!street || !bubble) return
+    if (!street || !bubble || !onScreen()) return
     const box = street.box(speaker().box)
     const { headX } = speaker()
     const head = headX === undefined ? undefined : street.x(headX)
@@ -176,7 +189,7 @@ export function Speech(props: {
   const name = createMemo(() => {
     const street = view()
     const width = tag()?.width
-    if (!street || !width) return
+    if (!street || !width || !onScreen()) return
     const { box, headX = box.x + box.width / 2 } = speaker()
     const head = street.x(headX)
     const x = within(EDGE + width / 2, head, street.stage.width - EDGE - width / 2)
@@ -186,7 +199,7 @@ export function Speech(props: {
 
   return (
     <>
-      <div class="speech" data-side={place()?.side} style={at(place())} ref={measure}>
+      <div class="speech" data-side={place()?.side} style={at(place())} inert={!onScreen()} ref={measure}>
         {props.children}
       </div>
       <Show when={props.speaker.name}>
