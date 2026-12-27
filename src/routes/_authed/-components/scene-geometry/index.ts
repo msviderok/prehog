@@ -24,7 +24,7 @@ export type SpriteFootprints = Record<string, Record<string, SpriteFootprint>>
 export type SceneGeometry = {
   spawn(): Point
   move(from: Point, delta: Point): Point
-  depth(y: number): { scale: number; order: number }
+  depth(y: number): { scale: number; order: number; t: number }
   footBox(p: Point): Rect
   footprint(id: string): Rect | null
   assetFootY(asset: AssetElement, size: { width: number; height: number }): number
@@ -81,8 +81,13 @@ export function sceneGeometry(layout: Layout, perspective: Perspective, footprin
       return clampToEdges({ x, y })
     },
     depth(y) {
-      const scale = bottom === top ? near.scale : far.scale + ((y - top) / (bottom - top)) * (near.scale - far.scale)
-      return { scale: Math.max(0.5, Math.min(1.5, scale)), order: 1 + Math.round(y * 1000) }
+      const rawT = bottom === top ? 1 : (y - top) / (bottom - top)
+      const scale = bottom === top ? near.scale : far.scale + rawT * (near.scale - far.scale)
+      return {
+        scale: Math.max(0.5, Math.min(1.5, scale)),
+        order: 1 + Math.round(y * 1000),
+        t: Math.max(0, Math.min(1, rawT)),
+      }
     },
     footBox({ x, y }) {
       return { x1: x - halfW, x2: x + halfW, y1: y - halfH, y2: y + halfH }

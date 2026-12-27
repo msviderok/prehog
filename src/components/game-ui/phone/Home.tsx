@@ -9,6 +9,7 @@ import {
   BellIcon,
   BoxIcon,
   GlobeIcon,
+  HeadphonesIcon,
   LockIcon,
   MessageSquareIcon,
   UserIcon,
@@ -136,6 +137,13 @@ export function Home() {
           aria-checked={sound.on()}
           aria-label="Sound"
           onClick={() => sound.set(!sound.on())}
+        />
+        <App
+          name="audio-sync"
+          label="Sync"
+          color="var(--notebook-bg)"
+          icon={<HeadphonesIcon aria-hidden="true" />}
+          onClick={() => phone.go({ app: 'audio-sync' })}
         />
         <Show when={engine.enter()}>
           {(enter) => (
