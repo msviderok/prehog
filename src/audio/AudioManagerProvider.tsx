@@ -4,7 +4,8 @@ import { guest } from '@/lib/guest'
 import { useConvexClerkAuth } from '@/routes/-components/ConvexClerkProvider'
 import { createEffect, createMemo, createSignal, mergeProps, on, onCleanup, type ParentProps } from 'solid-js'
 import { getSoundBaseRate, SOUNDS } from '.'
-import { AudioManagerContext } from './context'
+import { AudioManagerContext, type FootstepLiveReadout, type FootstepSpatial } from './context'
+import { DEFAULT_FOOTSTEP_SETTINGS, footstepVolumeForDepth, type FootstepSettings } from './footsteps'
 
 export function AudioManagerProvider(props: ParentProps) {
   const [volume, setVolume] = createSignal(1)
@@ -27,7 +28,58 @@ export function AudioManagerProvider(props: ParentProps) {
     const audio = currentScene()?.scene === 'tour' ? SOUNDS.footsteps.stone : SOUNDS.footsteps.concrete
     return { audio }
   })
-  createEffect(on(isWalking, (val) => (val ? soundWalking().audio.play() : soundWalking().audio.pause())))
+  const [footstepSettings, setFootstepSettings] = createSignal<FootstepSettings>(DEFAULT_FOOTSTEP_SETTINGS)
+  type FootstepAudio = (typeof SOUNDS.footsteps)[keyof typeof SOUNDS.footsteps]
+  let lastFootstepSpatial: FootstepSpatial = { panNormalized: 0, depthT: 1 }
+  let appliedFootstep: { audio: FootstepAudio; volume: number; pan: number } | undefined
+  function applyFootstepSpatial(audio: FootstepAudio, force = false) {
+    const settings = footstepSettings()
+    const nextVolume = footstepVolumeForDepth(lastFootstepSpatial.depthT, settings)
+    const nextPan = lastFootstepSpatial.panNormalized * settings.maxPan
+    if (
+      !force &&
+      appliedFootstep &&
+      appliedFootstep.audio === audio &&
+      appliedFootstep.volume === nextVolume &&
+      appliedFootstep.pan === nextPan
+    ) {
+      return
+    }
+    appliedFootstep = { audio, volume: nextVolume, pan: nextPan }
+    audio.volume(nextVolume)
+    audio.stereo(nextPan)
+  }
+  function getFootstepReadout(): FootstepLiveReadout {
+    const settings = footstepSettings()
+    return {
+      volume: footstepVolumeForDepth(lastFootstepSpatial.depthT, settings),
+      pan: lastFootstepSpatial.panNormalized * settings.maxPan,
+      depthT: lastFootstepSpatial.depthT,
+    }
+  }
+  function updateFootstepSettings(patch: Partial<FootstepSettings>) {
+    setFootstepSettings((prev) => ({ ...prev, ...patch }))
+    applyFootstepSpatial(soundWalking().audio, true)
+  }
+  function resetFootstepSettings() {
+    setFootstepSettings(DEFAULT_FOOTSTEP_SETTINGS)
+    applyFootstepSpatial(soundWalking().audio, true)
+  }
+  function setFootstepSpatial(spatial: FootstepSpatial) {
+    lastFootstepSpatial = spatial
+    applyFootstepSpatial(soundWalking().audio)
+  }
+  createEffect(
+    on(isWalking, (val) => {
+      const audio = soundWalking().audio
+      if (val) {
+        applyFootstepSpatial(audio, true)
+        if (!audio.playing()) audio.play()
+      } else {
+        audio.pause()
+      }
+    }),
+  )
 
   const { data: savedIsRunning } = useStableQuery(
     api.gameState.getMyIsRunning,
@@ -58,6 +110,7 @@ export function AudioManagerProvider(props: ParentProps) {
   )
 
   onCleanup(() => {
+    soundWalking().audio.pause()
     if (bgMusicSound.playing()) bgMusicSound.stop()
   })
 
@@ -69,6 +122,11 @@ export function AudioManagerProvider(props: ParentProps) {
         bgMusic,
         setBgMusic,
         setGuestSteps,
+        footstepSettings,
+        updateFootstepSettings,
+        resetFootstepSettings,
+        setFootstepSpatial,
+        getFootstepReadout,
       }}
     >
       {props.children}
