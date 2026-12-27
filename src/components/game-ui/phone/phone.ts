@@ -3,7 +3,7 @@ import type { TourStageId } from '@/routes/_authed/tour/-tourStages'
 import { batch, createSignal } from 'solid-js'
 
 export type PhoneRoute =
-  | { app: 'home' | 'chats' | 'call' | 'ping' | 'account' | 'map' }
+  | { app: 'home' | 'chats' | 'call' | 'ping' | 'account' | 'map' | 'audio-sync' }
   | { app: 'chat'; chatId: Id<'chats'> }
   | { app: 'scan'; stage: TourStageId }
   | { app: 'browser'; stage?: TourStageId }

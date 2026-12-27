@@ -100,6 +100,16 @@ import.meta.hot?.dispose(() => {
 })
 
 const soundBaseRates = new WeakMap<object, number>()
+const soundBaseVolumes = new WeakMap<object, number>()
+
+export function getSoundBaseVolume(sound: DebugSoundControllable): number {
+  const cachedVolume = soundBaseVolumes.get(sound)
+  if (cachedVolume !== undefined) return cachedVolume
+
+  const initialVolume = readInitialVolume(sound)
+  soundBaseVolumes.set(sound, initialVolume)
+  return initialVolume
+}
 
 export function getSoundBaseRate(sound: DebugSoundControllable): number {
   const cachedRate = soundBaseRates.get(sound)
@@ -112,6 +122,7 @@ export function getSoundBaseRate(sound: DebugSoundControllable): number {
 }
 
 export function setSoundVolume(sound: DebugSoundControllable, vol: number): void {
+  soundBaseVolumes.set(sound, vol)
   if ('_volume' in sound) {
     ;(sound as { _volume: number })._volume = vol
   }

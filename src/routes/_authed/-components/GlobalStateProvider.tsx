@@ -17,6 +17,7 @@ import { scan } from '@/components/game-ui/phone/scan'
 import { boot } from '@/lib/boot'
 import { guest } from '@/lib/guest'
 import { useAudioManager } from '@/audio/context'
+import { footstepPanNormalized } from '@/audio/footsteps'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { Dialog as DialogPrimitive } from '@msviderok/base-ui-solid/dialog'
 import { Popover as PopoverPrimitive } from '@msviderok/base-ui-solid/popover'
@@ -39,7 +40,7 @@ import {
   type ParentProps,
 } from 'solid-js'
 import { createRtcState } from '../../../lib/createRtcState'
-import { GameState, getCameraOffset } from './GameState'
+import { GameState, getCameraOffset, seenHalf } from './GameState'
 import { GlobalStateContext, useGlobalState } from './GlobalStateContext'
 import { Loading } from './Loading'
 import { preloadPlayerSkins } from './preloadPlayerSkins'
@@ -263,6 +264,7 @@ function createPlayer(
   const [facingDirection, setFacingDirection] = createSignal<FacingDirection>(initialState.direction)
   const [renderedSlotRef, setRenderedSlotRef] = createSignal<HTMLElement>()
   const [action, setAction] = createSignal<MyPlayerAction>('idle')
+  const { setFootstepSpatial } = useAudioManager()
   const [locked, setLocked] = createSignal(false)
   const isJumping = createMemo(() => action().startsWith('jump-'))
   const { cancelHop, ...movement } = createMovement(() => player, getGameState, touchPhysics.settings)
@@ -327,8 +329,13 @@ function createPlayer(
       const { geometry, worldUnitX } = sceneCache.static
       const point = { x: player.x, y }
       Object.assign(player.__gameloop.hitbox, geometry.footBox(point))
-      const cameraX = getCameraOffset(player, sceneCache) * worldUnitX
+      const cameraOffset = getCameraOffset(player, sceneCache)
+      const cameraX = cameraOffset * worldUnitX
       player.__gameloop.tx = player.x * worldUnitX - cameraX
+      setFootstepSpatial({
+        panNormalized: footstepPanNormalized(player.x, cameraOffset, seenHalf(sceneCache)),
+        depthT: geometry.depth(point.y).t,
+      })
       paintPlayer(
         player.ref,
         renderedSlotRef(),

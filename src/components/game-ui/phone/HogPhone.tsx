@@ -25,6 +25,7 @@ import '../windows.css'
 import { engine } from '../engine'
 import { CallMedia } from '../rtc-panel/CallMedia'
 import { Account } from './Account'
+import { AudioSync } from './AudioSync'
 import { Camera } from './Camera'
 import { Call, CallStrip, FullCall, ReturnBar } from './Call'
 import { Chat } from './Chat'
@@ -355,6 +356,9 @@ function Screen(props: { route: PhoneRoute }): JSX.Element {
       </Match>
       <Match when={app === 'account'}>
         <Account />
+      </Match>
+      <Match when={app === 'audio-sync'}>
+        <AudioSync />
       </Match>
     </Switch>
   )

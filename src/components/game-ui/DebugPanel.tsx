@@ -1,4 +1,8 @@
 import { DEBUG_SOUND_ENTRIES, setSoundRate, setSoundVolume, type DebugSoundEntry } from '@/audio'
+import { useAudioManager } from '@/audio/context'
+import { DEFAULT_FOOTSTEP_SETTINGS } from '@/audio/footsteps'
+import { audioLatency, MAX_AUDIO_LATENCY_MS, MIN_AUDIO_LATENCY_MS } from '@/audio/latency'
+import { createAudioSyncCalibration } from './createAudioSyncCalibration'
 import { sound } from '@/audio/sound'
 import { api } from '@/convex/api'
 import {
@@ -191,10 +195,29 @@ export function DebugPanel() {
     })
   }
 
+  const { footstepSettings, updateFootstepSettings, resetFootstepSettings, getFootstepReadout } = useAudioManager()
+  const [footstepReadout, setFootstepReadout] = createSignal(getFootstepReadout())
+  createEffect(() => {
+    if (tab() !== 'audio') return
+    if (audioGroup() !== 'All' && audioGroup() !== 'Footsteps') return
+    setFootstepReadout(getFootstepReadout())
+    const id = window.setInterval(() => setFootstepReadout(getFootstepReadout()), 80)
+    onCleanup(() => window.clearInterval(id))
+  })
+  const isFootstepSpatialDirty = () => {
+    const s = footstepSettings()
+    return (
+      Math.abs(s.minVolume - DEFAULT_FOOTSTEP_SETTINGS.minVolume) > 0.005 ||
+      Math.abs(s.maxVolume - DEFAULT_FOOTSTEP_SETTINGS.maxVolume) > 0.005 ||
+      Math.abs(s.maxPan - DEFAULT_FOOTSTEP_SETTINGS.maxPan) > 0.005
+    )
+  }
+
   function resetAllSounds() {
     for (const entry of DEBUG_SOUND_ENTRIES) {
       resetSound(entry)
     }
+    resetFootstepSettings()
   }
 
   function toggleSoundsMuted(next = !soundsMuted()) {
@@ -238,7 +261,10 @@ export function DebugPanel() {
         changed[entry.id] = cur
       }
     }
-    const payload = Object.keys(changed).length > 0 ? changed : state
+    const payload = {
+      ...(Object.keys(changed).length > 0 ? changed : state),
+      ...(isFootstepSpatialDirty() ? { footstepSpatial: footstepSettings() } : {}),
+    }
     void navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
     setAudioCopied(true)
     setTimeout(() => setAudioCopied(false), 1500)
@@ -953,6 +979,64 @@ export function DebugPanel() {
                   </For>
                 </div>
 
+                {/* Bluetooth / A/V sync calibration */}
+                <AudioLatencyCard muted={soundsMuted()} />
+
+                {/* Footstep spatial bounds */}
+                <Show when={audioGroup() === 'All' || audioGroup() === 'Footsteps'}>
+                  <div
+                    class={cn(
+                      'flex flex-col gap-1.5 rounded-sm border bg-background/50 p-2',
+                      isFootstepSpatialDirty() ? 'border-accent/60' : 'border-border',
+                    )}
+                  >
+                    <div class="flex items-center justify-between gap-1.5">
+                      <span class="truncate font-mono text-[11px] font-semibold text-foreground">
+                        Footsteps Spatial
+                      </span>
+                      <Show when={isFootstepSpatialDirty()}>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label="Reset footsteps spatial"
+                          onClick={resetFootstepSettings}
+                        >
+                          <RotateCcwIcon class="size-3" />
+                        </Button>
+                      </Show>
+                    </div>
+                    <DebugSlider
+                      label="Min Vol"
+                      value={Number(footstepSettings().minVolume.toFixed(2))}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      onInput={(v) => updateFootstepSettings({ minVolume: v })}
+                    />
+                    <DebugSlider
+                      label="Max Vol"
+                      value={Number(footstepSettings().maxVolume.toFixed(2))}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      onInput={(v) => updateFootstepSettings({ maxVolume: v })}
+                    />
+                    <DebugSlider
+                      label="Max Pan"
+                      value={Number(footstepSettings().maxPan.toFixed(2))}
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      onInput={(v) => updateFootstepSettings({ maxPan: v })}
+                    />
+                    <div class="flex items-center justify-between pt-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+                      <span>Vol {footstepReadout().volume.toFixed(2)}</span>
+                      <span>Pan {footstepReadout().pan.toFixed(2)}</span>
+                      <span>Y {Math.round(footstepReadout().depthT * 100)}%</span>
+                    </div>
+                  </div>
+                </Show>
+
                 {/* Sound sliders */}
                 <div class="flex flex-col gap-2">
                   <For
@@ -1189,6 +1273,82 @@ function DebugFilmTab() {
       </Button>
       <div class="text-[11px] text-muted-foreground">Kept in this browser only.</div>
     </>
+  )
+}
+
+function AudioLatencyCard(props: { muted: boolean }) {
+  const calibration = createAudioSyncCalibration({ isMuted: () => props.muted })
+
+  return (
+    <div
+      class={cn(
+        'flex flex-col gap-1.5 rounded-sm border bg-background/50 p-2',
+        audioLatency.offsetMs() > 0 ? 'border-accent/60' : 'border-border',
+      )}
+    >
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="truncate font-mono text-[11px] font-semibold text-foreground">Bluetooth Sync</span>
+        <div class="flex items-center gap-1">
+          <Show when={audioLatency.offsetMs() > 0}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Reset audio latency offset"
+              onClick={() => audioLatency.reset()}
+            >
+              <RotateCcwIcon class="size-3" />
+            </Button>
+          </Show>
+          <Button
+            variant={calibration.running() ? 'default' : 'outline'}
+            size="xs"
+            onClick={() => calibration.toggle()}
+          >
+            <Show when={calibration.running()} fallback={<PlayIcon class="size-3" />}>
+              <SquareIcon class="size-3" />
+            </Show>
+            {calibration.running() ? 'Stop' : 'Calibrate'}
+          </Button>
+        </div>
+      </div>
+
+      <DebugSlider
+        label="Latency"
+        value={audioLatency.offsetMs()}
+        min={MIN_AUDIO_LATENCY_MS}
+        max={MAX_AUDIO_LATENCY_MS}
+        step={5}
+        unit="ms"
+        onInput={(v) => audioLatency.set(v)}
+      />
+
+      <div class="flex items-center justify-between gap-2 pt-0.5">
+        <div class="flex items-center gap-1.5" aria-label="Calibration beat indicator">
+          <For each={[0, 1, 2, 3]}>
+            {(beat) => (
+              <span
+                class={cn(
+                  'size-2.5 rounded-full border border-border',
+                  calibration.activeBeat() === beat ? 'scale-110 border-accent bg-accent' : 'bg-muted/40',
+                )}
+              />
+            )}
+          </For>
+        </div>
+        <Show when={calibration.reportedMs() !== null}>
+          <button
+            type="button"
+            class="cursor-pointer font-mono text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            onClick={() => {
+              const ms = calibration.reportedMs()
+              if (ms !== null) audioLatency.set(ms)
+            }}
+          >
+            Use browser {calibration.reportedMs()}ms
+          </button>
+        </Show>
+      </div>
+    </div>
   )
 }
 

@@ -1,4 +1,5 @@
 import { SOUNDS } from '@/audio'
+import { audioLatency } from '@/audio/latency'
 import { sound } from '@/audio/sound'
 import { engine } from '@/components/game-ui/engine'
 import { SCENE } from '@/lib/constants'
@@ -21,8 +22,11 @@ const RATIO = 518 / 720
 /** The walk has music, and they can hear it. */
 const music = () => introGuide.active() && sound.on()
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-/** 0 on the beat, 1 between two beats. */
-const offBeat = () => Math.abs(Math.sin((SOUNDS.music.prehog_loop_1.seek() * BPM * Math.PI) / 60))
+/** 0 on the beat, 1 between two beats. On the one they hear: Bluetooth is late, see `audioLatency`. */
+const offBeat = () => {
+  const heard = SOUNDS.music.prehog_loop_1.seek() - audioLatency.offsetMs() / 1000
+  return Math.abs(Math.sin((heard * BPM * Math.PI) / 60))
+}
 
 /** Somebody has to carry the music. He keeps close to the player, a step behind them, and is never in front of them. */
 export function MusicHog() {

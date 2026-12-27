@@ -1,4 +1,5 @@
 import { SOUNDS } from '@/audio'
+import { audioLatency, computeVisualBeatDelayMs } from '@/audio/latency'
 import { sound } from '@/audio/sound'
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
 import { Prose } from '@/components/Prose'
@@ -138,8 +139,8 @@ function drawConfettiFallback(
     const travel = (startY + tick * speed) % (height + pad * 2)
     const y = travel - pad
     const x =
-      (((startX + Math.sin(tick * swayFreq + r0 * Math.PI * 2) * swayAmp) % (width + pad * 2)) + (width + pad * 2)) %
-        (width + pad * 2) -
+      ((((startX + Math.sin(tick * swayFreq + r0 * Math.PI * 2) * swayAmp) % (width + pad * 2)) + (width + pad * 2)) %
+        (width + pad * 2)) -
       pad
 
     const size = variant === 'rave' ? 5 + Math.floor(r2 * 4) * 2 : 6 + r2 * 8
@@ -222,7 +223,8 @@ class PartySynthEngine {
     this.variant = variant
     this.volume = volume
 
-    const AudioCtx = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    const AudioCtx =
+      window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AudioCtx) return
 
     if (!this.ctx || this.ctx.state === 'closed') {
@@ -232,9 +234,7 @@ class PartySynthEngine {
       // The lights follow this clock, so it runs even when nothing may be heard.
       const { ctx, masterGain } = this
       if (sound.on()) masterGain.connect(ctx.destination)
-      this.stopListening = sound.onChange((on) =>
-        on ? masterGain.connect(ctx.destination) : masterGain.disconnect(),
-      )
+      this.stopListening = sound.onChange((on) => (on ? masterGain.connect(ctx.destination) : masterGain.disconnect()))
       this.noiseBuffer = this.createNoiseBuffer(this.ctx)
     } else if (this.ctx.state === 'suspended') {
       void this.ctx.resume()
@@ -319,8 +319,8 @@ class PartySynthEngine {
       if (freq > 0) this.triggerRaveArp(time, freq)
     }
 
-    // Sync UI beat indicator without drift
-    const delayMs = Math.max(0, (time - this.ctx.currentTime) * 1000)
+    // Sync UI beat indicator without drift, delayed by the saved Bluetooth latency offset
+    const delayMs = computeVisualBeatDelayMs(time, this.ctx.currentTime, audioLatency.offsetMs())
     window.setTimeout(() => {
       if (this.timerId === null) return
       setBeatStep(step)
@@ -485,7 +485,9 @@ function ConfettiLayer(props: {
   return (
     <Show
       when={paintEngine() === 'houdini'}
-      fallback={<canvas ref={canvasRef} aria-hidden="true" class={cn('pointer-events-none block size-full', props.class)} />}
+      fallback={
+        <canvas ref={canvasRef} aria-hidden="true" class={cn('pointer-events-none block size-full', props.class)} />
+      }
     >
       <div aria-hidden="true" class={cn('pointer-events-none size-full', props.class)} style={houdiniStyle()} />
     </Show>
@@ -782,9 +784,7 @@ export function DancePartyDialog() {
         aria-label="Live party stage preview"
         class={cn(
           'relative flex min-h-44 flex-1 flex-col items-center justify-between overflow-hidden rounded-md border-2 border-ph-pure-black p-4 shadow-sm transition-colors duration-200 ease-out',
-          partyVariant() === 'rave'
-            ? 'bg-[#171A30] text-ph-pure-white'
-            : 'bg-[#261F22] text-ph-pure-white',
+          partyVariant() === 'rave' ? 'bg-[#171A30] text-ph-pure-white' : 'bg-[#261F22] text-ph-pure-white',
         )}
       >
         <StageAtmosphere
@@ -797,12 +797,7 @@ export function DancePartyDialog() {
         />
 
         <div class="pointer-events-none absolute inset-0">
-          <ConfettiLayer
-            tick={confettiTick}
-            density={confettiDensity}
-            variant={partyVariant}
-            seed={confettiSeed}
-          />
+          <ConfettiLayer tick={confettiTick} density={confettiDensity} variant={partyVariant} seed={confettiSeed} />
         </div>
 
         {/* Stage Top Telemetry Row */}
@@ -810,13 +805,10 @@ export function DancePartyDialog() {
           <span
             class={cn(
               'inline-flex items-center gap-1.5 rounded-base border-2 border-ph-pure-black px-2.5 py-0.5 font-mono text-[11px] font-bold shadow-2xs transition-transform duration-150 ease-out',
-              partyVariant() === 'rave'
-                ? 'bg-[#FF2E93] text-ph-pure-white'
-                : 'bg-ph-mustard-yellow text-ph-pure-black',
+              partyVariant() === 'rave' ? 'bg-[#FF2E93] text-ph-pure-white' : 'bg-ph-mustard-yellow text-ph-pure-black',
             )}
             style={{
-              transform:
-                isRunning() && !reducedMotion() && beatEnergy() > 0.7 ? 'scale(1.06)' : 'scale(1)',
+              transform: isRunning() && !reducedMotion() && beatEnergy() > 0.7 ? 'scale(1.06)' : 'scale(1)',
             }}
           >
             <SparklesIcon class="size-3" />
@@ -846,8 +838,7 @@ export function DancePartyDialog() {
                       class="w-2.5 rounded-[2px] transition-[height] duration-100 ease-out"
                       style={{
                         height: `${barHeight}%`,
-                        background:
-                          idx() % 3 === 0 ? '#00E5FF' : idx() % 3 === 1 ? '#FFD13B' : '#FF2E93',
+                        background: idx() % 3 === 0 ? '#00E5FF' : idx() % 3 === 1 ? '#FFD13B' : '#FF2E93',
                       }}
                     />
                   )}
@@ -931,9 +922,7 @@ export function DancePartyDialog() {
               onClick={toggleMusic}
               class={cn(
                 'inline-flex cursor-pointer items-center gap-1.5 rounded-base border-2 border-ph-pure-black px-2.5 py-1 font-display text-xs font-extrabold shadow-2xs transition-[transform,background-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden active:scale-[0.97]',
-                musicEnabled()
-                  ? 'bg-ph-cornflower-blue text-ph-pure-white'
-                  : 'bg-ph-light-beige text-foreground',
+                musicEnabled() ? 'bg-ph-cornflower-blue text-ph-pure-white' : 'bg-ph-light-beige text-foreground',
               )}
             >
               <Show when={musicEnabled()} fallback={<VolumeXIcon class="size-3.5" />}>
@@ -980,9 +969,7 @@ export function DancePartyDialog() {
               }}
               class={cn(
                 'inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-base border-2 border-ph-pure-black px-2.5 py-1.5 font-display text-xs font-extrabold shadow-2xs transition-[transform,background-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden active:scale-[0.97]',
-                keepInWorld()
-                  ? 'bg-ph-mustard-yellow text-ph-pure-black'
-                  : 'bg-ph-light-beige text-foreground',
+                keepInWorld() ? 'bg-ph-mustard-yellow text-ph-pure-black' : 'bg-ph-light-beige text-foreground',
               )}
             >
               <Disc3Icon class="size-3.5" />
@@ -1014,10 +1001,7 @@ export function DancePartyDialog() {
         >
           <span>How it&apos;s built — CSS Houdini Paint API</span>
           <ChevronDownIcon
-            class={cn(
-              'size-4 shrink-0 transition-transform duration-200 ease-out',
-              techOpen() && 'rotate-180',
-            )}
+            class={cn('size-4 shrink-0 transition-transform duration-200 ease-out', techOpen() && 'rotate-180')}
           />
         </button>
 
@@ -1033,7 +1017,8 @@ export function DancePartyDialog() {
                 Custom properties (<code>--confetti-tick</code>, <code>--confetti-density</code>,{' '}
                 <code>--confetti-variant</code>, <code>--confetti-seed</code>) drive deterministic confetti physics
                 inside the Paint Worklet thread. Browsers without <code>CSS.paintWorklet</code> (Safari and Firefox)
-                seamlessly drop into a matching 2D <code>&lt;canvas&gt;</code> renderer using the exact same seeded math.
+                seamlessly drop into a matching 2D <code>&lt;canvas&gt;</code> renderer using the exact same seeded
+                math.
               </p>
             </Prose>
           </div>
@@ -1140,10 +1125,7 @@ export function DancePartyWorldOverlay(props: { hideRemote?: boolean } = {}) {
     <Show when={showWorldStage()}>
       <Portal>
         {/* Full-viewport world confetti & spotlight overlay (below HUD z-40) */}
-        <div
-          aria-hidden="true"
-          class="pointer-events-none fixed inset-0 z-[35] overflow-hidden"
-        >
+        <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[35] overflow-hidden">
           <StageAtmosphere
             variant={partyVariant}
             active={partyActive}
@@ -1153,12 +1135,7 @@ export function DancePartyWorldOverlay(props: { hideRemote?: boolean } = {}) {
             tick={confettiTick}
             subtle
           />
-          <ConfettiLayer
-            tick={confettiTick}
-            density={confettiDensity}
-            variant={partyVariant}
-            seed={confettiSeed}
-          />
+          <ConfettiLayer tick={confettiTick} density={confettiDensity} variant={partyVariant} seed={confettiSeed} />
         </div>
 
         {/* Compact floating corner DJ Remote pill while walking around /main */}
@@ -1170,10 +1147,7 @@ export function DancePartyWorldOverlay(props: { hideRemote?: boolean } = {}) {
           >
             <span class="inline-flex items-center gap-1.5 pr-1 font-display text-xs font-black text-ph-pure-black">
               <Disc3Icon
-                class={cn(
-                  'size-4 text-ph-warm-red',
-                  !partyPaused() && !reducedMotion() && 'animate-spin',
-                )}
+                class={cn('size-4 text-ph-warm-red', !partyPaused() && !reducedMotion() && 'animate-spin')}
                 style={{ 'animation-duration': '2.4s' }}
               />
               {partyVariant() === 'disco' ? 'Disco' : 'Rave'}
