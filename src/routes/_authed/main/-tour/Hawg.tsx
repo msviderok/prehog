@@ -13,6 +13,7 @@ import { introGuide } from '../../-components/introGuide'
 import { zFor, type EncounterElement } from '../../-components/scene-geometry'
 import { cast } from '../-cast'
 import { useGuide, type Line } from './guide'
+import { HawgPointer } from './HawgPointer'
 import { MusicHog } from './MusicHog'
 import './hawg.css'
 
@@ -101,6 +102,7 @@ function Voice() {
                 height: `${rect().height}px`,
               }}
             >
+              <HawgPointer />
               <Show when={guide.line()} keyed>
                 {(line) => {
                   const shown = () => !yielded(line)

@@ -469,6 +469,7 @@ export function createGuide() {
     arrange,
     line,
     walked,
+    away,
     hawg: () => home() + walked(),
     ask,
     busy,

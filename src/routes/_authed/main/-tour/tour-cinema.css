@@ -1,0 +1,60 @@
+/* The picture between the bars. The bars themselves are the page behind it, see `framing.ts`. */
+.film {
+  position: fixed;
+  z-index: 1;
+  inset: var(--stage-y) 0 auto;
+  height: var(--stage-height);
+  overflow: hidden;
+  pointer-events: none;
+  animation: film-in 700ms ease-out;
+
+  .grain {
+    position: absolute;
+    inset: -128px;
+    animation: film-grain 660ms steps(1) infinite;
+  }
+}
+/* In the debug tools it covers the canvas of the engine, which hides everything else that floats over the game. */
+[data-game-frame] > .film[data-preview] {
+  inset: 0;
+  height: auto;
+  visibility: visible;
+}
+@keyframes film-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes film-grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  12.5% {
+    transform: translate(-61px, 37px);
+  }
+  25% {
+    transform: translate(47px, -83px);
+  }
+  37.5% {
+    transform: translate(-29px, -52px);
+  }
+  50% {
+    transform: translate(88px, 71px);
+  }
+  62.5% {
+    transform: translate(-97px, 14px);
+  }
+  75% {
+    transform: translate(19px, 99px);
+  }
+  87.5% {
+    transform: translate(-74px, -91px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film,
+  .film .grain {
+    animation: none;
+  }
+}

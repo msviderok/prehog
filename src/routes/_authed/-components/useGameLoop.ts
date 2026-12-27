@@ -17,6 +17,7 @@ export function useGameLoop() {
   const sendBatch = useMutation(api.gameState.sendMyBatch)
   const updateMyPosition = useSingleFlightMutation(api.gameState.updateMyPosition)
   const touchFirst = matchMedia('(hover: none) and (pointer: coarse)')
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
   let eventBatch: Doc<'game_event_batches'>['batch'] = []
   let sceneCache: SceneCache
   let lastSample: Point
@@ -37,6 +38,7 @@ export function useGameLoop() {
   createRAFLoop(() => true, {
     autostart: true,
     fn: (_timestamp, dt, samplingTick, batchingTick, msSinceBatchStart, debugTick, offlinePositionUpdateTick) => {
+      if (framing.stepBars(Math.min(dt, 0.05), calm.matches)) gameState.resizeFrame()
       const moved = framing.stepCover(dt)
       if (player.__gameloop.paused) {
         // The phone goes away while something else begins.

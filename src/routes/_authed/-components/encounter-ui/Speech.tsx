@@ -28,7 +28,7 @@ function bounds(outline: string) {
 }
 
 /** From the px of the scene to the px of the visible street. Plain numbers: nothing on the page is measured. */
-function useStreet() {
+export function useStreet() {
   const { gameState, player } = useGlobalState()
   const cache = gameState.scene(useSceneContext())
   const { worldUnitX, worldUnitY, playerWidth, playerHeight } = cache.static
@@ -92,6 +92,10 @@ const at = (place: { x: number; y: number; tail?: number } | undefined) =>
     '--tail': `${Math.round(place?.tail ?? 0)}px`,
   }) as const
 
+/** Enough of them is on the visible street to be noticed. Both in px of the street. */
+export const inView = (box: { x: number; width: number }, stage: { width: number }) =>
+  box.x + box.width > 40 && box.x < stage.width - 40
+
 type Talker = Pick<Speaker, 'piece'> & Partial<Speaker>
 
 /** The marker it belongs to. Somebody who talks without one talks to the player, wherever that is. */
@@ -102,7 +106,7 @@ function useSpot() {
 }
 
 /** Where they are, in scene px. Without their piece in the layout, the player's own spot has to do. */
-function useSpeaker(who: Accessor<Talker>) {
+export function useSpeaker(who: Accessor<Talker>) {
   const { gameState } = useGlobalState()
   const spot = useSpot()
   const { standing, worldUnitX, worldUnitY } = useStreet()
@@ -161,8 +165,7 @@ export function Speech(props: {
     if (!props.hideOffscreen) return true
     const street = view()
     if (!street) return false
-    const box = street.box(speaker().box)
-    return box.x + box.width > 40 && box.x < street.stage.width - 40
+    return inView(street.box(speaker().box), street.stage)
   })
 
   const place = createMemo(() => {

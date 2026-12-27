@@ -12,6 +12,7 @@ import { TOUCH_PHYSICS_FIELDS } from '@/lib/touch-physics'
 import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
 import { encounterPrefs } from '@/routes/_authed/-components/encounter-ui/encounterPrefs'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
+import { filmGrain, MOST_GRAIN } from '@/routes/_authed/main/-tour/filmGrain'
 import { useLocation, useNavigate } from '@tanstack/solid-router'
 import { cn } from 'cn'
 import {
@@ -155,7 +156,7 @@ export function DebugPanel() {
   const updateVisuals = useSingleFlightMutation(api.gameState.updateVisuals)
   const updatePhone = useSingleFlightMutation(api.gameState.updatePhone)
 
-  const [tab, setTab] = createSignal<'touch' | 'float' | 'scene' | 'void' | 'audio'>(
+  const [tab, setTab] = createSignal<'touch' | 'float' | 'scene' | 'void' | 'audio' | 'film'>(
     import.meta.env.DEV ? 'scene' : 'touch',
   )
   const [audioGroup, setAudioGroup] = createSignal<'All' | DebugSoundEntry['group']>('Effects')
@@ -443,7 +444,7 @@ export function DebugPanel() {
           <div class="text-xs text-card-foreground select-none [--accent:var(--sidebar-primary)]">
             {/* Tabs */}
             <Show when={import.meta.env.DEV}>
-              <div class="grid grid-cols-5 border-b border-border bg-background/40 p-1">
+              <div class="grid grid-cols-6 border-b border-border bg-background/40 p-1">
                 <For
                   each={
                     [
@@ -452,6 +453,7 @@ export function DebugPanel() {
                       ['float', 'Float'],
                       ['scene', 'Scene'],
                       ['audio', 'Audio'],
+                      ['film', 'Film'],
                     ] as const
                   }
                 >
@@ -476,6 +478,9 @@ export function DebugPanel() {
             <div class="flex flex-col gap-3 p-3">
               <Show when={tab() === 'touch'}>
                 <DebugTouchTab />
+              </Show>
+              <Show when={tab() === 'film'}>
+                <DebugFilmTab />
               </Show>
               <Show when={tab() === 'void'}>
                 <div class="flex items-center gap-1.5">
@@ -1159,6 +1164,30 @@ function DebugTouchTab() {
         </Button>
       </div>
       <div class="text-[11px] text-muted-foreground">{TOUCH_SAVE_COPY[touchPhysics.saveState()]}</div>
+    </>
+  )
+}
+
+/** The grain on Hawg's walk. It is on the canvas while this is open, so there is something to look at. */
+function DebugFilmTab() {
+  onMount(() => filmGrain.setPreviewing(true))
+  onCleanup(() => filmGrain.setPreviewing(false))
+  return (
+    <>
+      <DebugSlider
+        label="Tour grain"
+        value={filmGrain.amount()}
+        min={0}
+        max={MOST_GRAIN}
+        step={1}
+        unit="%"
+        onInput={filmGrain.set}
+      />
+      <Button size="xs" variant="outline" onClick={filmGrain.reset}>
+        <RotateCcwIcon />
+        Reset
+      </Button>
+      <div class="text-[11px] text-muted-foreground">Kept in this browser only.</div>
     </>
   )
 }

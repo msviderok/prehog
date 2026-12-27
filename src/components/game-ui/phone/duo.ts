@@ -23,7 +23,12 @@ export const duo = {
   /** Whether the phone in the hand is one, and has room to open. */
   on: () => fit() > 0,
   measure: (layout: FramingLayout | undefined, isDuo: boolean) =>
-    void setFit(isDuo && layout && layout.frame !== 'deck' ? duoFit(layout.stage.width, layout.stage.height) : 0),
+    // The bars of the walk are above and below the street, not around the phone.
+    void setFit(
+      isDuo && layout && layout.frame !== 'deck'
+        ? duoFit(layout.stage.width, layout.stage.height + layout.stage.y * 2)
+        : 0,
+    ),
   /** The site on the big screen. It is only open for one of those. */
   site(): TourStageId | undefined {
     const route = phone.route()

@@ -33,8 +33,12 @@ const STREET_WIDTH = 1000
  * below it can move it. Only on tiny screens it gives way, because the deck never gets less than `controls`.
  */
 const SPLIT = { frame: 7, share: 0.52, controls: 236 }
+/** Like in the cinema: how much of a wide screen each of the two bars takes. Tiny screens need all they have. */
+const BARS = { share: 0.085, least: 64, most: 120, from: 560 }
 /** From here on a touch screen is a tablet. */
 const TABLET_WIDTH = 600
+
+const within = (low: number, value: number, high: number) => Math.max(low, Math.min(value, high))
 
 /** Only the shape counts, not the pointer: a slim browser tab is as narrow as a phone. */
 export const framingShape = (width: number, height: number): FramingShape => (height > width ? 'narrow' : 'wide')
@@ -42,7 +46,7 @@ export const framingShape = (width: number, height: number): FramingShape => (he
 export function layoutFraming(
   width: number,
   height: number,
-  { editing = false, notch = 0, thumbs = false } = {},
+  { editing = false, notch = 0, thumbs = false, bars = 0 } = {},
 ): FramingLayout {
   const shape = framingShape(width, height)
   const pad = thumbs && width < TABLET_WIDTH ? 'stick' : 'cross'
@@ -81,13 +85,17 @@ export function layoutFraming(
     }
   }
 
+  // The street gets smaller instead of losing its top and its pavement. The page behind it is what the bars are made of.
+  // Whole px once they are in, any part of one on the way there. Whole steps would stutter.
+  const bar = height < BARS.from ? 0 : bars * Math.round(within(BARS.least, height * BARS.share, BARS.most))
+  const stageHeight = height - bar * 2
   return {
     shape,
     variant: 'full',
     frame: 'none',
     pad,
-    scale: height / COMMON_SCENE_HEIGHT,
-    stage: { x: 0, y: 0, width, height },
+    scale: stageHeight / COMMON_SCENE_HEIGHT,
+    stage: { x: 0, y: bar, width, height: stageHeight },
     sky: 0,
     road: 0,
   }
@@ -100,10 +108,30 @@ export function layoutFraming(
 export const phoneCover = (width: number, height: number) =>
   framingShape(width, height) === 'narrow' ? 0 : height <= 480 ? 356 : 438
 
+/** How much smaller the street is because of the bars. 1 without them. */
+export const barsZoom = ({ variant, stage }: Pick<FramingLayout, 'variant' | 'stage'>) =>
+  variant === 'full' ? stage.height / (stage.height + stage.y * 2) : 1
+
+/**
+ * The left edge of the camera, in world units. `half` is half of what can be seen, `whole` the same without the bars.
+ * The bars zoom out from the middle of the screen: whatever is there without them is there with them. So at both ends of
+ * the street the camera sees a bit past it, see `Beyond.tsx`.
+ */
+export const cameraEdge = (x: number, half: number, whole = half) =>
+  within(0, x - whole, Math.max(0, 100 - whole * 2)) + whole - half
+
 /** The camera makes room for the phone as fast as the phone comes in. */
 const COVER_MS = 110
 const [cover, setCover] = createSignal(0)
 let coverGoal = 0
+
+/** 0 without the bars, 1 with them all the way in. */
+const BARS_MS = 420
+let bars = 0
+let barsGoal = 0
+/** Everything else about the walk appears at once, which takes a long frame. The bars let it pass, or they would jump. */
+const BARS_WAIT = 3
+let barsWait = 0
 
 const [layout, setLayout] = createSignal<FramingLayout>()
 
@@ -122,6 +150,8 @@ function fit(): FramingLayout {
   return layoutFraming(width, height, {
     editing,
     thumbs,
+    // Starts and stops softly.
+    bars: bars * bars * (3 - 2 * bars),
     notch: inset('top') + inset('bottom'),
   })
 }
@@ -141,6 +171,18 @@ export const framing = {
     if (from === coverGoal) return false
     const next = from + (coverGoal - from) * (1 - Math.exp((-seconds * 1000) / COVER_MS))
     setCover(Math.abs(coverGoal - next) < 0.5 ? coverGoal : next)
+    return true
+  },
+  /** The bars above and below the street. They take a moment, see `stepBars`. */
+  barsTo(on: boolean) {
+    if (on && !barsGoal) barsWait = BARS_WAIT
+    barsGoal = on ? 1 : 0
+  },
+  /** The next frame of that, or all of it `now`. Returns whether the screen has to be measured again. */
+  stepBars(seconds: number, now = false) {
+    if (bars === barsGoal || (barsGoal && !now && barsWait-- > 0)) return false
+    const step = now ? 1 : (seconds * 1000) / BARS_MS
+    bars = barsGoal > bars ? Math.min(barsGoal, bars + step) : Math.max(barsGoal, bars - step)
     return true
   },
   /** Measures the screen again. */
