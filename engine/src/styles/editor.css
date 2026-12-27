@@ -2035,6 +2035,22 @@ kbd {
 .lo-drawing[data-below] .lo-pill {
   top: 44px;
 }
+/* The same ring as a pause, in the accent color. */
+.lo-following {
+  --halt: var(--edge);
+}
+.lo-following[data-below="1"] {
+  border-width: 6px;
+}
+.lo-following[data-below="1"] .lo-pill {
+  top: 44px;
+}
+.lo-following[data-below="2"] {
+  border-width: 9px;
+}
+.lo-following[data-below="2"] .lo-pill {
+  top: 80px;
+}
 .lo-pill kbd {
   font: inherit;
   opacity: 0.7;

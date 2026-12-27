@@ -9,6 +9,7 @@ export const shortcuts = [
     [
       ["W", "Walk with WASD"],
       ["Space", "Jump"],
+      ["Shift+Enter", "Open or close the engine"],
       ...bindings.map(({ key, title }) => [key, title] as const),
     ],
   ],
@@ -22,6 +23,7 @@ export const shortcuts = [
       ["F", "Fit the selection or the scene"],
       ["Shift+1", "Fit the height, the scene, the board"],
       ["Shift+2", "Fit the selection"],
+      ["Mod+Shift+Enter", "Follow the hog with the camera"],
     ],
   ],
   [

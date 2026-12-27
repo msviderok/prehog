@@ -15,6 +15,7 @@ import type { BehaviourRegistry, EncounterRegistry } from '../-components/sceneR
 import { cast } from './-cast'
 import { DancePartyController, isDancePartyActive, toggleDanceParty } from './-DanceParty'
 import { DrawboardDialog, DrawboardWallOverlay } from './-DrawboardDialog'
+import { HawgEncounter } from './-tour/Hawg'
 import { WardrobeDialog } from './-WardrobeDialog'
 
 const hideTip = (nodeId: string) =>
@@ -102,18 +103,11 @@ function ExitSign() {
 }
 
 export const encounters = {
-  intro: (point) => (
-    <InteractiveNode.Root id={point.id}>
-      <InteractiveNode.Marker.Root {...point} />
-      <InteractiveNode.Talk speaker={cast.hawg}>
-        Hey there, welcome! I'm Hawg. Want a tour of this place, or do you wanna wander on your own?
-      </InteractiveNode.Talk>
-    </InteractiveNode.Root>
-  ),
+  intro: (point) => <HawgEncounter point={point} />,
   experience: (point) => (
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Preload.Route route="tour" />
-      <InteractiveNode.Marker.Root {...point} locked={guest.playing()} />
+      <InteractiveNode.Marker.Root {...point} />
     </InteractiveNode.Root>
   ),
   wardrobe: (point) => <WardrobeEncounter point={point} />,
@@ -136,11 +130,8 @@ export const encounters = {
   application: (point) => (
     <InteractiveNode.Root id={point.id}>
       <InteractiveNode.Preload.Route route="application" />
-      <InteractiveNode.Marker.Root {...point} locked={guest.playing()} />
-      <InteractiveNode.Talk
-        speaker={cast.clerk}
-        choices={[{ key: 'E', label: guest.playing() ? 'Sign in to read it' : 'Read it', goTo: 'application' }]}
-      >
+      <InteractiveNode.Marker.Root {...point} />
+      <InteractiveNode.Talk speaker={cast.clerk} choices={[{ key: 'E', label: 'Read it', goTo: 'application' }]}>
         This is my job application for the PostHog Product Engineer position.
       </InteractiveNode.Talk>
     </InteractiveNode.Root>

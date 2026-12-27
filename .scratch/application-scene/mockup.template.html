@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Construction site mockup</title>
+<style>
+/*__FONTS__*/
+@layer reset {
+  *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+  button, input, textarea { font: inherit; color: inherit; background: none; letter-spacing: inherit; }
+  img, svg { display: block; }
+  h1, h2, h3 { font: inherit; }
+  svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
+/*__TOKENS__*/
+/*__REAL_CSS__*/
+/*__IMAGES_CSS__*/
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { overflow: hidden; background: var(--background); font-family: var(--font-sans); font-weight: 500; }
+
+/* ---------- the bar around the mockup, not part of the design ---------- */
+#shell { display: flex; flex-direction: column; height: 100%; min-height: 420px; color: var(--foreground); font-size: 13px; }
+#bar { z-index: 5; display: grid; flex: none; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--background); }
+#bar .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+#bar .gap { flex: 1; }
+#bar .set { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
+#bar .group { display: flex; }
+#bar button { height: 28px; padding: 0 10px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); white-space: nowrap; cursor: pointer; }
+#bar .group button { margin-left: -1px; }
+#bar .group button:first-child { margin-left: 0; border-radius: var(--radius) 0 0 var(--radius); }
+#bar .group button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+#bar button:not(.group *) { border-radius: var(--radius); }
+#bar button:hover { background: var(--surface-hover); }
+#bar button[aria-pressed='true'] { position: relative; border-color: var(--ring); background: var(--muted); }
+#bar #variants button { height: 34px; padding: 0 14px; font-size: 15px; font-weight: 600; }
+#bar #arrange { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border: 0; background: var(--ring); color: oklch(0.2 0.01 285); font-size: 15px; font-weight: 700; }
+#bar #arrange:hover { background: color-mix(in oklch, var(--ring), white 25%); }
+#what { flex: 1 1 300px; font-size: 14px; line-height: 1.35; text-wrap: pretty; }
+#bar input { width: 92px; accent-color: var(--ring); }
+#marker-size { min-width: 34px; font-variant-numeric: tabular-nums; }
+#shell :focus-visible, #export :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+#room { position: relative; flex: 1; min-height: 0; overflow: hidden; background: oklch(0.16 0.01 285); }
+
+/* ---------- the screen ---------- */
+#device { position: absolute; top: 0; left: 0; overflow: hidden; transform-origin: 0 0; background: var(--frame-navy, #000); container: device / size; user-select: none; -webkit-user-select: none; --safe-top: 0px; --safe-bottom: 0px; }
+#device[data-device] { border-radius: 14px; }
+#street { position: absolute; overflow: hidden; background: linear-gradient(#c1dbfe var(--sky), #7a654b 0); touch-action: none; outline: 0; }
+#device[data-frame='deck'] #street { border-radius: 4px; box-shadow: 0 0 0 2px var(--ph-pure-black), 0 0 0 5px var(--ph-mustard-yellow), 0 0 0 7px var(--ph-pure-black); }
+#street::after { content: ''; position: absolute; z-index: 30; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 280ms ease; }
+#street[data-fade]::after { opacity: 1; }
+#shaker { position: absolute; inset: 0; }
+#camera { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+#world { position: absolute; top: 0; left: 0; height: 1080px; transform-style: preserve-3d; pointer-events: none; --wux: 1px; --wuy: 1px; }
+
+.backdrop { position: absolute; inset: 0; transform: translateZ(-100000px); }
+.backdrop > i { position: absolute; top: 0; left: 0; }
+.backdrop .ground { height: 1080px; background-size: 100% 100%; }
+.backdrop .town { height: 420px; background-size: 768px 420px; opacity: 0.8; filter: blur(0.7px) hue-rotate(230deg); }
+.backdrop .far-scaffold { top: -3px; width: 304px; height: 435px; background-size: 100% 100%; opacity: 0.8; }
+.backdrop .pillar { top: 462px; width: 480px; height: 64px; background-size: 320px 64px; filter: sepia(1); transform-origin: 0 0; rotate: -90deg; }
+.backdrop .beam { height: 64px; background-size: 320px 64px; filter: sepia(1); }
+
+.asset { position: absolute; top: 0; left: 0; filter: var(--asset-extra-filter, none); }
+.asset > .body { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.asset .pic { position: absolute; top: 0; left: 0; background-repeat: no-repeat; }
+.asset .pic:only-child, .asset svg + .pic { inset: 0 auto auto 0; }
+.asset-outline { scale: none; transform: none; }
+[data-img] { background-repeat: no-repeat; }
+.backdrop .town, .backdrop .pillar, .backdrop .beam { background-repeat: repeat-x; }
+.sheet { position: absolute; top: 0; left: 0; width: var(--size); height: var(--size); background-repeat: no-repeat; background-size: calc(var(--n) * var(--size)) var(--size); image-rendering: pixelated; animation: sheet var(--ms) steps(var(--n)) infinite; }
+@keyframes sheet { to { background-position-x: calc(var(--n) * var(--size) * -1); } }
+
+.level { position: absolute; left: 0; }
+.lights { position: absolute; inset: 0; }
+.level .pic { inset: 0 auto auto 0; }
+.sign { position: absolute; left: 50%; display: grid; place-items: center; background-size: 100% 100%; translate: -50% 0; rotate: -1.2deg; }
+.level:nth-child(even) .sign { rotate: 1deg; }
+.sign b { padding-top: 0.12em; color: var(--ph-light-beige); font: 800 1em/1 var(--font-display); white-space: nowrap; text-shadow: 0 0.07em 0 oklch(0.2 0.04 50); }
+.fork { position: absolute; inset: 0; transition: transform 420ms cubic-bezier(0.45, 0, 0.2, 1); }
+.wheel { position: absolute; width: 0; height: 0; }
+.wheel > .pic { position: static; display: block; }
+.wheel { width: auto; height: auto; }
+.crate-tag, .carry b { position: absolute; right: 7%; bottom: 14%; width: 58%; color: oklch(0.2 0.04 50); font: 800 18px/1 var(--font-display); text-align: center; rotate: -2deg; }
+
+/* A little life. The drill works in bursts, the motor hums. */
+.body[data-life='drill'] { animation: drill 3.4s linear infinite; }
+.body[data-life='motor'] { animation: motor 480ms ease-in-out infinite alternate; }
+.body[data-life='drive'] { animation: motor 120ms ease-in-out infinite alternate; }
+@keyframes motor { to { translate: 0 -1.6px; } }
+@keyframes drill {
+  0%, 52%, 100% { translate: 0 0; }
+  2%, 10%, 18%, 26%, 34%, 42%, 50% { translate: 1.6px -2px; }
+  6%, 14%, 22%, 30%, 38%, 46% { translate: -1.6px 0; }
+}
+
+/* The markers are the street's own. Only this one number is new: how big they are. */
+.marker-stage { scale: var(--marker-size, 1); }
+
+/* ---------- the player, with the numbers of player.css ---------- */
+.me:not(b) { position: absolute; top: 0; left: 0; width: 300px; height: 300px; }
+.me .tilt { position: absolute; inset: 0; transform-origin: 50% 92.5%; container-type: inline-size; }
+.me .shadow { position: absolute; top: 92%; left: 50%; width: 42%; height: 7%; border-radius: 50%; background: #000; opacity: 0.235; translate: -50% -50%; }
+.me .hat { --x: 1cqw; --y: 0cqw; position: absolute; inset: 0; background: var(--hats) calc(var(--hat, 1) * -300px + var(--x) + 1cqw) var(--y) / auto 300px no-repeat; image-rendering: pixelated; }
+.me[data-action='idle'] .hat { animation: hat-idle 7s steps(86) infinite; }
+.me[data-action='walk'] .hat { --x: 0cqw; --y: -1cqw; }
+.me[data-action='jump'] .hat { --x: 0cqw; --y: -1cqw; animation: hat-jump-hog 700ms steps(1, end); }
+.me[data-action='fall'] .hat { opacity: 0; }
+.me .carry { position: absolute; top: -48px; left: 50%; width: 118px; height: 117px; translate: -50% 0; }
+.me .carry:empty { display: none; }
+.me .carry .pic { position: absolute; inset: 0 auto auto 0; }
+
+/* ---------- talking: the app's styles, inside this screen ---------- */
+#talk[data-encounter-ui] { position: absolute; z-index: 12; inset: 0; }
+.proof { display: inline-block; max-width: 100%; margin-top: 8px; padding: 3px 8px 1px; border: 2.5px solid var(--ink); border-radius: 7px; background: var(--paper-2); font: 700 14px/1.25 Grandstander, sans-serif; overflow-wrap: anywhere; opacity: 0; transition: opacity 160ms; }
+.ready .proof { opacity: 1; }
+.device-small .proof { font-size: 12px; }
+@container device (max-width: 640px) { .proof { margin-top: 6px; padding: 2px 6px 0; border-width: 2px; font-size: 12px; } }
+
+/* ---------- on paper ---------- */
+#sheet { position: absolute; z-index: 40; inset: 0; display: grid; place-items: center; padding: 16px; background: oklch(0.16 0.04 285 / 0.6); }
+#sheet article { width: min(620px, 100%); max-height: 100%; padding: 26px 26px 22px; overflow: auto; border: 3px solid var(--ph-pure-black); border-radius: var(--radius-lg); background: linear-gradient(#0000000d 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, #0000000d 1px, transparent 1px) 0 0 / 28px 28px, var(--notebook-bg); box-shadow: 6px 6px 0 var(--ph-pure-black); color: var(--foreground); }
+#sheet h2 { font: 800 28px/1.1 var(--font-display); }
+#sheet p { margin-top: 6px; font-size: 15px; line-height: 1.45; }
+#sheet dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 18px 0 20px; font-size: 15px; line-height: 1.4; }
+#sheet dt { font: 800 18px/1.25 var(--font-display); }
+#sheet dd b { font-weight: 700; }
+@container device (max-width: 640px) { #sheet article { padding: 18px; } #sheet h2 { font-size: 23px; } #sheet dl { grid-template-columns: 1fr; gap: 2px; } #sheet dd { margin-bottom: 10px; } }
+
+/* ---------- how it looks today ---------- */
+#before { position: absolute; z-index: 45; inset: 0; display: grid; background: #000; cursor: pointer; }
+#before i { background-position: 50% 50%; background-size: contain; }
+#before span { position: absolute; top: 12px; left: 50%; padding: 6px 12px; border-radius: var(--radius); background: var(--background); color: var(--foreground); font-size: 14px; translate: -50% 0; }
+
+/* ---------- arranging ---------- */
+#tray { z-index: 5; display: grid; flex: none; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; height: 156px; padding: 12px 14px; border-top: 1px solid var(--border); background: var(--background); }
+#tray button { cursor: pointer; }
+#tray .side { display: grid; align-content: start; gap: 6px; }
+#tray .side button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+#tray .side button:hover:not(:disabled) { background: var(--surface-hover); }
+#tray .side button:disabled { opacity: 0.45; cursor: default; }
+#tray .side [aria-selected='true'] { border-color: var(--ring); background: var(--muted); }
+#tray .side small { margin-left: auto; color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; }
+#tray .side p { max-width: 150px; margin-top: 2px; color: var(--muted-foreground); font-size: 12px; line-height: 1.35; }
+#tiles { display: flex; gap: 8px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: thin; }
+/* There is more to the right. */
+#tiles[data-more] { mask-image: linear-gradient(90deg, #000 calc(100% - 72px), transparent); }
+.tile { display: grid; flex: none; grid-template-rows: 66px auto 1fr; justify-items: center; width: 108px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius); background: oklch(0.72 0.045 250); color: oklch(0.16 0.01 285); touch-action: pan-x; }
+.tile.idea { grid-template-columns: 62px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 3px 10px; justify-items: start; width: 198px; padding: 10px; text-align: left; }
+.tile:hover { background: oklch(0.79 0.045 250); }
+.tile .thumb { display: grid; place-items: center; width: 92px; height: 62px; }
+.tile.idea .thumb { grid-row: 1 / 3; align-self: center; width: 62px; height: 100%; }
+.tile.idea .thumb > * { scale: 0.7; }
+.tile .pic { display: block; }
+.tile .sheet { position: static; }
+.tile b { font: 700 13px/1.15 var(--font-sans); text-align: center; }
+.tile.idea b { padding-top: 6px; font-size: 15px; text-align: left; }
+.tile small { font-size: 13px; line-height: 1.3; text-wrap: pretty; }
+.ghost { position: fixed; z-index: 99; top: 0; left: 0; display: grid; place-items: center; width: 92px; height: 62px; pointer-events: none; }
+.ghost .sheet { position: static; }
+#handles { position: absolute; z-index: 25; top: 0; left: 0; display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--background); color: var(--foreground); font-size: 12px; white-space: nowrap; }
+#handles button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; cursor: pointer; }
+#handles button:hover { background: var(--surface-hover); }
+#handles output { padding: 0 8px 0 6px; color: var(--muted-foreground); }
+[data-arranging] .asset[data-chosen] { z-index: 1; }
+[data-arranging] .marker[data-chosen] .marker-rim { outline: 3px dashed var(--ring); outline-offset: 8px; border-radius: 50%; }
+[data-arranging] .asset[data-chosen]:not(:has(.outline-lines)) { outline: 3px dashed var(--ring); outline-offset: 6px; }
+#export { width: min(640px, calc(100% - 32px)); margin: auto; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); font-size: 14px; }
+#export::backdrop { background: rgb(0 0 0 / 0.5); }
+#export textarea { width: 100%; height: 260px; margin: 12px 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); font: 12px/1.45 ui-monospace, monospace; resize: vertical; }
+#export button { height: 32px; margin-right: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); cursor: pointer; }
+
+/* Less motion, on request. The system setting does the same through the app's own styles. */
+[data-less] :is(#world, #talk, .me) *, [data-less] #camera { transition-duration: 0ms !important; transition-delay: 0ms !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .body[data-life], .me .hat { animation: none !important; }
+  .fork, .proof, #street::after { transition: none; }
+}
+@media (max-width: 760px) {
+  #bar { padding: 8px 10px; }
+  #bar #variants { flex-wrap: wrap; }
+  #bar #variants button { height: 30px; padding: 0 9px; font-size: 13px; }
+  #what { display: none; }
+  #tray { grid-template-columns: minmax(0, 1fr); height: auto; }
+  #tray .side { grid-auto-flow: column; }
+  #tray .side p { display: none; }
+  #tiles { height: 120px; }
+}
+</style>
+</head>
+<body>
+<div id="shell">
+  <header id="bar">
+    <div class="line">
+      <div class="group" id="variants" role="group" aria-label="Ways to play it"></div>
+      <button type="button" id="again">Start over</button>
+      <span class="gap"></span>
+      <button type="button" id="less" aria-pressed="false">Less motion</button>
+      <button type="button" id="today" aria-pressed="false">How it is today</button>
+      <button type="button" id="arrange" aria-pressed="false">/*__ICON_MOVE__*/<span>Arrange the site</span></button>
+    </div>
+    <div class="line">
+      <p id="what"></p>
+      <div class="set">Site <div class="group" role="group" aria-label="Width of the site"><button type="button" data-set="width:2880">1.5×</button><button type="button" data-set="width:3360">1.75×</button><button type="button" data-set="width:3840">2×</button></div></div>
+      <label class="set">Markers <input type="range" id="marker" min="0.5" max="1" step="0.05" /> <span id="marker-size"></span></label>
+      <div class="set">Names <div class="group" role="group" aria-label="Names of the hogs"><button type="button" data-set="names:job">Jobs</button><button type="button" data-set="names:me">Parts of me</button></div></div>
+      <div class="set">Screen <div class="group" role="group" aria-label="Screen"><button type="button" data-set="device:desktop">Desktop</button><button type="button" data-set="device:tablet">Tablet</button><button type="button" data-set="device:phone">Phone</button></div></div>
+    </div>
+  </header>
+  <main id="room">
+    <div id="device" class="device">
+      <div id="street">
+        <div id="shaker"><div id="camera"><div id="world" data-scene-elements></div></div></div>
+        <div id="talk" data-encounter-ui data-surface="scenery"></div>
+        <div id="handles" hidden></div>
+        <div id="sheet" hidden data-surface="notebook">
+          <article role="dialog" aria-modal="true" aria-label="The application on paper">
+            <h2>On paper</h2>
+            <p>In the app this opens the full job application, as it is today. The short version:</p>
+            <dl>
+              <dt>Values</dt><dd><b>Strong fit.</b> Handcrafted checkpoint in Git, own stack, ported libraries.</dd>
+              <dt>How I work</dt><dd><b>Strong fit.</b> Owner end to end, seven months of building, a trail of hard fixes.</dd>
+              <dt>Must-haves</dt><dd><b>Gap, with a plan.</b> 0 to 1 and full-stack are there. Agents are planned, not shipped.</dd>
+              <dt>Extras</dt><dd><b>Partial.</b> Deep TypeScript and component work, AI-native workflow.</dd>
+            </dl>
+            <button type="button" class="ink-button gold">Back to the site</button>
+          </article>
+        </div>
+      </div>
+      <div id="console"></div>
+      <div id="before" hidden><i data-img="today"></i><span>The site today, for comparison. Click to go back.</span></div>
+    </div>
+  </main>
+  <aside id="tray" hidden aria-label="Arrange">
+    <div class="side" role="tablist">
+      <button type="button" role="tab" data-tab="ideas">Ideas <small></small></button>
+      <button type="button" role="tab" data-tab="pieces">Pieces <small></small></button>
+      <p>Click or drag one onto the site.</p>
+    </div>
+    <div id="tiles"></div>
+    <div class="side">
+      <button type="button" id="undo">/*__ICON_UNDO__*/Undo</button>
+      <button type="button" id="copy">/*__ICON_COPY__*/Copy layout</button>
+      <button type="button" id="reset">/*__ICON_RESET__*/Back to mine</button>
+    </div>
+  </aside>
+</div>
+<dialog id="export" aria-label="Copy layout">
+  <p>Paste this into the chat and I will build exactly this arrangement.</p>
+  <textarea readonly spellcheck="false" aria-label="Layout"></textarea>
+  <button type="button" data-copy>Copy</button><button type="button" data-close>Close</button>
+</dialog>
+<script>
+window.DATA = /*__DATA__*/{}
+</script>
+<script>
+/*__FROM_THE_APP__*/
+</script>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__STORY__*/
+</script>
+<script>
+/*__ARRANGE__*/
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 import { createPlacement } from "./placement";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { ArrowRight, Play, X } from "lucide";
+import { label } from "./logic/shortcuts";
 import {
   obstacleRect,
   type AssetElement,
@@ -123,7 +124,11 @@ export function Overlays(props: {
         : hidden.map((id) => selector(id) + "{visibility:hidden!important}").join("") +
           (replace ? selector(replace) + "{opacity:0!important}" : "") +
           (hover && layers.eligible(hover)
-            ? selector(hover) + "::before{opacity:1!important}"
+            ? selector(hover) +
+              "::before{opacity:1!important}" +
+              // Pieces that are drawn in parts have an outline of their own.
+              selector(hover) +
+              " .outline-lines{opacity:1!important;visibility:visible!important}"
             : "");
     },
   );
@@ -919,6 +924,25 @@ export function Overlays(props: {
           }}
           entries={entries()}
         />
+      </Show>
+      <Show when={camera.following() && !props.preview}>
+        <div
+          class="lo-paused lo-following"
+          data-below={
+            props.paused || e.drawing() ? String(+props.paused + +e.drawing()) : undefined
+          }
+          style={clientStyle(gameFrame())}
+        >
+          <Button
+            class="lo-pill"
+            aria-label="Unlock camera"
+            onClick={() => camera.setFollowing(false)}
+          >
+            Camera locked
+            <kbd>{label("Mod+Shift+Enter")}</kbd>
+            {icon(X)}
+          </Button>
+        </div>
       </Show>
       <Show when={e.drawing() && !props.preview}>
         <div

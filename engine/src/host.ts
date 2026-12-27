@@ -37,6 +37,8 @@ export type EngineHost = {
   scenes(): readonly BoardScene[];
   /** Makes a scene the one that is edited. The player stays where they are. */
   activate(scene: CurrentScene): void;
+  /** Where the player's scene is in the window, if the engine opens over a running game. The canvas starts with that. */
+  view(): DOMRect | null;
   /** Where the player's scene is on the canvas. null while the game's own camera is on. */
   camera(at: (Point & { zoom: number }) | null): void;
   /** `dialog` has the whole screen and the keyboard. `prompt` waits for a key next to the player. */

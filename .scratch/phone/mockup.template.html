@@ -1,0 +1,1271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>iHog mockup</title>
+<style>
+/*__FONTS__*/
+@layer reset {
+  *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+  button, input, textarea, select { font: inherit; color: inherit; background: none; letter-spacing: inherit; }
+  img, svg { display: block; }
+  ul { list-style: none; }
+  h1, h2, h3 { font: inherit; }
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+}
+/*__TOKENS__*/
+/*__REAL_CSS__*/
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { overflow: hidden; font-family: var(--font-sans); font-weight: 500; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- the bar around the mockup, not part of the design ---------- */
+#shell { display: flex; flex-direction: column; height: 100%; background: var(--background); color: var(--foreground); font-size: 13px; }
+#bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+#bar .set { display: flex; align-items: center; gap: 4px; }
+#bar .set > span { margin-right: 3px; color: var(--muted-foreground); }
+#bar button, #bar select { height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--radius-base); background: var(--card); cursor: pointer; }
+#bar button[aria-pressed='true'] { border-color: transparent; background: var(--ph-mustard-yellow); color: #000; }
+#bar button:active { translate: 0 1px; }
+@media (hover: hover) and (pointer: fine) { #bar button:not([aria-pressed='true']):hover { background: var(--muted); } }
+#bar :focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+#room { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+#room iframe { position: absolute; top: 0; left: 0; transform-origin: 0 0; background: #000; }
+
+/* ---------- the street (the tour, from its real pictures) ---------- */
+#game { position: fixed; inset: 0; overflow: hidden; background: var(--frame-navy, #000); user-select: none; -webkit-user-select: none; }
+#street { position: absolute; top: 0; left: 0; overflow: hidden; }
+html[data-frame='deck'] #street { border-radius: 4px; }
+#world { position: absolute; top: 0; left: 0; width: 5300px; height: 1080px; transform-origin: 0 0; will-change: transform; }
+#world > * { position: absolute; }
+#world .wall { inset: -600px -1200px 230px; background-position: 0 600px; }
+#world .skirting { inset: 803px -1200px auto; height: 48px; }
+#world .floor { inset: 850px -1200px -600px; background-size: auto 230px; }
+#world .evolution { top: 540px; left: 923px; filter: brightness(0.7); }
+#world .words { top: 40px; left: 80px; width: 800px; color: var(--ph-light-beige); }
+#world .words h1 { font-size: 96px; line-height: 1; text-shadow: 2px 2px 0 #5d5440, 4px 4px 0 #5d5440, 6px 6px 0 #2f2a20; }
+#world .words p { margin-top: 16px; font-size: 30px; line-height: 1.375; }
+.sign-paper { display: flex; align-items: center; gap: 4px; width: 128px; height: 74px; padding: 0 4px 0 6px; background: #b2b2b2; color: #000; }
+.sign-paper svg { flex: none; width: 61px; height: 61px; }
+.sign-paper b { flex: 1; font-size: 17.5px; line-height: 1.1; letter-spacing: 0; text-align: center; white-space: nowrap; }
+.sign-year { width: 134px; font-size: 24px; font-weight: 700; letter-spacing: 0.05em; line-height: 1; text-align: center; color: #000; }
+.spot { width: 190px; height: 58px; border: 4px dashed color-mix(in oklch, var(--ph-mustard-yellow), black 25%); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklch, var(--ph-mustard-yellow), transparent 45%), color-mix(in oklch, var(--ph-mustard-yellow), transparent 85%)); translate: -50% -50%; }
+.lock { width: 84px; height: 84px; opacity: 0; translate: -50% -50%; }
+.lock[data-on] { opacity: 1; }
+.lock path { fill: none; stroke: var(--ph-mustard-yellow); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; paint-order: stroke; }
+#beam { inset: 0; width: 5300px; height: 1080px; opacity: 0; transition: opacity 140ms var(--ease-out); pointer-events: none; }
+#beam[data-on] { opacity: 1; }
+#beam polygon { fill: color-mix(in oklch, var(--ph-mustard-yellow), transparent 60%); }
+#hog { top: 0; left: 0; width: 300px; height: 300px; will-change: transform; }
+#hog .body { position: absolute; inset: 0; background-repeat: no-repeat; image-rendering: pixelated; }
+#hog .paw { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: translateY(24px); transition: transform 160ms steps(4), opacity 0s 160ms; shape-rendering: crispEdges; }
+#hog[data-phone] .paw { opacity: 1; transform: none; transition-delay: 0s; }
+#hog[data-phone='up'] .paw { transform: translateY(-22px); }
+/* The controls are on the phone now, not on the street. */
+#dim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease-out); }
+html[data-phone-open] #dim { opacity: 0.22; }
+
+/* The card at a stage. */
+.placard { position: absolute; z-index: 20; width: 400px; max-width: calc(100% - 24px); padding: 26px 16px 14px; border: 3px solid var(--ph-pure-black); border-radius: var(--radius-lg); background: linear-gradient(#0000000d 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, #0000000d 1px, transparent 1px) 0 0 / 28px 28px, var(--notebook-bg); box-shadow: var(--shadow-md); font-size: 15px; line-height: 1.45; }
+.placard h2 { position: absolute; top: -17px; left: 16px; max-width: calc(100% - 32px); padding: 5px 14px 3px; border: 3px solid var(--ph-pure-black); border-radius: var(--radius-base); background: var(--ph-mustard-yellow); font: italic 800 20px/1.15 var(--font-display); rotate: -1.2deg; }
+.placard p + p { margin-top: 6px; }
+.placard .do { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 2px dashed #0004; font: 700 17px var(--font-display); }
+.keycap { display: inline-grid; flex: none; place-items: center; min-width: 38px; height: 38px; padding: 0 9px 3px; border: 2.5px solid var(--ph-pure-black); border-radius: var(--radius-base); background: var(--notebook-bg); box-shadow: 0 3px 0 var(--ph-pure-black); font: 800 15px/1 var(--font-display); cursor: pointer; }
+.keycap:active { translate: 0 2px; box-shadow: 0 1px 0 var(--ph-pure-black); }
+html[data-frame='deck'] .placard { padding: 20px 12px 10px; font-size: 13px; }
+html[data-frame='deck'] .placard h2 { font-size: 16px; }
+html[data-frame='deck'] .placard .do { margin-top: 8px; padding-top: 8px; font-size: 15px; }
+
+/* ---------- the console of tall screens: one button is left ---------- */
+.console .deck-controls { width: min(340px, 100%); }
+.console .deck-controls .news { top: -7px; right: 10px; }
+
+/* ---------- the phone ---------- */
+:root { --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); }
+.phone, .peek, .pill, .paw { --body: var(--shell); --body-edge: var(--shell-edge); --home: var(--notebook-bg); }
+.pill { --rim: inset 0 3px 0 color-mix(in oklch, var(--shell), white 45%), inset 0 -4px 0 var(--shell-edge); }
+[data-model='hog'] { --body: color-mix(in oklch, var(--ph-hedgehog-spine), var(--ph-hedgehog-body) 18%); --body-edge: color-mix(in oklch, var(--ph-hedgehog-spine), black 42%); --home: var(--ph-hedgehog-body); }
+[data-model='post'] { --body: color-mix(in oklch, var(--ph-light-cornflower-blue), var(--ph-cornflower-blue) 32%); --body-edge: color-mix(in oklch, var(--ph-dark-cornflower-blue), black 12%); --home: var(--notebook-bg); }
+[data-model='hawk'] { --body: color-mix(in oklch, var(--ph-very-dark-cornflower-blue), var(--ph-dark-cornflower-blue) 42%); --body-edge: var(--ph-very-dark-cornflower-blue); --home: var(--ph-mustard-yellow); }
+
+#dock { --w: 382px; --gap: 28px; position: fixed; z-index: 60; right: var(--gap); bottom: 26px; width: var(--w); height: min(100% - 52px, 800px); pointer-events: none; }
+.phone { position: absolute; inset: 0; color: var(--ph-pure-black); visibility: hidden; transform: translateX(calc(100% + var(--gap) + 40px)) rotate(5deg); transform-origin: 50% 100%; transition: transform 200ms var(--ease-out), visibility 0s 200ms; will-change: transform; }
+html[data-phone-open] .phone { visibility: visible; transform: none; transition: transform 380ms var(--ease-drawer), visibility 0s; pointer-events: auto; }
+.phone .case { position: absolute; inset: 0; display: grid; grid-template-rows: 14px minmax(0, 1fr) 72px; padding: 0 13px; border: 3px solid var(--ph-pure-black); border-radius: 50px; background: var(--body); box-shadow: inset 0 3px 0 color-mix(in oklch, var(--body), white 45%), inset 0 -8px 0 var(--body-edge), 6px 6px 0 var(--ph-pure-black); }
+.phone .extras { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.phone .extras > svg, .phone .face > svg { position: absolute; overflow: visible; }
+.phone .face { display: contents; }
+.phone .glass { position: relative; grid-row: 2; display: grid; grid-template-rows: 34px auto minmax(0, 1fr); overflow: hidden; border: 3px solid var(--ph-pure-black); border-radius: 36px; background: var(--glass); isolation: isolate; }
+.phone[data-model='hog'] .case, .phone[data-model='post'] .case, .phone[data-model='hawk'] .case { grid-template-rows: 40px minmax(0, 1fr) 72px; }
+.phone[data-model='hog'] .glass { border-radius: 26px; }
+.phone[data-model='post'] .case { border-radius: 26px; }
+.phone[data-model='post'] .glass { border-radius: 14px; }
+.phone[data-model='hawk'] .case { border-radius: 34px 34px 60px 60px; }
+.phone[data-model='hawk'] .glass { border-radius: 20px; }
+
+.status { display: flex; align-items: center; justify-content: space-between; padding: 3px 17px 0; font: 700 14px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.status span { display: flex; align-items: center; gap: 6px; }
+.status svg.i { width: 16px; height: 16px; stroke-width: 2.75; }
+.notch { position: absolute; z-index: 3; top: -3px; left: 50%; width: 132px; height: 27px; translate: -50% 0; }
+.phone:not([data-model='ihog']) .notch { display: none; }
+/* A call goes on while you look at something else. */
+.return { display: flex; align-items: center; justify-content: center; gap: 7px; height: 32px; border-block: 2.5px solid var(--ph-pure-black); background: var(--rubber); font: 700 14px var(--font-display); font-variant-numeric: tabular-nums; cursor: pointer; }
+.return svg.i { width: 15px; height: 15px; stroke-width: 2.75; }
+#screen { position: relative; display: flex; grid-row: 3; flex-direction: column; min-height: 0; overflow: hidden; }
+
+/* Back, home, put away: the three real buttons. */
+.chin { display: grid; grid-row: 3; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding-bottom: 7px; }
+.chin button { position: relative; display: grid; place-items: center; cursor: pointer; touch-action: manipulation; }
+.chin .side { width: 58px; height: 36px; border: 2.5px solid var(--ph-pure-black); border-radius: 99px; --k: color-mix(in oklch, var(--body), white 34%); background: var(--k); box-shadow: inset 0 -4px 0 color-mix(in oklch, var(--k), black 24%), 0 2px 0 var(--ph-pure-black); transition: transform var(--duration-fast) var(--ease-out); }
+.chin .side svg.i { width: 19px; height: 19px; margin-bottom: 3px; stroke-width: 3; }
+.chin .home-key { width: 52px; height: 52px; border: 3px solid var(--ph-pure-black); border-radius: 50%; background: var(--home); box-shadow: inset 0 -5px 0 color-mix(in oklch, var(--home), black 20%), 0 2px 0 var(--ph-pure-black); transition: transform var(--duration-fast) var(--ease-out); }
+.chin .home-key svg { width: 28px; height: 28px; margin-bottom: 4px; fill: var(--ph-pure-black); }
+.chin button:active { transform: translateY(2px); }
+.chin button::before { content: ''; position: absolute; inset: -8px -10px; }
+.phone[data-model='hog'] .home-key { border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%; width: 60px; }
+.phone[data-model='post'] .home-key { border-radius: 5px; }
+.phone[data-model='hawk'] .home-key { width: 62px; border-radius: 12px 12px 50% 50% / 12px 12px 90% 90%; }
+.phone[data-model='hawk'] .home-key svg { width: 22px; height: 22px; margin-bottom: 14px; }
+
+/* Where you are on the phone. Bright band, dark line: it shows on every color in here. */
+.phone :focus { outline: 0; }
+.phone :focus-visible { outline: 3px solid var(--ph-pure-black); outline-offset: 4px; box-shadow: 0 0 0 4px var(--ph-mustard-yellow); }
+.phone :is(.row, .return, .street-button):focus-visible { outline: 4px solid var(--ph-mustard-yellow); outline-offset: -4px; box-shadow: inset 0 0 0 6px var(--ph-pure-black); }
+.phone :is(.messages, .page):focus-visible { outline: 3px solid var(--ph-mustard-yellow); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--ph-pure-black); }
+.phone .chin button:focus-visible { outline-offset: 3px; box-shadow: 0 0 0 3px var(--ph-mustard-yellow); }
+
+/* --- Home --- */
+.home { position: relative; display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; padding: 10px 15px 18px; overflow: hidden auto; scrollbar-width: none; }
+.home .wallpaper { position: absolute; z-index: -1; right: -34px; bottom: -58px; width: 290px; height: 290px; background-repeat: no-repeat; image-rendering: pixelated; opacity: 0.9; pointer-events: none; }
+.street-button { display: block; width: 100%; padding: 9px 11px 11px; border: 3px solid var(--ph-pure-black); border-radius: 20px; background: var(--notebook-bg); text-align: left; cursor: pointer; }
+.street-button .line { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; font: 700 16px/1.2 var(--font-display); }
+.street-button .line small { color: var(--muted-foreground); font: 500 13px var(--font-sans); }
+.phone .street-map { height: 40px; background: linear-gradient(to top, #6c6a68 34%, #000 34% calc(34% + 2px), transparent 0), color-mix(in oklch, #8f6a58, white 28%); overflow: hidden; }
+.phone .street-map .stop, .phone .street-map .me { top: 76%; }
+.phone .street-map .me { left: 0; width: 15px; height: 15px; }
+.phone .street-map .plinth { position: absolute; bottom: 34%; left: 17.4%; width: 78.5%; height: 9px; border: 2px solid #000; border-bottom: 0; background: #928873; }
+.apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 6px; }
+.app { display: grid; justify-items: center; gap: 7px; cursor: pointer; touch-action: manipulation; }
+.phone .app:focus-visible { outline: 0; box-shadow: none; }
+.phone .app:focus-visible .tile { outline: 3px solid var(--ph-pure-black); outline-offset: 4px; box-shadow: inset 0 -5px 0 color-mix(in oklch, var(--c), black 22%), 0 0 0 4px var(--ph-mustard-yellow); }
+.app .tile { --c: var(--notebook-bg); position: relative; display: grid; place-items: center; width: 74px; height: 74px; border: 3px solid var(--ph-pure-black); border-radius: 21px; background: var(--c); box-shadow: inset 0 -5px 0 color-mix(in oklch, var(--c), black 22%); transition: transform var(--duration-fast) var(--ease-out); }
+.app:active .tile { transform: scale(0.95); }
+.app .tile svg.i { width: 34px; height: 34px; margin-bottom: 4px; }
+.app > span:last-child { padding: 2px 7px 1px; border-radius: 99px; background: color-mix(in oklch, var(--glass), transparent 12%); font: 700 14px/1.2 var(--font-display); white-space: nowrap; }
+.app .badge { position: absolute; top: -9px; right: -9px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border: 3px solid var(--ph-pure-black); border-radius: 99px; background: var(--primary); font: 700 13px/1 var(--font-sans); }
+.app .shut { position: absolute; right: -8px; bottom: -8px; display: grid; place-items: center; width: 28px; height: 28px; border: 2.5px solid var(--ph-pure-black); border-radius: 50%; background: var(--ph-mustard-yellow); }
+.app .tile .shut svg.i { width: 14px; height: 14px; margin: 0; stroke-width: 3; }
+.app .tile .face-pic { width: 100%; height: 100%; border-radius: 17px; }
+
+/* Faces of the other hogs. */
+.face-pic { flex: none; overflow: hidden; border-radius: 50%; background-color: color-mix(in oklch, var(--ph-mustard-yellow), white 40%); background-repeat: no-repeat; image-rendering: pixelated; }
+.avatar { position: relative; flex: none; width: 40px; height: 40px; }
+.avatar .face-pic { width: 100%; height: 100%; outline: 2.5px solid var(--ph-pure-black); }
+.avatar[data-online]::after { content: ''; position: absolute; right: -3px; bottom: -2px; width: 14px; height: 14px; border: 2.5px solid var(--ph-pure-black); border-radius: 50%; background: var(--ph-mustard-yellow); }
+
+/* --- Lists --- */
+.tabs { display: flex; flex: none; gap: 4px; padding: 6px 12px 9px; }
+.tabs button { height: 36px; padding: 2px 15px 0; border: 2.5px solid transparent; border-radius: 99px; font: 700 16px var(--font-display); cursor: pointer; }
+.tabs button[aria-selected='true'] { border-color: var(--ph-pure-black); background: var(--notebook-bg); }
+.list { flex: 1; min-height: 0; overflow: hidden auto; border-top: 3px solid var(--ph-pure-black); background: color-mix(in oklch, var(--glass), white 45%); }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; min-height: 66px; padding: 9px 14px; text-align: left; cursor: pointer; }
+.row + .row { border-top: 2px solid var(--ph-light-cornflower-blue); }
+.row .avatar, .row .pic { grid-row: span 2; }
+.row .name, .row .preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .name { font-size: 15.5px; font-weight: 600; }
+.row .preview { grid-column: 2; color: var(--muted-foreground); font-size: 14px; }
+.row .preview[data-new] { color: var(--ph-pure-black); font-weight: 600; }
+.row time { justify-self: end; color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; }
+.row .new { justify-self: end; padding: 1px 8px; border: 2px solid var(--ph-pure-black); border-radius: 99px; background: var(--rubber); font-size: 12.5px; font-weight: 700; }
+.row .pic { display: grid; place-items: center; width: 46px; height: 46px; border: 2.5px solid var(--ph-pure-black); border-radius: 12px; background: var(--ph-light-beige); }
+.row .pic img { width: 34px; height: 34px; object-fit: contain; }
+.row .pic svg.i { width: 22px; height: 22px; }
+@media (hover: hover) and (pointer: fine) {
+  button.row:hover { background: var(--ph-light-cornflower-blue); }
+  .app:hover .tile { background: color-mix(in oklch, var(--c), white 18%); }
+}
+.empty-note { display: grid; flex: 1; min-height: 0; overflow: hidden auto; align-content: safe center; justify-items: center; gap: 14px; padding: 26px; text-align: center; }
+.empty-note h2 { font: 800 24px/1.12 var(--font-display); text-wrap: balance; }
+.empty-note p { max-width: 30ch; font-size: 15.5px; line-height: 1.4; text-wrap: pretty; }
+.empty-note .big { display: grid; place-items: center; width: 92px; height: 92px; border: 3px solid var(--ph-pure-black); border-radius: 28px; background: var(--c, var(--rubber)); }
+.empty-note .big svg.i { width: 44px; height: 44px; }
+.empty-note .avatar { width: 104px; height: 104px; }
+.answers { display: grid; justify-items: stretch; gap: 11px; width: 100%; max-width: 260px; margin-top: 4px; }
+
+/* --- A chat and a call. The messages, the field, the picture and the buttons are the real ones from windows.css --- */
+.talk-bar { display: flex; flex: none; align-items: center; gap: 11px; padding: 6px 12px 9px 15px; }
+.talk-bar .who { flex: 1; min-width: 0; }
+.talk-bar h2 { overflow: hidden; font: 700 17px/1.25 var(--font-display); text-overflow: ellipsis; white-space: nowrap; }
+.talk-bar p { overflow: hidden; font-size: 13px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.talk-bar .buttons { display: flex; gap: 9px; }
+.phone .messages { margin: 0; border-width: 3px 0; border-radius: 0; background: color-mix(in oklch, var(--glass), white 35%); box-shadow: none; }
+.phone .composer { padding: 10px 11px 13px; }
+.phone .composer textarea { background: var(--notebook-bg); }
+.phone .stage { flex: 1; aspect-ratio: auto; margin: 0 11px; }
+.stage .avatar { width: 116px; height: 116px; }
+.stage .avatar .face-pic { outline-width: 3px; box-shadow: 0 0 0 6px var(--notebook-bg); }
+.stage .avatar::after { content: none !important; }
+.stage .my-view { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 84px; height: 104px; border: 3px solid var(--ph-pure-black); border-radius: 12px; background: var(--ph-dark-cornflower-blue); outline: 2px solid var(--notebook-bg); }
+.stage .my-view .avatar { width: 46px; height: 46px; }
+.stage .my-view .avatar .face-pic { box-shadow: none; outline-width: 2px; }
+/* The camera is on: you and the wall behind you. */
+.stage .my-view[data-live] { place-items: end center; overflow: hidden; background: var(--wall) 40% 30% / 260px; }
+.stage .my-view[data-live] .face-pic { width: 100%; aspect-ratio: 1; border-radius: 0; background-color: transparent; }
+.open-window:not([data-size='full']) .stage .my-view[data-live] { place-items: start center; }
+.stage .my-view .muted { top: 5px; left: 5px; width: 24px; height: 24px; }
+.stage .my-view .muted svg.i { width: 13px; height: 13px; }
+.stage .avatar[data-ringing]::before { content: ''; position: absolute; inset: -6px; border: 3px solid var(--ph-mustard-yellow); border-radius: 50%; animation: call-ring 1.8s var(--ease-out) infinite; }
+.phone .controls { flex-wrap: nowrap; gap: 9px; padding: 13px 10px 16px; }
+.phone .controls .ink-button { min-width: 0; width: 52px; padding-inline: 0; }
+.controls .ink-button svg.i { width: 21px; height: 21px; stroke-width: 2.5; }
+.controls .ink-button.off { --key: color-mix(in oklch, var(--shell), var(--notebook-bg) 45%); }
+.controls.ringing-in .ink-button { width: auto; flex: 1; gap: 7px; }
+
+/* --- Scanning --- */
+.camera { position: relative; flex: 1; overflow: hidden; border-top: 3px solid var(--ph-pure-black); background: #5d4b40; }
+.camera .seen { position: absolute; top: 44%; left: 50%; display: flex; align-items: center; gap: 14px; width: 262px; height: 156px; padding: 0 14px; border: 6px solid #000; border-radius: 12px; background: #dcdcdc; translate: -50% -50%; rotate: -2deg; }
+.camera .seen::after { content: ''; position: absolute; top: calc(100% + 6px); left: 50%; width: 8px; height: 400px; background: #000; translate: -50% 0; }
+.camera .seen svg { width: 122px; height: 122px; }
+.camera .seen b { flex: 1; font-size: 32px; line-height: 1.02; text-align: center; white-space: nowrap; }
+.camera .aim { position: absolute; top: 44%; left: 50%; width: 236px; height: 236px; translate: -50% -50%; transition: transform 260ms var(--ease-out); }
+.camera .aim path { fill: none; stroke: var(--notebook-bg); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.camera[data-found] .aim { transform: translate(-55px, 2px) rotate(-2deg) scale(0.62); }
+.camera[data-found] .aim path { stroke: var(--ph-mustard-yellow); stroke-width: 7; }
+.camera .says { position: absolute; bottom: 26px; left: 50%; max-width: calc(100% - 28px); padding: 8px 17px 6px; border: 3px solid #000; border-radius: 99px; background: var(--notebook-bg); font: 700 16px/1.2 var(--font-display); white-space: nowrap; translate: -50% 0; }
+.camera[data-found] .says { background: var(--ph-mustard-yellow); }
+
+/* --- Browser --- */
+.address { display: flex; flex: none; align-items: center; gap: 9px; padding: 5px 11px 9px; }
+.address .field { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; height: 36px; padding: 0 13px; border: 2.5px solid var(--ph-pure-black); border-radius: 99px; background: var(--notebook-bg); font-size: 14.5px; }
+.address .field span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.address .field svg.i { flex: none; width: 15px; height: 15px; }
+.address .field i { font-style: normal; color: var(--muted-foreground); }
+.sites { display: flex; flex: none; gap: 7px; padding: 0 11px 9px; }
+.sites button { height: 30px; padding: 1px 12px 0; border: 2.5px solid transparent; border-radius: 99px; font: 700 14px var(--font-display); cursor: pointer; }
+.sites button[aria-pressed='true'] { border-color: var(--ph-pure-black); background: var(--ph-mustard-yellow); }
+.page { position: relative; flex: 1; min-height: 0; padding: 20px 17px 34px; overflow: hidden auto; border-top: 3px solid var(--ph-pure-black); background: var(--notebook-bg); font-size: 16px; line-height: 1.55; user-select: text; -webkit-user-select: text; }
+.page h1 { font: 800 28px/1.08 var(--font-display); text-wrap: balance; }
+.page .sub { margin-top: 9px; color: var(--muted-foreground); font-size: 16px; line-height: 1.4; text-wrap: pretty; }
+.page .when { display: inline-block; margin-top: 12px; padding: 2px 10px 1px; border: 2px solid var(--ph-pure-black); border-radius: 99px; background: var(--ph-mustard-yellow); font-size: 13px; font-weight: 600; }
+.page .prose { margin-top: 18px; }
+.page .prose > * + * { margin-top: 14px; }
+.page abbr { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.page figure { padding: 30px 14px; border: 2px dashed var(--ph-beige); border-radius: var(--radius-lg); background: color-mix(in oklch, var(--ph-light-beige), white 45%); color: var(--muted-foreground); font-size: 14px; text-align: center; }
+.page h2 { margin: 28px 0 10px; font: 800 20px var(--font-display); }
+.post { display: block; width: 100%; padding: 12px 14px 13px; border: 2.5px solid var(--ph-pure-black); border-radius: var(--radius-lg); text-align: left; cursor: pointer; }
+.post + .post { margin-top: 12px; }
+.post small { color: var(--muted-foreground); font-size: 13px; }
+.post b { display: block; font: 700 18px/1.2 var(--font-display); }
+.post p { margin-top: 4px; font-size: 14.5px; line-height: 1.4; }
+@media (hover: hover) and (pointer: fine) { .post:hover { background: var(--ph-light-beige); } }
+.crumb { margin-bottom: 14px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.chips span { padding: 1px 9px; border: 2px solid var(--ph-beige); border-radius: 99px; font-size: 13px; }
+
+/* ---------- the corner: the phone peeks out, or says what is going on ---------- */
+.peek { position: fixed; z-index: 45; right: 30px; bottom: -8px; display: block; width: 78px; height: 78px; cursor: pointer; transition: transform 200ms var(--ease-out); touch-action: manipulation; }
+.peek .top { position: absolute; inset: 0; border: 3px solid var(--ph-pure-black); border-bottom: 0; border-radius: 22px 22px 0 0; background: var(--body); box-shadow: inset 0 3px 0 color-mix(in oklch, var(--body), white 45%); }
+.peek .top::before { content: ''; position: absolute; inset: 9px 7px 0; border: 3px solid var(--ph-pure-black); border-bottom: 0; border-radius: 14px 14px 0 0; background: var(--glass); }
+.peek .top svg { position: absolute; z-index: 1; top: 9px; left: 50%; width: 34px; height: 9px; translate: -50% 0; }
+.peek kbd { position: absolute; z-index: 1; bottom: 19px; left: 50%; display: grid; place-items: center; height: 24px; padding: 1px 8px 0; border: 2.5px solid var(--ph-pure-black); border-radius: var(--radius-base); background: var(--notebook-bg); box-shadow: 0 2px 0 var(--ph-pure-black); font: 800 13px/1 var(--font-display); translate: -50% 0; }
+.peek .count { position: absolute; z-index: 2; top: -11px; right: -11px; display: grid; place-items: center; min-width: 29px; height: 29px; padding: 0 7px; border: 3px solid var(--ph-pure-black); border-radius: 99px; background: var(--primary); font-size: 14px; font-weight: 700; line-height: 1; }
+.peek:focus-visible { outline: 3px solid var(--ph-dark-cornflower-blue); outline-offset: 3px; border-radius: 22px; }
+@media (hover: hover) and (pointer: fine) { .peek:hover { transform: translateY(-9px); } }
+.peek[data-away], .pill[data-away] { visibility: hidden; transform: translateY(100px); transition: transform 160ms var(--ease-out), visibility 0s 160ms; }
+@media (hover: none) and (pointer: coarse) { .peek kbd { display: none; } }
+.pill { position: fixed; z-index: 75; right: 24px; bottom: 22px; display: flex; align-items: center; gap: 11px; min-height: 66px; max-width: calc(100vw - 24px); padding: 8px 12px 11px; border: 3px solid var(--ph-pure-black); border-radius: 33px; background: var(--shell); box-shadow: var(--rim), var(--shadow-sm); color: #000; transition: transform 220ms var(--ease-out); }
+.pill .open { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 0 4px; border-radius: 99px; text-align: left; cursor: pointer; }
+.pill .open:focus-visible { outline: 3px solid var(--ph-dark-cornflower-blue); outline-offset: 3px; }
+.pill h2 { overflow: hidden; max-width: 190px; font: 700 16px/1.2 var(--font-display); text-overflow: ellipsis; white-space: nowrap; }
+.pill p { font-size: 13px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.pill .window-button { flex: none; width: 42px; height: 42px; }
+.pill .window-button.end { --key: var(--primary); }
+.window-button svg.i { width: 18px; height: 18px; margin-bottom: 3px; stroke-width: 2.5; }
+html[data-frame='deck'] .pill { top: calc(var(--deck-top) + 14px); right: 14px; bottom: auto; left: 14px; justify-content: space-between; min-height: 62px; box-shadow: var(--rim); }
+
+/* What just came in, for who is looking at something else: beside the corner phone, or on top of the open one. */
+.note { position: fixed; z-index: 75; right: 128px; bottom: 16px; display: flex; align-items: center; gap: 12px; width: 330px; padding: 9px 14px 10px 12px; border: 3px solid var(--ph-pure-black); border-radius: 20px; background: var(--notebook-bg); box-shadow: var(--shadow-sm); color: #000; text-align: left; cursor: pointer; visibility: hidden; opacity: 0; transform: translateY(10px); transition: opacity 140ms ease, transform 140ms var(--ease-out), visibility 0s 140ms; }
+.note[data-on] { visibility: visible; opacity: 1; transform: none; transition: opacity 200ms ease, transform 220ms var(--ease-out), visibility 0s; }
+.note > span { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
+.note b, .note i { display: block; overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.note b { font: 700 15.5px/1.25 var(--font-display); }
+.note:focus-visible { outline: 3px solid var(--ph-dark-cornflower-blue); outline-offset: 3px; }
+.glass .note { position: absolute; top: 37px; right: 8px; bottom: auto; left: 8px; width: auto; box-shadow: 0 3px 0 var(--ph-pure-black); transform: translateY(-12px); }
+.glass .note[data-on] { transform: none; }
+html[data-big] #game > .note { top: 22px; right: 22px; bottom: auto; }
+html[data-frame='deck'] #game > .note { top: calc(var(--deck-top) + 14px); right: 14px; bottom: auto; left: 14px; width: auto; }
+
+/* What the keys do while the phone is open. */
+#legend { position: fixed; z-index: 44; right: calc(var(--dock) + 14px); bottom: 26px; display: flex; gap: 15px; padding: 8px 14px 9px; border: 3px solid var(--ph-pure-black); border-radius: var(--radius-base); background: var(--notebook-bg); box-shadow: var(--shadow-xs); font: 700 14.5px/1 var(--font-display); opacity: 0; visibility: hidden; }
+html[data-phone-open][data-shape='wide'] #legend { opacity: 1; visibility: visible; transition: opacity 160ms var(--ease-out) 160ms; }
+#legend span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+#legend kbd { display: grid; place-items: center; min-width: 22px; height: 22px; margin-right: 1px; padding: 1px 5px 0; border: 2px solid #000; border-radius: 4px; background: #fff; box-shadow: 0 2px 0 #000; font: inherit; font-size: 12.5px; }
+@media (hover: none) and (pointer: coarse), (max-height: 480px), (max-width: 860px) { #legend { display: none !important; } }
+
+/* ---------- tall screens: the phone is the whole screen ---------- */
+html[data-shape='narrow'] #dock { --gap: 0px; inset: 0; width: auto; height: auto; }
+html[data-shape='narrow'] .phone { transform: translateY(100%); }
+html[data-shape='narrow'][data-phone-open] .phone { transform: none; }
+html[data-shape='narrow'] .phone .case { grid-template-rows: calc(8px + var(--safe-top)) minmax(0, 1fr) calc(70px + var(--safe-bottom)); padding: 0 6px; border: 0; border-radius: 0; box-shadow: inset 0 -8px 0 var(--body-edge); }
+html[data-shape='narrow'] .phone:not([data-model='ihog']) .case { grid-template-rows: calc(36px + var(--safe-top)) minmax(0, 1fr) calc(70px + var(--safe-bottom)); }
+html[data-shape='narrow'] .phone .extras { display: none; }
+html[data-shape='narrow'] .phone .glass { width: 100%; max-width: 620px; justify-self: center; }
+html[data-shape='narrow'] .phone .controls { gap: 18px; }
+html[data-shape='narrow'] .phone .controls:not(.ringing-in) .ink-button { width: 66px; height: 58px; }
+html[data-shape='narrow'] .chin { width: 100%; max-width: 480px; justify-self: center; padding-bottom: calc(7px + var(--safe-bottom)); }
+@media (min-width: 560px) { html[data-shape='narrow'] .apps { grid-template-columns: repeat(4, 1fr); } }
+/* A phone on its side. */
+@media (max-height: 480px) {
+  #dock { --w: 336px; --gap: 10px; bottom: 6px; height: calc(100% - 12px); }
+  .phone .case, .phone[data-model] .case { grid-template-rows: 8px minmax(0, 1fr) 54px; border-radius: 32px; padding: 0 8px; }
+  .phone .glass, .phone[data-model] .glass { border-radius: 23px; grid-template-rows: 28px auto minmax(0, 1fr); }
+  .phone .extras, .phone .face { display: none; }
+  .chin .home-key { width: 40px !important; height: 38px; }
+  .chin .home-key svg { width: 20px; height: 20px; }
+  .chin .side { height: 30px; }
+  .app .tile { width: 60px; height: 60px; border-radius: 17px; }
+  .apps { gap: 11px 6px; }
+  .home { gap: 11px; padding: 6px 12px 12px; }
+  .home .wallpaper, .empty-note .big { display: none; }
+  .empty-note { gap: 9px; padding: 8px 18px 12px; }
+  .empty-note h2 { font-size: 19px; }
+  .empty-note p { font-size: 14px; line-height: 1.3; }
+  .empty-note .avatar { width: 56px; height: 56px; }
+  .answers { gap: 9px; margin-top: 2px; }
+  .street-button { padding: 6px 10px 9px; }
+  .phone .street-map { height: 28px; }
+  .notch { width: 104px; height: 21px; }
+  .stage .avatar { width: 64px; height: 64px; }
+  .stage .my-view { width: 58px; height: 68px; }
+  .phone .controls { padding: 8px; }
+  .phone .controls .ink-button { width: 44px; height: 42px; }
+  .placard { width: 320px; font-size: 13px; }
+}
+
+/* ---------- classic windows and the big screen ---------- */
+/* They step aside together with the phone. */
+#windows .open-window:not([data-held]) { transition: transform 380ms var(--ease-drawer); }
+.open-window .window-bar { padding-inline: 14px; }
+.open-window .avatar { width: 36px; height: 36px; }
+.open-window .stage .avatar { width: 88px; height: 88px; }
+.open-window .stage .my-view { width: 84px; height: 66px; }
+.open-window .stage .my-view .avatar { width: 34px; height: 34px; }
+.open-window .controls { gap: 11px; }
+.open-window[data-size='full'] .stage .avatar { width: 170px; height: 170px; }
+.open-window[data-size='full'] .stage .my-view { width: 150px; height: 190px; }
+.open-window[data-size='full'] .stage .my-view .avatar { width: 76px; height: 76px; }
+.stage .no-video .caption { position: static !important; max-width: 80% !important; text-align: center; }
+#big { position: fixed; z-index: 70; inset: 0; display: grid; padding: 30px clamp(12px, 5vw, 80px); background: #000a; }
+.big-window { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border: 3px solid #000; border-radius: var(--radius-lg); background: var(--notebook-bg); box-shadow: var(--shadow-lg); }
+.big-window .tabs-row { display: flex; align-items: flex-end; gap: 6px; padding: 8px 12px 0; background: var(--ph-light-beige); }
+.big-window .tabs-row button { height: 34px; padding: 0 16px; border: 2.5px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; font-size: 14px; font-weight: 600; cursor: pointer; }
+.big-window .tabs-row button[aria-pressed='true'] { border-color: #000; background: var(--notebook-bg); }
+.big-window .address { padding: 10px 12px; border-top: 2.5px solid #000; }
+.big-window .page { padding: 40px 24px 60px; font-size: 17px; }
+.big-window .page > * { max-width: 700px; margin-inline: auto; }
+.big-window .page h1 { font-size: 44px; }
+.big-window .page .when { display: table; margin-inline: auto; }
+.big-window .page .crumb { display: block; }
+.big-window .page > :is(h1, .sub, .when, .crumb) { width: 100%; }
+.big-window .page > :is(.when, .crumb) { width: fit-content; margin-left: max(0px, calc(50% - 350px)); }
+.big-window :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.big-window .page:focus-visible { outline-offset: -3px; }
+
+#toast { position: fixed; z-index: 80; top: 22px; left: 50%; max-width: calc(100vw - 24px); padding: 10px 18px 9px; border: 3px solid #000; border-radius: var(--radius-base); background: var(--notebook-bg); box-shadow: var(--shadow-sm); font: 700 16px/1.25 var(--font-display); text-align: center; opacity: 0; translate: -50% -12px; pointer-events: none; transition: opacity 200ms ease, translate 200ms var(--ease-out); }
+#toast[data-on] { opacity: 1; translate: -50% 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .phone, html[data-phone-open] .phone { transform: none !important; opacity: 0; transition: opacity 120ms ease, visibility 0s 120ms; }
+  html[data-phone-open] .phone { opacity: 1; transition: opacity 120ms ease, visibility 0s; }
+  .peek, .pill, .note, #hog .paw, .camera .aim, .app .tile, .chin button, #windows .open-window { transition: none !important; }
+  .stage .avatar[data-ringing]::before { animation: none; opacity: 0.9; }
+}
+</style>
+</head>
+<body>
+<div id="shell" hidden>
+  <div id="bar" role="toolbar" aria-label="Mockup settings">
+    <div class="set" data-set="model"><span>Phone</span><button value="ihog">iHog</button><button value="hog">Hog</button><button value="post">Post</button><button value="hawk">Hawk</button></div>
+    <div class="set" data-set="size"><span>Screen</span><button value="fit">Fit</button><button value="1440x900">1440</button><button value="1280x800">1280</button><button value="1024x768">1024</button><button value="600x900">600</button><button value="390x844">390</button><button value="844x390">On its side</button></div>
+    <div class="set"><label>Skin <select data-pick="skin"><option value="hog">Hog</option><option value="dyno">Dyno</option><option value="robohog">Robohog</option><option value="spidey">Spidey</option><option value="ghost">Ghost</option></select></label></div>
+    <div class="set"><button data-flip="guest">Guest</button><button data-flip="voiceReady" title="Once there are recordings">Voiceover app</button></div>
+    <div class="set"><button data-do="message">Incoming message</button><button data-do="ring">Incoming call</button></div>
+  </div>
+  <div id="room"></div>
+</div>
+
+<div id="game" data-surface="scenery" hidden>
+  <main id="street" aria-label="The tour">
+    <div id="world">
+      <div class="wall"></div><div class="skirting"></div><div class="floor"></div>
+      <div class="words"><h1>Experience</h1><p>Welcome to the walkthrour (walkthrough + tour, get it?). Feel free to roam around to check out my evolution from being a PHP dev working to whatever I am today.</p></div>
+      <img class="evolution" alt="" />
+    </div>
+    <div id="dim"></div>
+    <div id="placard" class="placard" hidden></div>
+  </main>
+  <div id="console"></div>
+  <button type="button" id="peek" class="peek" aria-haspopup="dialog"></button>
+  <div id="pill" class="pill on-paper" role="group" aria-label="Call" hidden></div>
+  <button type="button" id="note" class="note" data-act="read" data-key="note"></button>
+  <div id="legend" aria-hidden="true"></div>
+  <div id="dock">
+    <section id="phone" class="phone on-paper" role="dialog" aria-label="iHog" inert>
+      <div class="extras" aria-hidden="true"></div>
+      <div class="case">
+        <div class="face" aria-hidden="true"></div>
+        <div class="glass">
+          <div class="notch" aria-hidden="true"></div>
+          <div class="status"><span id="clock"></span><span id="signs"></span></div>
+          <div id="return"></div>
+          <div id="screen"></div>
+        </div>
+        <div class="chin">
+          <button type="button" class="side" data-act="back" data-key="chin-back" aria-label="Back"></button>
+          <button type="button" class="home-key" data-act="home" data-key="chin-home" aria-label="Home screen"></button>
+          <button type="button" class="side" data-act="close" data-key="chin-close" aria-label="Put the phone away"></button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="windows"></div>
+  <div id="big" hidden></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<script>
+const ICONS = /*__ICONS__*/{}
+const SPRITES = /*__SPRITES__*/{}
+const IMAGES = /*__IMAGES__*/{}
+const CONTENT = /*__CONTENT__*/{}
+const $ = (selector, root = document) => root.querySelector(selector)
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)]
+const root = document.documentElement
+if (root.dataset.game) game(JSON.parse(root.dataset.game)); else shell()
+
+/* ================= the bar around it ================= */
+function shell() {
+  const source = '<!doctype html>' + root.outerHTML
+  const query = new URLSearchParams(location.search)
+  const settings = { model: 'ihog', size: '', skin: 'hog', guest: false, voiceReady: false, app: '', at: '' }
+  for (const key in settings) if (query.has(key)) settings[key] = typeof settings[key] === 'boolean' ? query.get(key) !== '0' : query.get(key)
+  $('#shell').hidden = false
+  $('#shell').dataset.surface = 'hud'
+  $('#bar').hidden = query.has('bare')
+  if (query.has('bare')) settings.size ||= 'fit'
+  const room = $('#room')
+  const frame = document.createElement('iframe')
+  frame.title = 'The game'
+  frame.srcdoc = source.replace('<html', () => `<html data-game="${JSON.stringify(settings).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`)
+  room.append(frame)
+  frame.onload = () => frame.focus()
+
+  // A viewer may put this page in a sandbox. There the frame is another origin, so it gets messages and is never touched.
+  const waiting = []
+  let ready = false
+  const tell = (message) => ready ? frame.contentWindow.postMessage({ mockup: message }, '*') : waiting.push(message)
+  addEventListener('message', ({ source, data }) => {
+    if (source !== frame.contentWindow || !data?.mockup) return
+    if (data.mockup === 'ready') { ready = true; waiting.splice(0).forEach(tell) }
+    else { Object.assign(settings, data.mockup); paint() }
+  })
+
+  // In a narrow panel the phone would fill everything. There you get a laptop, scaled down.
+  const LAPTOP = '1280x800'
+  let picked = !!settings.size
+  const size = () => settings.size === 'fit' ? [room.clientWidth, room.clientHeight] : settings.size.split('x').map(Number)
+  const paint = () => {
+    if (!picked) settings.size = room.clientWidth < 560 || room.clientWidth > room.clientHeight + 438 ? 'fit' : LAPTOP
+    for (const set of $$('[data-set]')) for (const button of $$('button', set)) button.setAttribute('aria-pressed', button.value === settings[set.dataset.set])
+    for (const button of $$('[data-flip]')) button.setAttribute('aria-pressed', settings[button.dataset.flip])
+    $('[data-pick]').value = settings.skin
+    const [w, h] = size()
+    const scale = Math.min(1, room.clientWidth / w, room.clientHeight / h)
+    Object.assign(frame.style, { width: w + 'px', height: h + 'px', transform: `translate(${Math.round((room.clientWidth - w * scale) / 2)}px, ${Math.round((room.clientHeight - h * scale) / 2)}px) scale(${scale})` })
+  }
+  const change = (key, value) => {
+    settings[key] = value
+    if (key === 'size') picked = true
+    paint()
+    if (key !== 'size') tell({ set: key, value })
+    frame.focus()
+  }
+  $('#bar').addEventListener('click', ({ target }) => {
+    const button = target.closest('button')
+    if (!button) return
+    const { flip, do: act } = button.dataset
+    if (act) { tell({ do: act }); frame.focus() }
+    else if (flip) change(flip, !settings[flip])
+    else change(button.parentElement.dataset.set, button.value)
+  })
+  $('[data-pick]').addEventListener('change', ({ target }) => change('skin', target.value))
+  addEventListener('resize', paint)
+  paint()
+}
+
+/* ================= the game ================= */
+function game(S) {
+  const el = Object.fromEntries(['street', 'world', 'placard', 'peek', 'pill', 'note', 'legend', 'phone', 'screen', 'windows', 'big', 'toast', 'console', 'clock', 'signs', 'return'].map((id) => [id, document.getElementById(id)]))
+  $('#game').hidden = false
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`
+  const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const clamp = (low, value, high) => Math.max(low, Math.min(value, high))
+
+  /* ---------- what there is ---------- */
+  const draft = (text) => `Drafting slot: ${text}`
+  const site = (id, domain, from) => ({ id, domain, name: from.tab, role: from.role, period: from.period, subtitle: from.subtitle, intro: from.intro, posts: from.projects })
+  const drafted = (id, domain, name, period, post) => site(id, domain, { tab: name, role: draft('role'), period, subtitle: draft(`${name} headline.`), intro: draft(`role and scope at ${name}.`), projects: [{ title: post, period, content: draft('product context and customer problem.') }] })
+  const STAGES = [
+    { id: 1, x: 1205, hog: [1085, 328, 420], years: ['2016', '–2019'], title: 'The Journey Begins', text: ['It is spring of 2016.', 'I’m at the end of my second year of uni and I land my first ever programming job!'], sites: [site('yedynka', 'hoglet.dev', CONTENT.One[0]), site('petterson', 'full-stack-hog.com', CONTENT.One[1])] },
+    { id: 2, x: 2076, hog: [1904, 276, 392], years: ['2019', '–2020'], title: 'Embracing the Front End', text: ['By the end of PettersonApps I was hooked on functional programming. Stage 2 is the year I stopped being a generalist and went all in on the front end: first in Elm, then in React.'], sites: [site('hatch', 'elm-hog.dev', CONTENT.Two[0]), site('superseed', 'hog-wild.io', CONTENT.Two[1])] },
+    { id: 3, x: 3000, hog: [2790, 226, 392], years: ['2021'], title: 'OverlayAnalytics', text: ['Drafting slot: one-line framing for the 2021 OverlayAnalytics chapter.'], sites: [drafted('overlay', 'hog-on-a-mission.app', 'OverlayAnalytics', '2021', 'OverlayAnalytics')] },
+    { id: 4, x: 3925, hog: [3705, 226, 440], years: ['2024'], title: 'Valora & Open Source', text: ['Drafting slot: one-line framing for the 2024 Valora & OSS chapter.'], sites: [drafted('valora', 'whole-hog.dev', 'Valora', '2024', 'Valora'), drafted('solid', 'open-sow-rce.org', 'base-ui-solid', '2024', 'base-ui-solid')] },
+    { id: 5, x: 4852, title: 'Imagining PostHog', text: ['What do I imagine being at PostHog looks like? Play through Week 1 to Year 1 and pick the path.'] },
+  ]
+  const WORLD = 5300
+  const now = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  const people = [
+    { id: 'quill', name: 'Quill Thornbury', skin: 'robohog', online: true, time: '14:20', unread: 1, log: [['their', 'Are you on the tour already?', '14:12'], ['mine', 'Just walked in, looking at the first sign', '14:15'], ['their', 'Scan it! The hog pulls out the phone and everything', '14:20']] },
+    { id: 'bristle', name: 'Bristle', skin: 'dyno', online: false, time: 'Mon', unread: 0, log: [['their', 'Does the dyno costume get a phone too?', 'Mon'], ['mine', 'All five of them do', 'Mon']] },
+    { id: 'max', name: 'Maximiliana Featherstonehaugh-Hedgerow', skin: 'ghost', online: false, time: '3 Dec', unread: 0, log: [['their', 'I wrote down every single thing I noticed on the street, from the hot dog stand all the way to the climbing hall, and there is a lot of it, so sit down first', '3 Dec']] },
+  ]
+  const strangers = [{ id: 'prickle', name: 'Prickle', skin: 'spidey', online: true, log: [], time: '' }]
+  const person = (id) => [...people, ...strangers].find((p) => p.id === id)
+
+  Object.assign(S, { open: false, stack: [{ app: 'home' }], tab: 'chats', sound: false, voice: false, call: null, classic: {}, scanned: new Set(), ping: 'idle', spots: {}, focus: {} })
+  if (S.guest) people[0].unread = 0
+
+  /* ---------- the scene ---------- */
+  const FINDER = (x, y) => `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`
+  /** Looks like a code, only a hog can read it. */
+  function qr(seed) {
+    let n = seed * 7919 + 13, d = FINDER(0, 0) + FINDER(14, 0) + FINDER(0, 14)
+    for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) {
+      n = (n * 1103515245 + 12345) % 2147483648
+      if ((x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12)) continue
+      if (n / 2147483648 > 0.52) d += `M${x} ${y}h1v1h-1z`
+    }
+    return `<svg viewBox="0 0 21 21" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="${d}"/></svg>`
+  }
+  const CORNERS = 'M4 24V10Q4 4 10 4H24M60 4H74Q80 4 80 10V24M80 60V74Q80 80 74 80H60M24 80H10Q4 80 4 74V60'
+  for (const name of ['wall', 'skirting', 'floor']) $('.' + name, el.world).style.backgroundImage = `url(${IMAGES[name]})`
+  root.style.setProperty('--wall', `url(${IMAGES.wall})`)
+  $('.evolution').src = IMAGES.evolution
+  let html = ''
+  for (const s of STAGES) {
+    html += `<div class="spot" style="left:${s.x}px;top:985px"></div>`
+    if (!s.sites) { html += `<b class="sign-year" style="left:${s.x - 67}px;top:757px">2025 - ...</b>`; continue }
+    html += `<i style="left:${s.x - 118}px;top:656px;width:345px;height:60px;border-radius:50%;background:#2f2b24"></i><img alt="" src="${IMAGES['stage' + s.id]}" style="left:${s.hog[0]}px;top:${s.hog[1]}px;width:${s.hog[2]}px">`
+    html += `<div class="sign-paper" style="left:${s.x - 64}px;top:754px">${qr(s.id)}<b>${s.years.join('<br>')}</b></div>`
+  }
+  html += `<svg class="lock" id="aim" viewBox="0 0 84 84" style="top:791px"><path d="${CORNERS}"/></svg><svg id="beam" viewBox="0 0 5300 1080"><polygon/></svg>`
+  html += `<div id="hog"><div class="body"></div><svg class="paw" viewBox="0 0 80 80"></svg></div>`
+  el.world.insertAdjacentHTML('beforeend', html)
+  const hog = $('#hog'), body = $('.body', hog), beam = $('#beam'), aim = $('#aim')
+  /** Where the right paw is, in the 80px of a sprite. */
+  const PAW = { hog: [58, 46], dyno: [61, 44], robohog: [57, 45], spidey: [58, 45], ghost: [57, 38] }
+  /** The frames before they start to jump around. */
+  const REST = { hog: 74, dyno: 9, robohog: 34, spidey: 34, ghost: 12 }
+
+  const me = { x: Number(S.at) || 700, facing: 1, walking: false, goal: null }
+  const keys = new Set()
+  let view = { w: 0, h: 0, scale: 1, top: 0, dock: 0 }, cam = null, thumb = 0
+
+  function measure() {
+    const w = innerWidth, h = innerHeight, narrow = h > w
+    root.dataset.shape = narrow ? 'narrow' : 'wide'
+    const dock = narrow ? 0 : h <= 480 ? 356 : 438
+    root.style.setProperty('--dock', dock + 'px')
+    const split = narrow
+    if (split) {
+      root.dataset.frame = 'deck'
+      const stageW = w - 14, stageH = Math.min(h * 0.52, h - 14 - 236)
+      view = { w: stageW, h: stageH, dock, scale: Math.min(stageW / 1000, stageH / 1080), split }
+      root.style.setProperty('--stage-y', '7px')
+      root.style.setProperty('--stage-height', stageH + 'px')
+      Object.assign(el.street.style, { left: '7px', top: '7px', width: stageW + 'px', height: stageH + 'px', boxShadow: '0 0 0 2px #000, 0 0 0 5px var(--ph-mustard-yellow), 0 0 0 7px #000' })
+      view.top = (stageH - 1080 * view.scale) * 0.72
+    } else {
+      delete root.dataset.frame
+      view = { w, h, dock, scale: h / 1080, top: 0, split }
+      Object.assign(el.street.style, { left: 0, top: 0, width: w + 'px', height: h + 'px', boxShadow: '' })
+    }
+    root.style.setProperty('--visible-top', '0px')
+    root.style.setProperty('--visible-height', h + 'px')
+    renderConsole()
+  }
+
+  /** The middle of what can be seen. The phone covers a part, so the camera makes room. */
+  function cameraGoal() {
+    const covered = S.open && !view.split ? view.dock : 0
+    const seen = (view.w - covered) / view.scale
+    return clamp(0, me.x - seen / 2, Math.max(0, WORLD - seen))
+  }
+
+  let last = performance.now(), tick = 0, near = null
+  const here = () => STAGES.find((s) => Math.abs(s.x - me.x) < 215) ?? null
+  function loop(time) {
+    const dt = Math.min(50, time - last); last = time
+    let direction = 0
+    if (me.goal !== null) {
+      direction = Math.sign(me.goal - me.x)
+      if (Math.abs(me.goal - me.x) < 0.7 * dt) { me.x = me.goal; me.goal = null; direction = 0; me.arrived?.() }
+    } else if (!S.open && !typing() && el.big.hidden) direction = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) || thumb
+    me.walking = direction !== 0
+    if (direction) { me.facing = direction; me.x = clamp(150, me.x + direction * dt * (keys.has('shift') ? 0.95 : 0.6), WORLD - 150) }
+    const goal = cameraGoal()
+    cam = cam === null || calm.matches ? goal : cam + (goal - cam) * (1 - Math.exp(-dt / (S.open || me.goal !== null ? 110 : 70)))
+    el.world.style.transform = `translate3d(${-cam * view.scale}px, ${view.top}px, 0) scale(${view.scale})`
+    hog.style.transform = `translate3d(${me.x - 150}px, ${me.ghost ? 700 : 715}px, 0) scaleX(${me.facing})`
+    tick += dt
+    const [uri, count] = SPRITES[S.skin][me.walking ? 'walk' : 'idle']
+    const frame = Math.floor(tick / (S.skin === 'dyno' && !me.walking ? 111 : 80)) % (me.walking ? count : REST[S.skin])
+    if (body.dataset.uri !== S.skin + me.walking) { body.dataset.uri = S.skin + me.walking; body.style.backgroundImage = `url(${uri})`; body.style.backgroundSize = `${count * 300}px 300px` }
+    body.style.backgroundPosition = `${-frame * 300}px 0`
+    for (const dot of $$('.street-map .me')) dot.style.setProperty('--x', `${(me.x / WORLD) * 100}cqw`)
+    const at = here()
+    if (at !== near) { near = at; renderPlacard() }
+    placePlacard()
+    requestAnimationFrame(loop)
+  }
+
+  function renderPlacard() {
+    const show = near && !S.open && el.big.hidden
+    el.placard.hidden = !show
+    if (!show) return
+    el.placard.innerHTML = `<h2>${safe(near.title)}</h2>${near.text.map((t) => `<p>${safe(t)}</p>`).join('')}<div class="do"><button type="button" class="keycap" tabindex="-1" data-act="${near.sites ? 'scan' : 'stage5'}" aria-label="${near.sites ? 'Scan the code' : 'Tell me more'}">E</button>${near.sites ? 'Scan the code' : 'Tell me more!'}</div>`
+  }
+  function placePlacard() {
+    if (el.placard.hidden) return
+    const box = el.placard
+    if (view.split) { box.style.left = `${Math.max(12, (view.w - box.offsetWidth) / 2)}px`; box.style.top = '24px'; return }
+    const left = (near.x + 105 - cam) * view.scale
+    const flip = left + box.offsetWidth > view.w - 12
+    box.style.left = `${Math.max(12, flip ? (near.x - 105 - cam) * view.scale - box.offsetWidth : left)}px`
+    box.style.top = `${Math.min(716 * view.scale, view.h - box.offsetHeight - 20)}px`
+  }
+
+  /* ---------- the phones ---------- */
+  const SPIKES = 'M0 0H132L125 8 119 5 114 15 106 11 101 21 92 16 86 26 78 20 66 27 54 20 46 26 40 16 31 21 26 11 18 15 13 5 7 8Z'
+  const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 25 1 19l4-1-3-6 5 1-1-7 5 4 2-7 4 5 5-4 1 6 5-1-2 5 4 4-1 3 2 3-3 2Z"/></svg>'
+  const MODELS = {
+    ihog: { name: 'iHog', face: '', extras: '' },
+    hog: {
+      name: 'Hog Phone',
+      face: `<svg viewBox="0 0 100 18" style="top:12px;left:50%;width:100px;height:18px;translate:-50% 0"><g fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"><path d="M22 9H78"/></g><circle cx="6" cy="9" r="5"/><circle cx="94" cy="9" r="5"/></svg>`,
+      extras: `<svg width="100%" height="100%" style="inset:0"><defs><pattern id="spines" width="30" height="38" patternUnits="userSpaceOnUse"><path d="M30 -2 3 20 30 40Z" fill="var(--body-edge)" stroke="#000" stroke-width="3" stroke-linejoin="round"/></pattern></defs><g transform="translate(-22 62)"><rect width="30" height="78%" fill="url(#spines)"/></g></svg><svg viewBox="0 0 60 50" style="top:-21px;left:44px;width:60px"><path d="M6 48C2 16 14 4 30 4S58 16 54 48Z" fill="var(--ph-hedgehog-body)" stroke="#000" stroke-width="4"/><path d="M19 48C18 28 22 20 30 20S42 28 41 48Z" fill="var(--body-edge)"/></svg><svg viewBox="0 0 60 50" style="top:-21px;right:44px;width:60px"><path d="M6 48C2 16 14 4 30 4S58 16 54 48Z" fill="var(--ph-hedgehog-body)" stroke="#000" stroke-width="4"/><path d="M19 48C18 28 22 20 30 20S42 28 41 48Z" fill="var(--body-edge)"/></svg>`,
+    },
+    post: {
+      name: 'Post Phone',
+      face: `<svg viewBox="0 0 170 16" style="top:12px;left:50%;width:170px;height:16px;translate:-50% 0"><rect x="2" y="2" width="166" height="12" rx="6" fill="var(--body-edge)" stroke="#000" stroke-width="3"/><path d="M14 8H156" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>`,
+      extras: `<svg viewBox="0 0 40 96" style="top:92px;left:-36px;width:40px;scale:-1 1"><path d="M2 92V6" stroke="#000" stroke-width="12"/><path d="M2 92V6" stroke="var(--ph-grey)" stroke-width="5"/><path d="M4 5H36V34H4Z" fill="var(--primary)" stroke="#000" stroke-width="4" stroke-linejoin="round"/></svg>`,
+    },
+    hawk: {
+      name: 'Hawk Phone',
+      face: `<svg viewBox="0 0 120 30" style="top:7px;left:50%;width:120px;height:30px;translate:-50% 0"><g stroke="#000" stroke-width="3"><circle cx="34" cy="16" r="10" fill="var(--ph-mustard-yellow)"/><circle cx="86" cy="16" r="10" fill="var(--ph-mustard-yellow)"/></g><circle cx="37" cy="17" r="4"/><circle cx="83" cy="17" r="4"/><path d="M14 3 50 12M106 3 70 12" stroke="#000" stroke-width="6" stroke-linecap="round"/></svg>`,
+      extras: [['left:-31px', ''], ['right:-31px', 'scale:-1 1;']].map(([side, flip]) => `<svg viewBox="0 0 60 220" style="top:120px;${side};width:60px;${flip}"><path d="M56 4C22 22 6 62 4 116L20 104C14 134 16 158 24 182L36 162C38 184 44 202 56 216Z" fill="var(--body)" stroke="#000" stroke-width="4" stroke-linejoin="round"/><path d="M50 60C36 72 28 90 24 108M52 110C44 122 39 140 37 158" fill="none" stroke="var(--body-edge)" stroke-width="5" stroke-linecap="round"/></svg>`).join(''),
+    },
+  }
+  function dress() {
+    const model = MODELS[S.model]
+    for (const part of [el.phone, el.peek, $('.paw')]) part.dataset.model = S.model
+    el.phone.setAttribute('aria-label', model.name)
+    $('.face', el.phone).innerHTML = model.face
+    $('.extras', el.phone).innerHTML = model.extras
+    $('.notch').innerHTML = `<svg viewBox="0 0 132 27" width="100%" height="100%"><path d="${SPIKES}"/></svg>`
+    $('[data-act=back]', el.phone).innerHTML = icon('chevron-left')
+    $('[data-act=home]', el.phone).innerHTML = LOGO
+    $('[data-act=close]', el.phone).innerHTML = icon('x')
+    const [x, y] = PAW[S.skin]
+    const paw = $('.paw')
+    paw.innerHTML = `<path d="M${x + 1} ${y}h8v1h1v13h-1v1h-8v-1h-1v-13h1z" fill="#000"/><path d="M${x + 1} ${y + 1}h8v13h-8z" fill="var(--body)"/><path d="M${x + 2} ${y + 2}h6v8h-6z" fill="#dbe8ff"/><path d="M${x + 4} ${y + 11}h2v2h-2z" fill="#000"/>`
+    // The sprites are not styled by the surface, so the paw gets the plastic from the phone.
+    paw.style.setProperty('--body', getComputedStyle(el.phone).getPropertyValue('--body'))
+    renderPeek()
+  }
+
+  /* ---------- pieces ---------- */
+  /** The face out of a sprite, as big as the box it is in. */
+  function facePic(skin) {
+    const [x, y, size] = { hog: [30, 21, 32], dyno: [33, 24, 30], robohog: [29, 21, 34], spidey: [29, 21, 34], ghost: [26, 14, 36] }[skin]
+    const [uri, count] = SPRITES[skin].idle
+    return `<div class="face-pic" style="background-image:url(${uri});background-size:${(count * 80 / size) * 100}% ${(80 / size) * 100}%;background-position:${(x / (count * 80 - size)) * 100}% ${(y / (80 - size)) * 100}%"></div>`
+  }
+  const avatar = (p, extra = '') => `<div class="avatar" ${p.online ? 'data-online' : ''} ${extra}>${facePic(p.skin)}</div>`
+  const map = () => `<div class="street-map" aria-hidden="true"><span class="plinth"></span>${STAGES.map((s) => `<b class="stop" style="left:${(s.x / WORLD) * 100}%"></b>`).join('')}<b class="me"></b></div>`
+  const button = (act, name, label, cls = 'window-button', more = '') => `<button type="button" class="${cls}" data-act="${act}" data-key="${act}" aria-label="${label}" title="${label}" ${more}>${icon(name)}</button>`
+  const clockOf = (call) => { const s = Math.floor((Date.now() - call.since) / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` }
+  const stateOf = (call) => call.state === 'live' ? `<span data-duration>${clockOf(call)}</span>` : call.state === 'in' ? 'is calling you' : 'Ringing'
+  const unread = () => S.guest ? 0 : people.reduce((sum, p) => sum + p.unread, 0)
+
+  /* ---------- the screens ---------- */
+  const route = () => S.stack.at(-1)
+  const SCREENS = {
+    home() {
+      const tile = (key, label, color, inside, more = '') => `<button type="button" class="app" data-key="${key}" ${more}><span class="tile" style="--c:${color}">${inside}</span><span>${label}</span></button>`
+      const go = (app) => `data-go="${app}"`
+      const count = unread()
+      const place = here()?.title ?? (me.x < 1000 ? 'At the entrance' : 'Between two stages')
+      return `<div class="home"><div class="wallpaper"></div>
+        <button type="button" class="street-button" data-go="map" data-key="map"><span class="line">The tour<small>${safe(place)}</small></span>${map()}</button>
+        <div class="apps">
+          ${tile('chats', 'Chats', 'var(--ph-dark-cornflower-blue)', `<span style="color:#fff">${icon('message-square')}</span>` + (S.guest ? `<span class="shut">${icon('lock')}</span>` : count ? `<span class="badge">${count}</span>` : ''), go('chats') + (S.guest ? ' aria-label="Chats. Sign in to unlock."' : count ? ` aria-label="Chats, ${count} new"` : ''))}
+          ${tile('browser', 'Browser', 'var(--ph-hedgehog-body)', icon('globe'), go('browser'))}
+          ${tile('ping', 'Ping me', 'var(--ph-mustard-yellow)', icon('bell'), go('ping'))}
+          ${S.guest ? tile('account', 'Sign in', 'var(--notebook-bg)', icon('user'), go('account')) : tile('account', 'Account', 'var(--ph-mustard-yellow)', facePic(S.skin), go('account'))}
+          ${tile('sound', S.sound ? 'Sound on' : 'Sound off', S.sound ? 'var(--ph-soft-green)' : 'var(--ph-grey)', icon(S.sound ? 'volume-2' : 'volume-x'), `data-act="sound" aria-pressed="${S.sound}"`)}
+          ${S.voiceReady ? tile('voice', S.voice ? 'Voice on' : 'Voice off', S.voice ? 'var(--ph-warm-pink)' : 'var(--ph-grey)', icon('audio-lines'), `data-act="voice" aria-pressed="${S.voice}"`) : ''}
+          ${!S.guest && root.dataset.shape === 'wide' && innerWidth >= 900 && innerHeight >= 600 ? tile('engine', 'Engine', 'var(--ph-very-dark-cornflower-blue)', `<span style="color:var(--ph-mustard-yellow)">${icon('box')}</span>`, 'data-act="engine"') : ''}
+        </div></div>`
+    },
+    chats() {
+      if (S.guest) return note(icon('lock'), 'Chats and calls need an account', 'Sign in to talk to the other hogs.', `<button type="button" class="ink-button gold" data-act="signin" data-key="signin">Sign in</button>`)
+      const list = S.tab === 'chats' ? people : strangers
+      const rows = list.map((p) => {
+        const [whose, text] = p.log.at(-1) ?? []
+        return `<button type="button" class="row" data-chat="${p.id}" data-key="chat-${p.id}">${avatar(p)}<span class="name">${safe(p.name)}</span><time>${p.time}</time><span class="preview" ${p.unread ? 'data-new' : ''}>${text ? (whose === 'mine' ? 'You: ' : '') + safe(text) : 'Say hi'}</span>${p.unread ? `<span class="new">${p.unread} new</span>` : ''}</button>`
+      }).join('')
+      const tab = (id, label) => `<button type="button" role="tab" aria-selected="${S.tab === id}" data-tab="${id}" data-key="tab-${id}">${label}</button>`
+      return `<div class="tabs" role="tablist">${tab('chats', 'Chats')}${tab('new', 'New people')}</div><div class="list">${rows || `<div class="empty-note"><p>You already know everyone here. Impressive!</p></div>`}</div>`
+    },
+    chat({ id }) {
+      const p = person(id)
+      if (S.classic.chat === id) return note(icon('picture-in-picture-2'), 'This chat is in a window', '', `<button type="button" class="ink-button gold" data-act="chat-return" data-key="chat-return">Bring it back</button>`)
+      return `<div class="talk-bar">${avatar(p)}<div class="who"><h2>${safe(p.name)}</h2><p>${p.online ? 'Online' : 'Away'}</p></div><div class="buttons">${wide() ? button('chat-classic', 'picture-in-picture-2', 'Open in a classic window') : ''}${button('call', 'phone', `Call ${safe(p.name)}`, 'window-button call')}</div></div>${messages(p)}${composer(p)}`
+    },
+    call() {
+      const call = S.call
+      if (!call) return note(icon('phone-off'), 'The call is over', '', `<button type="button" class="ink-button" data-act="back" data-key="over">Back</button>`)
+      if (call.place === 'classic') return note(icon('picture-in-picture-2'), 'This call is in a window', '', `<button type="button" class="ink-button gold" data-act="call-return" data-key="call-return">Bring it back</button>`)
+      return `<div class="talk-bar"><div class="who"><h2>${safe(call.who.name)}</h2><p>${stateOf(call)}</p></div></div>${callStage(call)}${callControls(call, 'phone')}`
+    },
+    ping() {
+      if (S.ping === 'sent') return note(icon('bell'), 'Pinged!', 'I’ll try to jump in.', `<button type="button" class="ink-button" data-act="back" data-key="ping-ok">Good</button>`)
+      return note(icon('bell'), 'Are you REALLY from PostHog?', 'Imagine how many pings I get with this button sitting right here.', `<button type="button" class="ink-button gold" data-act="ping" data-key="ping-yes">Yep, ping him</button><button type="button" class="ink-button" data-act="back" data-key="ping-no">Just testing</button>`)
+    },
+    account() {
+      if (S.guest) return note(icon('user'), 'You’re playing as a guest', 'Sign in to chat, call and visit the other scenes.', `<button type="button" class="ink-button gold" data-act="signin" data-key="signin">Sign in</button>`)
+      return `<div class="empty-note">${avatar({ skin: S.skin })}<h2>Ada Lovelace</h2><div class="answers"><button type="button" class="ink-button" data-act="account" data-key="manage">Manage account</button><button type="button" class="ink-button" data-act="signout" data-key="signout">Sign out</button></div></div>`
+    },
+    map() {
+      return `<div class="talk-bar"><div class="who"><h2>The tour</h2></div></div><div style="padding:0 14px 14px">${map()}</div><div class="list">${STAGES.map((s) => {
+        const done = S.scanned.has(s.id)
+        const inner = `<span class="pic">${s.sites ? `<img alt="" src="${IMAGES['stage' + s.id]}">` : icon('box')}</span><span class="name">${safe(s.title)}</span>${here() === s ? '<span class="new">You are here</span>' : '<span></span>'}<span class="preview">${!s.sites ? 'No code here' : done ? s.sites[0].domain : 'Not scanned yet'}</span>`
+        return done ? `<button type="button" class="row" data-stage="${s.id}" data-key="stage-${s.id}">${inner}</button>` : `<div class="row" style="cursor:default">${inner}</div>`
+      }).join('')}</div>`
+    },
+    scan({ stage }) {
+      const s = STAGES[stage - 1]
+      return `<div class="talk-bar"><div class="who"><h2>Scan a code</h2></div></div><div class="camera"><div class="seen">${qr(s.id)}<b>${s.years.join('<br>')}</b></div><svg class="aim" viewBox="0 0 84 84" aria-hidden="true"><path d="${CORNERS}"/></svg><div class="says" role="status">Hold still…</div></div>`
+    },
+    browser(r) {
+      if (!r.stage) {
+        const seen = STAGES.filter((s) => S.scanned.has(s.id))
+        if (!seen.length) return note(icon('qr-code'), 'Nothing scanned yet', 'Every stage of the tour has a code on its sign. Walk up to one and scan it.', '')
+        return `<div class="talk-bar"><div class="who"><h2>Scanned codes</h2></div></div><div class="list">${seen.map((s) => `<button type="button" class="row" data-stage="${s.id}" data-key="stage-${s.id}"><span class="pic"><img alt="" src="${IMAGES['stage' + s.id]}"></span><span class="name">${safe(s.title)}</span><span></span><span class="preview">${s.sites.map((x) => x.domain).join(', ')}</span></button>`).join('')}</div>`
+      }
+      const { stage, current } = sited(r)
+      return `<div class="address">${address(current, r)}${wide() ? button('expand', 'maximize-2', 'Full screen') : ''}</div>${stage.sites.length > 1 ? `<div class="sites">${siteButtons(stage, current)}</div>` : ''}${page(current, r)}`
+    },
+  }
+  const wide = () => root.dataset.shape === 'wide'
+  const note = (picture, title, text, answers) => `<div class="empty-note"><div class="big">${picture}</div><h2>${title}</h2>${text ? `<p>${text}</p>` : ''}${answers ? `<div class="answers">${answers}</div>` : ''}</div>`
+  const messages = (p) => `<div class="messages" tabindex="0" data-key="messages" aria-label="Messages">${p.log.length ? p.log.map(([whose, text, time, system]) => `<div class="message" data-whos="${whose}" ${system ? 'data-type="system"' : ''}><p>${safe(text)}</p><time>${time}</time></div>`).join('') : '<p class="empty">Say hi!</p>'}</div>`
+  const composer = (p) => `<div class="composer" data-to="${p.id}"><textarea rows="1" data-key="field" placeholder="Message" aria-label="Message to ${safe(p.name)}"></textarea><button type="button" class="ink-button gold" data-act="send" data-key="send" aria-label="Send">${icon('send')}</button></div>`
+  const callStage = (call) => `<div class="stage"><div class="no-video">${avatar(call.who, call.state === 'live' ? '' : 'data-ringing')}<p class="caption">${call.state === 'live' ? 'Camera is off' : call.state === 'in' ? 'is calling you' : 'Ringing'}</p></div><div class="my-view" ${call.cam ? 'data-live' : ''}>${call.cam ? facePic(S.skin) : avatar({ skin: S.skin })}${call.mic ? '' : `<span class="muted">${icon('mic-off')}</span>`}</div></div>`
+  function callControls(call, place) {
+    if (call.state === 'in') return `<div class="controls ringing-in"><button type="button" class="ink-button coral" data-act="end" data-key="end">${icon('phone-off')}Decline</button><button type="button" class="ink-button gold" data-act="answer" data-key="answer">${icon('phone')}Answer</button></div>`
+    const b = (act, name, label, cls = '') => button(act, name, label, `ink-button ${cls}`)
+    return `<div class="controls">${b('mic', call.mic ? 'mic' : 'mic-off', call.mic ? 'Mute' : 'Unmute', call.mic ? '' : 'off')}${b('cam', call.cam ? 'video' : 'video-off', call.cam ? 'Turn camera off' : 'Turn camera on', call.cam ? '' : 'off')}${place === 'phone' ? (wide() ? b('call-classic', 'picture-in-picture-2', 'Open in a classic window') + b('call-full', 'maximize-2', 'Full screen') : '') : b('call-return', 'smartphone', 'Back to the phone')}${b('end', 'phone-off', 'End call', 'coral')}</div>`
+  }
+
+  /* --- the browser, on the phone and big --- */
+  const sited = (r) => { const stage = STAGES[r.stage - 1]; return { stage, current: stage.sites.find((x) => x.id === r.site) ?? stage.sites[0] } }
+  const slug = (text) => text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const address = (current, r) => `<div class="field">${icon('lock')}<span>${current.domain}${r.post !== undefined ? `<i>/${slug(current.posts[r.post].title)}</i>` : ''}</span></div>`
+  const siteButtons = (stage, current) => stage.sites.map((x) => `<button type="button" aria-pressed="${x === current}" data-site="${x.id}" data-key="site-${x.id}">${safe(x.name)}</button>`).join('')
+  const plain = (text) => text.replace(/\[\[(.+?)\|.+?\]\]/g, '$1').replace(/\{\{[^}]+\}\}/g, '')
+  function page(current, r) {
+    if (r.post !== undefined) {
+      const post = current.posts[r.post]
+      const prose = post.content.split('\n\n').map((part) => {
+        const media = part.match(/^\{\{MEDIA:(.+?)\}\}$/)
+        if (media) return `<figure>${safe(post.media?.find((m) => m.id === media[1])?.caption ?? 'Picture')}</figure>`
+        return `<p>${safe(part).replace(/\{\{[^}]+\}\}/g, '').replace(/\[\[(.+?)\|(.+?)\]\]/g, '<abbr title="$2">$1</abbr>')}</p>`
+      }).join('')
+      return `<div class="page" tabindex="0" data-key="page" aria-label="${safe(post.title)}"><button type="button" class="crumb" data-act="site-home" data-key="crumb">${safe(current.name)}</button><h1>${safe(post.title)}</h1><p class="when">${safe(post.period ?? current.period)}</p>${post.stack?.length ? `<div class="chips">${post.stack.map((s) => `<span>${safe(s)}</span>`).join('')}</div>` : ''}<div class="prose">${prose}</div></div>`
+    }
+    return `<div class="page" tabindex="0" data-key="page" aria-label="${safe(current.name)}"><h1>${safe(current.role)} at ${safe(current.name)}</h1><p class="sub">${safe(current.subtitle)}</p><p class="when">${safe(current.period)}</p><div class="prose"><p>${safe(plain(current.intro))}</p></div><div><h2>Posts</h2>${current.posts.map((post, i) => { const all = plain(post.content).split(/\s+/); return `<button type="button" class="post" data-post="${i}" data-key="post-${i}"><b>${safe(post.title)}</b><small>${safe(post.period ?? '')}</small><p>${safe(all.slice(0, 16).join(' '))}${all.length > 16 ? '…' : ''}</p></button>` }).join('')}</div></div>`
+  }
+
+  /* ---------- drawing ---------- */
+  const routeKey = (r) => [r.app, r.id, r.stage, r.site, r.post].join('/')
+  const FIRST = { home: S.guest ? 'browser' : 'chats', chats: null, chat: 'messages', call: 'answer', browser: 'page', ping: 'ping-no', account: null, map: null, scan: null }
+  function render({ focus = true, keep = false } = {}) {
+    const r = route()
+    const scroller = $('.messages, .page, .list, .home', el.screen)
+    const top = keep && scroller ? scroller.scrollTop : null
+    const held = keep ? document.activeElement?.dataset.key : null
+    const words = $('.composer textarea', el.screen)?.value
+    el.screen.innerHTML = SCREENS[r.app](r)
+    if (r.app === 'home') Object.assign($('.wallpaper').style, { backgroundImage: `url(${SPRITES[S.skin].idle[0]})`, backgroundSize: `${SPRITES[S.skin].idle[1] * 290}px 290px` })
+    const next = $('.messages, .page, .list, .home', el.screen)
+    if (next) next.scrollTop = top !== null && !next.matches('.messages') ? top : next.matches('.messages') ? 1e6 : (S.spots[routeKey(r)] ?? 0)
+    if (keep && words) $('.composer textarea', el.screen).value = words
+    $('[data-act=home]', el.phone).setAttribute('aria-label', S.stack.length > 1 ? 'Home screen' : 'Back to the street')
+    el.clock.textContent = now()
+    el.signs.innerHTML = icon(S.sound ? 'volume-2' : 'volume-x')
+    const strip = S.call && S.call.place === 'phone' && r.app !== 'call'
+    el.return.innerHTML = strip ? `<button type="button" class="return" style="width:100%" data-go="call" data-key="return">${icon('phone')}${safe(S.call.who.name.split(' ')[0])} <span>${stateOf(S.call)}</span></button>` : ''
+    if (S.open && (focus || held)) focusKey(held ?? S.focus[routeKey(r)] ?? FIRST[r.app])
+    renderPeek(); renderPill(); renderLegend()
+  }
+  function focusKey(key) {
+    const target = (key && $(`[data-key="${CSS.escape(key)}"]`, el.phone)) || candidates().find((x) => !x.closest('.chin')) || $('[data-act=home]', el.phone)
+    target.focus({ preventScroll: true })
+    if (!target.matches('.page, .messages')) target.scrollIntoView({ block: 'nearest' })
+  }
+  function remember() {
+    const r = routeKey(route()), key = document.activeElement?.dataset?.key
+    if (key && el.screen.contains(document.activeElement)) S.focus[r] = key
+    const scroller = $('.page, .list, .home', el.screen)
+    if (scroller) S.spots[r] = scroller.scrollTop
+  }
+  function go(next, replace = false) {
+    clearScan()
+    if (next.app.startsWith('chat')) hush()
+    remember()
+    S.stack = next.app === 'home' ? [{ app: 'home' }] : [...(replace ? S.stack.slice(0, -1) : S.stack), next]
+    if (next.app === 'chat') person(next.id).unread = 0
+    if (S.stack.length > 12) S.stack.splice(1, 1)
+    render()
+  }
+  function back() {
+    clearScan()
+    if (S.stack.length < 2) return close()
+    remember()
+    S.stack.pop()
+    render()
+  }
+
+  function open(next) {
+    keys.clear(); hush()
+    if (S.big) { S.big = false; renderBig() }
+    if (next) {
+      if (routeKey(route()) !== routeKey(next)) S.stack = next.app === 'call' ? [...S.stack.filter((r) => r.app !== 'call'), next] : [{ app: 'home' }, ...(next.app === 'home' ? [] : [next])]
+    } else if (S.call?.place === 'phone' && route().app !== 'call') S.stack.push({ app: 'call' })
+    if (route().app === 'chat') person(route().id).unread = 0
+    S.open = true
+    el.phone.inert = false
+    root.dataset.phoneOpen = ''
+    el.street.inert = el.console.inert = true
+    hog.dataset.phone = route().app === 'scan' ? 'up' : 'down'
+    measure(); renderPlacard(); render(); placeWindows()
+  }
+  function close() {
+    clearScan(); hush()
+    if (!S.open) return
+    remember()
+    S.open = false
+    el.phone.inert = true
+    delete root.dataset.phoneOpen
+    delete hog.dataset.phone
+    el.street.inert = el.console.inert = false
+    if (S.call?.state === 'in') S.call.place = 'phone'
+    if (el.phone.contains(document.activeElement)) document.activeElement.blur()
+    measure(); renderPlacard(); renderPeek(); renderPill(); renderLegend(); placeWindows()
+  }
+
+  /* ---------- the corner ---------- */
+  const hasPill = () => !S.open && S.call && S.call.place === 'phone'
+  const full = () => !!S.big || S.call?.place === 'full'
+  function renderPeek() {
+    const count = unread(), name = MODELS[S.model].name
+    el.peek.hidden = view.split
+    const away = S.open || !!hasPill() || full()
+    el.peek.toggleAttribute('data-away', away)
+    el.peek.inert = away
+    el.peek.setAttribute('aria-label', `${name}${count ? `, ${count} new ${count > 1 ? 'messages' : 'message'}` : ''}`)
+    el.peek.title = `${name} (Tab)`
+    el.peek.innerHTML = `<span class="top">${S.model === 'ihog' ? `<svg viewBox="0 0 132 27" preserveAspectRatio="none"><path d="${SPIKES}"/></svg>` : ''}</span><kbd>Tab</kbd>${count ? `<span class="count">${count}</span>` : ''}`
+    const news = $('.console .news')
+    if (news) news.hidden = !count
+  }
+  function renderPill() {
+    const call = S.call
+    el.pill.hidden = !hasPill()
+    if (el.pill.hidden) return
+    el.pill.innerHTML = `<button type="button" class="open" data-act="open-call" aria-label="Show the call with ${safe(call.who.name)}">${avatar(call.who)}<span><h2>${safe(call.who.name)}</h2><p>${stateOf(call)}</p></span></button>${call.state === 'in' ? button('answer', 'phone', 'Answer', 'window-button call') : button('mic', call.mic ? 'mic' : 'mic-off', call.mic ? 'Mute' : 'Unmute')}${button('end', 'phone-off', call.state === 'in' ? 'Decline' : 'End call', 'window-button end')}`
+  }
+  function renderLegend() {
+    if (!S.open) return
+    const active = document.activeElement, r = route().app
+    const key = (keys, label) => `<span>${keys.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')}${label}</span>`
+    const leave = key('Esc', S.stack.length > 1 ? 'Back' : 'Put away')
+    el.legend.innerHTML = active?.matches?.('textarea') ? key('Enter', 'Send') + key('Esc', 'Stop typing')
+      : active?.matches?.('.messages') ? key('W S', 'Scroll') + key('E', 'Write') + leave
+      : r === 'scan' ? leave
+      : key('W A S D', 'Move') + key('E', 'Open') + leave
+  }
+  function renderConsole() {
+    if (!view.split) { el.console.innerHTML = ''; return }
+    if (el.console.innerHTML) { renderPeek(); return }
+    el.console.innerHTML = `<div class="console"><div class="display" aria-hidden="true"><span class="badge">Prehog Portable</span><i class="lamp"></i><div class="street-map">${STAGES.map((s) => `<b class="stop" style="left:${(s.x / WORLD) * 100}%"></b>`).join('')}<b class="me"></b></div></div><div class="deck-controls"><button type="button" class="ink-button gold" data-act="toggle">${icon('smartphone')}Phone<span class="news" data-kind="message" hidden></span></button></div><div class="deck"><div class="pad" id="pad" style="pointer-events:auto;touch-action:none;cursor:grab"></div><button type="button" class="rubber jump" data-act="jump">Jump</button></div></div>`
+    const pad = $('#pad')
+    const steer = (event) => { const box = pad.getBoundingClientRect(); const off = (event.clientX - box.left) / box.width - 0.5; thumb = Math.abs(off) < 0.12 ? 0 : Math.sign(off) }
+    pad.onpointerdown = (event) => { pad.setPointerCapture(event.pointerId); steer(event) }
+    pad.onpointermove = (event) => pad.hasPointerCapture(event.pointerId) && steer(event)
+    pad.onpointerup = pad.onpointercancel = () => (thumb = 0)
+    renderPeek()
+  }
+
+  /* ---------- scanning ---------- */
+  let scanning = 0
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+  function clearScan() { scanning++; beam.removeAttribute('data-on'); aim.removeAttribute('data-on'); if (hog.dataset.phone) hog.dataset.phone = 'down' }
+  async function scan(stage) {
+    if (!stage?.sites || S.open) return
+    clearScan()
+    const mine = scanning, again = S.scanned.has(stage.id)
+    // A step aside, so the hog doesn't stand in front of the sign it is reading.
+    const spot = stage.x - 205
+    if (calm.matches) me.x = spot
+    else if (Math.abs(me.x - spot) > 4) { me.goal = spot; await new Promise((done) => (me.arrived = done)); me.arrived = null }
+    me.facing = 1
+    if (mine !== scanning) return
+    open({ app: 'scan', stage: stage.id })
+    const [px, py] = PAW[S.skin]
+    const from = [spot - 150 + (px + 8) * 3.75, 715 + (py + 4) * 3.75 - 22]
+    $('polygon', beam).setAttribute('points', `${from} ${stage.x - 60},757 ${stage.x + 2},825`)
+    aim.style.left = `${stage.x - 28}px`
+    beam.setAttribute('data-on', '')
+    await wait(again ? 180 : 620)
+    if (mine !== scanning) return
+    const camera = $('.camera', el.screen)
+    camera.dataset.found = ''
+    aim.setAttribute('data-on', '')
+    $('.says', camera).textContent = stage.sites[0].domain
+    await wait(again ? 260 : 620)
+    if (mine !== scanning) return
+    S.scanned.add(stage.id)
+    go({ app: 'browser', stage: stage.id, site: stage.sites[0].id }, true)
+  }
+
+  /* ---------- calls and messages ---------- */
+  let ringing
+  function ring(who, state) {
+    S.call = { who, state, mic: true, cam: false, place: 'phone', since: Date.now() }
+    delete S.focus[routeKey({ app: 'call' })] // a new call starts on Answer, not where the last one ended
+    clearTimeout(ringing)
+    if (state === 'out') ringing = setTimeout(answer, 2200)
+  }
+  function answer() { if (!S.call) return; S.call.state = 'live'; S.call.since = Date.now(); repaint() }
+  function end() {
+    clearTimeout(ringing)
+    const call = S.call
+    if (!call) return
+    call.who.log.push(['their', call.state === 'live' ? `Call, ${clockOf(call)}` : 'Missed call', now(), true])
+    S.call = null
+    el.big.hidden = true
+    if (route().app === 'call') { S.stack.pop(); if (S.open) render() }
+    repaint()
+  }
+  function repaint() { if (S.open) render({ keep: true, focus: false }); renderPeek(); renderPill(); renderWindows(); renderBig(); renderPlacard() }
+  function send(id, text) {
+    const p = person(id)
+    if (!people.includes(p)) { strangers.splice(strangers.indexOf(p), 1); people.unshift(p); p.unread = 0 }
+    p.log.push(['mine', text, now()]); p.time = now()
+    repaint()
+    setTimeout(() => receive(p, 'Ha, got it. See you at the next stage!'), 1700)
+  }
+  function receive(p, text) {
+    p.log.push(['their', text, now()]); p.time = now()
+    const reading = (S.open && route().app === 'chat' && route().id === p.id) || S.classic.chat === p.id
+    if (!reading) p.unread++
+    people.sort((a, b) => (a === p ? -1 : b === p ? 1 : 0))
+    repaint()
+    if (!reading && !(S.open && route().app === 'chats' && S.tab === 'chats')) notify(p, text)
+  }
+  let noting
+  function notify(p, text) {
+    $(S.open ? '.glass' : '#game').append(el.note)
+    el.note.innerHTML = `${avatar(p)}<span><b>${safe(p.name)}</b><i>${safe(text)}</i></span>`
+    el.note.dataset.from = p.id
+    el.note.offsetWidth // it starts from where it was just put
+    el.note.dataset.on = ''
+    clearTimeout(noting); noting = setTimeout(hush, 5000)
+    if (!S.open && !calm.matches) el.peek.animate({ rotate: ['0deg', '-6deg', '6deg', '-5deg', '4deg', '0deg'] }, 420)
+  }
+  function hush() { clearTimeout(noting); delete el.note.dataset.on }
+
+  /* ---------- classic windows, and the big screen ---------- */
+  const spots = { chat: null, call: null }
+  /** Windows stay on the screen, and beside the phone while it is out. Where you put them is remembered. */
+  function placeWindows() {
+    const free = innerWidth - (S.open && !view.split ? view.dock : 0)
+    for (const box of $$('.open-window', el.windows)) {
+      const spot = spots[box.dataset.window]
+      const x = clamp(12, spot.x, Math.max(12, free - box.offsetWidth - 12)), y = clamp(24, spot.y, Math.max(24, innerHeight - box.offsetHeight - 12))
+      box.style.transform = `translate(${x}px, ${y}px)`
+    }
+  }
+  function renderWindows() {
+    const words = $('textarea', el.windows)?.value, held = heldIn(el.windows)
+    let html = ''
+    const p = S.classic.chat && person(S.classic.chat)
+    if (p) html += `<div class="open-window on-paper" data-kind="chat" data-window="chat"><section class="ink-window chat-window" aria-label="${safe(p.name)}"><header class="window-bar">${avatar(p)}<div class="who"><h2>${safe(p.name)}</h2><p class="presence" ${p.online ? 'data-online' : ''}>${p.online ? 'Online' : 'Away'}</p></div><div class="buttons">${button('chat-return', 'smartphone', 'Back to the phone')}${button('chat-close', 'x', 'Close')}</div></header>${messages(p)}${composer(p)}</section></div>`
+    if (S.call?.place === 'classic') html += `<div class="open-window on-paper" data-kind="rtc" data-window="call"><section class="ink-window call-window" aria-label="Call"><header class="window-bar"><span class="phone-mark window-button call">${icon('phone')}</span><div class="who"><h2>${safe(S.call.who.name)}</h2><p class="state">${stateOf(S.call)}</p></div></header>${callStage(S.call)}${callControls(S.call, 'classic')}</section></div>`
+    el.windows.innerHTML = html
+    for (const box of $$('.open-window', el.windows)) {
+      const kind = box.dataset.window
+      spots[kind] ??= { x: (innerWidth - 380) / 2 + (kind === 'call' ? 210 : -190), y: 90 }
+      const bar = $('.window-bar', box)
+      bar.onpointerdown = (event) => {
+        if (event.target.closest('button')) return
+        bar.setPointerCapture(event.pointerId)
+        box.dataset.held = ''
+        const at = box.getBoundingClientRect(), start = { x: event.clientX - at.x, y: event.clientY - at.y }
+        bar.onpointermove = (move) => { spots[kind] = { x: move.clientX - start.x, y: move.clientY - start.y }; placeWindows() }
+        bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = null; delete box.dataset.held }
+      }
+      const log = $('.messages', box)
+      if (log) log.scrollTop = 1e6
+    }
+    placeWindows()
+    const field = $('textarea', el.windows)
+    if (field && words) field.value = words
+    hold(held, el.windows)
+  }
+  /** The button or field that has the focus, to give it back after a redraw. */
+  const heldIn = (box) => box.contains(document.activeElement) ? document.activeElement.dataset.key : null
+  const hold = (key, box) => key && $(`[data-key="${CSS.escape(key)}"]`, box)?.focus({ preventScroll: true })
+  function renderBig() {
+    const call = S.call?.place === 'full' ? S.call : null, held = heldIn(el.big)
+    if (call) {
+      el.big.hidden = false; el.big.style.padding = 0
+      el.big.innerHTML = `<div class="open-window on-paper" data-docked data-kind="rtc" data-size="full"><section class="ink-window call-window" style="width:100%" aria-label="Call"><header class="window-bar"><div class="who"><h2>${safe(call.who.name)}</h2><p class="state">${stateOf(call)}</p></div></header>${callStage(call)}${callControls(call, 'full')}</section></div>`
+    } else if (S.big) {
+      const r = route(), { stage, current } = sited(r)
+      const top = el.big.dataset.page === routeKey(r) ? $('.page', el.big)?.scrollTop : 0
+      el.big.dataset.page = routeKey(r)
+      el.big.hidden = false; el.big.style.padding = ''
+      el.big.innerHTML = `<section class="big-window" role="dialog" aria-label="${safe(current.name)}"><div class="tabs-row">${siteButtons(stage, current)}</div><div class="address">${address(current, r)}${button('shrink', 'smartphone', 'Back to the phone')}</div>${page(current, r)}</section>`
+      $('.page', el.big).scrollTop = top ?? 0
+    } else el.big.hidden = true
+    hold(held, el.big)
+    root.toggleAttribute('data-big', !el.big.hidden)
+    renderPeek()
+  }
+  function bigFocus() { $('.page, [data-act=call-return]', el.big)?.focus({ preventScroll: true }) }
+
+  let toasting
+  function toast(text) { el.toast.textContent = text; el.toast.dataset.on = ''; clearTimeout(toasting); toasting = setTimeout(() => delete el.toast.dataset.on, 3200) }
+
+  /** Signed in or out, on the phone or with the bar. */
+  function become(guest) {
+    if (guest) { end(); S.classic = {}; hush() }
+    S.guest = guest
+    FIRST.home = guest ? 'browser' : 'chats'
+    parent.postMessage({ mockup: { guest } }, '*')
+  }
+
+  /* ---------- what the buttons do ---------- */
+  const ACTS = {
+    back, close, home: () => (S.stack.length > 1 ? go({ app: 'home' }) : close()),
+    toggle: () => (S.open ? close() : open()),
+    scan: () => scan(near), stage5: () => toast('Opens the PostHog game, as it does today'),
+    jump: () => { body.animate([{ transform: 'none' }, { transform: 'translateY(-130px)' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(0.3, 0.6, 0.6, 1)' }) },
+    sound: () => { S.sound = !S.sound; render({ keep: true }) }, voice: () => { S.voice = !S.voice; render({ keep: true }) },
+    engine: () => { close(); toast('Opens the engine, as it does today') },
+    ping: () => { S.ping = 'sent'; render(); setTimeout(() => (S.ping = 'idle'), 60000) },
+    account: () => toast('Opens the account page, as it does today'),
+    signin: () => { become(false); toast('Signed in'); render() }, signout: () => { become(true); renderWindows(); go({ app: 'home' }) },
+    read: () => { const next = { app: 'chat', id: el.note.dataset.from }; if (S.open) go(next); else open(next) },
+    call: () => { if (S.call) end(); ring(person(route().id), 'out'); go({ app: 'call' }) },
+    send: (from) => {
+      const box = from.closest('.composer'), field = $('textarea', box), text = field.value.trim()
+      field.focus()
+      if (!text) return
+      field.value = ''
+      send(box.dataset.to, text)
+    },
+    answer: () => { answer(); if (!S.open && S.call?.place === 'phone') open({ app: 'call' }) },
+    end, 'open-call': () => open({ app: 'call' }),
+    mic: () => { S.call.mic = !S.call.mic; repaint() }, cam: () => { S.call.cam = !S.call.cam; repaint() },
+    'chat-classic': () => { S.classic.chat = route().id; back(); close(); renderWindows(); $('textarea', el.windows)?.focus() },
+    'chat-return': () => { const id = S.classic.chat; delete S.classic.chat; renderWindows(); if (S.open) render(); else open({ app: 'chat', id }) },
+    'chat-close': () => { delete S.classic.chat; renderWindows() },
+    'call-classic': () => { S.call.place = 'classic'; back(); close(); renderWindows() },
+    'call-full': () => { S.call.place = 'full'; close(); renderBig(); bigFocus() },
+    'call-return': () => { S.call.place = 'phone'; renderWindows(); renderBig(); if (S.open) render(); else open({ app: 'call' }) },
+    expand: () => { S.big = true; close(); renderBig(); renderPlacard(); bigFocus() },
+    shrink: () => open(route()),
+    'site-home': () => (S.big ? turn({ post: undefined }) : route().post !== undefined && S.stack.at(-2)?.app === 'browser' ? back() : go({ ...route(), post: undefined }, true)),
+  }
+  /** Another page in the big browser. The phone is on the same page when you come back. */
+  function turn(change) { Object.assign(route(), change); renderBig(); bigFocus() }
+
+  $('#game').addEventListener('click', (event) => {
+    const b = event.target.closest('button')
+    if (!b) return
+    const d = b.dataset
+    if (d.act) ACTS[d.act](b)
+    else if (d.go) go({ app: d.go })
+    else if (d.chat) go({ app: 'chat', id: d.chat })
+    else if (d.tab) { S.tab = d.tab; render(); focusKey(`tab-${d.tab}`) }
+    else if (d.stage) go({ app: 'browser', stage: Number(d.stage) })
+    else if (d.site) S.big ? turn({ site: d.site, post: undefined }) : go({ ...route(), site: d.site, post: undefined }, true)
+    else if (d.post) S.big ? turn({ post: Number(d.post) }) : go({ ...route(), post: Number(d.post) })
+    // After a click on the street the keys belong to the hog again.
+    if (event.detail > 0 && !S.open && el.big.hidden && !/^(chat|send)/.test(d.act)) document.activeElement?.blur()
+  })
+  el.peek.addEventListener('click', () => open())
+  // A click on the street gives the controls back to the hog.
+  $('#game').addEventListener('pointerdown', (event) => { if (S.open && !event.target.closest('#phone, #windows, #big, #pill, #legend')) { event.preventDefault(); close() } })
+  el.phone.addEventListener('focusin', renderLegend)
+
+  /* ---------- keys ---------- */
+  const typing = () => !!document.activeElement?.matches?.('textarea, input')
+  const candidates = () => $$('button:not(:disabled), textarea, [tabindex="0"]', el.phone).filter((x) => x.checkVisibility({ visibilityProperty: true }))
+  const WAYS = { w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' }
+
+  /** The nearest thing in that direction. What lies in the same row or column comes first. */
+  function nextIn(way, from) {
+    const a = from.getBoundingClientRect(), across = way === 'left' || way === 'right'
+    let best = null, score = Infinity
+    for (const x of candidates()) {
+      if (x === from || x.contains(from)) continue
+      const b = x.getBoundingClientRect()
+      const gap = way === 'up' ? a.top - b.bottom : way === 'down' ? b.top - a.bottom : way === 'left' ? a.left - b.right : b.left - a.right
+      if (gap < -4) continue
+      const lined = across ? b.top < a.bottom && b.bottom > a.top : b.left < a.right && b.right > a.left
+      const off = across ? Math.abs((a.top + a.bottom - b.top - b.bottom) / 2) : Math.abs((a.left + a.right - b.left - b.right) / 2)
+      const cost = lined ? gap + off / 1000 : 1e4 + gap + off * 2.5
+      if (cost < score) { score = cost; best = x }
+    }
+    return best
+  }
+  function move(way) {
+    const from = document.activeElement
+    if (!el.phone.contains(from)) return focusKey(FIRST[route().app])
+    const scroller = $('.messages, .page, .list, .home', el.screen)
+    const upright = way === 'up' || way === 'down'
+    const step = way === 'up' ? -1 : 1
+    const room = scroller && (step < 0 ? scroller.scrollTop > 1 : scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2)
+    const inside = scroller?.contains(from)
+    const scroll = () => scroller.scrollBy({ top: step * 130, behavior: calm.matches ? 'auto' : 'smooth' })
+    if (upright && inside) {
+      // A page is read first: it scrolls until something to open comes into view.
+      const box = scroller.getBoundingClientRect()
+      const inner = candidates().filter((x) => x !== scroller && scroller.contains(x))
+      if (from === scroller) {
+        const seen = step > 0 && inner.find((x) => { const b = x.getBoundingClientRect(); return b.top > box.top + 40 && b.top < box.bottom - 40 })
+        if (seen && !seen.matches('.crumb')) return aimAt(seen)
+        if (room) return scroll()
+      } else {
+        const next = nextIn(way, from)
+        if (next && scroller.contains(next)) {
+          const b = next.getBoundingClientRect()
+          if (b.top > box.bottom + 90 || b.bottom < box.top - 90) return scroll()
+          return aimAt(next)
+        }
+        if (room && scroller.matches('.page')) { if (step < 0) scroller.focus({ preventScroll: true }); return scroll() }
+      }
+    }
+    const next = nextIn(way, from)
+    if (next) aimAt(next)
+    else if (upright && inside && room) scroll()
+  }
+  function aimAt(target) { target.focus({ preventScroll: true }); if (!target.matches('.page, .messages')) target.scrollIntoView({ block: 'nearest', behavior: 'auto' }) }
+
+  addEventListener('keydown', (event) => {
+    const key = event.key.toLowerCase()
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+    const active = document.activeElement, field = typing()
+    const take = (action) => { event.preventDefault(); action() }
+
+    if (!el.big.hidden) {
+      if (key === 'escape') take(() => (S.big ? ACTS.shrink() : ACTS['call-return']()))
+      else if (key === 'tab') trap(event, el.big)
+      else if (WAYS[key] && ['up', 'down'].includes(WAYS[key])) take(() => $('.page', el.big)?.scrollBy({ top: WAYS[key] === 'up' ? -160 : 160, behavior: calm.matches ? 'auto' : 'smooth' }))
+      return
+    }
+    if (field) {
+      if (key === 'enter' && !event.shiftKey) take(() => ACTS.send(active))
+      else if (key === 'escape') take(() => (S.open ? focusKey('messages') : active.blur()))
+      else if (key === 'tab' && S.open) trap(event, el.phone)
+      return
+    }
+    if (S.open) {
+      if (key === 'escape') return take(back)
+      if (key === 'p') return event.repeat || take(close)
+      if (key === 'm') return event.repeat || take(() => go({ app: 'map' }))
+      if (key === 'tab') return trap(event, el.phone)
+      if (WAYS[key]) return take(() => move(WAYS[key]))
+      if (key === 'e' && !event.repeat) return take(() => (active?.matches('.messages') ? focusKey('field') : active?.matches('.page') ? move('down') : el.phone.contains(active) && active.click()))
+      if (key === ' ' && !active?.matches('button')) event.preventDefault()
+      return
+    }
+    const free = active === document.body || active === null
+    if (key === 'tab' && free && !event.shiftKey) return take(() => open())
+    if (key === 'p' && !event.repeat) return take(() => open())
+    if (key === 'm' && !event.repeat) return take(() => open({ app: 'map' }))
+    if (key === 'e' && !event.repeat && near && me.goal === null) return take(() => ACTS[near.sites ? 'scan' : 'stage5']())
+    if (key === ' ' && free) return take(ACTS.jump)
+    keys.add(key)
+  })
+  /** Tab goes around on the phone and doesn't leave it. */
+  function trap(event, box) {
+    const all = $$('button:not(:disabled), textarea, [tabindex="0"]', box).filter((x) => x.checkVisibility({ visibilityProperty: true }))
+    const edge = event.shiftKey ? all[0] : all.at(-1)
+    if (document.activeElement === edge || !box.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? all.at(-1) : all[0]).focus() }
+  }
+  addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()))
+  addEventListener('blur', () => keys.clear())
+  addEventListener('resize', () => { measure(); render({ keep: true, focus: false }); renderWindows(); cam = null })
+  setInterval(() => { if (S.call?.state === 'live') for (const x of $$('[data-duration]')) x.textContent = clockOf(S.call); el.clock.textContent = now() }, 500)
+
+  /* ---------- for the bar ---------- */
+  /** What the bar changes should be seen, so the phone comes out. */
+  function show(home) {
+    if (S.call?.place === 'full') S.call.place = 'phone'
+    if (home) S.stack = [{ app: 'home' }]
+    if (S.open) { measure(); render({ keep: true }) } else open(home && route())
+  }
+  window.mock = {
+    S, me, scan: (n) => { me.x = STAGES[n - 1].x; near = STAGES[n - 1]; return scan(near) }, go, open, close,
+    set(key, value) {
+      if (key === 'guest') become(value); else S[key] = value
+      dress()
+      // The hog on the street wears the skin. When it can't be seen, the home screen has it too.
+      if (key !== 'skin' || S.big || (S.open && !wide())) show(key !== 'model')
+      else if (S.open) render({ keep: true })
+      renderWindows(); renderBig()
+    },
+    message: () => { if (S.guest) return toast('Guests don’t get messages'); receive(person('quill'), 'Are you still there? The third sign is the best one.') },
+    ring() {
+      if (S.guest) return toast('Guests don’t get calls')
+      if (S.call?.state === 'in') return toast('Quill is calling already')
+      end()
+      ring(person('quill'), 'in')
+      if (S.open) go({ app: 'call' }); else repaint()
+    },
+  }
+  addEventListener('message', ({ source, data }) => {
+    if (source !== parent || !data?.mockup) return
+    const { set, value, do: act } = data.mockup
+    if (set) mock.set(set, value)
+    if (act) mock[act]()
+  })
+  measure(); dress(); render({ focus: false })
+  if (S.app) { const [app, id, post] = S.app.split(':'); if (app === 'browser' && id) { S.scanned.add(Number(id)); open({ app, stage: Number(id), ...(post && { post: Number(post) }) }) } else if (app === 'call') { ring(person('quill'), 'live'); open({ app }) } else open({ app, ...(id && { id }) }) }
+  requestAnimationFrame(loop)
+  parent.postMessage({ mockup: 'ready' }, '*')
+}
+</script>
+</body>
+</html>

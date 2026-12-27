@@ -22,6 +22,7 @@ import type * as gameState from "../gameState.js";
 import type * as heartbeats from "../heartbeats.js";
 import type * as helpers from "../helpers.js";
 import type * as http from "../http.js";
+import type * as introGuide from "../introGuide.js";
 import type * as layoutPublishing from "../layoutPublishing.js";
 import type * as layoutPublishingFields from "../layoutPublishingFields.js";
 import type * as layoutUpload from "../layoutUpload.js";
@@ -59,6 +60,7 @@ declare const fullApi: ApiFromModules<{
   heartbeats: typeof heartbeats;
   helpers: typeof helpers;
   http: typeof http;
+  introGuide: typeof introGuide;
   layoutPublishing: typeof layoutPublishing;
   layoutPublishingFields: typeof layoutPublishingFields;
   layoutUpload: typeof layoutUpload;

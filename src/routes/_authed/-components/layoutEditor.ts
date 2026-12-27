@@ -92,6 +92,9 @@ export function layoutSurface(game: GameState, player: Pick<GlobalState['player'
           !layout.elements.some((element) => element.id === id)
         )
           continue
+        // Some pieces paint only a part of their picture. The rest of the element is empty.
+        const body = target.querySelector('[data-layout-body]')?.getBoundingClientRect()
+        if (body && (x < body.left || x > body.right || y < body.top || y > body.bottom)) continue
         // elementsFromPoint can return DOM order inside a preserve-3d scene.
         // LayoutAsset writes the rendered depth (including active backdrops) to translate.
         const z = target.style.translate.split(' ')[2]

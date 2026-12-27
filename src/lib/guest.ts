@@ -6,6 +6,7 @@ export type Look = { skin: number; hat: number }
 const PASS_KEY = 'prehog:guest'
 const LOOK_KEY = 'prehog:guest-look'
 const VISITOR_KEY = 'prehog:visitor'
+const GUEST_SCENES = new Set<CurrentScene>(['main', 'tour', 'application'])
 
 const browserStorage = () => (typeof window === 'undefined' ? undefined : window.localStorage)
 
@@ -38,6 +39,8 @@ export function createGuest(storage: () => Storage | undefined = browserStorage)
   const guest = {
     /** The game on screen runs without an account. Reactive. */
     playing,
+    /** Scenes a guest can walk through without signing in. */
+    canVisit: (scene: CurrentScene) => GUEST_SCENES.has(scene),
     /** They chose "Play as guest", now or on an earlier visit. */
     hasPass: () => read(PASS_KEY) === '1',
     takePass: () => write(PASS_KEY, '1'),

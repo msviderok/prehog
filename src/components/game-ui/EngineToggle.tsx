@@ -1,5 +1,6 @@
 import { freeze } from '@/lib/freeze'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
+import { framing } from '@/routes/_authed/-components/framing/framing'
 import { layoutBackend, layoutSurface } from '@/routes/_authed/-components/layoutEditor'
 import { getHotkeyManager, getKeyStateTracker } from '@tanstack/solid-hotkeys'
 import { useConvexClient } from 'convex-solidjs'
@@ -14,7 +15,15 @@ import { phone } from './phone/phone'
 const onPhone = (event: Event) =>
   event.composedPath().some((node) => node instanceof Element && node.matches('.hog-phone'))
 
-/** Mounts and unmounts the engine. It is opened from the phone, see `engine.ts`, or with `?engine` in the address. */
+const isTyping = (event: Event) =>
+  event
+    .composedPath()
+    .some((node) => node instanceof HTMLElement && (node.isContentEditable || node.matches('input, textarea, select')))
+
+/**
+ * Mounts and unmounts the engine. Shift+Enter does both. It also opens from the phone, see `engine.ts`, or with
+ * `?engine` in the address.
+ */
 export function EngineToggle() {
   if (typeof window === 'undefined' || window.parent !== window) return null
   const client = useConvexClient()
@@ -99,7 +108,8 @@ export function EngineToggle() {
     }
   }
 
-  async function enter(playground = false) {
+  /** `fromGame`: somebody is looking at the street, and the canvas starts with exactly that. */
+  async function enter({ playground = false, fromGame = false } = {}) {
     if (!desktop.matches || element || !client) return
     const host = document.createElement('div')
     element = host
@@ -110,14 +120,16 @@ export function EngineToggle() {
     url(editorURL(location.href, playground))
     let mine = (_event: KeyboardEvent) => true
     releaseKeyboard = shareKeyboard(host, (event) => onPhone(event) || mine(event))
+    const surface = layoutSurface(gameState, player)
     const engine: EngineHost = {
-      ...layoutSurface(gameState, player),
+      ...surface,
       backend: layoutBackend(client),
       layout(next) {
         layout(next)
         engineSwitch.setPreview(!!next.preview)
         gameState.resizeFrame()
       },
+      view: () => (fromGame ? surface.host.frame() : null),
       camera: (at) => void engineSwitch.setCamera(at ?? undefined),
       asking: () => (interaction.isActive() ? 'dialog' : popover.isOpen() ? 'prompt' : null),
       jump: () => void player.jump(),
@@ -141,16 +153,40 @@ export function EngineToggle() {
       }
     } catch (error) {
       detach()
+      framing.coverTo(0, true)
       throw error
     }
   }
+  function start() {
+    // The street stays where it is while the phone goes away. The engine's camera takes over from there.
+    const cover = framing.cover()
+    phone.close()
+    framing.coverTo(cover, true)
+    void enter({ fromGame: true })
+  }
+  onMount(() => {
+    const toggle = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.isComposing || !enabled() || isTyping(event)) return
+      // Like the phone, it doesn't come out in the middle of a conversation.
+      if (!open() && (player.isLocked() || interaction.isActive())) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (event.repeat) return
+      if (open()) exit()
+      else start()
+    }
+    window.addEventListener('keydown', toggle, { capture: true })
+    onCleanup(() => window.removeEventListener('keydown', toggle, { capture: true }))
+  })
   onMount(() => {
     const change = () => {
       setEnabled(desktop.matches)
       if (!desktop.matches) detach()
       else {
         const mode = new URL(location.href).searchParams.get('engine')
-        if (mode !== null && ['', 'true', '1', 'components'].includes(mode)) void enter(mode === 'components')
+        if (mode !== null && ['', 'true', '1', 'components'].includes(mode))
+          void enter({ playground: mode === 'components' })
       }
     }
     change()
@@ -166,7 +202,7 @@ export function EngineToggle() {
   createEffect(
     on(phone.isOpen, (out) => element?.dispatchEvent(new CustomEvent('phone', { detail: out })), { defer: true }),
   )
-  createEffect(() => engineSwitch.offer(enabled() && !open() ? () => void enter() : undefined))
+  createEffect(() => engineSwitch.offer(enabled() && !open() ? start : undefined))
   onCleanup(() => engineSwitch.offer(undefined))
   return null
 }

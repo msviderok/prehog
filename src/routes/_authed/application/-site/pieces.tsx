@@ -68,6 +68,7 @@ function Body(props: { element: AssetElement; cut: CutName; life?: string; child
     <div
       ref={body}
       class="site-body"
+      data-layout-body=""
       data-life={props.life}
       style={{
         left: `${(flipX ? CUTS[props.cut].size[0]! - x1 : x0) * scale}px`,
@@ -85,11 +86,14 @@ function Body(props: { element: AssetElement; cut: CutName; life?: string; child
 
 type PartsProps = { element: AssetElement; active: boolean }
 
+/** Instead of the whole picture. Not `none`: as a mask that hides nothing, and the highlight would fill the element. */
+const NOTHING = { '--asset-url': 'linear-gradient(transparent, transparent)' }
+
 const piece = (cut: CutName, encounter?: Spot, life?: string): Behaviour => ({
   encounter,
   light: 'bright',
   // The element only says where it is. What is painted of the picture is below.
-  style: { '--asset-url': 'none' },
+  style: NOTHING,
   parts: (props: PartsProps) => {
     const site = useSite()
     return (
@@ -255,7 +259,7 @@ export const pieces: Record<string, Behaviour> = {
   'cut:back_hog': piece('back_hog', 'meeting'),
   'cut:foreman': piece('foreman', 'office'),
   'cut:ladder': piece('ladder', 'tower'),
-  'cut:tower': { encounter: 'tower', light: 'bright', style: { '--asset-url': 'none' }, parts: Tower },
-  'cut:truck_body': { encounter: 'truck', light: 'bright', style: { '--asset-url': 'none' }, parts: Truck },
+  'cut:tower': { encounter: 'tower', light: 'bright', style: NOTHING, parts: Tower },
+  'cut:truck_body': { encounter: 'truck', light: 'bright', style: NOTHING, parts: Truck },
   ...Object.fromEntries(gifts.map((spot) => [`cut:crate@${spot}`, piece('crate', spot)])),
 }

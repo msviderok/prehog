@@ -42,6 +42,8 @@ export function createCamera(
   const [panning, setPanning] = createSignal(false);
   /** Whether WASD walks the player. Otherwise it moves the canvas. */
   const [walking, setWalking] = e.setting<boolean>("walk", true);
+  /** Whether the camera follows the player as in the game. */
+  const [following, writeFollowing] = e.setting<boolean>("follow", false);
   let enabled = false,
     ready = false,
     locked = false,
@@ -126,6 +128,18 @@ export function createCamera(
     const at = engine.player();
     return scene.x + (at.scene === scene.scene ? (at.x * scene.width) / 100 : scene.width / 2);
   };
+  const followTarget = (scene: BoardScene, zoom = now.zoom): Camera => ({
+    x: within(scene, playerX(scene), zoom),
+    y: middle(scene, zoom),
+    zoom,
+  });
+  function setFollowing(on: boolean) {
+    writeFollowing(on);
+    if (on && enabled && !locked && !drag) {
+      release();
+      go(followTarget(place(player().scene)));
+    } else if (!on) glide = undefined;
+  }
 
   const origin = (c = camera(), { width, height } = canvas()) => ({
     x: width / 2 - c.x * c.zoom,
@@ -215,10 +229,20 @@ export function createCamera(
   }
   onCleanup(dispose);
 
-  /** Opens where it was left, unless the scene is out of sight there. */
+  let seen: DOMRect | undefined;
+  /** Opens with what the game showed, or else where it was left, unless the scene is out of sight there. */
   function start() {
     ready = true;
     const scene = place(engine.host.scene());
+    if (seen) {
+      const { left, top } = game.getBoundingClientRect();
+      const zoom = seen.width / scene.width;
+      return change({
+        x: scene.x + (size().width / 2 + left - seen.left) / zoom,
+        y: scene.y + (size().height / 2 + top - seen.top) / zoom,
+        zoom,
+      });
+    }
     try {
       const saved: Camera = JSON.parse(localStorage.getItem(cameraKey) ?? "null");
       if (
@@ -252,12 +276,10 @@ export function createCamera(
     }
     if (travelled) {
       engine.activate(next.scene);
-      const scene = place(next.scene);
-      go({
-        x: within(scene, playerX(scene), now.zoom),
-        y: middle(scene, now.zoom),
-        zoom: now.zoom,
-      });
+      go(followTarget(place(next.scene)));
+    } else if (following() && !drag && !locked && !held.size && !glide) {
+      const target = followTarget(place(next.scene));
+      if (!same(target, now)) put(target);
     }
     step();
     paint();
@@ -386,6 +408,10 @@ export function createCamera(
   function keydown(event: KeyboardEvent) {
     if (!enabled) return false;
     const mod = event.metaKey || event.ctrlKey;
+    if (mod && event.shiftKey && !event.altKey && event.key === "Enter") {
+      if (!event.repeat) setFollowing(!following());
+      return true;
+    }
     if (event.code === "Space") {
       if (!locked && !event.repeat) {
         space = { since: performance.now(), used: false };
@@ -517,6 +543,8 @@ export function createCamera(
       release();
       setWalking(on);
     },
+    following,
+    setFollowing,
     /** The scene the player is in. */
     home: () => player().scene,
     scenes,
@@ -528,6 +556,8 @@ export function createCamera(
     reveal: (id: string) => reveal([id]),
     far: () => camera().zoom < 0.2,
     dispose,
+    /** Before the first `layout`: where the player's scene is in the window. */
+    open: (at: DOMRect) => void (seen = at),
     layout,
     sync,
     keydown,

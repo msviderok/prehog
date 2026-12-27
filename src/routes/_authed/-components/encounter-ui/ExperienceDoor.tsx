@@ -1,5 +1,4 @@
 import { KeycapButton } from '@/components/game-ui/KeycapButton'
-import { guest } from '@/lib/guest'
 import { Show } from 'solid-js'
 import { useGlobalState } from '../GlobalStateContext'
 import { EncounterUiContext, InteractiveNodeContext } from '../interactive-layer/context'
@@ -40,13 +39,13 @@ function DoorControl() {
       type="button"
       hotkey={enterTour.key}
       label=""
-      aria-label={guest.playing() ? 'Sign in to see where I’ve worked' : enterTour.label}
+      aria-label={enterTour.label}
       disabled={action.disabled()}
       onPress={(event) => action.press(enterTour, event)}
     >
       <span class="valance" aria-hidden="true">
         <Key />
-        <span class="lettering">{guest.playing() ? 'to sign in and step inside' : 'to see where I’ve worked'}</span>
+        <span class="lettering">to see where I’ve worked</span>
       </span>
       <span class="tip" aria-hidden="true">
         <Key />
@@ -66,7 +65,7 @@ export function ExperienceDoor(props: { active: boolean }) {
   }
 
   return (
-    <div class="experience-door" data-surface="scenery" classList={{ lit: props.active, locked: guest.playing() }}>
+    <div class="experience-door" data-surface="scenery" classList={{ lit: props.active }}>
       <div class="door-art" aria-hidden="true">
         <div class="door-in-the-light" />
         <div class="doorway">

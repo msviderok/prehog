@@ -4,7 +4,7 @@ import { engine } from '@/components/game-ui/engine'
 import { framing } from '../framing/framing'
 import { getCameraOffset } from '../GameState'
 import { useGlobalState } from '../GlobalStateContext'
-import { useInteractiveNode } from '../interactive-layer/context'
+import { useInteractiveNodeContext } from '../interactive-layer/context'
 import { useSceneContext } from '../Scene.context'
 import type { Speaker } from '../sceneRegistry'
 import { EDGE, placeSpeech, within } from './placeSpeech'
@@ -94,10 +94,17 @@ const at = (place: { x: number; y: number; tail?: number } | undefined) =>
 
 type Talker = Pick<Speaker, 'piece'> & Partial<Speaker>
 
+/** The marker it belongs to. Somebody who talks without one talks to the player, wherever that is. */
+function useSpot() {
+  const { player } = useGlobalState()
+  const node = useInteractiveNodeContext()?.node
+  return () => (node?.type === 'popover' ? node.data.marker : player.floorPosition())
+}
+
 /** Where they are, in scene px. Without their piece in the layout, the player's own spot has to do. */
 function useSpeaker(who: Accessor<Talker>) {
   const { gameState } = useGlobalState()
-  const { node } = useInteractiveNode<'popover'>()
+  const spot = useSpot()
   const { standing, worldUnitX, worldUnitY } = useStreet()
   return createMemo(() => {
     const element = gameState
@@ -106,7 +113,7 @@ function useSpeaker(who: Accessor<Talker>) {
         (element) => element.kind === 'asset' && !element.disabled && (element.behaviour ?? element.id) === who().piece,
       )
     const image = element?.kind === 'asset' && (element.upload ?? catalog[element.routeId]?.[element.asset]?.size)
-    if (element?.kind !== 'asset' || !image) return { box: standing(node.data.marker), headX: undefined }
+    if (element?.kind !== 'asset' || !image) return { box: standing(spot()), headX: undefined }
     const { headX, outline } = who()
     const body = outline ? bounds(outline) : { x: 0, y: 0, width: image.width, height: image.height }
     const mirror = (x: number) => (element.flipX ? image.width - x : x)
@@ -129,10 +136,22 @@ function useSpeaker(who: Accessor<Talker>) {
  * Sits next to a piece of the scenery and follows it, wherever the layout editor puts it. Somebody with a name has it
  * over their head, with what they say on top of it.
  */
-export function Speech(props: { speaker: Talker; children: JSX.Element }) {
-  const { node } = useInteractiveNode<'popover'>()
+export function Speech(props: {
+  speaker: Talker
+  children: JSX.Element
+  /** How far they have walked from their place in the layout, in scene px. */
+  walked?: number
+}) {
+  const spot = useSpot()
   const { view, worldUnitX } = useStreet()
-  const speaker = useSpeaker(() => props.speaker)
+  const standing = useSpeaker(() => props.speaker)
+  const speaker = createMemo(() => {
+    const { box, headX } = standing()
+    const walked = props.walked ?? 0
+    return walked
+      ? { box: { ...box, x: box.x + walked }, headX: headX === undefined ? headX : headX + walked }
+      : standing()
+  })
   const [size, measure] = useSize()
   const [tag, measureTag] = useSize()
 
@@ -146,7 +165,7 @@ export function Speech(props: { speaker: Talker; children: JSX.Element }) {
     const named = props.speaker.name !== undefined
     return placeSpeech(
       { ...box, headX: head },
-      street.x(node.data.marker.x * worldUnitX),
+      street.x(spot().x * worldUnitX),
       bubble,
       street.stage,
       named ? { above: true, gap: NAME } : undefined,

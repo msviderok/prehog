@@ -2,6 +2,8 @@ import { api } from '@/convex/api'
 import type { Id } from '@/convex/dataModel'
 import { guest } from '@/lib/guest'
 import { framing } from '@/routes/_authed/-components/framing/framing'
+import { useIntroGuideSync } from '@/routes/_authed/-components/introGuide'
+import { HawgCall } from '@/routes/_authed/main/-tour/HawgCall'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { SnapModifier } from '@dnd-kit/abstract/modifiers'
 import { Accessibility, Feedback, PointerSensor } from '@dnd-kit/dom'
@@ -26,11 +28,13 @@ import { useArrivalPing } from './useArrivalPing'
 export function GameUI() {
   const screen = useScreen()
   useArrivalPing()
+  useIntroGuideSync()
   return (
     <>
       <Show when={!guest.playing()}>
         <OpenChats screen={screen()} />
       </Show>
+      <HawgCall />
       <DeckControls />
       <HogPhone />
       <SignInModal />

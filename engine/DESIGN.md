@@ -6,6 +6,7 @@ Uses shadcn preset `b5de5C2ni` (Mira, neutral dark, teal, Geist, zero radius, tr
 - No explanations on screen. A label, a number or an icon says it, or a tooltip does.
 - The game keeps running while the engine is open. Pause (`F8`) freezes everything in it, with an amber ring and a Resume button; panning and editing still work.
 - The canvas is a board: Main on top, the other scenes under their doors. The player's scene is live, the rest are still and dimmed. Clicking one makes it active; the player stays put.
+- Opening the engine over the game moves nothing: the canvas starts with the picture that was there, and the sidebar and the strip lie over it. After a reload it is where it was left.
 - The canvas never follows the player. A pointer at the edge shows where they are; going through a door glides there.
 - WASD walks and `` ` `` switches it to moving the canvas. Space jumps, Space + drag pans. Arrows move the selection 1px (Shift: a grid step), and walk when nothing is selected.
 - Tablet and Phone replace the board with the game as a player gets it, controls included.
@@ -15,5 +16,5 @@ Uses shadcn preset `b5de5C2ni` (Mira, neutral dark, teal, Geist, zero radius, tr
 - The hedgehog's phone (`P`) is the game's real one. The keyboard is the phone's only while the focus is on it.
 - Teal marks selection and the active scene; amber marks pause.
 - Positions and sizes are in scene pixels.
-- Escape: cancel gesture → close popup or phone → leave mode → deselect (never closes the engine). While the game has a dialog or a prompt open, it is the game's.
+- Escape: cancel gesture → close popup or phone → leave mode → deselect (never closes the engine; Shift+Enter does, and opens it). While the game has a dialog or a prompt open, it is the game's.
 - Keyboard-initiated actions never animate; reduced motion drops movement.

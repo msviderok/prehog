@@ -57,9 +57,9 @@ import { useWatchPresence } from './useWatchPresence'
 
 type InitialState = FunctionReturnType<typeof api.gameState.getMyInitialState>
 
-function guestInitialState(): InitialState {
+function guestInitialState(scene: CurrentScene): InitialState {
   const { skin, hat } = guest.look() ?? { skin: 0, hat: 0 }
-  return { x: null, y: null, isWalking: false, direction: 'right', skin, hat, phone: 0, scene: 'main' }
+  return { x: null, y: null, isWalking: false, direction: 'right', skin, hat, phone: 0, scene }
 }
 
 export function GameEngine(props: ParentProps) {
@@ -67,8 +67,16 @@ export function GameEngine(props: ParentProps) {
   const { data: savedInitialState } = useQuery(api.gameState.getMyInitialState, {}, () => ({
     enabled: !guest.playing(),
   }))
-  const myPlayerInitialState = () => (guest.playing() ? guestInitialState() : savedInitialState())
   const matches = useMatches()
+  const guestScene = () => {
+    const matched = matches()
+      .map(
+        (match) => (match.loaderData as { revisions?: SceneRevisions } | undefined)?.revisions?.layout.snapshot.scene,
+      )
+      .find((scene): scene is CurrentScene => !!scene && guest.canVisit(scene))
+    return matched ?? 'main'
+  }
+  const myPlayerInitialState = () => (guest.playing() ? guestInitialState(guestScene()) : savedInitialState())
   const [arePlayerSkinsReady, setPlayerSkinsReady] = createSignal(false)
 
   onMount(() => {
