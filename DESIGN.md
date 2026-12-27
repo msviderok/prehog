@@ -20,3 +20,14 @@
 - Limelight (`Limelight.tsx`): darkens street except the encounter target (`light`: `outline` | `bright` | `parts` | `none`). Run `node scripts/trace-outlines.mjs` when outlined art changes.
 - `/application` reuses street markers, light, bubbles, and names; no copied pictures (`cuts.ts`).
 - Automated contrast, surface-reset, overlay `data-surface`, font-role, `ui/` boundary, reduced-motion, `transition-all`, bare `text-muted`, phone 16px+ text-field, and coarse-pointer icon-button tap-area checks live in `scripts/verify-design-system.mjs` (`pnpm verify:ds`).
+
+## Brand & Illustrations
+
+Use the PostHog brand guide for illustrations, crests, logos, badges, and brand reference: [`https://brand.posthog.com/llms.txt`](https://brand.posthog.com/llms.txt) (full docs: `llms-full.txt`, machine-readable index: `catalog.json`, MCP server: `https://brand.posthog.com/mcp`).
+
+- **Hoggies (184):** `https://brand.posthog.com/hoggies/{slug}.svg` (or `.png`; numbered variants use `{slug}-{variant}`) — list & tags in `hoggies.md`.
+- **Crests (59):** `https://brand.posthog.com/crests/{slug}.svg` and `-mini.svg` (or `.png`) — list in `crests.md`.
+- **Logos & badges:** `https://brand.posthog.com/logo/{id}.svg` (`logo.md`; never put `posthog-logo` on dark backgrounds — use `posthog-logo-white`) and `badges.md`.
+- **Colors & fonts (reference):** `colors.md`, `fonts.md` (RoundHog), `marketing-assets.md`. UI surfaces and fonts in this repo stay governed by the locked section above.
+- **Usage:** Prefer local static SVGs (no auth, CORS enabled) over hotlinking; this repo uses SolidJS, so use the static files or raw SVG strings rather than React components from `@posthog/brand`.
+- **License:** The PostHog logo may be used to refer to PostHog under the logo guidelines. Hoggies, crests, fonts, colors, and `@posthog/brand` code are PolyForm Strict 1.0.0.
