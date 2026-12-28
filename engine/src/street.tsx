@@ -1,5 +1,6 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { Picture } from "./picture";
 import type { AssetElement, Point } from "../../engine-bridge/layout-types";
 import type { LayoutEditor } from "./layout-editor";
 import { resizeHandle } from "./components/ui/gesture";
@@ -138,33 +139,7 @@ export function Street(props: {
         <div class="street-clip">
           <div class="street-view" style={{ height: px(e.host.dimensions().height * scale()) }}>
             <For each={assets()} keyed={(a) => a.id}>
-              {(item) => {
-                const image = () => item().upload ?? e.layers.image(item());
-                const src = () => item().upload?.url ?? e.layers.image(item())?.src;
-                const size = () => {
-                  const a = item();
-                  const scene = e.host.dimensions();
-                  return {
-                    width: pct(((a.width ?? image()?.width ?? 1) * a.scale * 100) / scene.width),
-                    height: pct(
-                      ((a.height ?? image()?.height ?? 1) * a.scale * 100) / scene.height,
-                    ),
-                  };
-                };
-                return (
-                  <img
-                    alt=""
-                    draggable="false"
-                    src={src()}
-                    style={{
-                      ...size(),
-                      left: pct(item().x),
-                      top: pct(item().y),
-                      transform: `rotate(${item().rotate ?? 0}deg) skewX(${item().skew ?? 0}deg) scale(${item().flipX ? -1 : 1}, ${item().stretchY ?? 1})`,
-                    }}
-                  />
-                );
-              }}
+              {(item) => <Picture editor={e} item={item()} />}
             </For>
           </div>
         </div>

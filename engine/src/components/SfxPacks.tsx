@@ -11,25 +11,29 @@ import {
 } from "solid-js";
 import {
   AudioLines,
+  Check,
   Download,
   Folder,
   FolderOpen,
   LoaderCircle,
   Package,
   Play,
+  Plus,
   Repeat,
   Search,
   Square,
   Trash2,
   X,
 } from "lucide";
-import { Action, Input, Section, icon } from "./ui/Controls";
+import { Action, Input, icon } from "./ui/Controls";
 import { PackHoverCard } from "./ui/HoverCard";
 import { FileTree, type TreeNode } from "./ui/Tree";
 import { request } from "../library-data";
 import { prepareSound, type Audition } from "../sfx";
 import type { Evidence } from "../credits";
 import type { SfxAsset } from "../host";
+import type { RecipeClip } from "../logic/sfx-recipe";
+import type { Kit } from "../sfx-composer";
 
 type Listing = { title: string; url: string; cover?: string; description?: string };
 type Upload = { id: number; filename: string; size: number };
@@ -79,6 +83,8 @@ type SfxMeta = {
   loop?: boolean;
   usedIn?: readonly string[];
   deletable?: boolean;
+  /** Where a recipe finds it. */
+  source?: RecipeClip["source"];
 };
 
 type SfxNodeData =
@@ -298,7 +304,11 @@ function formatDetails(meta: SfxMeta): string {
   return parts.join(" · ");
 }
 
-function buildPathTree(packId: string, entries: readonly FileEntry[]): TreeNode<SfxNodeData>[] {
+function buildPathTree(
+  packId: string,
+  entries: readonly FileEntry[],
+  sourceUrl: string,
+): TreeNode<SfxNodeData>[] {
   type Bucket = {
     folders: Map<string, Bucket>;
     files: TreeNode<SfxNodeData>[];
@@ -326,6 +336,13 @@ function buildPathTree(packId: string, entries: readonly FileEntry[]): TreeNode<
         format: ext,
         rate: formatRate(entry.sampleRate),
         channels: entry.channels ?? "stereo",
+        source: {
+          kind: "itch",
+          pack: packId,
+          file: entry.file,
+          sha256: entry.sha256,
+          sourceUrl,
+        },
       }),
     );
   }
@@ -382,6 +399,7 @@ function buildUploadedNodes(
         loop: asset.loop,
         usedIn: asset.usedIn,
         deletable: true,
+        source: { kind: "project", name: asset.name, url: asset.url, group: asset.group },
       }),
     );
     byGroup.set(group, list);
@@ -398,9 +416,10 @@ function buildUploadedNodes(
 
 export function SfxPacks(props: {
   sounds?: readonly SfxAsset[];
-  sectionId?: string;
-  closed?: boolean;
+  /** Only where recipes can be saved. */
+  kit?: Kit;
 }) {
+  props.kit?.load();
   const live = () => props.sounds !== undefined;
   const [packs, setPacks] = createSignal<SfxPack[]>(INITIAL_PACKS);
   const [catalog, setCatalog] = createSignal<CatalogPack[]>([]);
@@ -576,7 +595,7 @@ export function SfxPacks(props: {
               cover: listing?.cover || undefined,
               description: listing?.description || undefined,
             },
-            children: buildPathTree(pack.id, pack.sounds),
+            children: buildPathTree(pack.id, pack.sounds, pack.source),
           };
         })
       : packs()
@@ -804,6 +823,7 @@ export function SfxPacks(props: {
         );
         setDownloadedBytes(first.size);
         setCatalog((old) => [imported, ...old.filter((p) => p.id !== imported.id)]);
+        void props.kit?.refresh();
       } catch (err) {
         if (!lifetime.signal.aborted) {
           setError(err instanceof Error ? err.message : "Download failed.");
@@ -835,12 +855,7 @@ export function SfxPacks(props: {
   }
 
   return (
-    <Section
-      id={props.sectionId ?? "lo-component-sfx-packs"}
-      title="SFX"
-      count={primaryCount() + downloadedNodes().length + availableNodes().length}
-      closed={props.closed}
-    >
+    <div class="sfx-library">
       <label class="input">
         {icon(Search)}
         <Input
@@ -871,6 +886,7 @@ export function SfxPacks(props: {
         fallback={<div class="empty">No matching sounds or packs</div>}
       >
         <div class="sfx-groups">
+          {props.kit && <props.kit.Recipes search={search()} />}
           <For each={groups()}>
             {(group) => (
               <div class="sfx-group">
@@ -1023,9 +1039,6 @@ export function SfxPacks(props: {
                                     {formatDuration(meta().duration)}
                                   </span>
                                 </Show>
-                                <Show when={meta().size !== undefined}>
-                                  <span class="sfx-num sfx-size">{formatBytes(meta().size!)}</span>
-                                </Show>
                                 <Action
                                   tip={formatDetails({ ...meta(), loop: looping() })}
                                   aria-label={`${playing() === node.value ? "Stop" : "Play"} ${node.label}`}
@@ -1041,6 +1054,31 @@ export function SfxPacks(props: {
                                 >
                                   {icon(playing() === node.value ? Square : Play)}
                                 </Action>
+                                <Show when={props.kit && meta().source}>
+                                  {(source) => {
+                                    const added = () => props.kit!.has(source());
+                                    return (
+                                      <Action
+                                        tip={added() ? "Remove from the recipe" : "Add to a recipe"}
+                                        aria-label={`${added() ? "Remove" : "Add"} ${node.label}`}
+                                        aria-pressed={added() ? "true" : "false"}
+                                        class="button sfx-add"
+                                        data-variant="ghost"
+                                        data-size="icon-sm"
+                                        onClick={(event: MouseEvent) => {
+                                          event.stopPropagation();
+                                          props.kit!.toggle({
+                                            label: node.label,
+                                            source: source(),
+                                            duration: meta().duration || undefined,
+                                          });
+                                        }}
+                                      >
+                                        {icon(added() ? Check : Plus)}
+                                      </Action>
+                                    );
+                                  }}
+                                </Show>
                                 <Show when={meta().deletable}>
                                   {(() => {
                                     const used = () => meta().usedIn ?? [];
@@ -1089,6 +1127,6 @@ export function SfxPacks(props: {
           </For>
         </div>
       </Show>
-    </Section>
+    </div>
   );
 }

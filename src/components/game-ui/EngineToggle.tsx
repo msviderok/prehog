@@ -21,7 +21,11 @@ const onPhone = (event: Event) =>
 const isTyping = (event: Event) =>
   event
     .composedPath()
-    .some((node) => node instanceof HTMLElement && (node.isContentEditable || node.matches('input, textarea, select')))
+    .some(
+      (node) =>
+        node instanceof HTMLElement &&
+        (node.isContentEditable || node.matches('input:not([type=checkbox], [type=range]), textarea, select')),
+    )
 
 /**
  * Mounts and unmounts the engine. Shift+Enter does both. It also opens from the phone, see `engine.ts`, or with
@@ -130,7 +134,9 @@ export function EngineToggle() {
     dispose?.()
     dispose = undefined
     freeze.stop()
-    engineSwitch.setDebugIn(undefined)
+    engineSwitch.setTool(null)
+    engineSwitch.setShown({ hitboxes: false, readouts: false })
+    engineSwitch.setElement(undefined)
     engineSwitch.setPhoneOut(false)
     engineSwitch.setCamera(undefined)
     element?.remove()
@@ -199,6 +205,7 @@ export function EngineToggle() {
     host.className = 'engine-host'
     host.dataset.engineHost = ''
     document.body.append(host)
+    engineSwitch.setElement(host)
     setOpen(true)
     url(editorURL(location.href, playground))
     let mine = (_event: KeyboardEvent) => true
@@ -219,7 +226,8 @@ export function EngineToggle() {
       jump: () => void player.jump(),
       freeze: (on) => (on ? freeze.start((target) => !!target && host.contains(target)) : freeze.stop()),
       keys: (next) => void (mine = next),
-      debug: (open) => void engineSwitch.setDebugIn(open ? host : undefined),
+      tool: (part) => void engineSwitch.setTool(part),
+      show: (what) => void engineSwitch.setShown(what),
       phone: engineSwitch.setPhoneOut,
       exit,
     }

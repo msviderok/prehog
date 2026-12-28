@@ -2,7 +2,7 @@
 import { createMemo, createSignal, For, Show, onCleanup } from "solid-js";
 import { matchPacks } from "./logic/library-filter";
 import { Button } from "./components/ui/Button";
-import { Section, icon } from "./components/ui/Controls";
+import { icon } from "./components/ui/Controls";
 import { Download, Check } from "lucide";
 import { request, type Asset, type Pack } from "./library-data";
 import {
@@ -223,7 +223,11 @@ export function createLibrary() {
         <Show when={error()}>
           <div role="alert">{error()}</div>
         </Show>
-        <Section title="itch.io packs" id="itch" count={results().length}>
+        <div class="itch">
+          <div class="sfx-group-label">
+            <span>itch.io packs</span>
+            <span class="badge">{results().length}</span>
+          </div>
           <For
             each={results()}
             fallback={
@@ -274,7 +278,7 @@ export function createLibrary() {
               </>
             )}
           </For>
-        </Section>
+        </div>
       </>
     );
   }

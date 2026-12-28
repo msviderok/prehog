@@ -16,6 +16,5 @@ test("releaseRail closes on snap and keeps the last width", () =>
   assert.deepEqual(m.releaseRail(a, 50), b));
 test("releaseRail opens at the clamped width and remembers it", () =>
   assert.deepEqual(m.releaseRail(a, 600), { open: true, width: 480, last: 480 }));
-test("toggleRail reopens at the last width", () => assert.deepEqual(m.toggleRail(b), a));
 test("readRail falls back to defaults on invalid json", () =>
   assert.deepEqual(m.readRail("nope"), m.resetRail()));

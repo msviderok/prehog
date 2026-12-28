@@ -11,9 +11,6 @@ export function releaseRail(state: RailState, raw: number) {
     ? { open: false, width: state.last, last: state.last }
     : { open: true, width, last: width };
 }
-export function toggleRail(state: RailState) {
-  return { ...releaseRail(state, state.last), open: !state.open };
-}
 export function resetRail() {
   const width = railLimits.initial;
   return { open: true, width, last: width };

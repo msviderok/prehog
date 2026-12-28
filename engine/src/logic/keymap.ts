@@ -24,7 +24,7 @@ export const bindings = [
   { key: "2", action: "view-desktop", title: "Desktop" },
   { key: "3", action: "view-tablet", title: "Tablet" },
   { key: "4", action: "view-phone", title: "Phone" },
-  { key: "]", action: "sidebar", title: "Sidebar" },
+  { key: "]", action: "sidebar", title: "Open or close the panel" },
   { key: "P", action: "phone", title: "Hedgehog's phone" },
   { key: "?", action: "help", title: "Shortcuts" },
 ] as const;

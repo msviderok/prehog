@@ -17,6 +17,8 @@ import type { EngineHost } from "./host";
 import type { LayoutEditor } from "./layout-editor";
 import { elementName, titleCase } from "./scenery";
 import { copies } from "./logic/clipboard";
+import { createDepth, type DepthRow } from "./depth-view";
+import { ObjectBar } from "./object-bar";
 import { Button } from "./components/ui/Button";
 import { Action, ContextMenu, icon, type MenuEntry } from "./components/ui/Controls";
 import { objectMenu } from "./object-menu";
@@ -88,6 +90,8 @@ export function Overlays(props: {
   preview: boolean;
   paused: boolean;
   resume: () => void;
+  /** Shows the settings of the selection. */
+  open: () => void;
 }) {
   const e = props.editor;
   const camera = props.camera;
@@ -99,6 +103,11 @@ export function Overlays(props: {
   const [gameFrame, setGameFrame] = createSignal(new DOMRect());
   const [dialog, setDialog] = createSignal(false);
   const layers = e.layers;
+  /** Where the hedgehog stands, while somebody looks at the depth. */
+  const [hogDepth, setHogDepth] = createSignal<number | null>(null);
+  /** An encounter or a collision box. */
+  const [otherBounds, setOtherBounds] = createSignal<DOMRect | null>(null);
+  const [lockedBounds, setLockedBounds] = createSignal<DOMRect | null>(null);
   const [cloneIds, setCloneIds] = createSignal<string[]>([]);
   const oriented = createMemo(() =>
     layers.boxes().length === 1 ? transformFrame(layers.boxes(), e.host.dimensions()) : null,
@@ -109,6 +118,10 @@ export function Overlays(props: {
   const style = document.createElement("style");
   document.head.append(style);
   const live = () => e.scene() === camera.home();
+  const depth = createDepth(e, props.engine, frame, clip, () => {
+    const at = props.engine.player();
+    return hogDepth() === null ? null : { depth: hogDepth()!, x: at.x };
+  });
   createEffect(
     () => ({
       hidden: layers.flags().hidden.slice(),
@@ -116,6 +129,9 @@ export function Overlays(props: {
       replace: placement.replacing(),
       preview: props.preview,
       root: live() ? "[data-scene]" : '[data-board-scene="' + e.scene() + '"]',
+      // Follows the rows, and is written together with the rest.
+      rows: depth.rows(),
+      mode: e.depth(),
     }),
     ({ hidden, hover, preview, replace, root }) => {
       const selector = (id: string) => root + ' [data-layout-id="' + CSS.escape(id) + '"]';
@@ -129,7 +145,8 @@ export function Overlays(props: {
               // Pieces that are drawn in parts have an outline of their own.
               selector(hover) +
               " .outline-lines{opacity:1!important;visibility:visible!important}"
-            : "");
+            : "") +
+          depth.paint(selector, root);
     },
   );
   onCleanup(() => style.remove());
@@ -150,8 +167,16 @@ export function Overlays(props: {
       ...e.host.elementsAt(event.clientX, event.clientY).filter(layers.eligible),
     ];
   }
+  /** What is on top, if it is locked. */
+  function lockedAt(event: MouseEvent) {
+    const { hidden, locked } = layers.flags();
+    if (boxesAt(event).some(({ item }) => item.kind === "obstacle")) return null;
+    const top = e.host.elementsAt(event.clientX, event.clientY).find((id) => !hidden.includes(id));
+    return top && locked.includes(top) ? top : null;
+  }
   function menu(event: MouseEvent) {
     event.preventDefault();
+    if (e.depth() === "tilt") return;
     const ids = hits(event);
     if (!ids.length) return setPicker(null);
     if (!ids.some((id) => layers.ids().includes(id) || e.selection() === id)) layers.pick(ids[0]!);
@@ -169,6 +194,24 @@ export function Overlays(props: {
       return true;
     }
     return false;
+  };
+  /** An object in the window. Not everything has an element of its own. */
+  function boundsOf(id: string) {
+    const item = e.elements().find((element) => element.id === id);
+    if (!item) return null;
+    if (item.kind === "asset") return props.engine.bounds(id);
+    const rect = item.kind === "obstacle" ? obstacleRect(item) : item.trigger;
+    const f = props.engine.host.frame();
+    return new DOMRect(
+      f.left + (rect.x1 * f.width) / 100,
+      f.top + (rect.y1 * f.height) / 100,
+      ((rect.x2 - rect.x1) * f.width) / 100,
+      ((rect.y2 - rect.y1) * f.height) / 100,
+    );
+  }
+  const around = (ids: readonly string[]) => {
+    const box = enclosing(ids.flatMap((id) => boundsOf(id) ?? []));
+    return box ? new DOMRect(box.x, box.y, box.width, box.height) : null;
   };
   let animation: number;
   let disposed = false;
@@ -197,6 +240,12 @@ export function Overlays(props: {
         ? e.elements().find((element) => element.id === hoveredId)
         : undefined;
     const hoverBounds = hovered?.kind === "asset" ? props.engine.bounds(hovered.id) : null;
+    const locked = around(e.lockedPick());
+    setLockedBounds((previous) => (sameRect(previous, locked) ? previous : locked));
+    const other = item && item.kind !== "asset" ? around([item.id]) : null;
+    setOtherBounds((previous) => (sameRect(previous, other) ? previous : other));
+    const me = e.depth() && !props.preview ? props.engine.player() : null;
+    setHogDepth(me?.scene === e.scene() ? Math.round(me.y * 10) / 10 : null);
     const nextPlayers = e.visibleOverlays().Floor ? playersNow : [];
     const nextGame =
       document.querySelector("[data-game-frame]")?.getBoundingClientRect() ?? nextClip;
@@ -217,12 +266,26 @@ export function Overlays(props: {
     cancelAnimationFrame(animation);
   });
 
+  /** A click on one of several selects only that one. The second click of two takes it back. */
+  let narrowed: { ids: string[]; at: number } | undefined;
+  function open(event: MouseEvent) {
+    if (e.drawing() || e.depth() === "tilt" || event.shiftKey || event.metaKey || event.ctrlKey)
+      return;
+    const target = event.target as Element;
+    if (target.closest(".street,.lo-seek,.lo-scene:not([data-active]),.depth-list")) return;
+    if (!hits(event).length && !target.closest(".lo-pin,.lo-ov,.lo-sel")) return;
+    if (narrowed && event.timeStamp - narrowed.at < 700) layers.choose(narrowed.ids);
+    narrowed = undefined;
+    props.open();
+  }
   function start(
     event: PointerEvent,
     id: string | null,
     change?: (delta: Point, keys: Modifiers, bypass: boolean) => LayoutEdit,
     /** The drag makes it. Without one there is nothing. */
     adding = false,
+    /** The locked object that was pressed. */
+    under: string | null = null,
   ) {
     if (drag || event.button !== 0 || !frame().width || !frame().height) return;
     const original = layers.ids();
@@ -276,10 +339,13 @@ export function Overlays(props: {
             layers.chooseAdded(ids);
             e.clipboard.remember(copies(group, offset, ids), offset);
           }
-        } else if (group.length > 1) e.select(id);
-        // A second click goes to the object's own box, a click beside the box goes back.
-        else if (!change && !fresh && group[0]?.plane === "floor")
-          e.setCollision(boxesAt(event).some(({ item }) => item.id === id));
+        } else if (group.length > 1) {
+          narrowed = { ids: original, at: event.timeStamp };
+          e.select(id);
+        }
+        // A click beside the object's box goes back to the object.
+        else if (!change && e.collision() && !boxesAt(event).some(({ item }) => item.id === id))
+          e.setCollision(false);
       }
       if (adding && !(commit && moved)) e.select(null);
       if (!id) {
@@ -293,7 +359,8 @@ export function Overlays(props: {
             })
             .map((a) => a.id);
           layers.choose(event.shiftKey ? [...original, ...found] : found);
-        } else if (!commit && scene === e.scene() && !props.preview) layers.choose(original);
+        } else if (commit && under) e.setLockedPick([under]);
+        else if (!commit && scene === e.scene() && !props.preview) layers.choose(original);
         setMarquee(null);
       }
       if (drag === controller) {
@@ -446,11 +513,23 @@ export function Overlays(props: {
     setPicker(null);
     if (e.drawing()) return draw(event);
     const ids = hits(event);
-    if (!ids.length) return start(event, null);
+    const under = event.metaKey || event.ctrlKey ? null : lockedAt(event);
+    if (!ids.length || under) return start(event, null, undefined, false, under);
     if (event.metaKey || event.ctrlKey) {
       const next = (ids.indexOf(e.selection() ?? "") + 1) % ids.length;
       layers.pick(ids[next]!, event.shiftKey);
     } else move(event, ids[0]!);
+  }
+
+  /** The box is changed on the canvas: on its own, or while looking at the depth. */
+  const boxShown = () => e.collision() || e.depth() === "colour";
+  function dragDepth(event: PointerEvent, { id, depth: from }: DepthRow) {
+    if (event.button !== 0 || !layers.eligible(id)) return;
+    start(event, id, ({ y }) => ({
+      type: "asset",
+      id,
+      fields: { depthY: Math.max(0, Math.min(100, from + y)) },
+    }));
   }
 
   const floor = () => e.layout()?.floor;
@@ -494,6 +573,14 @@ export function Overlays(props: {
       : { x, y: f[edge] };
   }
 
+  const barAt = () =>
+    e.lockedPick().length
+      ? lockedBounds()
+      : selected()?.kind === "asset"
+        ? selectedBounds()
+        : selected()
+          ? otherBounds()
+          : null;
   const entries = createMemo<MenuEntry[]>(() => {
     const ids = picker()?.ids ?? [];
     const under = ids.flatMap((id) => e.elements().find((a) => a.id === id) ?? []);
@@ -530,10 +617,15 @@ export function Overlays(props: {
           data-drawing={e.drawing() ? "" : undefined}
           data-far={camera.far() ? "" : undefined}
           data-dialog={dialog() ? "" : undefined}
+          data-depth={e.depth() ?? undefined}
           onContextMenu={menu}
+          onDblClick={open}
           onPointerMove={(event) => {
             e.trackPointer({ x: event.clientX, y: event.clientY });
-            if (!drag && !picker()) e.setHovered(hits(event)[0] ?? null);
+            if (!drag && !picker() && e.depth() !== "tilt") {
+              const target = event.target as Element;
+              if (!target.closest(".depth-list")) e.setHovered(hits(event)[0] ?? null);
+            }
           }}
           onPointerLeave={() => {
             e.trackPointer(undefined);
@@ -607,7 +699,7 @@ export function Overlays(props: {
                   data-state={state(item.id)}
                   data-asset={item.kind === "asset" ? "" : undefined}
                   onPointerDown={(event) =>
-                    e.collision() && item.id === e.selection()
+                    boxShown() && item.id === e.selection()
                       ? collisionMove(event, item.id, rect)
                       : move(event, item.id)
                   }
@@ -746,7 +838,7 @@ export function Overlays(props: {
                 }}
               </For>
             </Show>
-            <Show when={e.collision() || selected()?.kind === "obstacle"}>
+            <Show when={boxShown() || selected()?.kind === "obstacle"}>
               <For each={obstacles().filter(({ item }) => item.id === e.selection())}>
                 {({ item, rect }) => (
                   <>
@@ -836,6 +928,25 @@ export function Overlays(props: {
                 </>
               )}
             </For>
+            <Show when={e.depth() === "colour"}>
+              <depth.Lines drag={dragDepth} />
+            </Show>
+            <Show when={lockedBounds()}>
+              {(r) => {
+                const origin = () => worldToFrame({ x: 0, y: 0 }, frame());
+                return (
+                  <div
+                    class="lo-locked"
+                    style={{
+                      left: px(r().left - origin().x),
+                      top: px(r().top - origin().y),
+                      width: px(r().width),
+                      height: px(r().height),
+                    }}
+                  />
+                );
+              }}
+            </Show>
             <Show when={hoveredBounds()}>
               {(r) => {
                 const origin = () => worldToFrame({ x: 0, y: 0 }, frame());
@@ -905,16 +1016,30 @@ export function Overlays(props: {
                         );
                       }}
                     </For>
-                    <span>
-                      {Math.round((r().width * e.host.dimensions().width) / frame().width)} ×{" "}
-                      {Math.round((r().height * e.host.dimensions().height) / frame().height)} px
-                    </span>
                   </div>
                 );
               }}
             </Show>
           </div>
+          <Show when={e.depth() === "tilt"}>
+            <depth.Tilt frameStyle={frameStyle()} foot={camera.foot()} />
+          </Show>
+          <Show when={e.depth()}>
+            <depth.Ladder />
+          </Show>
         </div>
+        <Show when={!e.collision() && !dialog() && barAt()}>
+          {(at) => (
+            <ObjectBar
+              editor={e}
+              depth={depth}
+              at={at()}
+              within={
+                new DOMRect(clip().left, clip().top, clip().width, clip().height - camera.foot())
+              }
+            />
+          )}
+        </Show>
         <ContextMenu
           label="Object"
           at={picker()}
@@ -925,6 +1050,15 @@ export function Overlays(props: {
           entries={entries()}
         />
       </Show>
+      <div
+        class="lo-readouts"
+        style={{
+          right: px(innerWidth - gameFrame().right + 10),
+          top: px(gameFrame().top + 10),
+        }}
+      >
+        <slot name="readouts" />
+      </div>
       <Show when={camera.following() && !props.preview}>
         <div
           class="lo-paused lo-following"

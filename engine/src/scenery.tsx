@@ -29,7 +29,12 @@ export const elementName = (element: Layout["elements"][number]) => {
 };
 
 /** Everything that stands in the scene. */
-export function Scenery(props: { editor: LayoutEditor; camera: EditorCamera }) {
+export function Scenery(props: {
+  editor: LayoutEditor;
+  camera: EditorCamera;
+  /** Shows the settings of the selection. */
+  open: () => void;
+}) {
   const e = props.editor;
   const l = e.layers;
   const [rename, setRename] = createSignal<string | null>(null);
@@ -148,7 +153,7 @@ export function Scenery(props: { editor: LayoutEditor; camera: EditorCamera }) {
               disabled={!l.eligible(id)}
               onClick={(ev) => pick(id, ev.shiftKey)}
               onDblClick={() => {
-                if (l.eligible(id)) setRename(id);
+                if (l.eligible(id)) props.open();
               }}
               onKeyDown={(ev) => {
                 if (ev.key === "F2" && l.eligible(id)) setRename(id);

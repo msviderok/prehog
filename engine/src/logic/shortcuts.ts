@@ -30,6 +30,7 @@ export const shortcuts = [
     "Selection",
     [
       ["Shift", "Add with a click or a box"],
+      ["Double-click", "Open the settings"],
       ["Mod", "Click through to what is below"],
       ["Mod+A", "Select all"],
       ["F2", "Rename in Scenery"],

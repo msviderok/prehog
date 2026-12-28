@@ -58,6 +58,17 @@ export function createLayoutEditor(engine: EngineHost) {
   /** Every drag on the canvas makes a collision box of its own. */
   const [drawing, setDrawing] = createSignal(false);
   const [selection, setSelection] = createSignal<Selection>(null);
+  /** Locked objects that were clicked. All that can be done with them is to unlock them. */
+  const [lockedPick, setLockedPick] = createSignal<string[]>([]);
+  /** How deep everything stands: in colours on the canvas, or pulled apart. */
+  const [depth, writeDepth] = createSignal<"colour" | "tilt" | null>(null);
+  function setDepth(next: "colour" | "tilt" | null) {
+    if (next) {
+      setCollision(false);
+      setDrawing(false);
+    }
+    writeDepth(next);
+  }
   /** The element under the pointer in the Outline, highlighted on the canvas. */
   const [hovered, setHovered] = createSignal<string | null>(null);
   const [worldHover, setWorldHover] = createSignal<string | null>(null);
@@ -138,8 +149,9 @@ export function createLayoutEditor(engine: EngineHost) {
   };
   const elements = () => layout()?.elements.filter(({ id }) => !host.locked().includes(id)) ?? [];
   const selected = () => elements().find(({ id }) => id === selection());
-  const select = (id: Selection, group?: string[], persist = true) => {
+  const select = (id: Selection, group?: string[]) => {
     if (id && !layers.eligible(id)) return;
+    setLockedPick([]);
     setWorldHover(null);
     clearTimeout(nudgeTimer);
     active().commit();
@@ -147,33 +159,46 @@ export function createLayoutEditor(engine: EngineHost) {
     setSelection(id && !host.locked().includes(id) ? id : null);
     const ids = group ?? (id && layers.assets().some((a) => a.id === id) ? [id] : []);
     layers.setIds(ids);
-    if (persist) remember("selection." + scene(), ids.length ? ids : id ? [id] : []);
   };
+  /** Locks the selection. The next click can take it back. */
+  function lock() {
+    const item = selected();
+    if (!item) return;
+    const ids = item.kind === "asset" ? [...layers.ids()] : [item.id];
+    layers.mark(ids, "locked", true);
+    select(null);
+    setLockedPick(ids);
+  }
+  function unlock() {
+    const ids = lockedPick();
+    layers.mark(ids, "locked", false);
+    setLockedPick([]);
+    // Only what is unlocked can be selected.
+    queueMicrotask(() => {
+      const assets = layers.assets().filter((a) => ids.includes(a.id));
+      if (assets.length) layers.choose(ids);
+      else select(ids[0] ?? null);
+    });
+  }
   const layers = createLayers(host, scene, elements, select);
 
-  // Wait for the draft to load before filtering a saved selection. Recheck
-  // membership after undo/redo without reselecting items the user cleared.
+  // Recheck membership after undo/redo without reselecting items the user cleared.
   let loadedScene: string | undefined;
   createEffect(
     () => ({ key: scene(), snapshot: session(scene()).snapshot }),
     ({ key, snapshot }) => {
       if (!snapshot || !("scene" in snapshot)) return;
-      const first = loadedScene !== key;
-      const ids = layers.ids();
-      const saved = first ? readPreference("selection." + key) : ids.length ? ids : [selection()];
-      const next = restoreSelection(saved, elements(), layers.eligible);
-      // Only when the engine opens. A scene that is clicked doesn't bring up an object.
-      if (first && loadedScene !== undefined) {
+      if (loadedScene !== key) {
         loadedScene = key;
         return;
       }
-      if (first || next.selection !== selection() || next.ids.length !== ids.length) {
+      const ids = layers.ids();
+      const next = restoreSelection(ids.length ? ids : [selection()], elements(), layers.eligible);
+      if (next.selection !== selection() || next.ids.length !== ids.length) {
         setSelection(next.selection);
         layers.setIds(next.ids);
         setCollision(false);
-        if (!first) remember("selection." + key, next.ids.length ? next.ids : [next.selection]);
       }
-      loadedScene = key;
     },
   );
   function resetWorkspace() {
@@ -181,8 +206,10 @@ export function createLayoutEditor(engine: EngineHost) {
     for (const reset of resets) reset();
     layers.reset();
     setSelection(null);
+    setLockedPick([]);
     setCollision(false);
     setDrawing(false);
+    writeDepth(null);
     setWorldHover(null);
     setOverlays(readOverlays());
   }
@@ -226,7 +253,7 @@ export function createLayoutEditor(engine: EngineHost) {
       pointer = undefined;
       placement.cancel();
       setGesture(null);
-      select(null, undefined, false);
+      select(null);
       setDrawing(false);
       setScene(next);
     }),
@@ -289,7 +316,10 @@ export function createLayoutEditor(engine: EngineHost) {
     select(null);
   }
   function toggleDrawing() {
-    if (!drawing()) select(null);
+    if (!drawing()) {
+      select(null);
+      writeDepth(null);
+    }
     setDrawing(!drawing());
   }
   function toggleCollision() {
@@ -299,7 +329,7 @@ export function createLayoutEditor(engine: EngineHost) {
     }
     const item = selected();
     if (item?.kind !== "asset" || item.plane !== "floor" || layers.selected().length !== 1) return;
-
+    writeDepth(null);
     setCollision(true);
   }
   function spriteRect(item: AssetElement) {
@@ -420,6 +450,12 @@ export function createLayoutEditor(engine: EngineHost) {
     drawing,
     setDrawing,
     toggleDrawing,
+    depth,
+    setDepth,
+    lockedPick,
+    setLockedPick,
+    lock,
+    unlock,
     trackPointer: (p: Point | undefined) => (pointer = p),
     gesture,
     field(change: LayoutEdit, commit: boolean) {
@@ -441,6 +477,7 @@ export function createLayoutEditor(engine: EngineHost) {
     visibleOverlays: () => {
       const shown = overlays();
       const reveal = (id: string) => worldHover() === id || selection() === id;
+      if (depth()) return { Obstacles: true, Triggers: false, Floor: false, Perspective: false };
       return {
         ...shown,
         Obstacles: collision() || drawing() || shown.Obstacles || selected()?.kind === "obstacle",

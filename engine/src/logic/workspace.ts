@@ -16,6 +16,13 @@ export function remember(name: string, value: unknown) {
   } catch {}
 }
 
+/** The part of each panel that was open last. */
+export function readTabs(): Record<string, string> {
+  const saved: unknown = readPreference("tabs");
+  if (!saved || typeof saved !== "object") return {};
+  return Object.fromEntries(Object.entries(saved).filter(([, id]) => typeof id === "string"));
+}
+
 export function clearWorkspace() {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {

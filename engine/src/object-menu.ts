@@ -10,8 +10,8 @@ export function objectMenu(e: LayoutEditor, camera: EditorCamera): MenuEntry[] {
   const l = e.layers;
   const asset = item.kind === "asset";
   const backdrop = l.assets().filter((a) => a.plane === "backdrop");
-  const flag = (name: "hidden" | "locked") => () => {
-    for (const id of asset ? [...l.ids()] : [item.id]) l.toggle(id, name);
+  const hide = () => {
+    l.mark(asset ? [...l.ids()] : [item.id], "hidden", true);
     e.select(null);
   };
   return [
@@ -52,8 +52,8 @@ export function objectMenu(e: LayoutEditor, camera: EditorCamera): MenuEntry[] {
           },
         ]
       : []),
-    { label: "Hide while editing", icon: EyeOff, run: flag("hidden") },
-    { label: "Lock", icon: Lock, run: flag("locked") },
+    { label: "Hide while editing", icon: EyeOff, run: hide },
+    { label: "Lock", icon: Lock, run: e.lock },
     "line",
     { label: "Delete", hint: "⌫", icon: Trash2, danger: true, run: e.remove },
   ];

@@ -5,7 +5,6 @@ import { Plus, Search, Star, Type, X } from "lucide";
 import {
   Action,
   Input,
-  Section,
   Segments,
   Select,
   ThumbnailRange,
@@ -14,7 +13,7 @@ import {
 } from "./components/ui/Controls";
 import type { LayoutEditor } from "./layout-editor";
 import { uploadedName, type Source } from "./logic/placement";
-import { SfxComposer } from "./sfx-composer";
+import type { Part } from "./components/ui/Tabs";
 import { preference } from "./library";
 import { pushRecent, toggleFavorite } from "./logic/library-filter";
 
@@ -26,13 +25,9 @@ type Entry = {
   info: string;
   image: Source;
 };
-export function AssetBrowser(props: {
-  editor: LayoutEditor;
-  sounds?: readonly import("./host").SfxAsset[];
-}) {
-  const e = props.editor;
+/** Everything that can be put into a scene. What was searched for stays while the panel is closed. */
+export function assetPart(e: LayoutEditor): Part {
   const lib = e.itch() ? e.itchLibrary() : undefined;
-  const [sfx, setSfx] = createSignal(false);
   const [size, setSize] = e.setting<number>("thumb", 64);
   const [names, setNames] = e.setting<boolean>("names", false);
   const [favorites, setFavorites] = preference("favorites");
@@ -123,145 +118,122 @@ export function AssetBrowser(props: {
     lib?.select(a.source === "itch.io" ? a.id : undefined);
     setRecent(pushRecent(recent(), a.id));
   }
-  return (
-    <Section
-      id="ins-assets"
-      title="Assets"
-      change={(open) => {
-        if (!open) setSfx(false);
-      }}
-      action={
-        <>
-          {lib && (
-            <Segments label="Library" value={sfx() ? "SFX" : "Art"}>
-              <Button aria-pressed={!sfx() ? "true" : "false"} onClick={() => setSfx(false)}>
-                Art
-              </Button>
-              <Button aria-pressed={sfx() ? "true" : "false"} onClick={() => setSfx(true)}>
-                SFX
-              </Button>
-            </Segments>
-          )}
-          <Show when={!sfx()}>
-            <ThumbnailRange size={size()} change={setSize} />
-            <Toggle tip="File names" on={names()} change={setNames}>
-              {icon(Type)}
-            </Toggle>
-          </Show>
-        </>
-      }
-    >
-      <Show
-        when={sfx()}
-        fallback={
-          <div class="asset-body" style={{ "--thumb": size() + "px" }}>
-            <div class="asset-tools">
-              <label class="input">
-                {icon(Search)}
-                <Input
-                  value={query()}
-                  aria-label="Search assets"
-                  placeholder="Search"
-                  onValueChange={(v) => {
-                    (lib?.query ?? setSearch)(v);
-                    reset();
-                  }}
-                />
-              </label>
-              <Select
-                label="Asset source"
-                items={sources}
-                value={source()}
-                change={(v) => {
-                  setSource(v);
-                  reset();
-                }}
-              />
-              <Segments label="Goes on the" value={e.placement.plane()}>
-                <For each={["floor", "backdrop"] as const}>
-                  {(plane) => (
-                    <Button
-                      aria-pressed={e.placement.plane() === plane ? "true" : "false"}
-                      onClick={() => e.placement.setPlane(plane)}
-                    >
-                      {plane === "floor" ? "Floor" : "Backdrop"}
-                    </Button>
-                  )}
-                </For>
-              </Segments>
-            </div>
-            <div class="rscroll" ref={scroll}>
-              <div class="lo-assets">
-                <For
-                  each={results().slice(0, limit())}
-                  fallback={<div class="lo-agroup">Nothing found</div>}
+  return {
+    id: "assets",
+    name: "Assets",
+    actions: () => (
+      <>
+        <ThumbnailRange size={size()} change={setSize} />
+        <Toggle tip="File names" on={names()} change={setNames}>
+          {icon(Type)}
+        </Toggle>
+      </>
+    ),
+    body: () => (
+      <div class="asset-body" style={{ "--thumb": size() + "px" }}>
+        <div class="asset-tools">
+          <label class="input">
+            {icon(Search)}
+            <Input
+              value={query()}
+              aria-label="Search assets"
+              placeholder="Search"
+              onValueChange={(v) => {
+                (lib?.query ?? setSearch)(v);
+                reset();
+              }}
+            />
+          </label>
+          <Select
+            label="Asset source"
+            items={sources}
+            value={source()}
+            change={(v) => {
+              setSource(v);
+              reset();
+            }}
+          />
+          <Segments label="Goes on the" value={e.placement.plane()}>
+            <For each={["floor", "backdrop"] as const}>
+              {(plane) => (
+                <Button
+                  aria-pressed={e.placement.plane() === plane ? "true" : "false"}
+                  onClick={() => e.placement.setPlane(plane)}
                 >
-                  {(a) => (
-                    <Button
-                      class="lo-asset"
-                      aria-label={a.name}
-                      aria-pressed={chosen() === a.id ? "true" : "false"}
-                      title={a.name + " · " + a.info}
-                      onPointerDown={(ev) => {
-                        if (ev.button === 0) e.placement.begin(a.image, ev);
-                      }}
-                      onClick={() => inspect(a)}
-                      onDblClick={() => e.placement.begin(a.image)}
-                    >
-                      <img loading="lazy" draggable="false" src={a.src} alt="" />
-                      <Show when={names()}>
-                        <span>{a.name}</span>
-                      </Show>
-                    </Button>
-                  )}
-                </For>
-              </div>
-              <Show when={results().length > limit()}>
-                <Button onClick={() => setLimit((n) => n + 96)}>
-                  Show more ({results().length - limit()})
+                  {plane === "floor" ? "Floor" : "Backdrop"}
                 </Button>
-              </Show>
-              <Show when={lib && (source() === "All" || source() === "itch.io")}>
-                {lib && <lib.Packs />}
-              </Show>
-            </div>
-            <Show when={selected()}>
-              {(a) => (
-                <div class="asset-detail">
-                  <div>
-                    <strong>{a().name}</strong>
-                    <small>{a().info}</small>
-                  </div>
-                  <Toggle
-                    tip="Favorite"
-                    on={favorites().includes(a().id)}
-                    change={() => setFavorites(toggleFavorite(favorites(), a().id))}
-                  >
-                    {icon(Star)}
-                  </Toggle>
-                  <Action
-                    data-size="icon-sm"
-                    tip="Put it in the middle of the canvas"
-                    onClick={() => e.placement.begin(a().image)}
-                  >
-                    {icon(Plus)}
-                  </Action>
-                  <Action
-                    data-variant="ghost"
-                    data-size="icon-sm"
-                    tip="Close"
-                    onClick={() => setChosen("")}
-                  >
-                    {icon(X)}
-                  </Action>
-                </div>
               )}
-            </Show>
+            </For>
+          </Segments>
+        </div>
+        <div class="rscroll" ref={scroll}>
+          <div class="lo-assets">
+            <For
+              each={results().slice(0, limit())}
+              fallback={<div class="lo-agroup">Nothing found</div>}
+            >
+              {(a) => (
+                <Button
+                  class="lo-asset"
+                  aria-label={a.name}
+                  aria-pressed={chosen() === a.id ? "true" : "false"}
+                  title={a.name + " · " + a.info}
+                  onPointerDown={(ev) => {
+                    if (ev.button === 0) e.placement.begin(a.image, ev);
+                  }}
+                  onClick={() => inspect(a)}
+                  onDblClick={() => e.placement.begin(a.image)}
+                >
+                  <img loading="lazy" draggable="false" src={a.src} alt="" />
+                  <Show when={names()}>
+                    <span>{a.name}</span>
+                  </Show>
+                </Button>
+              )}
+            </For>
           </div>
-        }
-      >
-        <SfxComposer sounds={props.sounds ?? []} />
-      </Show>
-    </Section>
-  );
+          <Show when={results().length > limit()}>
+            <Button onClick={() => setLimit((n) => n + 96)}>
+              Show more ({results().length - limit()})
+            </Button>
+          </Show>
+          <Show when={lib && (source() === "All" || source() === "itch.io")}>
+            {lib && <lib.Packs />}
+          </Show>
+        </div>
+        <Show when={selected()}>
+          {(a) => (
+            <div class="asset-detail">
+              <div>
+                <strong>{a().name}</strong>
+                <small>{a().info}</small>
+              </div>
+              <Toggle
+                tip="Favorite"
+                on={favorites().includes(a().id)}
+                change={() => setFavorites(toggleFavorite(favorites(), a().id))}
+              >
+                {icon(Star)}
+              </Toggle>
+              <Action
+                data-size="icon-sm"
+                tip="Put it in the middle of the canvas"
+                onClick={() => e.placement.begin(a().image)}
+              >
+                {icon(Plus)}
+              </Action>
+              <Action
+                data-variant="ghost"
+                data-size="icon-sm"
+                tip="Close"
+                onClick={() => setChosen("")}
+              >
+                {icon(X)}
+              </Action>
+            </div>
+          )}
+        </Show>
+      </div>
+    ),
+  };
 }

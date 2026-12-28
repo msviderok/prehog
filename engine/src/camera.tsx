@@ -267,8 +267,13 @@ export function createCamera(
     const travelled = next.scene !== player().scene;
     setPlayer(next);
     if (!enabled || !engine.scenes().length) return;
-    if (canvas().width !== game.clientWidth || canvas().height !== game.clientHeight)
+    const lastWidth = canvas().width;
+    if (lastWidth !== game.clientWidth || canvas().height !== game.clientHeight) {
       setCanvas(size());
+      // A panel that opens covers the right side. What is left of it stays where it is.
+      if (ready && lastWidth)
+        change({ ...now, x: now.x + (game.clientWidth - lastWidth) / 2 / now.zoom });
+    }
     if (!ready) {
       setScenes(engine.scenes());
       game.setAttribute("data-camera", "");
