@@ -19,7 +19,7 @@
     "id": "copy-names",
     "prompt": "At the end of the Scenery section of the engine, add a button that copies the names of all objects of the scene to the clipboard. Show that it worked, or why it did not.",
     "uses": [["Button"], ["Notice"]],
-    "props": ["tone=\"error\"", "tone=\"status\""]
+    "props": ["tone=\"error\"|tone={", "tone=\"status\"|tone={"]
   },
   {
     "id": "mirror",

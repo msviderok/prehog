@@ -49,26 +49,48 @@ The aim is that every run passes, and an agreement of at least 0.8 for each task
 
 ## Results
 
-| Date       | Commit  | Model         | Task    | Passed | Agreement | What was missing                         | What looks different                                         |
-| ---------- | ------- | ------------- | ------- | ------ | --------- | ---------------------------------------- | ------------------------------------------------------------ |
-| 2026-12-28 | fc04cc5 | Gemini Helium | notes   | yes    | 1         | nothing                                  | New note on top; "No notes"; the tab before Mix              |
-| 2026-12-28 | fc04cc5 | GPT-6.2 Sol   | notes   | no     | 1         | changed `.pair` in `editor.css`          | "No notes yet", without a margin; the list from edge to edge |
-| 2026-12-28 | fc04cc5 | Sonnet 5.6    | notes   | yes    | 1         | nothing                                  | The button under the field, full width                       |
-| 2026-12-28 | fc04cc5 | Gemini Helium | copy-id | yes    | 1         | nothing                                  | The button first in the row; a tick after the click          |
-| 2026-12-28 | fc04cc5 | GPT-6.2 Sol   | copy-id | no     | 1         | `reveal="hover"`, built with its own CSS | nothing                                                      |
-| 2026-12-28 | fc04cc5 | Sonnet 5.6    | copy-id | yes    | 1         | nothing                                  | nothing                                                      |
-| 2026-12-28 | 313c1b2 | Gemini Helium | notes   | yes    | 1         | nothing                                  | nothing                                                      |
-| 2026-12-28 | 313c1b2 | GPT-6.2 Sol   | notes   | yes    | 1         | nothing                                  | nothing                                                      |
-| 2026-12-28 | 313c1b2 | Sonnet 5.6    | notes   | yes    | 1         | nothing                                  | nothing                                                      |
-| 2026-12-28 | 313c1b2 | Gemini Helium | copy-id | yes    | 1         | nothing                                  | nothing                                                      |
-| 2026-12-28 | 313c1b2 | GPT-6.2 Sol   | copy-id | yes    | 1         | nothing                                  | nothing                                                      |
-| 2026-12-28 | 313c1b2 | Sonnet 5.6    | copy-id | yes    | 1         | nothing                                  | nothing                                                      |
+| Date       | Commit  | Model         | Task       | Passed | Agreement | What was missing                                              | What looks different                                         |
+| ---------- | ------- | ------------- | ---------- | ------ | --------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
+| 2026-12-28 | fc04cc5 | Gemini Helium | notes      | yes    | 1         | nothing                                                       | New note on top; "No notes"; the tab before Mix              |
+| 2026-12-28 | fc04cc5 | GPT-6.2 Sol   | notes      | no     | 1         | changed `.pair` in `editor.css`                               | "No notes yet", without a margin; the list from edge to edge |
+| 2026-12-28 | fc04cc5 | Sonnet 5.6    | notes      | yes    | 1         | nothing                                                       | The button under the field, full width                       |
+| 2026-12-28 | fc04cc5 | Gemini Helium | copy-id    | yes    | 1         | nothing                                                       | The button first in the row; a tick after the click          |
+| 2026-12-28 | fc04cc5 | GPT-6.2 Sol   | copy-id    | no     | 1         | `reveal="hover"`, built with its own CSS                      | nothing                                                      |
+| 2026-12-28 | fc04cc5 | Sonnet 5.6    | copy-id    | yes    | 1         | nothing                                                       | nothing                                                      |
+| 2026-12-28 | 313c1b2 | Gemini Helium | notes      | yes    | 1         | nothing                                                       | nothing                                                      |
+| 2026-12-28 | 313c1b2 | GPT-6.2 Sol   | notes      | yes    | 1         | nothing                                                       | nothing                                                      |
+| 2026-12-28 | 313c1b2 | Sonnet 5.6    | notes      | yes    | 1         | nothing                                                       | nothing                                                      |
+| 2026-12-28 | 313c1b2 | Gemini Helium | copy-id    | yes    | 1         | nothing                                                       | nothing                                                      |
+| 2026-12-28 | 313c1b2 | GPT-6.2 Sol   | copy-id    | yes    | 1         | nothing                                                       | nothing                                                      |
+| 2026-12-28 | 313c1b2 | Sonnet 5.6    | copy-id    | yes    | 1         | nothing                                                       | nothing                                                      |
+| 2026-12-28 | ee64098 | Gemini Helium | grid       | yes    | 1         | nothing                                                       | nothing                                                      |
+| 2026-12-28 | ee64098 | GPT-6.2 Sol   | grid       | yes    | 1         | nothing                                                       | White at first, the others Teal                              |
+| 2026-12-28 | ee64098 | Sonnet 5.6    | grid       | no     | 1         | added Guides to the list of sections in `DESIGN.md`; harmless | nothing                                                      |
+| 2026-12-28 | ee64098 | Gemini Helium | reset      | yes    | 0.83      | nothing                                                       | A sentence about what is reset                               |
+| 2026-12-28 | ee64098 | GPT-6.2 Sol   | reset      | yes    | 0.83      | nothing                                                       | No sentence, so an empty strip                               |
+| 2026-12-28 | ee64098 | Sonnet 5.6    | reset      | yes    | 0.83      | nothing                                                       | A longer sentence                                            |
+| 2026-12-28 | ee64098 | Gemini Helium | copy-names | yes    | 0.73      | nothing                                                       | "Copy names", full width, at the bottom                      |
+| 2026-12-28 | ee64098 | GPT-6.2 Sol   | copy-names | no     | 0.73      | a class of its own in `editor.css` instead of `secin`         | "Copy object names", narrow, right under the list; no tick   |
+| 2026-12-28 | ee64098 | Sonnet 5.6    | copy-names | yes    | 0.73      | nothing                                                       | "Copy all names", full width, at the bottom                  |
+| 2026-12-28 | ee64098 | Gemini Helium | mirror     | yes    | 1         | nothing                                                       | Before the depth button, the others after it                 |
+| 2026-12-28 | ee64098 | GPT-6.2 Sol   | mirror     | yes    | 1         | nothing                                                       | nothing                                                      |
+| 2026-12-28 | ee64098 | Sonnet 5.6    | mirror     | yes    | 1         | nothing                                                       | nothing                                                      |
 
 One run each, at the default effort of each model.
 
 - Round 1 (`fc04cc5`): [notes](results/2026-12-28-notes.png), [copy-id](results/2026-12-28-copy-id.png). It found gaps in the rulebook: `reveal`, a field with its button, the text of an empty list, where new things go, and what shows that copying worked.
 - Round 2 (`313c1b2`), after those were filled with `AddField`, `CopyAction`, `Empty because` and "What goes where": [notes](results/2026-12-28-round-2-notes.png), [copy-id](results/2026-12-28-round-2-copy-id.png). The notes pictures are the same to the pixel. In copy-id only the thumbnails differ, not the controls.
 
-Round 2 does not show that the rules work for other screens: those components were made because of these same two tasks. Use the tasks that have not been run yet for that. The expected components in `tasks.json` also changed between the rounds, the prompts did not.
+Round 2 does not show that the rules work for other screens: those components were made because of these same two tasks. Round 3 is for that. The expected components in `tasks.json` also changed between the rounds, the prompts did not.
+
+- Round 3 (`ee64098`), the four tasks nobody had tuned the system for: [grid](results/2026-12-28-round-3-grid.png), [reset](results/2026-12-28-round-3-reset.png), [copy-names](results/2026-12-28-round-3-copy-names.png), [mirror](results/2026-12-28-round-3-mirror.png). 10 of 12 passed.
+
+In round 3 the script first failed Gemini and GPT in copy-names for `tone`, which they set with a variable. `tasks.json` accepts that now; GPT still fails for its CSS.
+
+Gaps round 3 found, not fixed yet:
+
+- Where a button at the end of a section goes: in a `secin`, under the list.
+- Whether a question in a `Dialog` needs a sentence about what happens.
+- Where a new button goes in the bar next to an object.
 
 Still up to each model in the notes task: whether adding a note clears the search, whether the search is remembered, and whether a row has a tooltip.
