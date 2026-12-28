@@ -39,7 +39,14 @@ import { fitFrame, readView, saveView, type View } from "./logic/frame";
 import { engineKey, resolveKey } from "./logic/keymap";
 import { readRail, type RailState } from "./logic/rails";
 import { escapeStep } from "./logic/shortcuts";
-import { railKey, readPreference, readTabs, remember, createScrolls } from "./logic/workspace";
+import {
+  railKey,
+  readPreference,
+  readTabs,
+  remember,
+  restoreSelection,
+  createScrolls,
+} from "./logic/workspace";
 import { SnapOptions } from "./placement";
 import { scenePart } from "./scene-panel";
 import { createKit } from "./sfx-composer";
@@ -89,13 +96,16 @@ const arrows: Record<string, readonly [number, number]> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
-const popups = ".ctx:popover-open";
+const popups = ":is(.ctx, .fader-box):popover-open";
 /** Options that a click has opened. They leave the keys alone. */
 const pinned = ".fly[data-pinned]";
 const fields =
   "input:not([type=range],[type=checkbox]),textarea,select,[role=combobox],[role=textbox]";
 /** They have the arrow keys, and nothing else. */
 const steppers = "input[type=range],[role=slider],[role=separator],[role=tab]";
+
+/** What was selected when the engine was put away, and whether its settings were open. A reload forgets it. */
+let left: { scene: string; ids: string[]; object: boolean } | undefined;
 
 export function mount(
   host: HTMLElement,
@@ -142,13 +152,14 @@ export function mount(
     const [labels, setLabels] = editor?.setting<boolean>("labels", true) ?? [() => true, () => {}];
     const [hitboxes, setHitboxes] = createSignal(false);
     const [readouts, setReadouts] = createSignal(false);
-    /** The panel that is open. It starts closed, whatever was open the last time. */
-    const [place, setPlace] = createSignal<Place | null>(null);
     /** Whether the settings of the selection are open, over that panel. */
     const [object, setObject] = createSignal(false);
     const [tabs, setTabs] = createSignal<Record<string, string>>(readTabs());
-    const [lastPlace, setLastPlace] = createSignal<Place>(
-      places.find(({ id }) => id === readPreference("panel"))?.id ?? "scene",
+    const last = places.find(({ id }) => id === readPreference("panel"))?.id ?? "scene";
+    const [lastPlace, setLastPlace] = createSignal<Place>(last);
+    /** The panel that is open. The engine comes back the way it was put away. */
+    const [place, setPlace] = createSignal<Place | null>(
+      readPreference("open") === true ? last : null,
     );
     const picked = () => !!editor?.selected();
     const shown = () => (object() && picked() ? ("object" as const) : place());
@@ -162,6 +173,7 @@ export function mount(
     function openPlace(next: Place | null) {
       setObject(false);
       setPlace(next);
+      remember("open", !!next);
       if (next) {
         setLastPlace(next);
         remember("panel", next);
@@ -182,6 +194,15 @@ export function mount(
         if (!paused()) engine.jump();
       });
     release = () => {
+      const selection = editor?.selection();
+      if (editor && selection) {
+        const ids = editor.layers.ids();
+        left = {
+          scene: editor.scene(),
+          ids: ids.length ? [...ids] : [selection],
+          object: object(),
+        };
+      }
       shadow.dispatchEvent(new Event("cancelgesture", { cancelable: true }));
       editor?.placement.cancel();
       editor?.interaction.cancel();
@@ -221,6 +242,21 @@ export function mount(
       () => editor?.selected()?.id,
       (id) => {
         if (!id) setObject(false);
+      },
+    );
+    let before = left;
+    left = undefined;
+    createEffect(
+      () => (editor?.layout() ? editor.scene() : undefined),
+      (scene) => {
+        if (!editor || !scene || !before) return;
+        const { ids, object, scene: was } = before;
+        before = undefined;
+        if (was !== scene || editor.selection()) return;
+        const back = restoreSelection(ids, editor.layout()!.elements, editor.layers.eligible);
+        if (!back.selection) return;
+        editor.select(back.selection, back.ids);
+        if (object) setObject(true);
       },
     );
     function resizeRail(next: RailState, snap?: boolean) {

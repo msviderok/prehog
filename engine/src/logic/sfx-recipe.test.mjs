@@ -102,6 +102,18 @@ test("different seeds produce different sequences", () => {
   assert.notDeepEqual(a, b);
 });
 
+test("pitch moves every step by the same semitones, and keeps the jitter and the timing", () => {
+  const base = { ...defaultRecipe("test"), clips: sampleClips };
+  const plain = buildSequence({ ...base, pitch: undefined });
+  const octave = buildSequence({ ...base, pitch: -12 });
+  assert.deepEqual(
+    octave.map((step) => ({ ...step, rate: step.rate * 2 })),
+    plain,
+  );
+  assert.equal(validateRecipe({ ...base, pitch: 40 }).pitch, 24);
+  assert.equal(validateRecipe({ ...base, pitch: undefined }).pitch, 0);
+});
+
 test("recipeDuration equals stepCount / pace", () => {
   assert.equal(recipeDuration({ stepCount: 8, pace: 2 }), 4);
   assert.equal(recipeDuration({ stepCount: 12, pace: 1.5 }), 8);

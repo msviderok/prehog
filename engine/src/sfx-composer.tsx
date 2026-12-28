@@ -1,22 +1,13 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
-import {
-  AlertTriangle,
-  Dices,
-  Download,
-  Play,
-  RotateCcw,
-  Save,
-  SlidersHorizontal,
-  Square,
-  X,
-} from "lucide";
+import { AlertTriangle, Dices, Download, Play, RotateCcw, Save, Square, X } from "lucide";
 import { trialEvent } from "../../engine-bridge/footstep-trial";
 import { TextField } from "./components/ui/Field";
 import { Choices } from "./components/ui/Choices";
 import { RowAction, RowEnd, DeleteAction } from "./components/ui/Row";
 import { Notice, GroupHead, Value, TextLink } from "./components/ui/Text";
-import { Adjustment, NumberField } from "./components/ui/Adjustment";
+import { NumberField } from "./components/ui/Adjustment";
+import { Fader } from "./components/ui/Fader";
 import { Button } from "./components/ui/Button";
 import { Action, Select, icon } from "./components/ui/Controls";
 import type { Evidence } from "./credits";
@@ -56,6 +47,7 @@ type BakeResult = {
 };
 
 const SFX_TAG = "sound-effects";
+const defaults = defaultRecipe();
 
 function formatLicense(data: Evidence | undefined): string {
   if (!data || data.truncated || data.notices.length || data.licenseEvidence.length !== 1) {
@@ -81,7 +73,6 @@ export function createKit(setting: LayoutEditor["setting"]) {
   const [error, setError] = createSignal("");
   const [evidence, setEvidence] = createSignal<Record<string, Evidence>>({});
   const [showSources, setShowSources] = createSignal(false);
-  const [openClip, setOpenClip] = createSignal<string | null>(null);
 
   const lifetime = new AbortController();
   let pending: AbortController | undefined;
@@ -197,6 +188,11 @@ export function createKit(setting: LayoutEditor["setting"]) {
     });
   }
 
+  /** Up to its end is no trim at all. */
+  function trimOut(clip: RecipeClip, end: number) {
+    updateClip(clip.id, { trimEnd: clip.duration && end >= clip.duration - 0.005 ? 0 : end });
+  }
+
   function removeClip(id: string) {
     updateRecipe({ clips: recipe().clips.filter((c) => c.id !== id) });
   }
@@ -267,6 +263,11 @@ export function createKit(setting: LayoutEditor["setting"]) {
     if (playing()) preview?.tune(recipe().volume, pace);
   }
 
+  function tunePitch(pitch: number) {
+    updateRecipe({ pitch });
+    if (playing()) preview?.tune(recipe().volume, recipe().pace, pitch);
+  }
+
   function rerollSeed() {
     const seed = Math.floor(Math.random() * 1_000_000) + 1;
     const rng = mulberry32(seed);
@@ -279,15 +280,15 @@ export function createKit(setting: LayoutEditor["setting"]) {
   }
 
   function resetSettings() {
-    const defaults = defaultRecipe(recipe().name);
     updateRecipe({
       stepCount: defaults.stepCount,
       pace: defaults.pace,
       volume: defaults.volume,
+      pitch: defaults.pitch,
       volumeJitter: defaults.volumeJitter,
       pitchJitter: defaults.pitchJitter,
     });
-    if (playing()) preview?.tune(defaults.volume, defaults.pace);
+    if (playing()) preview?.tune(defaults.volume, defaults.pace, defaults.pitch);
   }
 
   async function saveRecipe() {
@@ -312,6 +313,7 @@ export function createKit(setting: LayoutEditor["setting"]) {
       setRecipe(result);
       setRecipes((prev) => [result, ...prev.filter((r) => r.name !== result.name)]);
       setStatus(`Saved ${result.name}.json`);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save recipe.");
     } finally {
@@ -372,6 +374,7 @@ export function createKit(setting: LayoutEditor["setting"]) {
           ? `Baked ${result.name} → manifest.json`
           : result.notice || `Saved ${result.localPath}`,
       );
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not bake loop.");
     } finally {
@@ -426,116 +429,113 @@ export function createKit(setting: LayoutEditor["setting"]) {
   }
   /** Under the list, as long as there is something in it. */
   function Tray() {
+    /** What the name is asked for. */
+    const [naming, setNaming] = createSignal<"save" | "bake" | null>(null);
     onCleanup(() => queueMicrotask(stopAudio));
+    async function finish() {
+      const done = naming() === "bake" ? await bakeLoop() : await saveRecipe();
+      if (done) setNaming(null);
+    }
     return (
-      <div class="sfx tray" role="group" aria-label="Recipe">
+      <div class="sfx tray" role="group" aria-label="Composer">
+        <GroupHead
+          name="Composer"
+          count={`${recipe().clips.length} ${recipe().clips.length === 1 ? "clip" : "clips"} · ${formatSeconds(recipeDuration(recipe()))}`}
+          actions={
+            <>
+              <Action
+                tip="Re-roll seed and settings"
+                hint={`#${recipe().seed}`}
+                onClick={rerollSeed}
+              >
+                {icon(Dices)}
+              </Action>
+              <Action tip="Reset settings" onClick={resetSettings}>
+                {icon(RotateCcw)}
+              </Action>
+              <Action tip="Save recipe" disabled={!!busy()} onClick={() => setNaming("save")}>
+                {icon(Save)}
+              </Action>
+              <Action
+                tip="Clear composer"
+                onClick={() => {
+                  stopAudio();
+                  updateRecipe({ clips: [] });
+                  setError("");
+                  setStatus("");
+                }}
+              >
+                {icon(X)}
+              </Action>
+            </>
+          }
+        />
         <Notes />
-        <div class="line">
-          <TextField
-            label="Recipe name"
-            placeholder="Recipe name"
-            value={recipe().name}
-            change={(name) => updateRecipe({ name })}
-          />
-          <Action
-            size="icon"
-            tip="Save recipe"
-            disabled={!!busy()}
-            onClick={() => void saveRecipe()}
-          >
-            {icon(Save)}
-          </Action>
-          <Action
-            size="icon"
-            tip="Clear kit"
-            onClick={() => {
-              stopAudio();
-              updateRecipe({ clips: [] });
-              setError("");
-              setStatus("");
-            }}
-          >
-            {icon(X)}
-          </Action>
-        </div>
 
         <div class="sfx-list">
-          <For each={recipe().clips}>
+          <For each={recipe().clips} keyed={(clip) => clip.id}>
             {(clip) => {
-              const expanded = () => openClip() === clip.id;
-              const summary = () => {
-                const gain = `${Math.round(clip.gain * 100)}%`;
-                if (clip.trimStart > 0 || clip.trimEnd > 0) {
-                  return `${gain} · ${clip.trimStart.toFixed(2)}–${clip.trimEnd.toFixed(2)}s`;
-                }
-                return gain;
-              };
+              const end = () => clip().trimEnd || clip().duration || 0;
               return (
-                <div class="sfx-clip" data-open={expanded() ? "" : undefined}>
-                  <div class="sfx-clip-row">
-                    <span class="sfx-clip-name" title={clip.label}>
-                      {clip.label}
-                    </span>
-                    <RowEnd>
-                      <Value width="s">{summary()}</Value>
-                      <RowAction
-                        tip={expanded() ? "Hide clip controls" : "Edit gain and trim"}
-                        aria-label={`Edit ${clip.label}`}
-                        aria-pressed={expanded() ? "true" : "false"}
-                        reveal="keep"
-                        onClick={() => setOpenClip((cur) => (cur === clip.id ? null : clip.id))}
-                      >
-                        {icon(SlidersHorizontal)}
-                      </RowAction>
-                      <RowAction
-                        tip="Remove clip"
-                        aria-label={`Remove ${clip.label}`}
-                        reveal="hover"
-                        onClick={() => {
-                          if (openClip() === clip.id) setOpenClip(null);
-                          removeClip(clip.id);
-                        }}
-                      >
-                        {icon(X)}
-                      </RowAction>
-                    </RowEnd>
-                  </div>
-                  <Show when={expanded()}>
-                    <div class="sfx-clip-controls">
-                      <Adjustment
-                        label="Gain"
-                        min={0}
-                        max={200}
-                        step={5}
-                        unit="%"
-                        value={Math.round(clip.gain * 100)}
-                        change={(v) => updateClip(clip.id, { gain: v / 100 })}
-                        commit={(v) => updateClip(clip.id, { gain: v / 100 })}
-                      />
-                      <div class="pair">
-                        <NumberField
-                          label="In"
-                          min={0}
-                          max={600}
-                          step={0.01}
-                          digits={2}
-                          unit="s"
-                          value={clip.trimStart}
-                          commit={(trimStart) => updateClip(clip.id, { trimStart })}
-                        />
-                        <NumberField
-                          label="Out"
-                          min={0}
-                          max={600}
-                          step={0.01}
-                          digits={2}
-                          unit="s"
-                          value={clip.trimEnd}
-                          commit={(trimEnd) => updateClip(clip.id, { trimEnd })}
-                        />
-                      </div>
-                    </div>
-                  </Show>
+                <div
+                  class="sfx-clip"
+                  data-trimmed={clip().trimStart || clip().trimEnd ? "" : undefined}
+                >
+                  <span class="sfx-clip-name" title={clip().label}>
+                    {clip().label}
+                  </span>
+                  <span class="sfx-trim">
+                    <NumberField
+                      quiet
+                      label="In"
+                      min={0}
+                      max={end() || 600}
+                      step={0.01}
+                      digits={2}
+                      unit="s"
+                      reset={0}
+                      value={clip().trimStart}
+                      change={(trimStart) => updateClip(clip().id, { trimStart })}
+                      commit={(trimStart) => updateClip(clip().id, { trimStart })}
+                    />
+                    <NumberField
+                      quiet
+                      label="Out"
+                      placeholder="End"
+                      min={clip().trimStart}
+                      max={clip().duration ?? 600}
+                      step={0.01}
+                      digits={2}
+                      unit="s"
+                      reset={clip().duration}
+                      value={end() || ""}
+                      change={(trimEnd) => trimOut(clip(), trimEnd)}
+                      commit={(trimEnd) => trimOut(clip(), trimEnd)}
+                      clear={() => updateClip(clip().id, { trimEnd: 0 })}
+                    />
+                  </span>
+                  <RowEnd>
+                    <Fader
+                      quiet
+                      label="Gain"
+                      of={clip().label}
+                      min={0}
+                      max={200}
+                      step={5}
+                      unit="%"
+                      value={Math.round(clip().gain * 100)}
+                      reset={100}
+                      change={(gain) => updateClip(clip().id, { gain: gain / 100 })}
+                    />
+                    <RowAction
+                      tip="Remove clip"
+                      aria-label={`Remove ${clip().label}`}
+                      reveal="hover"
+                      onClick={() => removeClip(clip().id)}
+                    >
+                      {icon(X)}
+                    </RowAction>
+                  </RowEnd>
                 </div>
               );
             }}
@@ -565,90 +565,139 @@ export function createKit(setting: LayoutEditor["setting"]) {
           </Show>
         </Show>
 
-        <Adjustment
-          label="Volume"
-          min={0}
-          max={100}
-          value={Math.round(recipe().volume * 100)}
-          step={5}
-          unit="%"
-          change={tuneVolume}
-          commit={tuneVolume}
-        />
-        <Adjustment
-          label="Pace"
-          min={50}
-          max={400}
-          value={Math.round(recipe().pace * 100)}
-          step={5}
-          unit="%"
-          change={tunePace}
-          commit={tunePace}
-        />
-        <Adjustment
-          label="Vol jitter"
-          min={0}
-          max={50}
-          value={Math.round(recipe().volumeJitter * 100)}
-          step={5}
-          unit="%"
-          change={(v) => updateRecipe({ volumeJitter: v / 100 })}
-          commit={(v) => updateRecipe({ volumeJitter: v / 100 })}
-        />
-        <Adjustment
-          label="Pitch jitter"
-          min={0}
-          max={30}
-          value={Math.round(recipe().pitchJitter * 100)}
-          step={5}
-          unit="%"
-          change={(v) => updateRecipe({ pitchJitter: v / 100 })}
-          commit={(v) => updateRecipe({ pitchJitter: v / 100 })}
-        />
-
-        <div class="line">
-          <Select
-            label="Steps"
-            value={String(recipe().stepCount)}
-            items={STEP_COUNTS.map(String)}
-            name={(v) => `${v} steps`}
-            change={(v) => updateRecipe({ stepCount: Number(v) })}
+        <div class="sfx-mixer">
+          <Fader
+            label="Volume"
+            min={0}
+            max={100}
+            step={5}
+            unit="%"
+            value={Math.round(recipe().volume * 100)}
+            reset={defaults.volume * 100}
+            change={tuneVolume}
           />
-          <Value>
-            {formatSeconds(recipeDuration(recipe()))} · #{recipe().seed}
-          </Value>
-          <Action size="icon" tip="Reset to defaults" onClick={resetSettings}>
-            {icon(RotateCcw)}
-          </Action>
-          <Action size="icon" tip="Re-roll seed & settings" onClick={rerollSeed}>
-            {icon(Dices)}
-          </Action>
+          <Fader
+            label="Pace"
+            min={50}
+            max={400}
+            step={5}
+            unit="%"
+            value={Math.round(recipe().pace * 100)}
+            reset={defaults.pace * 100}
+            change={tunePace}
+          />
+          <Fader
+            label="Pitch"
+            min={-24}
+            max={24}
+            step={1}
+            unit="st"
+            value={recipe().pitch ?? 0}
+            reset={0}
+            change={tunePitch}
+          />
+          <Fader
+            label="Vol jitter"
+            mark="Vol ±"
+            min={0}
+            max={50}
+            step={1}
+            unit="%"
+            value={Math.round(recipe().volumeJitter * 100)}
+            reset={defaults.volumeJitter * 100}
+            change={(v) => updateRecipe({ volumeJitter: v / 100 })}
+          />
+          <Fader
+            label="Pitch jitter"
+            mark="Pitch ±"
+            min={0}
+            max={30}
+            step={1}
+            unit="%"
+            value={Math.round(recipe().pitchJitter * 100)}
+            reset={defaults.pitchJitter * 100}
+            change={(v) => updateRecipe({ pitchJitter: v / 100 })}
+          />
         </div>
 
-        <Choices
-          label="Gait"
-          value={running() ? "run" : "walk"}
-          options={[
-            ["walk", "Walk"],
-            ["run", "Run"],
-          ]}
-          change={(gait) => {
-            setRunning(gait === "run");
-            preview?.move(true, gait === "run");
-          }}
-        />
-
-        <div class="line">
-          <Button onClick={() => void runRecipe("preview")}>
-            {icon(playing() ? Square : Play)}
-            {playing() ? "Stop" : "Preview"}
-          </Button>
-          <Button onClick={() => void runRecipe("trial")}>Try in game</Button>
-          <Button variant="primary" disabled={!!busy()} onClick={() => void bakeLoop()}>
-            {icon(Download)}
-            Bake
-          </Button>
-        </div>
+        <Show
+          when={naming()}
+          fallback={
+            <div class="sfx-transport">
+              <div class="sfx-play">
+                <Button onClick={() => void runRecipe("preview")}>
+                  {icon(playing() ? Square : Play)}
+                  {playing() ? "Stop" : "Preview"}
+                </Button>
+              </div>
+              <Choices
+                label="Gait"
+                value={running() ? "run" : "walk"}
+                options={[
+                  ["walk", "Walk"],
+                  ["run", "Run"],
+                ]}
+                change={(gait) => {
+                  setRunning(gait === "run");
+                  preview?.move(true, gait === "run");
+                }}
+              />
+              <Select
+                label="Steps"
+                value={String(recipe().stepCount)}
+                items={STEP_COUNTS.map(String)}
+                name={(v) => `${v} steps`}
+                change={(v) => updateRecipe({ stepCount: Number(v) })}
+              />
+              <div class="sfx-out">
+                <Button onClick={() => void runRecipe("trial")}>Try in game</Button>
+                <Button variant="primary" disabled={!!busy()} onClick={() => setNaming("bake")}>
+                  {icon(Download)}
+                  Bake
+                </Button>
+              </div>
+            </div>
+          }
+        >
+          <form
+            class="line"
+            ref={(node) =>
+              // The click that opened it gives the focus back to the game first.
+              requestAnimationFrame(() => {
+                const field = node.querySelector("input");
+                field?.focus();
+                field?.select();
+              })
+            }
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!busy()) void finish();
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setNaming(null);
+            }}
+          >
+            <TextField
+              label={naming() === "bake" ? "Sound name" : "Recipe name"}
+              placeholder={naming() === "bake" ? "Sound name" : "Recipe name"}
+              value={recipe().name}
+              change={(name) => updateRecipe({ name })}
+            />
+            <Button variant="ghost" onClick={() => setNaming(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!!busy() || !slugifyRecipeName(recipe().name)}
+            >
+              {naming() === "bake" ? "Bake" : "Save"}
+            </Button>
+          </form>
+        </Show>
       </div>
     );
   }

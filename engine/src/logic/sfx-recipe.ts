@@ -55,6 +55,8 @@ export type SfxRecipe = {
   volume: number;
   /** Symmetric random volume variation fraction (0..0.5). */
   volumeJitter: number;
+  /** Semitones up or down for every clip (-24..24). Recipes from before it have none. */
+  pitch?: number;
   /** Symmetric random playback rate variation fraction (0..0.3). */
   pitchJitter: number;
   /** Deterministic PRNG seed for no-repeat draw and jitter. */
@@ -124,6 +126,7 @@ export function defaultRecipe(name = "footstep-kit"): SfxRecipe {
     stepCount: 8,
     pace: 2,
     volume: 0.75,
+    pitch: 0,
     volumeJitter: 0.1,
     pitchJitter: 0.08,
     seed: 1,
@@ -138,6 +141,7 @@ export function buildSequence(recipe: SfxRecipe): StepEvent[] {
   const interval = 1 / pace;
   const volJitter = clamp(recipe.volumeJitter, 0, 0.5);
   const pitchJitter = clamp(recipe.pitchJitter, 0, 0.3);
+  const base = 2 ** (clamp(recipe.pitch ?? 0, -24, 24) / 12);
   const master = clamp(recipe.volume, 0, 1);
   const rng = mulberry32(recipe.seed);
   const events: StepEvent[] = [];
@@ -153,7 +157,7 @@ export function buildSequence(recipe: SfxRecipe): StepEvent[] {
       time: i * interval,
       clipIndex,
       gain: clamp(master * clip.gain * (1 + vOffset), 0, 2),
-      rate: clamp(1 + pOffset, 0.5, 2),
+      rate: base * (1 + pOffset),
       trimStart: Math.max(0, clip.trimStart),
       trimEnd: Math.max(0, clip.trimEnd),
     });
@@ -254,6 +258,7 @@ export function validateRecipe(raw: unknown): SfxRecipe | null {
     stepCount: Math.round(clamp(Number(r.stepCount ?? 8), 1, 64)),
     pace: clamp(Number(r.pace ?? 2), 0.25, 8),
     volume: clamp(Number(r.volume ?? 0.75), 0, 1),
+    pitch: clamp(Number(r.pitch ?? 0), -24, 24),
     volumeJitter: clamp(Number(r.volumeJitter ?? 0.1), 0, 0.5),
     pitchJitter: clamp(Number(r.pitchJitter ?? 0.08), 0, 0.3),
     seed: Math.floor(Number(r.seed ?? 1)) >>> 0,

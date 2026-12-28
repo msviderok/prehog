@@ -58,13 +58,14 @@ function scheduleClip(
 }
 
 export interface Audition extends FootstepTrial {
-  tune(volume: number, pace: number): void;
+  tune(volume: number, pace: number, pitch?: number): void;
 }
 
 export async function prepareRecipe(recipe: SfxRecipe, signal: AbortSignal): Promise<Audition> {
   if (!recipe.clips.length) throw new Error("Add at least one clip first.");
   let pace = recipe.pace;
   let volume = recipe.volume;
+  let pitch = recipe.pitch ?? 0;
   let sequence = buildSequence({ ...recipe, volume: 1 });
   const ctx = new AudioContext();
   const gain = ctx.createGain(),
@@ -126,11 +127,15 @@ export async function prepareRecipe(recipe: SfxRecipe, signal: AbortSignal): Pro
   }
   return {
     dispose,
-    tune(nextVolume, nextPace) {
+    tune(nextVolume, nextPace, nextPitch = pitch) {
       volume = nextVolume;
+      if (pitch !== nextPitch) {
+        pitch = nextPitch;
+        sequence = buildSequence({ ...recipe, pace, pitch, volume: 1 });
+      }
       if (pace !== nextPace) {
         pace = nextPace;
-        sequence = buildSequence({ ...recipe, pace, volume: 1 });
+        sequence = buildSequence({ ...recipe, pace, pitch, volume: 1 });
         if (moving) {
           window.clearTimeout(timer);
           timer = window.setTimeout(playStep, Math.max(50, 1000 / (pace * (sprint ? 2 : 1))));

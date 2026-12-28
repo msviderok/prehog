@@ -490,6 +490,7 @@ kbd {
 }
 .num-unit {
   padding-right: 6px;
+  white-space: nowrap;
   color: var(--muted-foreground);
   pointer-events: none;
 }
@@ -520,6 +521,26 @@ kbd {
 }
 .nf[data-disabled] {
   opacity: var(--e-disabled);
+}
+.nf[data-quiet] {
+  background: transparent;
+}
+.nf[data-quiet] .sl-label,
+.nf[data-quiet] .num-box {
+  font-size: var(--e-text-small);
+}
+.nf[data-quiet] .sl-label {
+  padding: 0 2px 0 0;
+}
+.nf[data-quiet] .num-box {
+  flex: none;
+  width: 36px;
+}
+.nf[data-quiet] .num-unit {
+  padding-right: 2px;
+}
+.nf[data-quiet]:not([data-changed], :focus-within) .num {
+  color: var(--muted-foreground);
 }
 [data-changed] > .sl-label {
   color: var(--foreground);
@@ -632,6 +653,124 @@ kbd {
 }
 .track:focus-visible {
   outline-offset: 2px;
+}
+
+/* fader: a number, and its slider upright where it is pressed */
+.fader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-space-4);
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--e-control);
+  padding: 0 8px;
+  border: 1px solid var(--input);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+.fader::after {
+  content: "";
+  position: absolute;
+  inset: auto calc((1 - var(--to)) * 100%) 0 calc(var(--from) * 100%);
+  height: 2px;
+  background: var(--e-mark);
+}
+.fader[data-quiet] {
+  justify-content: flex-end;
+  min-width: 42px;
+  height: var(--e-control-small);
+  padding: 0 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: var(--e-text-small);
+}
+.fader[data-quiet]::after {
+  content: none;
+}
+.fader[aria-expanded="true"] {
+  border-color: var(--e-mark);
+  color: var(--foreground);
+}
+.fader-name {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fader-value {
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) and (pointer: fine) {
+  .fader:not([aria-expanded="true"]):hover {
+    border-color: color-mix(in oklch, var(--foreground), transparent 70%);
+    color: var(--foreground);
+  }
+}
+.fader-box {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 46px;
+  margin: 0;
+  padding: 0 0 8px;
+  border: 1px solid var(--e-mark);
+  background: var(--e-held);
+  color: var(--foreground);
+  font: inherit;
+  pointer-events: auto;
+}
+/* Held, it only shows the value: the press belongs to the button below it. */
+.fader-box[data-held] {
+  pointer-events: none;
+}
+.fader-box .num-box {
+  height: var(--e-control-small);
+  background: transparent;
+  font-size: var(--e-text-small);
+}
+.fader-box .num-unit {
+  color: inherit;
+}
+/* As high as the track, and not as high as ui-sdk makes one that stands. */
+.fader-box [data-slot="slider"],
+.fader-control {
+  height: auto;
+  min-height: 0;
+}
+.fader-control {
+  display: flex;
+  justify-content: center;
+  width: 44px;
+  padding-top: 6px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+/* The same track and thumb as a slider that lies down. */
+.fader-track {
+  position: relative;
+  width: 4px;
+  height: 88px;
+  background: var(--background);
+}
+.fader-fill {
+  width: 100%;
+  background: var(--e-mark);
+}
+.fader-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--foreground);
+  outline: 1px solid var(--e-mark);
+}
+.fader-thumb:has(:focus-visible) {
+  outline-width: 2px;
 }
 
 /* tooltip (ui-sdk Tooltip) */

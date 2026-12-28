@@ -931,20 +931,14 @@
   gap: 0;
 }
 .sfx-clip {
-  display: grid;
-}
-.sfx-clip[data-open] {
-  background: color-mix(in oklch, var(--secondary), transparent 65%);
-}
-.sfx-clip-row {
   display: flex;
   align-items: center;
-  gap: var(--e-space-4);
+  gap: var(--e-space-8);
   min-height: 26px;
   padding: 0 var(--e-space-4);
 }
-.sfx-clip-row:hover {
-  background: color-mix(in oklch, var(--secondary), transparent 55%);
+.sfx-clip:hover {
+  background: var(--e-well);
 }
 .sfx-clip-name {
   flex: 1;
@@ -953,10 +947,43 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sfx-clip-controls {
-  display: grid;
+.sfx-trim {
+  display: flex;
   gap: var(--e-space-4);
-  padding: var(--e-space-4) var(--e-space-6) var(--e-space-6);
+}
+.sfx-mixer {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--e-space-4);
+}
+.sfx-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-space-4);
+  /* As high as the field for the name, which takes its place. */
+  min-height: 30px;
+}
+/* As wide with Stop as with Preview. */
+.sfx-play {
+  display: grid;
+  min-width: 82px;
+}
+.sfx-out {
+  display: flex;
+  gap: var(--e-space-4);
+  margin-left: auto;
+}
+@container (max-width: 420px) {
+  .sfx-mixer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sfx-mixer > :first-child {
+    grid-column: 1 / -1;
+  }
+  .sfx-clip:not(:hover, :focus-within, [data-trimmed]) .sfx-trim {
+    display: none;
+  }
 }
 /* A narrow panel keeps its room for the names: the controls of a file come with the pointer or the focus. */
 .pack-group {
@@ -1130,7 +1157,9 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  border-top: 1px solid var(--sidebar-primary);
+  container-type: inline-size;
+  border-top: 2px solid var(--sidebar-primary);
+  background: var(--e-raised);
 }
 
 /* the bar next to the selection */

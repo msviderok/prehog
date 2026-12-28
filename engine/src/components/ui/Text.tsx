@@ -22,7 +22,7 @@ export function Empty(p: { because: keyof typeof nothing }) {
   return <div class="empty">{nothing[p.because]}</div>;
 }
 /** The name over a part of a list or a form that does not close. One that closes is a `Section`. */
-export function GroupHead(p: { name: string; count?: number; actions?: JSX.Element }) {
+export function GroupHead(p: { name: string; count?: number | string; actions?: JSX.Element }) {
   return (
     <div class="group-head">
       <span>{p.name}</span>
