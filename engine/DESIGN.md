@@ -55,7 +55,7 @@ Nothing fits? Add a primitive to `components/ui`, its styles to `ui.css`, an exa
 
 ### Layout classes
 
-A feature arranges components with these: `secin` (the body of a part), `pair` (two next to each other), `nums` (two numbers with a link between), `acts` (icon buttons), `line` (a field and what belongs to it), `rscroll list` (the rows, scrolling). It restyles no component: no new rule may name a class of `ui.css` or a `data-` attribute of a component.
+A feature arranges components with these: `secin` (the body of a part), `pair` (two next to each other; two numbers get the same width), `nums` (two numbers with a link between), `acts` (icon buttons), `line` (a field and what belongs to it), `rscroll list` (the rows, scrolling). It restyles no component: no new rule may name a class of `ui.css` or a `data-` attribute of a component.
 
 ### What goes where
 

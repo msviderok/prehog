@@ -555,19 +555,17 @@ export function SfxPacks(props: {
   }
 
   if (live()) {
-    void Promise.all([
-      request<CatalogPack[]>("catalog", { tag: SFX_TAG }, shelf.signal),
-      request<Listing[]>("discover", { tag: SFX_TAG }, shelf.signal),
-    ])
-      .then(([cats, listings]) => {
-        setCatalog(cats);
-        shelf.setFeed(listings);
-      })
-      .catch((err) => {
-        if (!shelf.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Could not load SFX packs.");
-        }
-      });
+    const failed = (err: unknown) => {
+      if (!shelf.signal.aborted)
+        setError(err instanceof Error ? err.message : "Could not load SFX packs.");
+    };
+    // Apart, so the downloaded packs are there when itch.io isn't.
+    request<CatalogPack[]>("catalog", { tag: SFX_TAG }, shelf.signal)
+      .then(setCatalog)
+      .catch(failed);
+    request<Listing[]>("discover", { tag: SFX_TAG }, shelf.signal)
+      .then(shelf.setFeed)
+      .catch(failed);
     void fetchGoodGameSounds(shelf.signal)
       .then((list) => setGoodGameSounds(list))
       .catch(() => {});
