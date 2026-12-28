@@ -7,9 +7,6 @@ import path from 'node:path'
 const cwd = process.cwd()
 
 function findMainRepoRoot() {
-  if (process.env.T3CODE_PROJECT_ROOT) {
-    return process.env.T3CODE_PROJECT_ROOT
-  }
   const res = spawnSync('git', ['rev-parse', '--git-common-dir'], {
     cwd,
     encoding: 'utf8',
@@ -17,6 +14,9 @@ function findMainRepoRoot() {
   if (res.status === 0 && res.stdout.trim()) {
     const commonDir = path.resolve(cwd, res.stdout.trim())
     return path.dirname(commonDir)
+  }
+  if (process.env.T3CODE_PROJECT_ROOT) {
+    return process.env.T3CODE_PROJECT_ROOT
   }
   return null
 }

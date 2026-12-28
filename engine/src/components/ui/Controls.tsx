@@ -160,7 +160,7 @@ export function ContextMenu(props: {
   );
 }
 let closed = -Infinity;
-export function Action(props: ButtonProps & { tip: string; hint?: string }) {
+export function Action(props: ButtonProps & { tip: string; hint?: string; forceOpen?: boolean }) {
   const layer = useContext(Layer);
   const [instant, setInstant] = createSignal(false);
   const [open, setOpen] = createSignal(false);
@@ -181,10 +181,10 @@ export function Action(props: ButtonProps & { tip: string; hint?: string }) {
   return (
     <Tooltip
       container={layer}
-      open={open()}
+      open={props.forceOpen || open()}
       delay={300}
       onOpenChange={(v) => {
-        if (!v) hide();
+        if (!v && !props.forceOpen) hide();
       }}
     >
       <TooltipTrigger

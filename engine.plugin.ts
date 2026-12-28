@@ -11,7 +11,10 @@ export function enginePlugin(): Plugin {
       server.middlewares.use(libraryMiddleware())
       let assets: Promise<Map<string, string | Uint8Array>> | undefined
       server.watcher.on('all', (_, file) => {
-        if (/\/(engine\/src|engine-bridge)\/|\/engine\/index\.html$/.test(file)) assets = undefined
+        if (/\/(engine\/src|engine-bridge)\/|\/engine\/index\.html$/.test(file)) {
+          assets = undefined
+          server.ws.send({ type: 'custom', event: 'engine:update', data: { t: Date.now() } })
+        }
       })
       server.middlewares.use(async (req, res, next) => {
         if (!req.url || req.method !== 'GET') return next()

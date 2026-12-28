@@ -4,6 +4,7 @@ import { Copy, Magnet, Trash2 } from "lucide";
 import { Adjustment, NumberField } from "./ui/Adjustment";
 import { Button } from "./ui/Button";
 import { AudioRange, ContextMenu, Section, Toggle, icon } from "./ui/Controls";
+import { SfxPacks } from "./SfxPacks";
 
 /** Every control the editor added on its own, for /?engine=components. */
 export function Components() {
@@ -65,6 +66,7 @@ export function Components() {
           Open
         </Button>
       </Section>
+      <SfxPacks />
       <ContextMenu
         label="Example"
         at={at()}

@@ -7,7 +7,9 @@ import { useConvexClient } from 'convex-solidjs'
 import { createEffect, createSignal, on, onCleanup, onMount } from 'solid-js'
 import { editorURL, gameURL } from '../../../engine-bridge/url'
 
-import { layout, type EngineHost } from '../../../engine/src/host'
+import { layout, type EngineHost, type SfxAsset } from '../../../engine/src/host'
+import soundManifest from '@/audio/manifest.json'
+import audioIndexSource from '@/audio/index.ts?raw'
 import { fitFrame, readView } from '../../../engine/src/logic/frame'
 import { engine as engineSwitch } from './engine'
 import './engine-frame.css'
@@ -25,6 +27,66 @@ const isTyping = (event: Event) =>
  * Mounts and unmounts the engine. Shift+Enter does both. It also opens from the phone, see `engine.ts`, or with
  * `?engine` in the address.
  */
+const SFX_META: Record<string, { group: string; loop?: boolean }> = {
+  'accept.m4a': { group: 'calls' },
+  'accept.webm': { group: 'calls' },
+  'call.m4a': { group: 'calls', loop: true },
+  'call.webm': { group: 'calls', loop: true },
+  'dial.m4a': { group: 'calls', loop: true },
+  'dial.webm': { group: 'calls', loop: true },
+  'end.m4a': { group: 'calls' },
+  'end.webm': { group: 'calls' },
+  'reject.m4a': { group: 'calls' },
+  'reject.webm': { group: 'calls' },
+  'dramatic_music.webm': { group: 'music' },
+  'oblpiano.mp3': { group: 'music', loop: true },
+  'oblpiano.webm': { group: 'music', loop: true },
+  'prehog_loop_1.webm': { group: 'music', loop: true },
+  'foley_footstep_carpet_sprite.webm': { group: 'footsteps', loop: true },
+  'foley_footstep_concrete.webm': { group: 'footsteps', loop: true },
+  'footsteps_floor.webm': { group: 'footsteps', loop: true },
+  'footsteps_stone.webm': { group: 'footsteps', loop: true },
+  'fire.webm': { group: 'effects', loop: true },
+  'match_synth_1.webm': { group: 'effects' },
+  'match_synth_2.webm': { group: 'effects' },
+  'pop_1.webm': { group: 'effects' },
+  'pop_2.webm': { group: 'unused' },
+  'pop_3.webm': { group: 'effects' },
+  'pop_4.webm': { group: 'unused' },
+  'sci_fi_hover_high.webm': { group: 'effects' },
+  'cancel.webm': { group: 'ui' },
+  'toggle_off.webm': { group: 'unused' },
+  'toggle_on.webm': { group: 'ui' },
+}
+
+function findAudioUsages(name: string): string[] {
+  const refs: string[] = []
+  const needle = `'${name}'`
+  const lines = audioIndexSource.split('\n')
+  lines.forEach((line, index) => {
+    if (!line.trim().startsWith('//') && line.includes(needle)) {
+      refs.push(`src/audio/index.ts:${index + 1}`)
+    }
+  })
+  return refs
+}
+
+const SFX_ASSETS: SfxAsset[] = Object.entries(soundManifest).map(([name, entry]) => {
+  const usedIn = findAudioUsages(name)
+  return {
+    name,
+    url: entry.url,
+    size: entry.size,
+    format: entry.format,
+    duration: entry.duration,
+    sampleRate: entry.sampleRate,
+    channels: entry.channels === 'mono' || entry.channels === 'stereo' ? entry.channels : undefined,
+    group: usedIn.length === 0 ? 'unused' : (SFX_META[name]?.group ?? 'other'),
+    loop: SFX_META[name]?.loop,
+    usedIn,
+  }
+})
+
 export function EngineToggle() {
   if (typeof window === 'undefined' || window.parent !== window) return null
   const client = useConvexClient()
@@ -33,6 +95,10 @@ export function EngineToggle() {
   const desktop = matchMedia('(min-width:900px) and (min-height:600px), (hover: hover) and (pointer: fine)')
   const [enabled, setEnabled] = createSignal(desktop.matches)
   let dispose: (() => void) | undefined
+  let unmountCurrent: (() => void) | undefined
+  let activeEngine: EngineHost | undefined
+  let activePlayground = false
+  let reloadSeq = 0
   let releaseKeyboard: (() => void) | undefined
   let element: HTMLElement | undefined
   const url = (next: URL) => History.prototype.replaceState.call(history, history.state, '', next)
@@ -141,6 +207,7 @@ export function EngineToggle() {
     const engine: EngineHost = {
       ...surface,
       backend: layoutBackend(client),
+      sounds: () => SFX_ASSETS,
       layout(next) {
         layout(next)
         engineSwitch.setPreview(!!next.preview)
@@ -160,9 +227,13 @@ export function EngineToggle() {
       const path = '/engine/assets/editor.js'
       const { mount } = await import(/* @vite-ignore */ path)
       if (element === host) {
-        const unmount = mount(host, engine, { playground }) as () => void
+        activeEngine = engine
+        activePlayground = playground
+        unmountCurrent = mount(host, engine, { playground }) as () => void
         dispose = () => {
-          unmount()
+          unmountCurrent?.()
+          unmountCurrent = undefined
+          activeEngine = undefined
           queueMicrotask(() => {
             if (!element && scene.ref?.isConnected) scene.centerCameraAtPlayer(player, gameState.scene())
           })
@@ -219,6 +290,25 @@ export function EngineToggle() {
       detach()
     })
   })
+  if (import.meta.hot) {
+    const onEngineUpdate = async (data?: { t?: number }) => {
+      const host = element
+      const current = activeEngine
+      if (!host || !current) return
+      const seq = ++reloadSeq
+      try {
+        const path = `/engine/assets/editor.js?t=${data?.t ?? Date.now()}`
+        const { mount } = await import(/* @vite-ignore */ path)
+        if (seq !== reloadSeq || element !== host || activeEngine !== current) return
+        unmountCurrent?.()
+        unmountCurrent = mount(host, current, { playground: activePlayground }) as () => void
+      } catch (error) {
+        console.error('[engine] Hot reload failed', error)
+      }
+    }
+    import.meta.hot.on('engine:update', onEngineUpdate)
+    onCleanup(() => import.meta.hot?.off('engine:update', onEngineUpdate))
+  }
   // Going through a door changes the address. A reload should still open the engine.
   createEffect(on(gameState.currentScene, () => open() && url(editorURL(location.href)), { defer: true }))
   // The phone can also be put away on the phone itself, so the engine's button follows it.
