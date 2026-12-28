@@ -202,7 +202,6 @@ export function createPlacement(
     const { signal } = controller,
       opts = { signal, capture: true };
     const scene = e.scene(),
-      plane = tools.plane(),
       viewport = clip();
     let x = start?.clientX ?? (viewport.left + viewport.right) / 2,
       y = start?.clientY ?? (viewport.top + viewport.bottom - camera.foot()) / 2;
@@ -270,9 +269,9 @@ export function createPlacement(
         asset = replaceImage(target, source);
         setHint({ point: { x: asset.x, y: asset.y }, guides: [] });
       } else {
-        const initial = newAsset(source, plane, point, d, "preview");
+        const initial = newAsset(source, "floor", point, d, "preview");
         const anchor = !start ? point : solve(point, layerBox(initial, source, d), [], bypass);
-        asset = newAsset(source, plane, anchor, d, "preview");
+        asset = newAsset(source, "floor", anchor, d, "preview");
       }
       const foot =
         asset.plane === "backdrop"

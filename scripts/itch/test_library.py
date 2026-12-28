@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -38,6 +39,119 @@ class LocalLibraryTests(unittest.TestCase):
             self.assertEqual(forwarded["duration"], 1.25)
             self.assertEqual(forwarded["size"], len(b"ogg-bytes"))
 
+    def test_sounds_are_converted_side_by_side_in_order(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp).resolve()
+            names = [f"step{n}.wav" for n in range(20)] + ["same.wav", "same.flac"]
+            for name in names:
+                (folder / name).write_bytes(name.encode())
+            report = dict(sounds=[dict(file=name) for name in names])
+            busy = set()
+
+            def convert(path, meta):
+                self.assertNotIn(path.stem, busy)
+                busy.add(path.stem)
+                time.sleep(0.005)
+                busy.remove(path.stem)
+                return path, meta
+
+            with (patch.object(probe, "probe_audio", return_value={}), patch.object(probe, "tell") as tell,
+                  patch.object(probe, "optimize_sound", side_effect=convert)):
+                probe.optimize_sound_pack(folder, report)
+            self.assertEqual([item["file"] for item in report["sounds"]], names)
+            self.assertEqual(tell.call_args.args, ("convert", len(names), len(names)))
+
+    def sound_pack(self, root, images=()):
+        pack = root / "1-2"
+        names = ["Pack/ogg/a.ogg", "Pack/ogg/b.ogg", "Pack/ogg extra/c.ogg"]
+        for name in names + list(images):
+            (pack / "files" / name).parent.mkdir(parents=True, exist_ok=True)
+            (pack / "files" / name).write_bytes(name.encode())
+        entry = lambda name: dict(file=name, sha256="a" * 64)
+        (pack / "credits.json").write_text(json.dumps(dict(
+            title="Pack", sounds=[entry(n) for n in names], images=[entry(n) for n in images])))
+        return pack
+
+    def test_deletes_a_sound_a_folder_and_a_pack(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(probe, "ROOT", Path(temp)):
+            pack = self.sound_pack(Path(temp))
+            for bad in ("../1-2", "1-2/files", ""):
+                with self.assertRaises(ValueError):
+                    library.request("delete", "sound-effects", "", bad)
+            with self.assertRaises(ValueError):
+                library.request("delete", "sound-effects", "Pack/og", "1-2")
+            left = library.request("delete", "sound-effects", "Pack/ogg/a.ogg", "1-2")
+            self.assertEqual(len(left["sounds"]), 2)
+            self.assertFalse((pack / "files/Pack/ogg/a.ogg").exists())
+            left = library.request("delete", "sound-effects", "Pack/ogg", "1-2")
+            self.assertEqual([s["file"] for s in left["sounds"]], ["Pack/ogg extra/c.ogg"])
+            self.assertFalse((pack / "files/Pack/ogg").exists())
+            self.assertEqual(library.request("delete", "sound-effects", "", "1-2")["sounds"], [])
+            self.assertFalse(pack.exists())
+
+    def test_images_stay_when_the_sounds_of_a_pack_are_deleted(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(probe, "ROOT", Path(temp)):
+            pack = self.sound_pack(Path(temp), ["Pack/hero.png"])
+            self.assertEqual(library.request("delete", "sound-effects", "", "1-2")["sounds"], [])
+            self.assertTrue((pack / "files/Pack/hero.png").is_file())
+            self.assertFalse((pack / "files/Pack/ogg").exists())
+            self.assertIsNone(library.sound_pack(pack))
+            with patch.object(probe, "acquire", side_effect=OSError), self.assertRaises(OSError):
+                library.restore_sounds(None, {}, {}, {}, pack)
+            self.assertTrue((pack / "files/Pack/hero.png").is_file())
+
+    def test_deletes_images_and_keeps_the_sounds(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(probe, "ROOT", Path(temp)):
+            pack = Path(temp) / "1-2"
+            files = pack / "files"
+            (files / "Art").mkdir(parents=True)
+            for i, name in enumerate(("a.png", "Art/b.png", "Art/c.png")):
+                Image.new("RGB", (8 + i, 8)).save(files / name)
+            (files / "step.ogg").write_bytes(b"converted")
+            report = probe.inspect_pack(files)
+            report.update(title="Pack", source="https://a.itch.io/b", uploadId=2)
+            (pack / "credits.json").write_text(json.dumps(report))
+            self.assertEqual(len(library.catalog()[0]["images"]), 3)
+            left = library.request("delete", "textures", "Art/b.png", "1-2")
+            self.assertEqual([image["file"] for image in left["images"]], ["a.png", "Art/c.png"])
+            self.assertEqual(library.catalog()[0]["images"], left["images"])
+            library.request("delete", "textures", "Art", "1-2")
+            self.assertFalse((files / "Art").exists())
+            self.assertEqual(library.request("delete", "textures", "", "1-2")["images"], [])
+            self.assertEqual(library.catalog(), [])
+            self.assertEqual(len(library.sound_pack(pack)["sounds"]), 1)
+
+            def fresh(*_):
+                (files / "Raw").mkdir(parents=True)
+                Image.new("RGB", (8, 8)).save(files / "a.png")
+                (files / "Raw/step.wav").write_bytes(b"raw")
+                (pack / "credits.json").write_text(json.dumps(probe.inspect_pack(files) | dict(title="Pack")))
+
+            with patch.object(probe, "acquire", side_effect=OSError), self.assertRaises(OSError):
+                library.restore_images(None, {}, {}, {}, pack)
+            self.assertEqual((files / "step.ogg").read_bytes(), b"converted")
+            with patch.object(probe, "acquire", side_effect=fresh):
+                library.restore_images(None, {}, {}, {}, pack)
+            self.assertEqual((files / "step.ogg").read_bytes(), b"converted")
+            self.assertFalse((files / "Raw/step.wav").exists())
+            self.assertEqual(library.sound_pack(pack)["sounds"][0]["file"], "step.ogg")
+            self.assertEqual(len(library.catalog()[0]["images"]), 1)
+            library.request("delete", "sound-effects", "", "1-2")
+            library.request("delete", "textures", "", "1-2")
+            self.assertFalse(pack.exists())
+
+    def test_tells_why_a_pack_cannot_be_imported(self):
+        big = dict(id=1, size=probe.LIMIT + 1, filename="all.zip", storage="hosted")
+        pdf = dict(id=2, size=9, filename="readme.pdf", storage="hosted")
+        rar = dict(id=3, size=9, filename="steps.rar", storage="hosted")
+        both = dict(id=4, size=9, filename="steps.zip", storage="hosted")
+        for uploads, expected in (([rar, both], (4, None)), ([pdf, big], (1, "Too big to import")), ([pdf], (2, "Not an archive")),
+                                  ([pdf, big, rar], (3, None))):
+            with patch.object(probe, "resolve", return_value={"projectId": 1}), patch.object(probe, "Butler"), \
+                 patch.object(probe, "fetch_uploads", return_value=({"id": 1}, uploads)):
+                [found] = library.request("uploads", "sound-effects", "https://a.itch.io/b", "")
+            self.assertEqual((found["id"], found.get("blocked")), expected)
+
     def test_sound_catalog_keeps_audio_only_packs_separate(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(probe, "ROOT", Path(temp)):
             pack = Path(temp) / "123-456"
@@ -49,7 +163,7 @@ class LocalLibraryTests(unittest.TestCase):
             report.update(creator="Artist", title="Steps", source="https://artist.itch.io/steps")
             (pack / "credits.json").write_text(json.dumps(report))
             sounds = library.request("catalog", "sound-effects", "", "")
-            self.assertEqual(sounds[0]["sounds"], [dict(file="step.WAV", sha256=hashlib.sha256(b"audio").hexdigest())])
+            self.assertEqual(sounds[0]["sounds"], [dict(file="step.WAV", sha256=hashlib.sha256(b"audio").hexdigest(), size=5)])
             self.assertEqual(sounds[0]["creator"], "Artist")
             self.assertEqual(library.catalog(), [])
 

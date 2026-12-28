@@ -1,4 +1,5 @@
 import { DEBUG_SOUND_ENTRIES, setSoundRate, setSoundVolume, type DebugSoundEntry } from '@/audio'
+import { audition } from '@/audio/audition'
 import { useAudioManager } from '@/audio/context'
 import { DEFAULT_FOOTSTEP_SETTINGS } from '@/audio/footsteps'
 import { audioLatency, MAX_AUDIO_LATENCY_MS, MIN_AUDIO_LATENCY_MS } from '@/audio/latency'
@@ -19,19 +20,10 @@ import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { filmGrain, MOST_GRAIN } from '@/routes/_authed/main/-tour/filmGrain'
 import { useLocation, useNavigate } from '@tanstack/solid-router'
 import { cn } from 'cn'
-import {
-  CheckIcon,
-  CopyIcon,
-  PlayIcon,
-  RotateCcwIcon,
-  SquareIcon,
-  UnlockIcon,
-  Volume2Icon,
-  VolumeXIcon,
-} from 'lucide-solid'
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
+import { CheckIcon, CopyIcon, PlayIcon, RotateCcwIcon, SquareIcon, UnlockIcon } from 'lucide-solid'
+import { createEffect, createSignal, For, Index, onCleanup, onMount, Show } from 'solid-js'
 import { Portal } from 'solid-js/web'
-import { Button } from '../ui/button'
+import { ToolButton, ToolCheck, ToolChoice, ToolSection, ToolSlider } from './EngineToolsUi'
 import { engine } from './engine'
 import { LookPicture, LOOKS } from './phone/looks'
 
@@ -240,12 +232,12 @@ export function EngineTools() {
         entry.sound.stop()
         setPlayingLoops((prev) => ({ ...prev, [entry.id]: false }))
       } else {
-        entry.sound.play(entry.sprite)
+        audition(entry.sound, entry.sprite)
         setPlayingLoops((prev) => ({ ...prev, [entry.id]: true }))
       }
     } else {
       entry.sound.stop()
-      entry.sound.play(entry.sprite)
+      audition(entry.sound, entry.sprite)
     }
   }
 
@@ -488,25 +480,22 @@ export function EngineTools() {
           <Show when={tab()}>
             <Portal mount={host} ref={(node) => (node.slot = 'tool')}>
               {/* No surface of its own: the engine's colors and font come through the slot. */}
-              <div class="text-xs text-card-foreground select-none [--accent:var(--sidebar-primary)]">
-                <div class="flex flex-col gap-3 p-3">
-                  <Show when={tab() === 'touch'}>
-                    <DebugTouchTab />
-                  </Show>
-                  <Show when={tab() === 'film'}>
-                    <DebugFilmTab />
-                  </Show>
-                  <Show when={tab() === 'void'}>
-                    <div class="flex items-center gap-1.5">
-                      <Button variant="default" size="xs" class="flex-1" onClick={() => void playVoidPreview(false)}>
-                        Play Normal
-                      </Button>
-                      <Button variant="outline" size="xs" class="flex-1" onClick={() => void playVoidPreview(true)}>
-                        Play Drama
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="xs"
+              <div class="tools">
+                <Show when={tab() === 'touch'}>
+                  <DebugTouchTab />
+                </Show>
+                <Show when={tab() === 'film'}>
+                  <DebugFilmTab />
+                </Show>
+                <Show when={tab() === 'void'}>
+                  <ToolSection>
+                    <div class="tool-row">
+                      <ToolButton variant="primary" onClick={() => void playVoidPreview(false)}>
+                        Play normal
+                      </ToolButton>
+                      <ToolButton onClick={() => void playVoidPreview(true)}>Play drama</ToolButton>
+                      <ToolButton
+                        variant="warn"
                         disabled={!voidPlaying() && voidPhaseHold() === 'off'}
                         onClick={() => {
                           setVoidPhaseHold('off')
@@ -515,119 +504,117 @@ export function EngineTools() {
                         }}
                       >
                         Stop
-                      </Button>
+                      </ToolButton>
                     </div>
+                  </ToolSection>
 
-                    <div class="flex flex-col gap-1.5">
-                      <span class="font-mono text-[11px] font-semibold text-muted-foreground">Hold Phase</span>
-                      <div class="grid grid-cols-4 gap-1">
-                        <For each={['off', 'jump', 'fall', 'close'] as const}>
-                          {(phase) => (
-                            <Button
-                              variant={voidPhaseHold() === phase ? 'default' : 'outline'}
-                              size="xs"
-                              onClick={() => setVoidPhaseHold(phase)}
-                            >
-                              {phase}
-                            </Button>
-                          )}
-                        </For>
-                      </div>
-                    </div>
+                  <ToolSection title="Hold at">
+                    <ToolChoice
+                      label="Hold at"
+                      value={voidPhaseHold()}
+                      columns={4}
+                      options={[
+                        ['off', 'Off'],
+                        ['jump', 'Jump'],
+                        ['fall', 'Fall'],
+                        ['close', 'Close'],
+                      ]}
+                      change={setVoidPhaseHold}
+                    />
+                  </ToolSection>
 
-                    <div class="flex flex-col gap-2 border-t border-border/70 pt-2">
-                      <DebugSlider
-                        label="Speed"
-                        value={voidConfig().speed}
-                        min={0.1}
-                        max={1}
-                        step={0.05}
-                        unit="x"
-                        onInput={(v) => updateVoid('speed', v)}
-                      />
-                      <DebugSlider
-                        label="Jump ms"
-                        value={voidConfig().jumpMs}
-                        min={150}
-                        max={1500}
-                        step={10}
-                        unit="ms"
-                        onInput={(v) => updateVoid('jumpMs', v)}
-                      />
-                      <DebugSlider
-                        label="Fall ms"
-                        value={voidConfig().fallMs}
-                        min={150}
-                        max={2000}
-                        step={10}
-                        unit="ms"
-                        onInput={(v) => updateVoid('fallMs', v)}
-                      />
-                      <DebugSlider
-                        label="Close ms"
-                        value={voidConfig().closeMs}
-                        min={100}
-                        max={1200}
-                        step={10}
-                        unit="ms"
-                        onInput={(v) => updateVoid('closeMs', v)}
-                      />
-                      <DebugSlider
-                        label="Drama ms"
-                        value={voidConfig().dramaticMs}
-                        min={1000}
-                        max={15000}
-                        step={250}
-                        unit="ms"
-                        onInput={(v) => updateVoid('dramaticMs', v)}
-                      />
-                      <DebugSlider
-                        label="Void scale"
-                        value={voidConfig().voidScale}
-                        min={0.5}
-                        max={3}
-                        step={0.05}
-                        unit="x"
-                        onInput={(v) => updateVoid('voidScale', v)}
-                      />
-                      <DebugSlider
-                        label="Void delay"
-                        value={voidConfig().voidDelay}
-                        min={0}
-                        max={1}
-                        step={0.05}
-                        onInput={(v) => updateVoid('voidDelay', v)}
-                      />
-                      <DebugSlider
-                        label="Jump height"
-                        value={voidConfig().jumpHeight}
-                        min={20}
-                        max={220}
-                        step={5}
-                        unit="px"
-                        onInput={(v) => updateVoid('jumpHeight', v)}
-                      />
-                      <DebugSlider
-                        label="Fall depth"
-                        value={voidConfig().fallDepth}
-                        min={30}
-                        max={160}
-                        step={5}
-                        unit="cqw"
-                        onInput={(v) => updateVoid('fallDepth', v)}
-                      />
-                    </div>
+                  <ToolSection title="Timing">
+                    <ToolSlider
+                      label="Speed"
+                      value={voidConfig().speed}
+                      min={0.1}
+                      max={1}
+                      step={0.05}
+                      unit="x"
+                      onInput={(v) => updateVoid('speed', v)}
+                    />
+                    <ToolSlider
+                      label="Jump ms"
+                      value={voidConfig().jumpMs}
+                      min={150}
+                      max={1500}
+                      step={10}
+                      unit="ms"
+                      onInput={(v) => updateVoid('jumpMs', v)}
+                    />
+                    <ToolSlider
+                      label="Fall ms"
+                      value={voidConfig().fallMs}
+                      min={150}
+                      max={2000}
+                      step={10}
+                      unit="ms"
+                      onInput={(v) => updateVoid('fallMs', v)}
+                    />
+                    <ToolSlider
+                      label="Close ms"
+                      value={voidConfig().closeMs}
+                      min={100}
+                      max={1200}
+                      step={10}
+                      unit="ms"
+                      onInput={(v) => updateVoid('closeMs', v)}
+                    />
+                    <ToolSlider
+                      label="Drama ms"
+                      value={voidConfig().dramaticMs}
+                      min={1000}
+                      max={15000}
+                      step={250}
+                      unit="ms"
+                      onInput={(v) => updateVoid('dramaticMs', v)}
+                    />
+                    <ToolSlider
+                      label="Void scale"
+                      value={voidConfig().voidScale}
+                      min={0.5}
+                      max={3}
+                      step={0.05}
+                      unit="x"
+                      onInput={(v) => updateVoid('voidScale', v)}
+                    />
+                    <ToolSlider
+                      label="Void delay"
+                      value={voidConfig().voidDelay}
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      onInput={(v) => updateVoid('voidDelay', v)}
+                    />
+                    <ToolSlider
+                      label="Jump height"
+                      value={voidConfig().jumpHeight}
+                      min={20}
+                      max={220}
+                      step={5}
+                      unit="px"
+                      onInput={(v) => updateVoid('jumpHeight', v)}
+                    />
+                    <ToolSlider
+                      label="Fall depth"
+                      value={voidConfig().fallDepth}
+                      min={30}
+                      max={160}
+                      step={5}
+                      unit="cqw"
+                      onInput={(v) => updateVoid('fallDepth', v)}
+                    />
+                  </ToolSection>
 
-                    <div class="flex items-center gap-1.5 border-t border-border/70 pt-2">
-                      <Button variant="outline" size="xs" class="flex-1" onClick={() => void copyVoidConfig()}>
+                  <ToolSection>
+                    <div class="tool-row">
+                      <ToolButton onClick={() => void copyVoidConfig()}>
                         <Show when={voidCopied()} fallback={<CopyIcon />}>
                           <CheckIcon />
                         </Show>
                         {voidCopied() ? 'Copied' : 'Copy JSON'}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="xs"
+                      </ToolButton>
+                      <ToolButton
                         onClick={() => {
                           setVoidPhaseHold('off')
                           setVoidConfig({ ...DEFAULT_VOID_CONFIG })
@@ -635,442 +622,354 @@ export function EngineTools() {
                       >
                         <RotateCcwIcon />
                         Reset
-                      </Button>
+                      </ToolButton>
                     </div>
-                  </Show>
+                  </ToolSection>
+                </Show>
 
-                  <Show when={tab() === 'float'}>
+                <Show when={tab() === 'float'}>
+                  <ToolSection>
+                    <ToolCheck label="Float all statues" checked={forceFloatAll()} change={setForceFloatAll} />
                     <Show when={saveState() !== 'idle'}>
-                      <span
-                        role="status"
-                        class={cn('text-[11px] text-muted-foreground', saveState() === 'error' && 'text-destructive')}
-                      >
+                      <p role="status" class="tool-note" data-alert={saveState() === 'error' ? '' : undefined}>
                         {saveState() === 'saving' ? 'Saving…' : saveState() === 'saved' ? 'Saved' : 'Save failed'}
-                      </span>
+                      </p>
                     </Show>
-                    {/* Preview toggle */}
-                    <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-background/50 px-2.5 py-1.5">
-                      <span class="text-xs font-medium text-foreground">Force float all statues</span>
-                      <input
-                        type="checkbox"
-                        checked={forceFloatAll()}
-                        onChange={(e) => setForceFloatAll(e.currentTarget.checked)}
-                        class="size-3.5 accent-accent"
-                      />
-                    </label>
+                  </ToolSection>
 
-                    {/* Hog float sliders */}
-                    <div class="flex flex-col gap-2">
-                      <span class="font-mono text-[11px] font-semibold text-muted-foreground">Hog Float</span>
-                      <DebugSlider
-                        label="Lift"
-                        value={config().lift}
-                        min={-40}
-                        max={0}
-                        step={1}
-                        unit="px"
-                        onInput={(v) => updateField('lift', v)}
-                      />
-                      <DebugSlider
-                        label="Bounce"
-                        value={config().amp}
-                        min={-40}
-                        max={0}
-                        step={1}
-                        unit="px"
-                        onInput={(v) => updateField('amp', v)}
-                      />
-                      <DebugSlider
-                        label="Duration"
-                        value={config().duration}
-                        min={0.6}
-                        max={5}
-                        step={0.1}
-                        unit="s"
-                        onInput={(v) => updateField('duration', v)}
-                      />
-                    </div>
+                  {/* Hog float sliders */}
+                  <ToolSection title="Hog">
+                    <ToolSlider
+                      label="Lift"
+                      value={config().lift}
+                      min={-40}
+                      max={0}
+                      step={1}
+                      unit="px"
+                      onInput={(v) => updateField('lift', v)}
+                    />
+                    <ToolSlider
+                      label="Bounce"
+                      value={config().amp}
+                      min={-40}
+                      max={0}
+                      step={1}
+                      unit="px"
+                      onInput={(v) => updateField('amp', v)}
+                    />
+                    <ToolSlider
+                      label="Duration"
+                      value={config().duration}
+                      min={0.6}
+                      max={5}
+                      step={0.1}
+                      unit="s"
+                      onInput={(v) => updateField('duration', v)}
+                    />
+                  </ToolSection>
 
-                    {/* Shadow sliders */}
-                    <div class="flex flex-col gap-2 border-t border-border/70 pt-2.5">
-                      <span class="font-mono text-[11px] font-semibold text-muted-foreground">Shadow · Resting</span>
-                      <DebugSlider
-                        label="Brightness"
-                        value={config().restBrightness}
-                        min={0}
-                        max={1}
-                        step={0.02}
-                        onInput={(v) => updateField('restBrightness', v)}
-                      />
-                      <DebugSlider
-                        label="Opacity"
-                        value={config().restOpacity}
-                        min={0}
-                        max={1}
-                        step={0.02}
-                        onInput={(v) => updateField('restOpacity', v)}
-                      />
-                    </div>
+                  {/* Shadow sliders */}
+                  <ToolSection title="Shadow on the ground">
+                    <ToolSlider
+                      label="Brightness"
+                      value={config().restBrightness}
+                      min={0}
+                      max={1}
+                      step={0.02}
+                      onInput={(v) => updateField('restBrightness', v)}
+                    />
+                    <ToolSlider
+                      label="Opacity"
+                      value={config().restOpacity}
+                      min={0}
+                      max={1}
+                      step={0.02}
+                      onInput={(v) => updateField('restOpacity', v)}
+                    />
+                  </ToolSection>
 
-                    <div class="flex flex-col gap-2 border-t border-border/70 pt-2.5">
-                      <span class="font-mono text-[11px] font-semibold text-muted-foreground">Shadow · Low Float</span>
-                      <DebugSlider
-                        label="Brightness"
-                        value={config().lowBrightness}
-                        min={0}
-                        max={1}
-                        step={0.02}
-                        onInput={(v) => updateField('lowBrightness', v)}
-                      />
-                      <DebugSlider
-                        label="Opacity"
-                        value={config().lowOpacity}
-                        min={0}
-                        max={1}
-                        step={0.02}
-                        onInput={(v) => updateField('lowOpacity', v)}
-                      />
-                      <DebugSlider
-                        label="Scale"
-                        value={config().lowScale}
-                        min={0.5}
-                        max={1.2}
-                        step={0.02}
-                        onInput={(v) => updateField('lowScale', v)}
-                      />
-                    </div>
+                  <ToolSection title="Shadow at the lowest">
+                    <ToolSlider
+                      label="Brightness"
+                      value={config().lowBrightness}
+                      min={0}
+                      max={1}
+                      step={0.02}
+                      onInput={(v) => updateField('lowBrightness', v)}
+                    />
+                    <ToolSlider
+                      label="Opacity"
+                      value={config().lowOpacity}
+                      min={0}
+                      max={1}
+                      step={0.02}
+                      onInput={(v) => updateField('lowOpacity', v)}
+                    />
+                    <ToolSlider
+                      label="Scale"
+                      value={config().lowScale}
+                      min={0.5}
+                      max={1.2}
+                      step={0.02}
+                      onInput={(v) => updateField('lowScale', v)}
+                    />
+                  </ToolSection>
 
-                    <div class="flex flex-col gap-2 border-t border-border/70 pt-2.5">
-                      <span class="font-mono text-[11px] font-semibold text-muted-foreground">Shadow · Peak Float</span>
-                      <DebugSlider
-                        label="Brightness"
-                        value={config().peakBrightness}
-                        min={0}
-                        max={1}
-                        step={0.02}
-                        onInput={(v) => updateField('peakBrightness', v)}
-                      />
-                      <DebugSlider
-                        label="Opacity"
-                        value={config().peakOpacity}
-                        min={0}
-                        max={1}
-                        step={0.02}
-                        onInput={(v) => updateField('peakOpacity', v)}
-                      />
-                      <DebugSlider
-                        label="Blur"
-                        value={config().peakBlur}
-                        min={0}
-                        max={10}
-                        step={0.5}
-                        unit="px"
-                        onInput={(v) => updateField('peakBlur', v)}
-                      />
-                      <DebugSlider
-                        label="Scale"
-                        value={config().peakScale}
-                        min={0.4}
-                        max={1.1}
-                        step={0.02}
-                        onInput={(v) => updateField('peakScale', v)}
-                      />
-                    </div>
+                  <ToolSection title="Shadow at the highest">
+                    <ToolSlider
+                      label="Brightness"
+                      value={config().peakBrightness}
+                      min={0}
+                      max={1}
+                      step={0.02}
+                      onInput={(v) => updateField('peakBrightness', v)}
+                    />
+                    <ToolSlider
+                      label="Opacity"
+                      value={config().peakOpacity}
+                      min={0}
+                      max={1}
+                      step={0.02}
+                      onInput={(v) => updateField('peakOpacity', v)}
+                    />
+                    <ToolSlider
+                      label="Blur"
+                      value={config().peakBlur}
+                      min={0}
+                      max={10}
+                      step={0.5}
+                      unit="px"
+                      onInput={(v) => updateField('peakBlur', v)}
+                    />
+                    <ToolSlider
+                      label="Scale"
+                      value={config().peakScale}
+                      min={0.4}
+                      max={1.1}
+                      step={0.02}
+                      onInput={(v) => updateField('peakScale', v)}
+                    />
+                  </ToolSection>
 
-                    {/* Actions */}
-                    <div class="flex items-center gap-2 border-t border-border/70 pt-2.5">
-                      <Button variant="outline" size="xs" class="flex-1" onClick={copyCss}>
+                  {/* Actions */}
+                  <ToolSection>
+                    <div class="tool-row">
+                      <ToolButton onClick={copyCss}>
                         <Show when={copied()} fallback={<CopyIcon />}>
-                          <CheckIcon class="text-ph-soft-green" />
+                          <CheckIcon />
                         </Show>
-                        {copied() ? 'Copied CSS' : 'Copy CSS'}
-                      </Button>
-                      <Button variant="ghost" size="xs" onClick={resetConfig}>
+                        {copied() ? 'Copied' : 'Copy CSS'}
+                      </ToolButton>
+                      <ToolButton onClick={resetConfig}>
                         <RotateCcwIcon />
                         Reset
-                      </Button>
+                      </ToolButton>
                     </div>
-                  </Show>
+                  </ToolSection>
+                </Show>
 
-                  <Show when={tab() === 'go'}>
-                    <div class="grid grid-cols-3 gap-1">
-                      <For each={ROUTES}>
-                        {(route) => (
-                          <Button
-                            variant={location().pathname.startsWith(route.to) ? 'default' : 'outline'}
-                            size="xs"
-                            disabled={teleporting()}
-                            onClick={() => void teleportToScene(route.scene)}
-                          >
-                            {route.label}
-                          </Button>
-                        )}
-                      </For>
-                    </div>
-                  </Show>
+                <Show when={tab() === 'go'}>
+                  <ToolSection>
+                    <ToolChoice
+                      label="Go to"
+                      columns={3}
+                      value={ROUTES.find((route) => location().pathname.startsWith(route.to))?.scene}
+                      options={ROUTES.map((route) => [route.scene, route.label] as const)}
+                      disabled={teleporting()}
+                      change={(scene) => void teleportToScene(scene)}
+                    />
+                  </ToolSection>
+                </Show>
 
-                  <Show when={tab() === 'outfit'}>
-                    <div class="flex flex-col gap-1.5">
-                      <span class="font-mono text-[11px] font-semibold text-muted-foreground">Skin</span>
-                      <div class="grid grid-cols-2 gap-1">
-                        <For each={SKIN_ENTRIES}>
-                          {([skinName, skinIdx]) => (
-                            <Button
-                              variant={player.skin() === skinIdx ? 'default' : 'outline'}
-                              size="xs"
-                              onClick={() => {
-                                player.setSkin(skinIdx)
-                                void updateVisuals.mutate({ skin: skinIdx, hat: player.hat() ?? 0 })
-                              }}
-                            >
-                              {skinName}
-                            </Button>
-                          )}
-                        </For>
-                      </div>
-                    </div>
+                <Show when={tab() === 'outfit'}>
+                  <ToolSection title="Skin">
+                    <ToolChoice
+                      label="Skin"
+                      columns={3}
+                      value={player.skin()}
+                      options={SKIN_ENTRIES.map(
+                        ([name, index]) => [index, name[0]!.toUpperCase() + name.slice(1)] as const,
+                      )}
+                      change={(skin) => {
+                        player.setSkin(skin)
+                        void updateVisuals.mutate({ skin, hat: player.hat() ?? 0 })
+                      }}
+                    />
+                  </ToolSection>
 
-                    <div class="flex flex-col gap-1.5">
-                      <span class="font-mono text-[11px] font-semibold text-muted-foreground">Phone</span>
-                      <div class="grid grid-cols-3 gap-1">
-                        <For each={LOOKS}>
-                          {(look, index) => (
-                            <Button
-                              variant={player.phone() === index() ? 'default' : 'outline'}
-                              size="xs"
-                              class="h-auto flex-col px-1 py-1.5 whitespace-normal"
-                              onClick={() => {
-                                player.setPhone(index())
-                                engine.setPhoneOut(true)
-                                void updatePhone.mutate({ phone: index() })
-                              }}
-                            >
-                              <LookPicture look={look} />
-                              {look.name}
-                            </Button>
-                          )}
-                        </For>
-                      </div>
-                    </div>
-                  </Show>
+                  <ToolSection title="Phone">
+                    <ToolChoice
+                      label="Phone"
+                      columns={3}
+                      value={player.phone()}
+                      options={LOOKS.map((look, index) => [index, look.name] as const)}
+                      picture={(index) => <LookPicture look={LOOKS[index]!} />}
+                      change={(phone) => {
+                        player.setPhone(phone)
+                        engine.setPhoneOut(true)
+                        void updatePhone.mutate({ phone })
+                      }}
+                    />
+                  </ToolSection>
+                </Show>
 
-                  <Show when={tab() === 'fixes'}>
-                    <Button variant="outline" size="xs" onClick={() => player.setLocked(false)}>
+                <Show when={tab() === 'fixes'}>
+                  <ToolSection>
+                    <ToolButton onClick={() => player.setLocked(false)}>
                       <UnlockIcon />
                       Unlock player
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      disabled={!interaction.isActive()}
-                      onClick={() => interaction.finish()}
-                    >
+                    </ToolButton>
+                    <ToolButton disabled={!interaction.isActive()} onClick={() => interaction.finish()}>
                       Close dialog
-                    </Button>
-                    <Button variant="outline" size="xs" onClick={encounterPrefs.showAllTips}>
-                      Show hidden tips again
-                    </Button>
-                  </Show>
+                    </ToolButton>
+                    <ToolButton onClick={encounterPrefs.showAllTips}>Show hidden tips again</ToolButton>
+                  </ToolSection>
+                </Show>
 
-                  <Show when={tab() === 'mix'}>
-                    <label
-                      class={cn(
-                        'flex cursor-pointer items-center justify-between gap-2 rounded-sm border px-2.5 py-1.5 transition-colors',
-                        soundsMuted() ? 'border-destructive/60 bg-destructive/10' : 'border-border bg-background/50',
-                      )}
-                    >
-                      <span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                        <Show when={soundsMuted()} fallback={<Volume2Icon class="size-3.5 text-muted-foreground" />}>
-                          <VolumeXIcon class="size-3.5 text-destructive" />
-                        </Show>
-                        Mute all sounds
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={soundsMuted()}
-                        onChange={(e) => toggleSoundsMuted(e.currentTarget.checked)}
-                        class="size-3.5 accent-accent"
-                      />
-                    </label>
-
-                    <div class="flex items-center gap-1.5">
-                      <Button variant="outline" size="xs" class="flex-1" onClick={copyAudioJson}>
+                <Show when={tab() === 'mix'}>
+                  <ToolSection>
+                    <ToolCheck label="Mute the game" checked={soundsMuted()} change={toggleSoundsMuted} />
+                    <div class="tool-row">
+                      <ToolButton onClick={copyAudioJson}>
                         <Show when={audioCopied()} fallback={<CopyIcon />}>
                           <CheckIcon />
                         </Show>
                         {audioCopied() ? 'Copied' : 'Copy JSON'}
-                      </Button>
-                      <Button variant="outline" size="xs" onClick={stopAllSounds} title="Stop all playing sounds">
-                        <SquareIcon class="size-3" />
-                        Stop
-                      </Button>
-                      <Button variant="outline" size="xs" onClick={resetAllSounds} title="Reset all sounds to defaults">
-                        <RotateCcwIcon class="size-3" />
-                      </Button>
+                      </ToolButton>
+                      <ToolButton onClick={stopAllSounds}>
+                        <SquareIcon />
+                        Stop all
+                      </ToolButton>
+                      <ToolButton onClick={resetAllSounds}>
+                        <RotateCcwIcon />
+                        Reset all
+                      </ToolButton>
                     </div>
+                  </ToolSection>
 
-                    {/* Group filter */}
-                    <div class="flex flex-wrap gap-1">
-                      <For each={['All', 'Effects', 'UI', 'Footsteps', 'Music', 'Calls'] as const}>
-                        {(grp) => (
-                          <button
-                            type="button"
-                            onClick={() => setAudioGroup(grp)}
-                            class={cn(
-                              'cursor-pointer rounded-sm border px-2 py-0.5 font-mono text-[10px] transition-colors',
-                              audioGroup() === grp
-                                ? 'border-accent bg-accent/15 font-semibold text-foreground'
-                                : 'border-border bg-background/40 text-muted-foreground hover:text-foreground',
-                            )}
+                  {/* Bluetooth / A/V sync calibration */}
+                  <AudioLatencyCard />
+
+                  <ToolSection title="Sounds">
+                    <ToolChoice
+                      label="Sounds"
+                      value={audioGroup()}
+                      options={(['All', 'Effects', 'UI', 'Footsteps', 'Music', 'Calls'] as const).map(
+                        (group) => [group, group] as const,
+                      )}
+                      change={setAudioGroup}
+                    />
+                  </ToolSection>
+
+                  <Show when={audioGroup() === 'All' || audioGroup() === 'Footsteps'}>
+                    <ToolSection
+                      title="Footsteps in the room"
+                      changed={isFootstepSpatialDirty()}
+                      actions={
+                        <Show when={isFootstepSpatialDirty()}>
+                          <ToolButton
+                            variant="ghost"
+                            icon
+                            aria-label="Reset footsteps in the room"
+                            onClick={resetFootstepSettings}
                           >
-                            {grp}
-                          </button>
-                        )}
-                      </For>
-                    </div>
-
-                    {/* Bluetooth / A/V sync calibration */}
-                    <AudioLatencyCard muted={soundsMuted()} />
-
-                    {/* Footstep spatial bounds */}
-                    <Show when={audioGroup() === 'All' || audioGroup() === 'Footsteps'}>
-                      <div
-                        class={cn(
-                          'flex flex-col gap-1.5 rounded-sm border bg-background/50 p-2',
-                          isFootstepSpatialDirty() ? 'border-accent/60' : 'border-border',
-                        )}
-                      >
-                        <div class="flex items-center justify-between gap-1.5">
-                          <span class="truncate font-mono text-[11px] font-semibold text-foreground">
-                            Footsteps Spatial
-                          </span>
-                          <Show when={isFootstepSpatialDirty()}>
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label="Reset footsteps spatial"
-                              onClick={resetFootstepSettings}
-                            >
-                              <RotateCcwIcon class="size-3" />
-                            </Button>
-                          </Show>
-                        </div>
-                        <DebugSlider
-                          label="Min Vol"
-                          value={Number(footstepSettings().minVolume.toFixed(2))}
-                          min={0}
-                          max={1}
-                          step={0.01}
-                          onInput={(v) => updateFootstepSettings({ minVolume: v })}
-                        />
-                        <DebugSlider
-                          label="Max Vol"
-                          value={Number(footstepSettings().maxVolume.toFixed(2))}
-                          min={0}
-                          max={1}
-                          step={0.01}
-                          onInput={(v) => updateFootstepSettings({ maxVolume: v })}
-                        />
-                        <DebugSlider
-                          label="Max Pan"
-                          value={Number(footstepSettings().maxPan.toFixed(2))}
-                          min={0}
-                          max={1}
-                          step={0.05}
-                          onInput={(v) => updateFootstepSettings({ maxPan: v })}
-                        />
-                        <div class="flex items-center justify-between pt-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
-                          <span>Vol {footstepReadout().volume.toFixed(2)}</span>
-                          <span>Pan {footstepReadout().pan.toFixed(2)}</span>
-                          <span>Y {Math.round(footstepReadout().depthT * 100)}%</span>
-                        </div>
-                      </div>
-                    </Show>
-
-                    {/* Sound sliders */}
-                    <div class="flex flex-col gap-2">
+                            <RotateCcwIcon />
+                          </ToolButton>
+                        </Show>
+                      }
+                    >
                       <For
-                        each={DEBUG_SOUND_ENTRIES.filter(
-                          (entry) => audioGroup() === 'All' || entry.group === audioGroup(),
-                        )}
+                        each={
+                          [
+                            ['Least volume', 'minVolume', 0.01],
+                            ['Most volume', 'maxVolume', 0.01],
+                            ['Most pan', 'maxPan', 0.05],
+                          ] as const
+                        }
                       >
-                        {(entry) => {
-                          const val = () =>
-                            audioState()[entry.id] ?? {
-                              volume: entry.defaultVolume,
-                              rate: entry.defaultRate,
-                            }
-                          const isDirty = () =>
-                            Math.abs(val().volume - entry.defaultVolume) > 0.005 ||
-                            Math.abs(val().rate - entry.defaultRate) > 0.005
-                          const isLoopPlaying = () => Boolean(entry.isLoop && playingLoops()[entry.id])
-
-                          return (
-                            <div
-                              class={cn(
-                                'flex flex-col gap-1.5 rounded-sm border bg-background/50 p-2',
-                                isDirty() ? 'border-accent/60' : 'border-border',
-                              )}
-                            >
-                              <div class="flex items-center justify-between gap-1.5">
-                                <div class="flex min-w-0 items-center gap-1.5">
-                                  <span class="truncate font-mono text-[11px] font-semibold text-foreground">
-                                    {entry.label}
-                                  </span>
-                                  <Show when={audioGroup() === 'All'}>
-                                    <span class="rounded bg-muted px-1 py-0.5 font-mono text-[9px] text-muted-foreground">
-                                      {entry.group}
-                                    </span>
-                                  </Show>
-                                </div>
-                                <div class="flex items-center gap-1">
-                                  <Show when={isDirty()}>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon-xs"
-                                      aria-label={`Reset ${entry.label}`}
-                                      onClick={() => resetSound(entry)}
-                                    >
-                                      <RotateCcwIcon class="size-3" />
-                                    </Button>
-                                  </Show>
-                                  <Button
-                                    variant={isLoopPlaying() ? 'default' : 'outline'}
-                                    size="icon-xs"
-                                    aria-label={isLoopPlaying() ? `Stop ${entry.label}` : `Play ${entry.label}`}
-                                    onClick={() => togglePlaySound(entry)}
-                                  >
-                                    <Show when={isLoopPlaying()} fallback={<PlayIcon class="size-3" />}>
-                                      <SquareIcon class="size-3" />
-                                    </Show>
-                                  </Button>
-                                </div>
-                              </div>
-
-                              <DebugSlider
-                                label="Volume"
-                                value={val().volume}
-                                min={0}
-                                max={1}
-                                step={0.01}
-                                onInput={(v) => updateSound(entry, { volume: v })}
-                              />
-                              <DebugSlider
-                                label="Rate"
-                                value={val().rate}
-                                min={0.2}
-                                max={4}
-                                step={0.05}
-                                unit="x"
-                                onInput={(r) => updateSound(entry, { rate: r })}
-                              />
-                            </div>
-                          )
-                        }}
+                        {([label, key, step]) => (
+                          <ToolSlider
+                            label={label}
+                            value={Number(footstepSettings()[key].toFixed(2))}
+                            min={0}
+                            max={1}
+                            step={step}
+                            onInput={(value) => updateFootstepSettings({ [key]: value })}
+                          />
+                        )}
                       </For>
-                    </div>
+                      <dl class="tool-pairs">
+                        <dt>Volume</dt>
+                        <dd>{footstepReadout().volume.toFixed(2)}</dd>
+                        <dt>Pan</dt>
+                        <dd>{footstepReadout().pan.toFixed(2)}</dd>
+                        <dt>Depth</dt>
+                        <dd>{Math.round(footstepReadout().depthT * 100)}%</dd>
+                      </dl>
+                    </ToolSection>
                   </Show>
-                </div>
+
+                  <For
+                    each={DEBUG_SOUND_ENTRIES.filter((entry) => audioGroup() === 'All' || entry.group === audioGroup())}
+                  >
+                    {(entry) => {
+                      const val = () =>
+                        audioState()[entry.id] ?? { volume: entry.defaultVolume, rate: entry.defaultRate }
+                      const isDirty = () =>
+                        Math.abs(val().volume - entry.defaultVolume) > 0.005 ||
+                        Math.abs(val().rate - entry.defaultRate) > 0.005
+                      const isLoopPlaying = () => Boolean(entry.isLoop && playingLoops()[entry.id])
+                      return (
+                        <ToolSection
+                          title={audioGroup() === 'All' ? `${entry.label} · ${entry.group}` : entry.label}
+                          changed={isDirty()}
+                          actions={
+                            <>
+                              <Show when={isDirty()}>
+                                <ToolButton
+                                  variant="ghost"
+                                  icon
+                                  aria-label={`Reset ${entry.label}`}
+                                  onClick={() => resetSound(entry)}
+                                >
+                                  <RotateCcwIcon />
+                                </ToolButton>
+                              </Show>
+                              <ToolButton
+                                variant={isLoopPlaying() ? 'primary' : 'ghost'}
+                                icon
+                                aria-label={isLoopPlaying() ? `Stop ${entry.label}` : `Play ${entry.label}`}
+                                onClick={() => togglePlaySound(entry)}
+                              >
+                                <Show when={isLoopPlaying()} fallback={<PlayIcon />}>
+                                  <SquareIcon />
+                                </Show>
+                              </ToolButton>
+                            </>
+                          }
+                        >
+                          <ToolSlider
+                            label="Volume"
+                            value={val().volume}
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            onInput={(v) => updateSound(entry, { volume: v })}
+                          />
+                          <ToolSlider
+                            label="Rate"
+                            value={val().rate}
+                            min={0.2}
+                            max={4}
+                            step={0.05}
+                            unit="x"
+                            onInput={(r) => updateSound(entry, { rate: r })}
+                          />
+                        </ToolSection>
+                      )
+                    }}
+                  </For>
+                </Show>
               </div>
             </Portal>
           </Show>
@@ -1090,7 +989,7 @@ const TOUCH_SAVE_COPY = {
 
 function DebugTouchTab() {
   const { player, touchPhysics } = useGlobalState()
-  const [readout, setReadout] = createSignal('')
+  const [readout, setReadout] = createSignal<readonly (readonly [string, string])[]>([])
   const [copied, setCopied] = createSignal(false)
   let copyTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -1101,13 +1000,16 @@ function DebugTouchTab() {
       const direction = player.direction()
       const facing = player.facingDirection() === 'left' ? '←' : '→'
       const speed = player.__gameloop.speed.toFixed(2)
-      const motion = player.isRunning() ? '  RUN (isRunning=true)' : player.isWalking() ? '  walk' : ''
+      const motion = player.isRunning() ? ' run' : player.isWalking() ? ' walk' : ''
       const air = hop
         ? `${hop.phase} ${Math.round(hop.elapsed)}ms lift ${Math.round(hop.lift)}px · locked ${hop.speed.toFixed(2)}×`
         : 'grounded'
-      setReadout(
-        `src    ${source}\ndir    ${direction < 0 ? '←' : direction > 0 ? '→' : '·'}   facing ${facing}\nspeed  ${speed}×${motion}\nair    ${air}`,
-      )
+      setReadout([
+        ['Source', source],
+        ['Direction', `${direction < 0 ? '←' : direction > 0 ? '→' : '·'} facing ${facing}`],
+        ['Speed', `${speed}×${motion}`],
+        ['Air', air],
+      ])
       frame = requestAnimationFrame(updateReadout)
     }
     updateReadout()
@@ -1128,32 +1030,35 @@ function DebugTouchTab() {
 
   return (
     <>
-      <div class="flex flex-col gap-1.5">
-        <span class="font-mono text-[11px] font-semibold text-muted-foreground">Touch UI</span>
-        <div class="grid grid-cols-3 gap-1">
-          <For each={['auto', 'on', 'off'] as const}>
-            {(mode) => (
-              <Button
-                size="xs"
-                variant={touchPhysics.settings().touchUi === mode ? 'default' : 'outline'}
-                onClick={() => touchPhysics.update({ touchUi: mode })}
-              >
-                {mode}
-              </Button>
+      <ToolSection title="Touch controls">
+        <ToolChoice
+          label="Touch controls"
+          columns={3}
+          value={touchPhysics.settings().touchUi}
+          options={[
+            ['auto', 'Auto'],
+            ['on', 'On'],
+            ['off', 'Off'],
+          ]}
+          change={(touchUi) => touchPhysics.update({ touchUi })}
+        />
+        <dl class="tool-pairs">
+          <Index each={readout()}>
+            {(pair) => (
+              <>
+                <dt>{pair()[0]}</dt>
+                <dd>{pair()[1]}</dd>
+              </>
             )}
-          </For>
-        </div>
-      </div>
-      <div class="rounded-sm border border-border bg-background/50 px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre">
-        {readout()}
-      </div>
+          </Index>
+        </dl>
+      </ToolSection>
       <For each={TOUCH_GROUPS}>
         {(group) => (
-          <div class="flex flex-col gap-2 border-t border-border/70 pt-2">
-            <span class="font-mono text-[11px] font-semibold text-muted-foreground">{group}</span>
+          <ToolSection title={group}>
             <For each={TOUCH_PHYSICS_FIELDS.filter((field) => field.group === group)}>
               {(field) => (
-                <DebugSlider
+                <ToolSlider
                   label={field.label}
                   value={touchPhysics.settings()[field.key]}
                   min={field.min}
@@ -1174,34 +1079,32 @@ function DebugTouchTab() {
                 }
               >
                 {([key, label]) => (
-                  <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-background/50 px-2.5 py-1.5">
-                    <span class="text-xs font-medium text-foreground">{label}</span>
-                    <input
-                      type="checkbox"
-                      checked={touchPhysics.settings()[key]}
-                      onChange={(event) => touchPhysics.update({ [key]: event.currentTarget.checked })}
-                      class="size-3.5 accent-accent"
-                    />
-                  </label>
+                  <ToolCheck
+                    label={label}
+                    checked={touchPhysics.settings()[key]}
+                    change={(checked) => touchPhysics.update({ [key]: checked })}
+                  />
                 )}
               </For>
             </Show>
-          </div>
+          </ToolSection>
         )}
       </For>
-      <div class="grid grid-cols-2 gap-1">
-        <Button size="xs" variant="outline" onClick={() => void copyConfig()}>
-          <Show when={copied()} fallback={<CopyIcon />}>
-            <CheckIcon />
-          </Show>
-          Copy config
-        </Button>
-        <Button size="xs" variant="outline" onClick={touchPhysics.reset}>
-          <RotateCcwIcon />
-          Reset to defaults
-        </Button>
-      </div>
-      <div class="text-[11px] text-muted-foreground">{TOUCH_SAVE_COPY[touchPhysics.saveState()]}</div>
+      <ToolSection>
+        <div class="tool-row">
+          <ToolButton onClick={() => void copyConfig()}>
+            <Show when={copied()} fallback={<CopyIcon />}>
+              <CheckIcon />
+            </Show>
+            {copied() ? 'Copied' : 'Copy JSON'}
+          </ToolButton>
+          <ToolButton onClick={touchPhysics.reset}>
+            <RotateCcwIcon />
+            Reset
+          </ToolButton>
+        </div>
+        <p class="tool-note">{TOUCH_SAVE_COPY[touchPhysics.saveState()]}</p>
+      </ToolSection>
     </>
   )
 }
@@ -1211,8 +1114,8 @@ function DebugFilmTab() {
   onMount(() => filmGrain.setPreviewing(true))
   onCleanup(() => filmGrain.setPreviewing(false))
   return (
-    <>
-      <DebugSlider
+    <ToolSection>
+      <ToolSlider
         label="Tour grain"
         value={filmGrain.amount()}
         min={0}
@@ -1221,52 +1124,49 @@ function DebugFilmTab() {
         unit="%"
         onInput={filmGrain.set}
       />
-      <Button size="xs" variant="outline" onClick={filmGrain.reset}>
+      <ToolButton onClick={filmGrain.reset}>
         <RotateCcwIcon />
         Reset
-      </Button>
-      <div class="text-[11px] text-muted-foreground">Kept in this browser only.</div>
-    </>
+      </ToolButton>
+      <p class="tool-note">Kept in this browser only.</p>
+    </ToolSection>
   )
 }
 
-function AudioLatencyCard(props: { muted: boolean }) {
-  const calibration = createAudioSyncCalibration({ isMuted: () => props.muted })
+function AudioLatencyCard() {
+  const calibration = createAudioSyncCalibration({ isMuted: () => false })
 
   return (
-    <div
-      class={cn(
-        'flex flex-col gap-1.5 rounded-sm border bg-background/50 p-2',
-        audioLatency.offsetMs() > 0 ? 'border-accent/60' : 'border-border',
-      )}
-    >
-      <div class="flex items-center justify-between gap-1.5">
-        <span class="truncate font-mono text-[11px] font-semibold text-foreground">Bluetooth Sync</span>
-        <div class="flex items-center gap-1">
+    <ToolSection
+      title="Bluetooth sync"
+      changed={audioLatency.offsetMs() > 0}
+      actions={
+        <>
           <Show when={audioLatency.offsetMs() > 0}>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Reset audio latency offset"
-              onClick={() => audioLatency.reset()}
-            >
-              <RotateCcwIcon class="size-3" />
-            </Button>
+            <ToolButton variant="ghost" icon aria-label="Reset the latency" onClick={() => audioLatency.reset()}>
+              <RotateCcwIcon />
+            </ToolButton>
           </Show>
-          <Button
-            variant={calibration.running() ? 'default' : 'outline'}
-            size="xs"
+          <span class="tool-beats" aria-hidden="true">
+            <For each={[0, 1, 2, 3]}>
+              {(beat) => <i data-on={calibration.activeBeat() === beat ? '' : undefined} />}
+            </For>
+          </span>
+          <ToolButton
+            variant={calibration.running() ? 'primary' : 'ghost'}
+            icon
+            aria-label={calibration.running() ? 'Stop calibrating' : 'Calibrate'}
+            title={calibration.running() ? 'Stop calibrating' : 'Calibrate'}
             onClick={() => calibration.toggle()}
           >
-            <Show when={calibration.running()} fallback={<PlayIcon class="size-3" />}>
-              <SquareIcon class="size-3" />
+            <Show when={calibration.running()} fallback={<PlayIcon />}>
+              <SquareIcon />
             </Show>
-            {calibration.running() ? 'Stop' : 'Calibrate'}
-          </Button>
-        </div>
-      </div>
-
-      <DebugSlider
+          </ToolButton>
+        </>
+      }
+    >
+      <ToolSlider
         label="Latency"
         value={audioLatency.offsetMs()}
         min={MIN_AUDIO_LATENCY_MS}
@@ -1275,62 +1175,9 @@ function AudioLatencyCard(props: { muted: boolean }) {
         unit="ms"
         onInput={(v) => audioLatency.set(v)}
       />
-
-      <div class="flex items-center justify-between gap-2 pt-0.5">
-        <div class="flex items-center gap-1.5" aria-label="Calibration beat indicator">
-          <For each={[0, 1, 2, 3]}>
-            {(beat) => (
-              <span
-                class={cn(
-                  'size-2.5 rounded-full border border-border',
-                  calibration.activeBeat() === beat ? 'scale-110 border-accent bg-accent' : 'bg-muted/40',
-                )}
-              />
-            )}
-          </For>
-        </div>
-        <Show when={calibration.reportedMs() !== null}>
-          <button
-            type="button"
-            class="cursor-pointer font-mono text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-            onClick={() => {
-              const ms = calibration.reportedMs()
-              if (ms !== null) audioLatency.set(ms)
-            }}
-          >
-            Use browser {calibration.reportedMs()}ms
-          </button>
-        </Show>
-      </div>
-    </div>
-  )
-}
-
-function DebugSlider(props: {
-  label: string
-  value: number
-  min: number
-  max: number
-  step: number
-  unit?: string
-  onInput: (value: number) => void
-}) {
-  return (
-    <label class="grid grid-cols-[76px_1fr_44px] items-center gap-2">
-      <span class="truncate text-[11px] text-muted-foreground">{props.label}</span>
-      <input
-        type="range"
-        min={props.min}
-        max={props.max}
-        step={props.step}
-        value={props.value}
-        onInput={(e) => props.onInput(Number(e.currentTarget.value))}
-        class="h-1.5 w-full cursor-pointer accent-accent"
-      />
-      <span class="text-right font-mono text-[11px] text-foreground tabular-nums">
-        {props.value}
-        {props.unit ?? ''}
-      </span>
-    </label>
+      <Show when={calibration.reportedMs()}>
+        {(ms) => <ToolButton onClick={() => audioLatency.set(ms())}>Use the browser's {ms()} ms</ToolButton>}
+      </Show>
+    </ToolSection>
   )
 }

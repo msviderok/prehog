@@ -93,12 +93,27 @@ const audioFormats: Record<string, string> = {
 };
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
+/** Takes a sound out of the manifest. The upload stays, because a version that is live can still play it. */
+async function deleteProjectSound(name: string) {
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
+  if (!Object.hasOwn(manifest, name)) throw new Error("This is not there anymore");
+  const code = await readFile(resolve("src", "audio", "index.ts"), "utf8");
+  if (code.split("\n").some((line) => !line.trim().startsWith("//") && line.includes(`'${name}'`)))
+    throw new Error("The game uses this sound.");
+  delete manifest[name];
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+}
+
 export function libraryMiddleware(): Connect.NextHandleFunction {
   const sounds = new Map<string, { path: string }>();
   const files = new Map<string, ImageFile>();
   const sources = new Map<string, ImageFile>();
   const tiles = new Map<string, Promise<Buffer> | null>();
   let importing = false;
+  /** How far the import is, as the script last told. */
+  let progress: unknown = null;
+  /** One at a time, they write the same files. */
+  let deleting: Promise<unknown> = Promise.resolve();
   return async (req, res, next) => {
     if (!req.url?.startsWith("/engine/library/")) return next();
     const { pathname, searchParams } = new URL(req.url, "http://localhost");
@@ -325,23 +340,62 @@ export function libraryMiddleware(): Connect.NextHandleFunction {
         await unlink(wavPath).catch(() => {});
       }
     }
+    if (action === "progress" && req.method === "GET") return json(progress);
     if (
-      !["catalog", "discover", "uploads", "import", "evidence"].includes(action) ||
+      ![
+        "catalog",
+        "discover",
+        "uploads",
+        "import",
+        "evidence",
+        "delete",
+        "delete-project",
+      ].includes(action) ||
       req.headers["x-prehog-editor"] !== "1" ||
-      req.method !== (action === "import" ? "POST" : "GET")
+      req.method !== (action === "import" || action.startsWith("delete") ? "POST" : "GET")
     )
       return json({ error: "Invalid library request" }, 400);
+    if (action === "delete-project") {
+      const work = deleting.then(() => deleteProjectSound(searchParams.get("name") ?? ""));
+      deleting = work.catch(() => {});
+      return work.then(
+        () => json({ ok: true }),
+        (err) => json({ error: err instanceof Error ? err.message : "Could not delete." }, 422),
+      );
+    }
     if (action === "import" && importing) return json({ error: "Another import is running." }, 409);
     if (action === "import") importing = true;
+    let release: (() => void) | undefined;
     try {
-      const args = ["tag", "url", action === "evidence" ? "pack" : "upload"].map(
-        (key) => searchParams.get(key) ?? "",
-      );
-      const { stdout } = await run("python3", ["-B", python, action, ...args], {
-        timeout: 180000,
+      const keys = {
+        evidence: ["tag", "url", "pack"],
+        delete: ["tag", "path", "pack"],
+      }[action] ?? ["tag", "url", "upload"];
+      const args = keys.map((key) => searchParams.get(key) ?? "");
+      if (action === "delete") {
+        const before = deleting;
+        deleting = new Promise<void>((done) => (release = done));
+        await before;
+      }
+      const running = run("python3", ["-B", python, action, ...args], {
+        // A big pack on a slow line takes a while, and shows how far it is.
+        timeout: action === "import" ? 30 * 60000 : 180000,
         maxBuffer: 32 * 1024 * 1024,
         env: pythonEnv,
       });
+      if (action === "import") {
+        let rest = "";
+        running.child.stderr?.on("data", (chunk: Buffer | string) => {
+          const lines = (rest + String(chunk)).split("\n");
+          rest = lines.pop()!;
+          for (const line of lines) {
+            try {
+              progress = JSON.parse(line);
+            } catch {}
+          }
+        });
+      }
+      const { stdout } = await running;
       const result = JSON.parse(stdout) as { error?: string };
       type Pack = {
         id: string;
@@ -380,7 +434,11 @@ export function libraryMiddleware(): Connect.NextHandleFunction {
         500,
       );
     } finally {
-      if (action === "import") importing = false;
+      release?.();
+      if (action === "import") {
+        importing = false;
+        progress = null;
+      }
     }
   };
 }

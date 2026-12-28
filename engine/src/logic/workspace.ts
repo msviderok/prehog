@@ -16,6 +16,30 @@ export function remember(name: string, value: unknown) {
   } catch {}
 }
 
+/** How far each part of a panel is scrolled. */
+export function createScrolls() {
+  const saved: unknown = readPreference("scroll");
+  const tops = new Map<string, number>(
+    saved && typeof saved === "object"
+      ? Object.entries(saved).filter(([, top]) => typeof top === "number")
+      : [],
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    read: (part: string) => tops.get(part) ?? 0,
+    write(part: string, top: number) {
+      tops.set(part, top);
+      clearTimeout(timer);
+      timer = setTimeout(() => remember("scroll", Object.fromEntries(tops)), 200);
+    },
+    /** Another object starts at the top. */
+    forget(panel: string) {
+      for (const part of tops.keys()) if (part.startsWith(panel + "/")) tops.delete(part);
+    },
+  };
+}
+export type Scrolls = ReturnType<typeof createScrolls>;
+
 /** The part of each panel that was open last. */
 export function readTabs(): Record<string, string> {
   const saved: unknown = readPreference("tabs");

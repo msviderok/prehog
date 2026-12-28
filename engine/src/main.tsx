@@ -7,7 +7,6 @@ import {
   Footprints,
   Gamepad2,
   Hand,
-  Image,
   LayoutGrid,
   Magnet,
   Map as MapIcon,
@@ -22,7 +21,6 @@ import {
   type IconNode,
 } from "lucide";
 import type { EngineHost, Tool } from "./host";
-import { assetPart } from "./asset-browser";
 import { SfxPacks } from "./components/SfxPacks";
 import { createCamera } from "./camera";
 import { Components } from "./components/Components";
@@ -33,15 +31,15 @@ import { RailHandle } from "./components/ui/RailHandle";
 import { Parts, type Part } from "./components/ui/Tabs";
 import { CreditQuestion } from "./credit-question";
 import { createLayoutEditor } from "./layout-editor";
-import { floorPart, ObjectInspector, perspectivePart } from "./layout-inspector";
+import { ObjectInspector } from "./layout-inspector";
 import { Overlays } from "./layout-overlays";
 import { fitFrame, readView, saveView, type View } from "./logic/frame";
 import { engineKey, resolveKey } from "./logic/keymap";
 import { readRail, type RailState } from "./logic/rails";
 import { escapeStep } from "./logic/shortcuts";
-import { railKey, readPreference, readTabs, remember } from "./logic/workspace";
+import { railKey, readPreference, readTabs, remember, createScrolls } from "./logic/workspace";
 import { SnapOptions } from "./placement";
-import { Scenery } from "./scenery";
+import { scenePart } from "./scene-panel";
 import { createKit } from "./sfx-composer";
 import { ShortcutHelp } from "./shortcut-help";
 import css from "./styles/editor.css?inline";
@@ -60,7 +58,6 @@ const overlays = [
 ] as const;
 const places = [
   { id: "scene", name: "Scene", svg: MapIcon },
-  { id: "assets", name: "Assets", svg: Image },
   { id: "sound", name: "Sound", svg: AudioLines },
   { id: "feel", name: "Feel", svg: SlidersHorizontal },
   { id: "player", name: "Player", svg: Gamepad2 },
@@ -431,48 +428,40 @@ export function mount(
       "click",
       (e) => {
         const active = focused();
-        if (e.detail && active?.matches("button") && !active.closest("dialog," + popups))
+        if (
+          e.detail &&
+          active?.matches("button,.scenery [role=treeitem]") &&
+          !active.closest("dialog," + popups)
+        )
           (active as HTMLElement).blur();
       },
       { signal },
     );
     window.addEventListener("resize", relayout, { signal });
     relayout();
-    const kit = editor?.itch() ? createKit() : undefined;
+    const kit = editor?.itch() ? createKit(editor.setting) : undefined;
     const slotted = ([id, name]: readonly [Tool, string]): Part => ({
       id,
       name,
       body: () => <slot name="tool" />,
+      brief: true,
     });
     /** Every panel and its parts. Outside development the game has fewer of them. */
     const parts: Record<Place, readonly Part[]> | undefined = editor &&
       camera && {
-        scene: [
-          {
-            id: "scenery",
-            name: "Scenery",
-            actions: () => (
-              <Toggle
-                tip="Draw collision boxes"
-                hint="B"
-                class="boxes"
-                on={editor.drawing()}
-                change={editor.toggleDrawing}
-              >
-                {icon(SquarePlus)}
-              </Toggle>
-            ),
-            body: () => <Scenery editor={editor} camera={camera} open={openObject} />,
-          },
-          floorPart(editor),
-          perspectivePart(editor),
-        ],
-        assets: [assetPart(editor)],
+        scene: [scenePart(editor, camera, openObject, () => shown() === "scene")],
         sound: [
           {
             id: "library",
             name: "Library",
-            body: () => <SfxPacks sounds={engine.sounds()} kit={kit} />,
+            body: () => (
+              <SfxPacks
+                sounds={engine.sounds()}
+                kit={kit}
+                setting={editor.setting}
+                active={composing()}
+              />
+            ),
           },
           ...(dev ? [slotted(["mix", "Mix"])] : []),
         ],
@@ -483,6 +472,13 @@ export function mount(
       const all = parts?.[panel] ?? [];
       return (all.find((part) => part.id === tabs()[panel]) ?? all[0])?.id;
     };
+    const composing = () => shown() === "sound" && tab("sound") === "library";
+    const scrolls = createScrolls();
+    /** The panels that were opened. They stay as they were left. */
+    const [visited, setVisited] = createSignal<readonly Place[]>([]);
+    createEffect(place, (next) => {
+      if (next) setVisited((all) => (all.includes(next) ? all : [...all, next]));
+    });
     if (editor) {
       createEffect(
         () => {
@@ -506,7 +502,10 @@ export function mount(
     createEffect(
       () => editor?.selected()?.id,
       (id) => {
-        if (id && inspector && !inspector.matches(":hover, :focus-within")) inspector.scrollTop = 0;
+        if (!id || !inspector || inspector.matches(":hover, :focus-within")) return;
+        scrolls.forget("Object");
+        for (const part of inspector.querySelectorAll(".place-object .parts-panel"))
+          part.scrollTop = 0;
       },
     );
 
@@ -515,39 +514,49 @@ export function mount(
         <main class="hole" aria-label="Game" />
         <Show when={isOpen()}>
           <RailHandle state={rail()} beside={beside()} update={resizeRail} />
-          <aside class="rail" aria-label="Engine" data-snapping={snapping() ? "" : undefined}>
+        </Show>
+        <Show when={isOpen() || visited().length}>
+          <aside
+            class="rail"
+            aria-label="Engine"
+            hidden={!isOpen()}
+            data-snapping={snapping() ? "" : undefined}
+          >
             <div class="ins" ref={(node) => (inspector = node)}>
               {editor && camera && parts ? (
-                <Show
-                  when={shown() === "object"}
-                  fallback={
-                    <Show when={place()} keyed>
-                      {(panel) => (
+                <>
+                  <For each={places.filter(({ id }) => id === place() || visited().includes(id))}>
+                    {({ id, name }) => (
+                      <div class="place" hidden={shown() !== id}>
                         <Parts
-                          label={places.find(({ id }) => id === panel)!.name}
-                          parts={parts[panel]}
-                          value={tab(panel)}
-                          change={setTab(panel)}
+                          label={name}
+                          parts={parts[id]}
+                          value={tab(id)}
+                          change={setTab(id)}
+                          active={shown() === id}
+                          scrolls={scrolls}
                         />
-                      )}
-                    </Show>
-                  }
-                >
-                  <ObjectInspector
-                    editor={editor}
-                    camera={camera}
-                    tab={tabs().object}
-                    setTab={setTab("object")}
-                    close={closePanel}
-                  />
-                </Show>
+                      </div>
+                    )}
+                  </For>
+                  <Show when={shown() === "object"}>
+                    <div class="place place-object">
+                      <ObjectInspector
+                        editor={editor}
+                        camera={camera}
+                        tab={tabs().object}
+                        setTab={setTab("object")}
+                        close={closePanel}
+                        scrolls={scrolls}
+                      />
+                    </div>
+                  </Show>
+                </>
               ) : (
                 <Components />
               )}
             </div>
-            <Show when={kit && shown() === "sound" && tab("sound") === "library" && kit.any()}>
-              {kit && <kit.Tray />}
-            </Show>
+            <Show when={kit && composing() && kit.any()}>{kit && <kit.Tray />}</Show>
           </aside>
         </Show>
         {editor && camera && (

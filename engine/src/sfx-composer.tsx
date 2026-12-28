@@ -5,6 +5,7 @@ import { trialEvent } from "../../engine-bridge/footstep-trial";
 import { Button } from "./components/ui/Button";
 import { Action, AudioRange, Input, Segments, Select, icon } from "./components/ui/Controls";
 import type { Evidence } from "./credits";
+import type { LayoutEditor } from "./layout-editor";
 import { libraryEndpoint } from "../library-tiles.ts";
 import { request } from "./library-data";
 import {
@@ -52,11 +53,11 @@ function formatSeconds(s: number): string {
   return `${s.toFixed(2)}s`;
 }
 
-/** The recipe that is being composed. It stays while the panel is closed. */
-export function createKit() {
+/** The recipe that is being composed. It stays while the panel or the engine is closed. */
+export function createKit(setting: LayoutEditor["setting"]) {
   const [packs, setPacks] = createSignal<Pack[]>([]);
   const [recipes, setRecipes] = createSignal<SfxRecipe[]>([]);
-  const [recipe, setRecipe] = createSignal<SfxRecipe>(defaultRecipe());
+  const [recipe, setRecipe] = setting<SfxRecipe>("recipe", defaultRecipe());
   const [running, setRunning] = createSignal(false);
   const [playing, setPlaying] = createSignal(false);
   const [busy, setBusy] = createSignal("");
@@ -128,6 +129,8 @@ export function createKit() {
     loaded = true;
     void loadCatalog();
     void loadRecipes();
+    for (const { source } of recipe().clips)
+      if (source.kind === "itch") fetchEvidenceFor(source.pack);
   }
 
   function fetchEvidenceFor(packId: string) {
@@ -138,7 +141,7 @@ export function createKit() {
   }
 
   function updateRecipe(patch: Partial<SfxRecipe>) {
-    setRecipe((prev) => ({ ...prev, ...patch }));
+    setRecipe({ ...recipe(), ...patch });
   }
 
   function addOrRemoveClip(clip: RecipeClip) {
@@ -559,6 +562,14 @@ export function createKit() {
     load,
     refresh: loadCatalog,
     any: () => recipe().clips.length > 0,
+    /** The recipes that need a sound of this kind. */
+    recipesWith: (test: (source: RecipeClip["source"]) => boolean) => [
+      ...new Set(
+        [recipe(), ...recipes()]
+          .filter(({ clips }) => clips.some(({ source }) => test(source)))
+          .map(({ name }) => name),
+      ),
+    ],
     has: (source: RecipeClip["source"]) => selectedKeys().has(clipSourceKey(source)),
     toggle: (clip: Omit<RecipeClip, "id" | "trimStart" | "trimEnd" | "gain">) =>
       addOrRemoveClip({

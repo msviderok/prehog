@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import type { LayoutKey, Snapshot } from "../../engine-bridge/layout";
 import type { Review } from "./credits";
 import type { Source } from "./logic/placement";
@@ -16,7 +16,8 @@ import { createLibrary } from "./library";
 import type { EngineHost } from "./host";
 import { createHistory, takeStep, type Direction } from "./logic/history";
 import { LiveSession } from "./logic/live-session";
-import { obstacleRect } from "../../engine-bridge/layout-types";
+import { obstacleRect, scenes } from "../../engine-bridge/layout-types";
+import { imageUse } from "./logic/image-use";
 import { applyEdit, newObstacle, type LayoutEdit, type Selection } from "./logic/layout-edit";
 
 import {
@@ -32,10 +33,14 @@ let latest = 0;
 
 export function createLayoutEditor(engine: EngineHost) {
   const resets = new Set<() => void>();
-  function setting<T extends number | boolean>(name: string, initial: T) {
+  function setting<T extends number | boolean | string | object>(name: string, initial: T) {
     const saved = readPreference(name);
     const [read, write] = createSignal<T>(() =>
-      typeof saved === typeof initial ? saved : initial,
+      saved !== null &&
+      typeof saved === typeof initial &&
+      Array.isArray(saved) === Array.isArray(initial)
+        ? saved
+        : initial,
     );
     const reset = () => write(() => initial);
     resets.add(reset);
@@ -100,6 +105,25 @@ export function createLayoutEditor(engine: EngineHost) {
     updated();
     return get(key);
   };
+  /** What is live in every scene, for the ones that are not open here. */
+  const [live, setLive] = createSignal<ReadonlyMap<LayoutKey, Snapshot | null> | null>(null);
+  const useIn = (everywhere: ReadonlyMap<LayoutKey, Snapshot | null>) =>
+    imageUse(
+      scenes.map((key) => [key, sessions.get(key)?.snapshot ?? everywhere.get(key) ?? null]),
+    );
+  /** Where the images of packs are used. Null until every scene was looked at. */
+  const usedImages = createMemo(() => {
+    updated();
+    const everywhere = live();
+    return everywhere && useIn(everywhere);
+  });
+  async function checkUsedImages() {
+    const everywhere = new Map(
+      await Promise.all(scenes.map(async (key) => [key, await backend.live(key)] as const)),
+    );
+    setLive(everywhere);
+    return useIn(everywhere);
+  }
   const active = () => session(selection() === "perspective" ? "perspective" : scene());
   /** What didn't work, if anything: a scene that isn't there or a change that isn't live. */
   const problem = () => {
@@ -393,7 +417,6 @@ export function createLayoutEditor(engine: EngineHost) {
     layers.chooseAdded(added.map((a) => a.id));
     if (command === "d") clipboard.remember(added, delta);
   }
-  const [plane, setPlane] = createSignal<"floor" | "backdrop">("floor");
   const snapping = {
     grid: setting<boolean>("gridSnap", true),
     visible: setting<boolean>("showGrid", false),
@@ -408,8 +431,6 @@ export function createLayoutEditor(engine: EngineHost) {
     begin: (_source: Source, _event?: PointerEvent) => {},
     cancel: (): boolean => false,
     busy: () => false,
-    plane,
-    setPlane,
     snapping,
     options: () => ({
       grid: snapping.grid[0](),
@@ -490,6 +511,8 @@ export function createLayoutEditor(engine: EngineHost) {
     itchLibrary,
     uploads,
     refreshUploads,
+    usedImages,
+    checkUsedImages,
     placement,
     host,
     scene,

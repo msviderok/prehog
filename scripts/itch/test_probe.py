@@ -26,6 +26,17 @@ class ProbeTests(unittest.TestCase):
                        dict(filename="setup.exe"), dict(preorder=True), dict(minPrice=100)):
             self.assertFalse(probe.allowed(upload | change))
 
+    def test_download_counts_the_files_butler_names(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(probe, "tell") as tell:
+            for name in ("a.wav", "b.wav"):
+                (Path(tmp) / name).touch()
+            log = probe.watch_download(Path(tmp))
+            for line in ("→ Starting fresh extraction", "⇒ Pre-allocated in 3ms", "→ x/ (0 B dir)",
+                         "→ x/a.wav (1 KiB)", "→ x/b.wav (1 KiB)"):
+                log(line)
+            self.assertEqual([call.args for call in tell.call_args_list],
+                             [("download", 1, 2), ("download", 2, 2)])
+
     def test_import_from_simulated_daemon(self):
         def rpc(method, **params):
             if method == "Install.Queue":

@@ -5,7 +5,6 @@ export type LibraryQuery = {
   readonly show: Show;
   readonly pack: string | "all";
 };
-export const recentLimit = 24 as const;
 export function filterAssets(
   assets: readonly Asset[],
   q: LibraryQuery,
@@ -21,21 +20,4 @@ export function filterAssets(
   if (q.show === "all") return found;
   const byName = new Map(found.map((a) => [a.name, a]));
   return order.flatMap((n) => byName.get(n) ?? []);
-}
-export function pushRecent(list: readonly string[], name: string) {
-  return [name, ...list.filter((n) => n !== name)].slice(0, recentLimit);
-}
-export function toggleFavorite(list: readonly string[], name: string) {
-  return list.includes(name) ? list.filter((n) => n !== name) : [...list, name];
-}
-export function matchPacks<P extends { title: string; creator?: string | null }>(
-  packs: readonly P[],
-  text: string,
-) {
-  const words = text.trim().toLowerCase().split(/\s+/);
-  return text.trim()
-    ? packs.filter((p) =>
-        words.every((w) => (p.title + " " + (p.creator ?? "")).toLowerCase().includes(w)),
-      )
-    : [];
 }

@@ -15,6 +15,19 @@ interface WhooshOptions {
 
 let cachedNoiseBuffer: AudioBuffer | null = null
 
+let aloud = false
+/** What starts in `run` is heard while the game is muted. */
+export function playAloud(run: () => void) {
+  aloud = true
+  try {
+    run()
+  } finally {
+    aloud = false
+  }
+}
+/** Muting closes Howler's gain. */
+const output = (ctx: AudioContext) => (aloud ? ctx.destination : (Howler.masterGain ?? ctx.destination))
+
 function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   if (cachedNoiseBuffer && cachedNoiseBuffer.sampleRate === ctx.sampleRate) {
     return cachedNoiseBuffer
@@ -112,7 +125,7 @@ export function createWhooshSound(opts: WhooshOptions) {
       source.connect(filter)
       filter.connect(envelope)
       envelope.connect(volume)
-      volume.connect(Howler.masterGain ?? ctx.destination)
+      volume.connect(output(ctx))
 
       // Preserve the sweep's position when the remaining playback time changes.
       let scheduledAt = now
@@ -272,7 +285,7 @@ export function createHoverWhooshLoop(opts: HoverWhooshOptions = {}) {
     source.connect(filter)
     filter.connect(breathGain)
     breathGain.connect(masterGain)
-    masterGain.connect(Howler.masterGain ?? ctx.destination)
+    masterGain.connect(output(ctx))
 
     const cleanup = () => {
       source.disconnect()

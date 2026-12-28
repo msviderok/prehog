@@ -111,7 +111,8 @@ export function AudioManagerProvider(props: ParentProps) {
     const player = candidate()
     if (!player) return
     const { volume, pan } = getFootstepReadout()
-    player.spatial(sound.on() ? volume : 0, pan)
+    // It was asked for in the engine, so it is heard even while the game is muted.
+    player.spatial(volume, pan)
   }
   createEffect(() => {
     const audio = soundWalking().audio

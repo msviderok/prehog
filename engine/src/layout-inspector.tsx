@@ -47,6 +47,7 @@ import { elementName } from "./scenery";
 import { sizeInPlace } from "./logic/in-place";
 import { defaultPerspective, type LayoutEdit } from "./logic/layout-edit";
 import { arrange, matchSize } from "./logic/selection";
+import type { Scrolls } from "./logic/workspace";
 import { AlignTools } from "./align-tools";
 
 /** Which part of the panel is open, and how to leave it. */
@@ -55,7 +56,7 @@ export type PanelProps = {
   tab: string | undefined;
   setTab: (id: string) => void;
 };
-type ObjectProps = PanelProps & { camera: EditorCamera; close: () => void };
+type ObjectProps = PanelProps & { camera: EditorCamera; close: () => void; scrolls: Scrolls };
 
 type Spec = {
   label: string;
@@ -104,7 +105,7 @@ export function Num(props: {
 }
 function Slide(props: {
   editor: LayoutEditor;
-  spec: Spec & { reset: number };
+  spec: Spec;
   value: number;
   edit: (value: number) => LayoutEdit;
 }) {
@@ -619,7 +620,13 @@ function AssetInspector(props: ObjectProps & { asset: AssetElement }) {
         </Toggle>
         <Common editor={e} camera={props.camera} close={props.close} copy />
       </Head>
-      <Parts label="Object" parts={parts()} value={props.tab} change={props.setTab} />
+      <Parts
+        label="Object"
+        parts={parts()}
+        value={props.tab}
+        change={props.setTab}
+        scrolls={props.scrolls}
+      />
       <Show when={e.host.registry().behaviours.includes(props.asset.id)}>
         <p class="ins-note" title="This object has its own code in the game">
           {icon(Braces)} {props.asset.id}
@@ -877,7 +884,13 @@ function MultiInspector(props: ObjectProps) {
       >
         <Common editor={e} camera={props.camera} close={props.close} copy />
       </Head>
-      <Parts label="Objects" parts={parts} value={props.tab} change={props.setTab} />
+      <Parts
+        label="Object"
+        parts={parts}
+        value={props.tab}
+        change={props.setTab}
+        scrolls={props.scrolls}
+      />
     </>
   );
 }
@@ -889,13 +902,17 @@ const edges = [
   ["bottom", "Bottom", "height"],
 ] as const;
 type WorldId = "floor" | "spawn" | "perspective";
-/** Shows on the canvas what it changes. */
-function World(props: ParentProps<{ editor: LayoutEditor; id: WorldId }>) {
+/** Numbers of the scene itself. Its handles are on the canvas while the pointer or the focus is here. */
+function World(
+  props: ParentProps<{ editor: LayoutEditor; id: WorldId; name: string; actions?: JSX.Element }>,
+) {
   const e = props.editor;
   onCleanup(() => queueMicrotask(() => e.setWorldHover(null)));
   return (
     <div
-      class="part secin"
+      class="world"
+      role="group"
+      aria-label={props.name}
       data-on={e.selection() === props.id ? "" : undefined}
       onPointerEnter={() => e.setWorldHover(props.id)}
       onPointerLeave={() => e.setWorldHover(null)}
@@ -903,91 +920,22 @@ function World(props: ParentProps<{ editor: LayoutEditor; id: WorldId }>) {
         if (e.selection() !== props.id) e.select(props.id);
       }}
     >
+      <div class="world-head">
+        <span>{props.name}</span>
+        {props.actions}
+      </div>
       {props.children}
     </div>
   );
 }
-/** What belongs to the scene itself. */
-export function floorPart(e: LayoutEditor): Part {
+/** What belongs to the scene itself, and the perspective all scenes have. */
+export function WorldSettings(props: { editor: LayoutEditor }) {
+  const e = props.editor;
   const scene = () => e.host.dimensions();
   const flat = () => {
     const floor = e.layout()?.floor;
     return !!floor && floor.top === floor.bottom;
   };
-  return {
-    id: "floor",
-    name: "Floor",
-    actions: () => (
-      <Toggle
-        tip="Walk left and right only"
-        on={flat()}
-        change={(value) => e.edit({ type: "flat", value })}
-      >
-        {icon(MoveHorizontal)}
-      </Toggle>
-    ),
-    body: () => (
-      <Show when={e.layout()}>
-        {(layout) => (
-          <>
-            <World editor={e} id="floor">
-              <div class="nums">
-                <For each={edges}>
-                  {([edge, label, side], i) => (
-                    <>
-                      <Num
-                        editor={e}
-                        spec={{ label, min: 0, max: scene()[side], step: 1, digits: 0 }}
-                        value={(layout().floor[edge] * scene()[side]) / 100}
-                        disabled={flat() && edge === "bottom"}
-                        edit={(px) => ({ type: "edge", edge, value: (px * 100) / scene()[side] })}
-                      />
-                      <Show when={i() % 2 === 0}>
-                        <i />
-                      </Show>
-                    </>
-                  )}
-                </For>
-              </div>
-            </World>
-            <World editor={e} id="spawn">
-              <div class="nums">
-                <For each={["x", "y"] as const}>
-                  {(axis, i) => {
-                    const side = axis === "x" ? "width" : "height";
-                    return (
-                      <>
-                        <Num
-                          editor={e}
-                          spec={{
-                            label: "Spawn " + axis.toUpperCase(),
-                            min: 0,
-                            max: scene()[side],
-                            step: 1,
-                            digits: 0,
-                          }}
-                          value={(layout().spawn[axis] * scene()[side]) / 100}
-                          edit={(px) => ({
-                            type: "spawn",
-                            point: { ...layout().spawn, [axis]: (px * 100) / scene()[side] },
-                          })}
-                        />
-                        <Show when={!i()}>
-                          <i />
-                        </Show>
-                      </>
-                    );
-                  }}
-                </For>
-              </div>
-            </World>
-          </>
-        )}
-      </Show>
-    ),
-  };
-}
-export function perspectivePart(e: LayoutEditor): Part {
   const custom = () => {
     const now = e.perspective();
     return (
@@ -995,27 +943,84 @@ export function perspectivePart(e: LayoutEditor): Part {
       (["far", "near"] as const).some((key) => !near(now[key].scale, defaultPerspective[key].scale))
     );
   };
-  return {
-    id: "perspective",
-    name: "Perspective",
-    actions: () => (
-      <>
-        <Show when={custom()}>
-          <Action
-            {...ghost}
-            tip="Reset the perspective"
-            onClick={() => e.edit({ type: "reset-perspective" })}
-          >
-            {icon(RotateCcw)}
-          </Action>
-        </Show>
-        <span class="badge">All scenes</span>
-      </>
-    ),
-    body: () => (
+  const pixels = (label: string, side: "width" | "height") => ({
+    label,
+    min: 0,
+    max: scene()[side],
+    step: 1,
+    digits: 0,
+  });
+  return (
+    <>
+      <Show when={e.layout()}>
+        {(layout) => (
+          <>
+            <World
+              editor={e}
+              id="floor"
+              name="Floor"
+              actions={
+                <Toggle
+                  tip="Walk left and right only"
+                  on={flat()}
+                  change={(value) => e.edit({ type: "flat", value })}
+                >
+                  {icon(MoveHorizontal)}
+                </Toggle>
+              }
+            >
+              <For each={edges}>
+                {([edge, label, side]) => (
+                  <Show when={!(flat() && edge === "bottom")}>
+                    <Slide
+                      editor={e}
+                      spec={pixels(label, side)}
+                      value={(layout().floor[edge] * scene()[side]) / 100}
+                      edit={(px) => ({ type: "edge", edge, value: (px * 100) / scene()[side] })}
+                    />
+                  </Show>
+                )}
+              </For>
+            </World>
+            <World editor={e} id="spawn" name="Spawn">
+              <For each={["x", "y"] as const}>
+                {(axis) => {
+                  const side = axis === "x" ? "width" : "height";
+                  return (
+                    <Slide
+                      editor={e}
+                      spec={pixels(axis.toUpperCase(), side)}
+                      value={(layout().spawn[axis] * scene()[side]) / 100}
+                      edit={(px) => ({
+                        type: "spawn",
+                        point: { ...layout().spawn, [axis]: (px * 100) / scene()[side] },
+                      })}
+                    />
+                  );
+                }}
+              </For>
+            </World>
+          </>
+        )}
+      </Show>
       <Show when={e.perspective()}>
         {(perspective) => (
-          <World editor={e} id="perspective">
+          <World
+            editor={e}
+            id="perspective"
+            name="Perspective, all scenes"
+            actions={
+              <Show when={custom()}>
+                <Action
+                  {...ghost}
+                  tip="Reset the perspective"
+                  onClick={() => e.edit({ type: "reset-perspective" })}
+                >
+                  {icon(RotateCcw)}
+                </Action>
+              </Show>
+            }
+          >
             <For each={["far", "near"] as const}>
               {(anchor) => (
                 <Slide
@@ -1036,8 +1041,8 @@ export function perspectivePart(e: LayoutEditor): Part {
           </World>
         )}
       </Show>
-    ),
-  };
+    </>
+  );
 }
 
 /** Whatever is selected. */
