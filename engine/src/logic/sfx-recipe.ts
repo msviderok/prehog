@@ -20,6 +20,15 @@ export type RecipeClipSource =
       sourceUrl?: string;
       creator?: string;
       license?: string;
+    }
+  | {
+      kind: "kenney";
+      pack: string;
+      file: string;
+      sha256: string;
+      sourceUrl?: string;
+      creator?: string;
+      license?: string;
     };
 
 export type RecipeClip = {
@@ -88,6 +97,7 @@ export function clamp(value: number, min: number, max: number): number {
 
 export function clipSourceKey(source: RecipeClipSource): string {
   if (source.kind === "itch") return `itch:${source.sha256}`;
+  if (source.kind === "kenney") return `kenney:${source.sha256}`;
   if (source.kind === "ggs") return `ggs:${source.id}`;
   return `project:${source.url}`;
 }
@@ -189,6 +199,22 @@ export function validateRecipe(raw: unknown): SfxRecipe | null {
         name: s.name,
         url: s.url,
         ...(typeof s.group === "string" ? { group: s.group } : {}),
+      };
+    } else if (
+      s.kind === "kenney" &&
+      typeof s.pack === "string" &&
+      typeof s.file === "string" &&
+      typeof s.sha256 === "string" &&
+      /^[a-f0-9]{64}$/.test(s.sha256)
+    ) {
+      source = {
+        kind: "kenney",
+        pack: s.pack,
+        file: s.file,
+        sha256: s.sha256,
+        ...(typeof s.sourceUrl === "string" ? { sourceUrl: s.sourceUrl } : {}),
+        ...(typeof s.creator === "string" ? { creator: s.creator } : {}),
+        ...(typeof s.license === "string" ? { license: s.license } : {}),
       };
     } else if (
       s.kind === "ggs" &&

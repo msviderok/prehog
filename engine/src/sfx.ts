@@ -22,7 +22,7 @@ async function fetchClipBuffer(
   source: RecipeClipSource,
   signal: AbortSignal,
 ): Promise<AudioBuffer> {
-  if (source.kind === "itch") {
+  if (source.kind === "itch" || source.kind === "kenney") {
     if (!/^[a-f0-9]{64}$/.test(source.sha256)) throw new Error("Invalid sound");
     const response = await fetch(libraryEndpoint + "sound/" + source.sha256, { signal });
     if (response.status === 409) throw new Error("The local sound has changed.");

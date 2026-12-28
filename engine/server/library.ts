@@ -7,6 +7,13 @@ import { promisify } from "node:util";
 import type { Connect } from "vite";
 import { fitsCrop, parseTileId, validImageHash, validPackId } from "../library-tiles";
 import { slugifyRecipeName, validateRecipe } from "../src/logic/sfx-recipe";
+import {
+  deleteKenneyPackEntry,
+  discoverKenneyAudioPacks,
+  getKenneyEvidence,
+  importKenneyPack,
+  listKenneyCatalog,
+} from "./kenney";
 
 type ImageFile = { path: string; width: number; height: number };
 const python = resolve("scripts/itch/library.py");
@@ -341,6 +348,52 @@ export function libraryMiddleware(): Connect.NextHandleFunction {
       }
     }
     if (action === "progress" && req.method === "GET") return json(progress);
+    if (action.startsWith("kenney/")) {
+      if (req.headers["x-prehog-editor"] !== "1")
+        return json({ error: "Invalid library request" }, 400);
+      const sub = action.slice("kenney/".length);
+      if (
+        !["discover", "catalog", "evidence", "import", "delete"].includes(sub) ||
+        req.method !== (sub === "import" || sub === "delete" ? "POST" : "GET")
+      ) {
+        return json({ error: "Invalid library request" }, 400);
+      }
+      if (sub === "import" && importing) return json({ error: "Another import is running." }, 409);
+      if (sub === "import") importing = true;
+      let release: (() => void) | undefined;
+      try {
+        if (sub === "discover") return json(await discoverKenneyAudioPacks());
+        if (sub === "catalog") return json(await listKenneyCatalog(sounds));
+        if (sub === "evidence") {
+          return json(await getKenneyEvidence(searchParams.get("pack") ?? ""));
+        }
+        if (sub === "import") {
+          const slug = searchParams.get("slug") ?? "";
+          progress = { stage: "download", done: 0, total: 0 };
+          return json(await importKenneyPack(slug, sounds, probeAudioFile));
+        }
+        const before = deleting;
+        deleting = new Promise<void>((done) => (release = done));
+        await before;
+        return json(
+          await deleteKenneyPackEntry(
+            searchParams.get("pack") ?? "",
+            searchParams.get("path") ?? "",
+          ),
+        );
+      } catch (err) {
+        return json(
+          { error: err instanceof Error ? err.message : "Kenney library request failed." },
+          422,
+        );
+      } finally {
+        release?.();
+        if (sub === "import") {
+          importing = false;
+          progress = null;
+        }
+      }
+    }
     if (
       ![
         "catalog",

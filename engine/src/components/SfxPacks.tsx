@@ -28,13 +28,14 @@ import { Action, icon } from "./ui/Controls";
 import { PackHoverCard } from "./ui/HoverCard";
 import { Section } from "./ui/Section";
 import { FileTree } from "./ui/Tree";
-import { filterTree, inPack, packTree, type TreeNode } from "../logic/tree-nodes";
+import { filterTree, inKenneyPack, inPack, packTree, type TreeNode } from "../logic/tree-nodes";
 import {
   compareGoodGameCategories,
   fetchGoodGameSounds,
   formatGoodGameCategory,
   type GoodGameSound,
 } from "../logic/goodgamesounds";
+import { KENNEY_LICENSE, type KenneyPack } from "../logic/kenney";
 import { createShelf, formatBytes, sameUrl, type Listing } from "../pack-shelf";
 import { request } from "../library-data";
 import { prepareSound, type Audition } from "../sfx";
@@ -56,6 +57,7 @@ type CatalogPack = {
   title: string;
   source: string;
   creator: string | null;
+  license?: string;
   sounds: FileEntry[];
 };
 
@@ -84,12 +86,14 @@ type SfxNodeData =
   | {
       kind: "pack";
       packId: string;
+      provider?: "itch" | "kenney";
       count?: number;
       totalSize?: number;
       downloaded: boolean;
       sourceUrl?: string;
       cover?: string;
       description?: string;
+      license?: string;
     }
   | { kind: "folder" }
   | { kind: "sound"; meta: SfxMeta };
@@ -317,6 +321,37 @@ const buildPathTree = (packId: string, entries: readonly FileEntry[], sourceUrl:
     { kind: "folder" },
   );
 
+const buildKenneyPathTree = (packId: string, entries: readonly FileEntry[], sourceUrl: string) => {
+  const slug = packId.replace(/^kenney:/, "");
+  return packTree<SfxNodeData, FileEntry>(
+    slug,
+    entries,
+    (entry, name) => ({
+      kind: "sound",
+      meta: {
+        sha256: entry.sha256,
+        duration: entry.duration ?? 0,
+        size: entry.size,
+        format: name.includes(".") ? name.split(".").pop()!.toLowerCase() : "audio",
+        rate: formatRate(entry.sampleRate),
+        channels: entry.channels ?? "stereo",
+        credit: `Kenney · ${KENNEY_LICENSE}`,
+        source: {
+          kind: "kenney",
+          pack: slug,
+          file: entry.file,
+          sha256: entry.sha256,
+          sourceUrl,
+          creator: "Kenney",
+          license: KENNEY_LICENSE,
+        },
+      },
+    }),
+    { kind: "folder" },
+    "kenney",
+  );
+};
+
 function findNode(
   nodes: readonly TreeNode<SfxNodeData>[],
   value: string,
@@ -447,6 +482,8 @@ export function SfxPacks(props: {
   const live = () => props.sounds !== undefined;
   const [packs, setPacks] = createSignal<SfxPack[]>(INITIAL_PACKS);
   const [catalog, setCatalog] = createSignal<CatalogPack[]>([]);
+  const [kenneyCatalog, setKenneyCatalog] = createSignal<CatalogPack[]>([]);
+  const [kenneyFeed, setKenneyFeed] = createSignal<KenneyPack[]>([]);
   const [goodGameSounds, setGoodGameSounds] = createSignal<GoodGameSound[]>([]);
   const [search, setSearch] = kept<string>("search", "");
   const [selected, setSelected] = kept<string>(
@@ -523,19 +560,33 @@ export function SfxPacks(props: {
       (!target.path || file === target.path || file.startsWith(target.path + "/"))
     );
   };
+  const coversKenney = (value: string, pack: string, file: string) => {
+    const target = inKenneyPack(value);
+    return (
+      target?.pack === pack &&
+      (!target.path || file === target.path || file.startsWith(target.path + "/"))
+    );
+  };
   const recipesWith = (value: string) =>
     props.kit?.recipesWith((source) =>
       source.kind === "itch"
         ? covers(value, source.pack, source.file)
-        : source.kind === "project" &&
-          value.startsWith("uploaded/") &&
-          value.endsWith("/" + source.name),
+        : source.kind === "kenney"
+          ? coversKenney(value, source.pack, source.file)
+          : source.kind === "project" &&
+            value.startsWith("uploaded/") &&
+            value.endsWith("/" + source.name),
     ) ?? [];
 
   async function remove(value: string) {
     const track = playing();
     const heard = track && inPack(track);
-    if (track === value || (heard && covers(value, heard.pack, heard.path))) {
+    const heardKenney = track && inKenneyPack(track);
+    if (
+      track === value ||
+      (heard && covers(value, heard.pack, heard.path)) ||
+      (heardKenney && coversKenney(value, heardKenney.pack, heardKenney.path))
+    ) {
       stopAudio();
       setPlaying(null);
     }
@@ -543,6 +594,15 @@ export function SfxPacks(props: {
     if (target) {
       const left = await request<CatalogPack>("delete", { tag: SFX_TAG, ...target });
       setCatalog((old) =>
+        left.sounds.length
+          ? old.map((pack) => (pack.id === left.id ? left : pack))
+          : old.filter((pack) => pack.id !== left.id),
+      );
+      void props.kit?.refresh();
+    } else if (inKenneyPack(value)) {
+      const kenneyTarget = inKenneyPack(value)!;
+      const left = await request<CatalogPack>("kenney/delete", { ...kenneyTarget });
+      setKenneyCatalog((old) =>
         left.sounds.length
           ? old.map((pack) => (pack.id === left.id ? left : pack))
           : old.filter((pack) => pack.id !== left.id),
@@ -566,6 +626,12 @@ export function SfxPacks(props: {
     request<Listing[]>("discover", { tag: SFX_TAG }, shelf.signal)
       .then(shelf.setFeed)
       .catch(failed);
+    request<CatalogPack[]>("kenney/catalog", {}, shelf.signal)
+      .then(setKenneyCatalog)
+      .catch(() => {});
+    request<KenneyPack[]>("kenney/discover", {}, shelf.signal)
+      .then(setKenneyFeed)
+      .catch(() => {});
     void fetchGoodGameSounds(shelf.signal)
       .then((list) => setGoodGameSounds(list))
       .catch(() => {});
@@ -589,6 +655,14 @@ export function SfxPacks(props: {
     return map;
   });
 
+  const kenneyFeedByUrl = createMemo(() => {
+    const map = new Map<string, KenneyPack>();
+    for (const item of kenneyFeed()) {
+      map.set(sameUrl(item.url), item);
+    }
+    return map;
+  });
+
   const toMockPackNode = (pack: SfxPack): TreeNode<SfxNodeData> => ({
     value: `pack:${pack.id}`,
     label: pack.name,
@@ -604,28 +678,72 @@ export function SfxPacks(props: {
 
   const downloadedNodes = createMemo<TreeNode<SfxNodeData>[]>(() =>
     live()
-      ? catalog().map((pack) => {
-          const listing = feedByUrl().get(sameUrl(pack.source));
-          return {
-            value: `itch:${pack.id}`,
-            label: pack.title,
-            data: {
-              kind: "pack",
-              packId: pack.id,
-              count: pack.sounds.length,
-              totalSize: pack.sounds.reduce((sum, { size }) => sum + (size ?? 0), 0) || undefined,
-              downloaded: true,
-              sourceUrl: pack.source,
-              cover: listing?.cover || undefined,
-              description: listing?.description || undefined,
-            },
-            children: buildPathTree(pack.id, pack.sounds, pack.source),
-          };
-        })
+      ? [
+          ...catalog().map((pack) => {
+            const listing = feedByUrl().get(sameUrl(pack.source));
+            return {
+              value: `itch:${pack.id}`,
+              label: pack.title,
+              data: {
+                kind: "pack" as const,
+                packId: pack.id,
+                provider: "itch" as const,
+                count: pack.sounds.length,
+                totalSize: pack.sounds.reduce((sum, { size }) => sum + (size ?? 0), 0) || undefined,
+                downloaded: true,
+                sourceUrl: pack.source,
+                cover: listing?.cover || undefined,
+                description: listing?.description || undefined,
+              },
+              children: buildPathTree(pack.id, pack.sounds, pack.source),
+            };
+          }),
+          ...kenneyCatalog().map((pack) => {
+            const listing = kenneyFeedByUrl().get(sameUrl(pack.source));
+            return {
+              value: pack.id,
+              label: pack.title,
+              data: {
+                kind: "pack" as const,
+                packId: pack.id,
+                provider: "kenney" as const,
+                count: pack.sounds.length,
+                totalSize: pack.sounds.reduce((sum, { size }) => sum + (size ?? 0), 0) || undefined,
+                downloaded: true,
+                sourceUrl: pack.source,
+                cover: listing?.cover || undefined,
+                description: listing?.description || "CC0 1.0 audio pack by Kenney",
+                license: pack.license ?? KENNEY_LICENSE,
+              },
+              children: buildKenneyPathTree(pack.id, pack.sounds, pack.source),
+            };
+          }),
+        ]
       : packs()
           .filter((pack) => pack.downloaded)
           .map(toMockPackNode),
   );
+
+  const availableKenneyNodes = createMemo<TreeNode<SfxNodeData>[]>(() => {
+    if (!live()) return [];
+    const owned = new Set(kenneyCatalog().map((p) => sameUrl(p.source)));
+    return kenneyFeed()
+      .filter((item) => !owned.has(sameUrl(item.url)))
+      .map((item) => ({
+        value: `kenney-feed:${item.id}`,
+        label: item.title,
+        data: {
+          kind: "pack",
+          packId: item.id,
+          provider: "kenney",
+          downloaded: false,
+          sourceUrl: item.url,
+          cover: item.cover || undefined,
+          description: item.description || undefined,
+          license: item.license,
+        },
+      }));
+  });
 
   const availableNodes = createMemo<TreeNode<SfxNodeData>[]>(() => {
     if (!live()) {
@@ -682,6 +800,7 @@ export function SfxPacks(props: {
     const primary = filterTree(primaryNodes(), query, words);
     const downloaded = filterTree(downloadedNodes(), query, words);
     const available = filterTree(availableNodes(), query, words);
+    const kenney = filterTree(availableKenneyNodes(), query, words);
     const ggs = filterTree(ggsNodes(), query, words);
     const list: SfxGroup[] = [];
     if (!query || primary.length > 0) {
@@ -707,6 +826,14 @@ export function SfxPacks(props: {
         label: "itch.io",
         count: available.length,
         nodes: available,
+      });
+    }
+    if (kenney.length > 0) {
+      external.push({
+        id: "kenney",
+        label: "Kenney",
+        count: kenney.length,
+        nodes: kenney,
       });
     }
     if (ggs.length > 0) {
@@ -876,7 +1003,27 @@ export function SfxPacks(props: {
     }
   }
 
-  function download(packId: string, total: number, url?: string) {
+  async function downloadKenney(slug: string, url: string) {
+    if (shelf.downloading()) return;
+    setError("");
+    shelf.setDownloading(url);
+    shelf.setStep({ stage: "download", done: 0, total: 0 });
+    try {
+      const pack = await request<CatalogPack>("kenney/import", { slug }, shelf.signal);
+      setKenneyCatalog((old) => [pack, ...old.filter((p) => p.id !== pack.id)]);
+      void props.kit?.refresh();
+    } catch (err) {
+      if (!shelf.signal.aborted) {
+        setError(err instanceof Error ? err.message : "Could not download Kenney pack.");
+      }
+    } finally {
+      shelf.setDownloading(null);
+      shelf.setStep(null);
+    }
+  }
+
+  function download(packId: string, total: number, url?: string, provider?: "itch" | "kenney") {
+    if (live() && provider === "kenney" && url) return void downloadKenney(packId, url);
     if (live() && url) return void shelf.download(url);
     if (shelf.downloading()) return;
     shelf.setDownloading(packId);
@@ -1017,9 +1164,9 @@ export function SfxPacks(props: {
                           cover={pack().cover}
                           description={pack().description}
                           source={pack().sourceUrl}
-                          license={shelf.license(pack().packId)}
+                          license={pack().license ?? shelf.license(pack().packId)}
                           onOpenChange={(open) => {
-                            if (!open) return;
+                            if (!open || pack().provider === "kenney") return;
                             if (pack().downloaded) shelf.lookLicense(pack().packId);
                             else if (pack().sourceUrl) shelf.look(pack().sourceUrl!);
                           }}
@@ -1042,7 +1189,12 @@ export function SfxPacks(props: {
                                 size={pack().totalSize}
                                 count={pack().count}
                                 start={() =>
-                                  download(pack().packId, pack().totalSize ?? 1, pack().sourceUrl)
+                                  download(
+                                    pack().packId,
+                                    pack().totalSize ?? 1,
+                                    pack().sourceUrl,
+                                    pack().provider,
+                                  )
                                 }
                               />
                             }
@@ -1059,7 +1211,12 @@ export function SfxPacks(props: {
                           </Show>
                         )}
                       </Match>
-                      <Match when={node.data?.kind === "folder" && inPack(node.value)}>
+                      <Match
+                        when={
+                          node.data?.kind === "folder" &&
+                          (inPack(node.value) || inKenneyPack(node.value))
+                        }
+                      >
                         <RowEnd>
                           <Trash value={node.value} label={node.label} />
                         </RowEnd>
@@ -1155,7 +1312,12 @@ export function SfxPacks(props: {
                                     );
                                   }}
                                 </Show>
-                                <Show when={meta().deletable || (live() && inPack(node.value))}>
+                                <Show
+                                  when={
+                                    meta().deletable ||
+                                    (live() && (inPack(node.value) || inKenneyPack(node.value)))
+                                  }
+                                >
                                   <Trash
                                     value={node.value}
                                     label={node.label}
