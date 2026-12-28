@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync } from 'node:fs'
+import net from 'node:net'
 import path from 'node:path'
 
 const cwd = process.cwd()
@@ -123,9 +124,53 @@ function startService(name, color, args) {
   return child
 }
 
+function canListen(port, host) {
+  return new Promise((resolve) => {
+    const server = net.createServer()
+    server.once('error', (err) => {
+      if (err.code === 'EAFNOSUPPORT' || err.code === 'EADDRNOTAVAIL') {
+        resolve(true)
+        return
+      }
+      resolve(false)
+    })
+    server.listen({ port, host }, () => {
+      server.close(() => resolve(true))
+    })
+  })
+}
+
+async function isPortFree(port) {
+  return (await canListen(port, '127.0.0.1')) && (await canListen(port, '::1'))
+}
+
+async function resolvePort() {
+  if (process.env.PORT) {
+    const parsed = Number(process.env.PORT)
+    if (Number.isInteger(parsed) && parsed > 0 && parsed < 65536) {
+      return parsed
+    }
+    console.error(`[play] Invalid PORT value: ${process.env.PORT}`)
+    process.exit(1)
+  }
+
+  const mainRoot = findMainRepoRoot()
+  const isWorktree = Boolean(mainRoot && path.resolve(mainRoot) !== path.resolve(cwd))
+  const startPort = isWorktree ? 3001 : 3000
+
+  for (let port = startPort; port < startPort + 100; port++) {
+    if (await isPortFree(port)) return port
+  }
+  console.error(`[play] Could not find a free port starting at ${startPort}.`)
+  process.exit(1)
+}
+
+const port = await resolvePort()
+const url = `http://localhost:${port}`
+
 process.on('SIGINT', () => shutdown(0))
 process.on('SIGTERM', () => shutdown(0))
 
-console.log('[play] Starting Convex and Vite dev server (http://localhost:3000)...')
+console.log(`[play] Starting Convex and Vite dev server (${url})...`)
 startService('convex', '35', ['convex', 'dev'])
-startService('web', '36', ['dev'])
+startService('web', '36', ['exec', 'vp', 'dev', '--port', String(port), '--strictPort'])

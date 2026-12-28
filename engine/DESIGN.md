@@ -9,7 +9,7 @@ Uses shadcn preset `b5de5C2ni` (Mira, neutral dark, teal, Geist, zero radius, tr
 - Opening the engine over the game moves nothing: the canvas starts with the picture that was there, and the sidebar and the strip lie over it. After a reload it is where it was left.
 - The canvas never follows the player. A pointer at the edge shows where they are; going through a door glides there.
 - WASD walks and `` ` `` switches it to moving the canvas. Space jumps, Space + drag pans. Arrows move the selection 1px (Shift: a grid step), and walk when nothing is selected.
-- Tablet and Phone replace the board with the game as a player gets it, controls included.
+- Desktop, Tablet and Phone replace the board with the game as a player gets it, controls included.
 - Every change is saved live at once. No drafts, no Publish. One undo history covers all scenes and survives a reload.
 - `B` draws collision boxes of their own, one per drag, until Escape. A ring in their color and a pill say so: a mode is always visible on the canvas, not only on its button. `H` draws the one that belongs to the selected floor asset, and so does a click on that box while the asset is selected. A click on the asset beside the box, or Escape, goes back.
 - Debug is rendered by the game (`DebugPanel.tsx`) into `<slot name="debug">`, so it uses the game's Tailwind with the engine's tokens.

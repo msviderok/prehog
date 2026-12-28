@@ -5,8 +5,6 @@
       "name": "Play Game",
       "command": "node scripts/play.mjs",
       "icon": "play",
-      "previewUrl": "http://localhost:3000",
-      "autoOpenPreview": true,
       "stopOnSettle": true
     },
     {

@@ -16,7 +16,7 @@ export const engine = {
   debugIn,
   setDebugIn,
   setPreview,
-  /** Open with its canvas. Not while it shows the game as it is on a phone or a tablet. */
+  /** Open with its canvas. Not while it shows the game as it is on a desktop, tablet or phone. */
   isEditing: () => isOpen() && !isPreview(),
   /** Whether the engine asked for the phone. Without that it stays in the pocket while the engine is open. */
   phoneOut,
