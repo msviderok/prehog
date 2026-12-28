@@ -1,8 +1,12 @@
+import { Button } from '@/components/ui/button'
+import { Portal } from 'solid-js/web'
+import { trialEvent, type FootstepTrial } from '../../engine-bridge/footstep-trial'
+import { sound } from './sound'
 import { api } from '@/convex/api'
 import { useStableQuery } from '@/lib/useStableQuery'
 import { guest } from '@/lib/guest'
 import { useConvexClerkAuth } from '@/routes/-components/ConvexClerkProvider'
-import { createEffect, createMemo, createSignal, mergeProps, on, onCleanup, type ParentProps } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, mergeProps, on, onCleanup, type ParentProps } from 'solid-js'
 import { getSoundBaseRate, SOUNDS } from '.'
 import { AudioManagerContext, type FootstepLiveReadout, type FootstepSpatial } from './context'
 import { DEFAULT_FOOTSTEP_SETTINGS, footstepVolumeForDepth, type FootstepSettings } from './footsteps'
@@ -67,31 +71,59 @@ export function AudioManagerProvider(props: ParentProps) {
   }
   function setFootstepSpatial(spatial: FootstepSpatial) {
     lastFootstepSpatial = spatial
+    syncSpatial()
     applyFootstepSpatial(soundWalking().audio)
   }
-  createEffect(
-    on(isWalking, (val) => {
-      const audio = soundWalking().audio
-      if (val) {
-        applyFootstepSpatial(audio, true)
-        if (!audio.playing()) audio.play()
-      } else {
-        audio.pause()
-      }
-    }),
-  )
-
   const { data: savedIsRunning } = useStableQuery(
     api.gameState.getMyIsRunning,
     {},
     mergeProps(saved, { initialData: false }),
   )
   const isRunning = createMemo(() => (guest.playing() ? guestSteps().running : savedIsRunning()))
+  const [trial, setTrial] = createSignal<FootstepTrial>()
+  const [original, setOriginal] = createSignal(false)
+  const candidate = () => (original() ? undefined : trial())
+  function replaceTrial(next?: FootstepTrial) {
+    trial()?.dispose()
+    setTrial(next)
+    setOriginal(false)
+  }
+  if (import.meta.env.DEV && typeof window !== 'undefined') {
+    const receive = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return
+      event.preventDefault()
+      replaceTrial(event.detail)
+    }
+    window.addEventListener(trialEvent, receive)
+    onCleanup(() => {
+      window.removeEventListener(trialEvent, receive)
+      trial()?.dispose()
+    })
+  }
+  function syncSpatial() {
+    const player = candidate()
+    if (!player) return
+    const { volume, pan } = getFootstepReadout()
+    player.spatial(sound.on() ? volume : 0, pan)
+  }
+  createEffect(() => {
+    const audio = soundWalking().audio
+    const player = candidate()
+    if (isWalking() && !player) {
+      applyFootstepSpatial(audio, true)
+      if (!audio.playing()) audio.play()
+    } else audio.pause()
+    onCleanup(() => audio.pause())
+  })
+  createEffect(() => {
+    const audio = soundWalking().audio
+    audio.rate(getSoundBaseRate(audio) * (isRunning() ? 2 : 1))
+    trial()?.move(!original() && !!isWalking(), !!isRunning())
+  })
+  createEffect(syncSpatial)
   const soundFire = SOUNDS.effects.fire
   createEffect(
     on(isRunning, (val) => {
-      const audio = soundWalking().audio
-      audio.rate(getSoundBaseRate(audio) * (val ? 2 : 1))
       if (val) {
         soundFire.play()
       } else {
@@ -133,6 +165,43 @@ export function AudioManagerProvider(props: ParentProps) {
       }}
     >
       {props.children}
+      {import.meta.env.DEV && (
+        <Show when={trial()}>
+          <Portal>
+            <div
+              class="fixed top-3 left-3 flex items-center gap-1 rounded-base border border-border bg-card p-1 text-foreground"
+              style={{ 'z-index': 'calc(var(--z-tooltip) + 2)' }}
+              role="group"
+              aria-label="Footstep trial"
+            >
+              <Button
+                size="sm"
+                variant={original() ? 'default' : 'ghost'}
+                aria-pressed={original()}
+                onClick={() => setOriginal(true)}
+              >
+                Original
+              </Button>
+              <Button
+                size="sm"
+                variant={!original() ? 'default' : 'ghost'}
+                aria-pressed={!original()}
+                onClick={() => setOriginal(false)}
+              >
+                Candidate
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => replaceTrial()}>
+                Reset
+              </Button>
+              <Show when={!sound.on()}>
+                <Button size="sm" onClick={() => sound.set(true)}>
+                  Unmute
+                </Button>
+              </Show>
+            </div>
+          </Portal>
+        </Show>
+      )}
     </AudioManagerContext.Provider>
   )
 }

@@ -307,6 +307,29 @@ export function Section(
   );
 }
 
+export function AudioRange(p: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  change: (n: number) => void;
+}) {
+  return (
+    <label class="sfx-range">
+      {p.label}
+      <input
+        type="range"
+        min={p.min}
+        max={p.max}
+        step="5"
+        value={p.value}
+        onInput={(e) => p.change(e.currentTarget.valueAsNumber)}
+      />
+      <span>{p.value}%</span>
+    </label>
+  );
+}
+
 export function ThumbnailRange(p: { size: number; change: (size: number) => void }) {
   return (
     <input

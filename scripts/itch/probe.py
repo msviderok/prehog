@@ -24,7 +24,7 @@ def read_url(url):
 
 
 def free_packs(tag):
-    if tag not in ("textures", "pixel-art", "tileset"):
+    if tag not in ("textures", "pixel-art", "tileset", "sound-effects"):
         raise ValueError("Unsupported category")
     items = ET.fromstring(read_url(FEED.format(tag=tag))).findall("./channel/item")
     return [dict(url=item.findtext("link"), title=item.findtext("plainTitle"),
@@ -93,7 +93,7 @@ class Butler:
 
 
 def inspect_pack(folder):
-    images, notices = [], {}
+    images, sounds, notices = [], [], {}
     total = 0
     for count, path in enumerate(folder.rglob("*")):
         if count >= 20000:
@@ -104,19 +104,22 @@ def inspect_pack(folder):
         if total > 512 * 1024**2:
             raise ValueError("Extracted pack exceeds 512 MiB")
         name = str(path.relative_to(folder))
-        if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+        ext = path.suffix.lower()
+        if ext in {".wav", ".mp3", ".ogg", ".m4a", ".webm", ".flac", ".opus", ".aac",
+                   ".png", ".jpg", ".jpeg", ".webp"}:
+            entries = images if ext in {".png", ".jpg", ".jpeg", ".webp"} else sounds
             with path.open("rb") as f:
-                images.append(dict(file=name, sha256=hashlib.file_digest(f, "sha256").hexdigest()))
+                entries.append(dict(file=name, sha256=hashlib.file_digest(f, "sha256").hexdigest()))
         elif re.search("licen[cs]e|readme|credits|attribution|copying", path.name, re.I):
             if len(notices) >= 128:
                 raise ValueError("Too many credit files")
             with path.open("rb") as f:
                 notices[name] = f.read(32768).decode(errors="replace")
-    return dict(images=images, notices=notices, reviewRequired=True)
+    return dict(images=images, sounds=sounds, notices=notices, reviewRequired=True)
 
 
 def allowed(upload):
-    return (not upload.get("preorder") and 0 < upload.get("size", 0) <= LIMIT and
+    return (not upload.get("preorder") and not upload.get("minPrice") and 0 < upload.get("size", 0) <= LIMIT and
             (upload.get("storage") == "build" or
              (upload.get("storage") == "hosted" and upload["filename"].lower().endswith(".zip"))))
 
@@ -135,7 +138,10 @@ def acquire(api, game, upload, metadata):
         api.call("Install.Perform", id=job["id"], stagingFolder=job["stagingFolder"])
         shutil.rmtree(Path(tmp) / "staging", ignore_errors=True)
         report = inspect_pack(folder)
-        if not report["images"]:
+        if metadata.get("tag") == "sound-effects":
+            if not report["sounds"]:
+                raise ValueError("No supported sounds extracted")
+        elif not report["images"]:
             raise ValueError("No supported images extracted")
         report.update(metadata)
         report.update(title=game["title"], account=game["url"].split("/")[2].split(".")[0],

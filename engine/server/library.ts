@@ -18,9 +18,20 @@ const formats: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
 };
+const audioFormats: Record<string, string> = {
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".webm": "audio/webm",
+  ".flac": "audio/flac",
+  ".opus": "audio/ogg",
+  ".aac": "audio/aac",
+};
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 export function libraryMiddleware(): Connect.NextHandleFunction {
+  const sounds = new Map<string, { path: string }>();
   const files = new Map<string, ImageFile>();
   const sources = new Map<string, ImageFile>();
   const tiles = new Map<string, Promise<Buffer> | null>();
@@ -44,13 +55,14 @@ export function libraryMiddleware(): Connect.NextHandleFunction {
     ) {
       return json({ error: "Local editor only" }, 403);
     }
-    const image = /^(image|thumb)\/([0-9a-f]{64})$/.exec(action);
+    const image = /^(image|thumb|sound)\/([0-9a-f]{64})$/.exec(action);
     if (image && req.method === "GET") {
-      const file = files.get(image[2]!);
+      const audio = image[1] === "sound";
+      const file = (audio ? sounds : files).get(image[2]!);
       if (!file) return res.writeHead(404).end();
       const path = image[1] === "thumb" ? join(root, ".thumbnails", image[2] + ".webp") : file.path;
       try {
-        const type = formats[extname(path).toLowerCase()];
+        const type = (audio ? audioFormats : formats)[extname(path).toLowerCase()];
         if (!type || (await realpath(path)) !== path) return res.writeHead(404).end();
         const bytes = await readFile(path);
         res.writeHead(200, {
@@ -74,9 +86,16 @@ export function libraryMiddleware(): Connect.NextHandleFunction {
         bytes = (async () => {
           if ((await realpath(file.path)) !== file.path) throw new Error("Invalid original");
           const { x, y, size } = parsed.crop;
-          const { stdout } = await run("python3", ["-B", python, "tile", file.path, parsed.hash, String(x), String(y), String(size)], {
-            encoding: "buffer", maxBuffer: 128 * 1024, timeout: 10000, env: pythonEnv,
-          });
+          const { stdout } = await run(
+            "python3",
+            ["-B", python, "tile", file.path, parsed.hash, String(x), String(y), String(size)],
+            {
+              encoding: "buffer",
+              maxBuffer: 128 * 1024,
+              timeout: 10000,
+              env: pythonEnv,
+            },
+          );
           return stdout;
         })();
         tiles.set(id, bytes);
@@ -118,24 +137,34 @@ export function libraryMiddleware(): Connect.NextHandleFunction {
     if (action === "import" && importing) return json({ error: "Another import is running." }, 409);
     if (action === "import") importing = true;
     try {
-      const args = ["tag", "url", action === "evidence" ? "pack" : "upload"]
-        .map((key) => searchParams.get(key) ?? "");
-      const { stdout } = await run(
-        "python3",
-        ["-B", python, action, ...args],
-        {
-          timeout: 180000,
-          maxBuffer: 32 * 1024 * 1024,
-          env: pythonEnv,
-        },
+      const args = ["tag", "url", action === "evidence" ? "pack" : "upload"].map(
+        (key) => searchParams.get(key) ?? "",
       );
+      const { stdout } = await run("python3", ["-B", python, action, ...args], {
+        timeout: 180000,
+        maxBuffer: 32 * 1024 * 1024,
+        env: pythonEnv,
+      });
       const result = JSON.parse(stdout) as { error?: string };
-      type Pack = { id: string; images: { file: string; sha256: string; width: number; height: number }[] };
+      type Pack = {
+        id: string;
+        sounds?: { file: string; sha256: string }[];
+        images: { file: string; sha256: string; width: number; height: number }[];
+      };
       if (result.error) return json(result, 422);
       if (action === "catalog" || action === "import") {
         for (const pack of (action === "catalog" ? result : [result]) as Pack[]) {
           if (!validPackId(pack.id)) continue;
           const directory = join(root, pack.id, "files");
+          for (const item of pack.sounds ?? []) {
+            const path = resolve(directory, item.file);
+            if (
+              validImageHash(item.sha256) &&
+              path.startsWith(directory + sep) &&
+              audioFormats[extname(path).toLowerCase()]
+            )
+              sounds.set(item.sha256, { path });
+          }
           for (const item of pack.images) {
             const path = resolve(directory, item.file);
             if (!validImageHash(item.sha256) || !path.startsWith(directory + sep)) continue;

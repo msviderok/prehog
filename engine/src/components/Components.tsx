@@ -3,10 +3,11 @@ import { createSignal } from "solid-js";
 import { Copy, Magnet, Trash2 } from "lucide";
 import { Adjustment, NumberField } from "./ui/Adjustment";
 import { Button } from "./ui/Button";
-import { ContextMenu, Section, Toggle, icon } from "./ui/Controls";
+import { AudioRange, ContextMenu, Section, Toggle, icon } from "./ui/Controls";
 
 /** Every control the editor added on its own, for /?engine=components. */
 export function Components() {
+  const [volume, setVolume] = createSignal(75);
   const [scale, setScale] = createSignal(1);
   const [x, setX] = createSignal(120);
   const [on, setOn] = createSignal(true);
@@ -23,6 +24,7 @@ export function Components() {
           </Toggle>
         }
       >
+        <AudioRange label="Volume" min={0} max={100} value={volume()} change={setVolume} />
         <Adjustment
           label="Scale"
           min={0.05}

@@ -128,14 +128,30 @@ def write_tile(path, digest, x, y, size, output):
         image.crop((x, y, x + size, y + size)).convert("RGBA").save(output, "PNG", icc_profile=profile)
 
 
+def sound_pack(pack):
+    report = json.loads((pack / "credits.json").read_text())
+    sounds = [dict(file=item["file"], sha256=item["sha256"]) for item in report.get("sounds", [])
+              if relative_file(item["file"]) and re.fullmatch("[a-f0-9]{64}", item["sha256"])]
+    if not sounds:
+        return None
+    result = public_pack(dict(report, id=pack.name, images=[]))
+    result["sounds"] = sounds
+    return result
+
+
 def request(action, tag, url, selected):
+    audio = tag == "sound-effects"
+    if action == "catalog" and audio:
+        return [entry for pack in sorted(probe.ROOT.iterdir())
+                if re.fullmatch(r"\d+-\d+", pack.name) and not pack.is_symlink()
+                and (pack / "credits.json").is_file() and (entry := sound_pack(pack))]
     if action == "catalog":
         return [public_pack(pack) for pack in catalog()]
     if action == "evidence":
         return credit_evidence(selected)
     if action == "discover":
         return probe.free_packs(tag)
-    if action not in ("uploads", "import") or url not in probe.discover(tag):
+    if action not in ("uploads", "import") or (not audio and url not in probe.discover(tag)):
         raise ValueError("Select a project from the current free feed")
     metadata = probe.resolve(url)
     api = probe.Butler()
@@ -151,6 +167,11 @@ def request(action, tag, url, selected):
         if not target.exists():
             metadata["tag"] = tag
             target = probe.acquire(api, game, upload, metadata)
+        if audio:
+            entry = sound_pack(target)
+            if not entry:
+                raise ValueError("No supported sounds in this upload")
+            return entry
         return public_pack(index_pack(target))
     finally:
         api.close()

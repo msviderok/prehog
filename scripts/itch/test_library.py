@@ -13,6 +13,21 @@ import probe
 
 
 class LocalLibraryTests(unittest.TestCase):
+    def test_sound_catalog_keeps_audio_only_packs_separate(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(probe, "ROOT", Path(temp)):
+            pack = Path(temp) / "123-456"
+            files = pack / "files"
+            files.mkdir(parents=True)
+            (files / "step.WAV").write_bytes(b"audio")
+            (files / "link.wav").symlink_to(__file__)
+            report = probe.inspect_pack(files)
+            report.update(creator="Artist", title="Steps", source="https://artist.itch.io/steps")
+            (pack / "credits.json").write_text(json.dumps(report))
+            sounds = library.request("catalog", "sound-effects", "", "")
+            self.assertEqual(sounds[0]["sounds"], [dict(file="step.WAV", sha256=hashlib.sha256(b"audio").hexdigest())])
+            self.assertEqual(sounds[0]["creator"], "Artist")
+            self.assertEqual(library.catalog(), [])
+
     def test_catalog_indexes_only_valid_images_and_reuses_thumbnails(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(probe, "ROOT", Path(temp)):
             pack = Path(temp) / "123-456"
@@ -99,6 +114,21 @@ class LocalLibraryTests(unittest.TestCase):
                 library.request("import", "textures", "https://artist.itch.io/pro", "10")
             with self.assertRaises(ValueError):
                 probe.discover("bad-tag")
+
+    def test_pasted_sound_pack_checks_free_upload_before_install(self):
+        url = "https://artist.itch.io/steps"
+        upload = dict(id=42, size=500, filename="steps.zip", storage="hosted")
+        with patch.object(probe, "discover", side_effect=AssertionError), \
+             patch.object(probe, "resolve", return_value={"projectId": 123}), \
+             patch.object(probe, "Butler"), \
+             patch.object(probe, "fetch_uploads", return_value=({"id": 123}, [upload])) as fetch, \
+             patch.object(probe, "acquire") as download:
+            self.assertEqual(library.request("uploads", "sound-effects", url, "")[0]["id"], 42)
+            upload["minPrice"] = 100
+            with self.assertRaises(ValueError):
+                library.request("import", "sound-effects", url, "42")
+            self.assertEqual(fetch.call_count, 2)
+            download.assert_not_called()
 
     def test_import_revalidates_file_selection(self):
         url = "https://artist.itch.io/tiles"

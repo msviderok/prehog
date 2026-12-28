@@ -2128,3 +2128,58 @@ kbd {
 .credit-question footer {
   justify-content: flex-end;
 }
+
+.sfx {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0 10px;
+  overflow-wrap: anywhere;
+}
+.sfx-line,
+.sfx-range {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sfx-line > :first-child,
+.sfx-range input,
+.sfx .seg .button {
+  flex: 1;
+  min-width: 0;
+}
+.sfx-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  max-height: 210px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sfx .button {
+  min-width: 0;
+  padding-inline: 6px;
+}
+.sfx .button span {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sfx .button[aria-pressed="true"],
+.sfx a {
+  color: var(--sidebar-primary);
+}
+.sfx small,
+.sfx-range {
+  color: var(--muted-foreground);
+}
+.sfx-range input {
+  accent-color: var(--sidebar-primary);
+}
+.sfx-range span {
+  width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
