@@ -19,6 +19,7 @@ import { elementName, titleCase } from "./scenery";
 import { copies } from "./logic/clipboard";
 import { createDepth, type DepthRow } from "./depth-view";
 import { ObjectBar } from "./object-bar";
+import { Kbd } from "./components/ui/Text";
 import { Button } from "./components/ui/Button";
 import { Action, ContextMenu, icon, type MenuEntry } from "./components/ui/Controls";
 import { objectMenu } from "./object-menu";
@@ -665,8 +666,8 @@ export function Overlays(props: {
           <Show when={camera.pointer()}>
             {(at) => (
               <Action
+                variant="bare"
                 class="lo-seek"
-                data-size="icon"
                 tip="Go to the player"
                 style={{ left: px(at().left), top: px(at().top) }}
                 onClick={camera.seek}
@@ -785,7 +786,10 @@ export function Overlays(props: {
                     const label = anchor === "far" ? "Far" : "Near";
                     return (
                       <>
-                        <div class={`lo-pline lo-${anchor}`} style={{ top: pct(y()) }}>
+                        <div
+                          class={anchor === "far" ? "lo-pline" : "lo-pline lo-near"}
+                          style={{ top: pct(y()) }}
+                        >
                           <span style={{ left: px(Math.max(0, clip().left - frame().left) + 8) }}>
                             {label} · {value().scale.toFixed(2)}×
                           </span>
@@ -1068,12 +1072,13 @@ export function Overlays(props: {
           style={clientStyle(gameFrame())}
         >
           <Button
+            variant="bare"
             class="lo-pill"
             aria-label="Unlock camera"
             onClick={() => camera.setFollowing(false)}
           >
             Camera locked
-            <kbd>{label("Mod+Shift+Enter")}</kbd>
+            <Kbd>{label("Mod+Shift+Enter")}</Kbd>
             {icon(X)}
           </Button>
         </div>
@@ -1084,16 +1089,21 @@ export function Overlays(props: {
           data-below={props.paused ? "" : undefined}
           style={clientStyle(gameFrame())}
         >
-          <Button class="lo-pill" aria-label="Stop drawing" onClick={() => e.setDrawing(false)}>
+          <Button
+            variant="bare"
+            class="lo-pill"
+            aria-label="Stop drawing"
+            onClick={() => e.setDrawing(false)}
+          >
             Drawing collision boxes
-            <kbd>Esc</kbd>
+            <Kbd>Esc</Kbd>
             {icon(X)}
           </Button>
         </div>
       </Show>
       <Show when={props.paused}>
         <div class="lo-paused" style={clientStyle(gameFrame())}>
-          <Button class="lo-pill" onClick={props.resume}>
+          <Button variant="bare" class="lo-pill" onClick={props.resume}>
             {icon(Play)}
             Resume
           </Button>
@@ -1112,7 +1122,7 @@ export function Overlays(props: {
             {one().text}
             <Show when={one().retry}>
               {(retry) => (
-                <Button data-variant="ghost" onClick={retry()}>
+                <Button variant="ghost" size="small" onClick={retry()}>
                   Retry
                 </Button>
               )}

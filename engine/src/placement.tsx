@@ -1,5 +1,7 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createSignal, For, Show, onCleanup } from "solid-js";
+import { Choices } from "./components/ui/Choices";
+import { FormRow } from "./components/ui/Text";
 import { Check } from "./components/ui/Controls";
 import type { AssetElement, Point, Rect } from "../../engine-bridge/layout-types";
 import type { LayoutEditor } from "./layout-editor";
@@ -18,7 +20,6 @@ import {
 import { enclosing, layerBox, type Box } from "./logic/selection";
 import { uploadElementId } from "./logic/layout-edit";
 import { prepareItch } from "./layout-itch";
-import { Button } from "./components/ui/Button";
 import { NumericInput } from "./components/ui/Adjustment";
 
 export function SnapOptions(p: { editor: LayoutEditor }) {
@@ -37,21 +38,14 @@ export function SnapOptions(p: { editor: LayoutEditor }) {
       >
         {([key, label]) => <Check label={label} on={s[key][0]()} change={s[key][1]} />}
       </For>
-      <div class="snap-presets">
-        <For each={[1, 2, 4, 8, 16, 32, 64]}>
-          {(n) => (
-            <Button
-              aria-pressed={s.step[0]() === n ? "true" : "false"}
-              onClick={() => s.step[1](n)}
-            >
-              {n}
-            </Button>
-          )}
-        </For>
-      </div>
-      <label class="lo-inline">
+      <Choices
+        label="Step"
+        value={s.step[0]()}
+        options={[1, 2, 4, 8, 16, 32, 64].map((n) => [n, String(n)] as const)}
+        change={s.step[1]}
+      />
+      <FormRow label="Step">
         <NumericInput
-          showLabel
           label="Step"
           unit="px"
           min={1}
@@ -59,7 +53,7 @@ export function SnapOptions(p: { editor: LayoutEditor }) {
           value={s.step[0]()}
           commit={s.step[1]}
         />
-      </label>
+      </FormRow>
     </>
   );
 }

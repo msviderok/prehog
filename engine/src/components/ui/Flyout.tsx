@@ -8,6 +8,7 @@ export function Flyout(p: {
   label: string;
   /** What is on the button. */
   trigger: JSX.Element;
+  /** The class of a `bare` button. Without it the button is a ghost. */
   class?: string;
   /** Something in it is not as usual, and the button says so. */
   active?: boolean;
@@ -73,8 +74,9 @@ export function Flyout(p: {
       onPointerLeave={() => hover(false)}
     >
       <Button
-        class={p.class ?? "button"}
-        data-variant="ghost"
+        {...(p.class
+          ? { variant: "bare" as const, class: p.class }
+          : { variant: "ghost" as const })}
         aria-label={p.label}
         aria-expanded={pinned() || hovered() ? "true" : "false"}
         onClick={() => (pinned() ? close() : setPinned(true))}

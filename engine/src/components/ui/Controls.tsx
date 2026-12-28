@@ -3,12 +3,12 @@ import {
   Show,
   createEffect,
   untrack,
+  omit,
   onCleanup,
   createContext,
   useContext,
   For,
   createSignal,
-  type ParentProps,
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { createElement, ChevronDown, type IconNode } from "lucide";
@@ -21,10 +21,8 @@ import {
   SelectItem,
   SelectItemText,
 } from "@ui-sdk/solid/select";
-import { SegmentedControl } from "@ui-sdk/solid/segmented-control";
-import { Button } from "./Button";
+import { Button, type ButtonProps } from "./Button";
 import { Checkbox } from "./Checkbox";
-import type { ButtonProps } from "@ui-sdk/solid/button";
 export { ScrollArea } from "@ui-sdk/solid/scroll-area";
 export { Input } from "@ui-sdk/solid/input";
 export const Layer = createContext<HTMLElement>();
@@ -39,14 +37,14 @@ export function Toggle(props: {
   hint?: string;
   on: boolean;
   change: (on: boolean) => void;
-  class?: string;
+  size?: "icon" | "icon-sm";
   side?: "top" | "left";
   children: JSX.Element;
 }) {
   return (
     <Action
       side={props.side}
-      class={"button tgl " + (props.class ?? "")}
+      size={props.size}
       tip={props.tip}
       hint={props.hint}
       aria-pressed={props.on ? "true" : "false"}
@@ -137,6 +135,7 @@ export function ContextMenu(props: {
             <h4>{entry.heading}</h4>
           ) : (
             <Button
+              variant="bare"
               class="ctx-item"
               role="menuitem"
               data-danger={entry.danger ? "" : undefined}
@@ -162,9 +161,19 @@ export function ContextMenu(props: {
   );
 }
 let closed = -Infinity;
-export function Action(
-  props: ButtonProps & { tip: string; hint?: string; forceOpen?: boolean; side?: "top" | "left" },
-) {
+export type ActionProps = ButtonProps & {
+  tip: string;
+  hint?: string;
+  forceOpen?: boolean;
+  side?: "top" | "left";
+};
+/** A button with a tooltip. Without a variant and a size it is an icon in a header or a row. */
+export function Action(props: ActionProps) {
+  const rest = omit(props, "tip", "hint", "forceOpen", "side");
+  const looks = () =>
+    props.variant === "bare"
+      ? {}
+      : { variant: props.variant ?? "ghost", size: props.size ?? "icon-sm" };
   const layer = useContext(Layer);
   const [instant, setInstant] = createSignal(false);
   const [open, setOpen] = createSignal(false);
@@ -194,8 +203,9 @@ export function Action(
       <TooltipTrigger
         render={(attrs) => (
           <Button
-            {...attrs}
-            {...props}
+            {...(attrs as object)}
+            {...rest}
+            {...(looks() as object)}
             // Both sides need the node: the tooltip to find its place, the caller for itself.
             ref={[attrs.ref, props.ref]}
             onPointerEnter={show}
@@ -253,13 +263,6 @@ export function Select(p: {
     </Root>
   );
 }
-export function Segments(p: ParentProps<{ label: string; value: string }>) {
-  return (
-    <SegmentedControl class="seg" role="group" aria-label={p.label} value={p.value}>
-      {p.children}
-    </SegmentedControl>
-  );
-}
 /** A choice in a list of choices, on or off. */
 export function Check(p: {
   label: string;
@@ -268,33 +271,10 @@ export function Check(p: {
   glyph?: string;
 }) {
   return (
-    <label class="lo-inline">
+    <label class="check">
       <Checkbox checked={p.on} change={p.change} />
       {p.glyph && <span class={"lo-glyph " + p.glyph} />}
       {p.label}
-    </label>
-  );
-}
-
-export function AudioRange(p: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  change: (n: number) => void;
-}) {
-  return (
-    <label class="sfx-range">
-      {p.label}
-      <input
-        type="range"
-        min={p.min}
-        max={p.max}
-        step="5"
-        value={p.value}
-        onInput={(e) => p.change(e.currentTarget.valueAsNumber)}
-      />
-      <span>{p.value}%</span>
     </label>
   );
 }

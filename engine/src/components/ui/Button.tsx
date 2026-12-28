@@ -1,25 +1,28 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
-import { Button as Primitive, type ButtonProps } from "@ui-sdk/solid/button";
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Button as Primitive, type ButtonProps as PrimitiveProps } from "@ui-sdk/solid/button";
+
+export type ButtonVariant = "secondary" | "primary" | "warn" | "ghost";
+/** 28px, 24px, and the same two without a text. */
+export type ButtonSize = "default" | "small" | "icon" | "icon-sm";
+type Looks =
+  | { variant?: ButtonVariant; size?: ButtonSize; class?: never; style?: never }
+  /** A row, a tile or a pill: no look of its own. Its class is in `editor.css`. */
+  | { variant: "bare"; size?: never; class: string; style?: JSX.CSSProperties };
+export type ButtonProps = Omit<PrimitiveProps, "class" | "style"> & Looks;
 
 export function Button(props: ButtonProps) {
-  const layoutStyle = () =>
-    props.class === "sect"
-      ? { "justify-content": "flex-start" }
-      : props.class === "sw"
-        ? { width: "100%", height: "auto", "min-width": "0" }
-        : ["lo-asset", "ctx-item"].includes(String(props.class))
-          ? { width: "100%", height: props.class === "lo-asset" ? "auto" : undefined }
-          : props.class === "cell" || props.class?.toString().startsWith("strip")
-            ? { height: "auto" }
-            : !props["data-size"] && props.class !== "lo-plain"
-              ? { width: "auto" }
-              : undefined;
+  const rest = omit(props, "variant", "size", "class", "style");
+  const bare = () => props.variant === "bare";
   return (
     <Primitive
-      {...props}
-      style={typeof props.style === "string" ? props.style : { ...layoutStyle(), ...props.style }}
+      {...rest}
       focusableWhenDisabled
-      class={props.class ?? "button"}
+      class={bare() ? "bare " + props.class : "button"}
+      style={props.style}
+      data-variant={bare() ? undefined : (props.variant ?? "secondary")}
+      data-size={bare() ? undefined : (props.size ?? "default")}
     />
   );
 }

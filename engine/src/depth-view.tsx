@@ -2,7 +2,8 @@
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { X } from "lucide";
 import type { AssetElement } from "../../engine-bridge/layout-types";
-import { Action, Segments, icon } from "./components/ui/Controls";
+import { Choices } from "./components/ui/Choices";
+import { Action, icon } from "./components/ui/Controls";
 import { Button } from "./components/ui/Button";
 import { onCancel } from "./components/ui/gesture";
 import type { EngineHost } from "./host";
@@ -162,25 +163,16 @@ export function createDepth(
     return (
       <div class="depth-list" role="group" aria-label="Depth">
         <div class="depth-top">
-          <Segments label="View" value={e.depth() ?? ""}>
-            <For each={["colour", "tilt"] as const}>
-              {(mode) => (
-                <Button
-                  aria-pressed={e.depth() === mode ? "true" : "false"}
-                  onClick={() => e.setDepth(mode)}
-                >
-                  {mode === "colour" ? "Colour" : "Tilt"}
-                </Button>
-              )}
-            </For>
-          </Segments>
-          <Action
-            data-variant="ghost"
-            data-size="icon-sm"
-            tip="Close"
-            hint="Esc"
-            onClick={() => e.setDepth(null)}
-          >
+          <Choices
+            label="View"
+            value={e.depth() ?? undefined}
+            options={[
+              ["colour", "Colour"],
+              ["tilt", "Tilt"],
+            ]}
+            change={e.setDepth}
+          />
+          <Action tip="Close" hint="Esc" onClick={() => e.setDepth(null)}>
             {icon(X)}
           </Action>
         </div>
@@ -193,6 +185,7 @@ export function createDepth(
                   <Hog />
                 </Show>
                 <Button
+                  variant="bare"
                   class="depth-row"
                   data-depth-row={row().id}
                   data-dragged={dragged() === row().id ? "" : undefined}

@@ -4,6 +4,7 @@ import type { JSX } from "@solidjs/web";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@ui-sdk/solid/hover-card";
 import { ExternalLink } from "lucide";
 import { Layer, icon } from "./Controls";
+import { Badge, TextLink } from "./Text";
 
 export function PackHoverCard(props: {
   title: string;
@@ -29,18 +30,18 @@ export function PackHoverCard(props: {
         render={(attrs) => (
           <span
             {...attrs}
-            class="tree-name sfx-hcard-trigger"
+            class="tree-name card-trigger"
             ref={attrs.ref as (el: HTMLSpanElement) => void}
           >
             {props.children}
           </span>
         )}
       />
-      <HoverCardContent class="sfx-hcard" side="left" sideOffset={10} align="start">
+      <HoverCardContent class="card" side="left" sideOffset={10} align="start">
         <Show when={props.cover}>
           {(cover) => (
             <img
-              class="sfx-hcard-img"
+              class="card-img"
               data-pixels={props.pixels ? "" : undefined}
               src={cover()}
               alt=""
@@ -48,19 +49,19 @@ export function PackHoverCard(props: {
             />
           )}
         </Show>
-        <div class="sfx-hcard-body">
-          <div class="sfx-hcard-title">{props.title}</div>
-          <Show when={props.description}>{(desc) => <p class="sfx-hcard-desc">{desc()}</p>}</Show>
+        <div class="card-body">
+          <div class="card-title">{props.title}</div>
+          <Show when={props.description}>{(desc) => <p class="card-desc">{desc()}</p>}</Show>
           <Show when={props.license || props.source}>
-            <div class="sfx-hcard-foot">
+            <div class="card-foot">
               <Show when={props.source}>
                 {(source) => (
-                  <a class="sfx-hcard-link" href={source()} target="_blank" rel="noreferrer">
+                  <TextLink href={source()}>
                     {new URL(source()).hostname} {icon(ExternalLink)}
-                  </a>
+                  </TextLink>
                 )}
               </Show>
-              <Show when={props.license}>{(lic) => <span class="badge">{lic()}</span>}</Show>
+              <Show when={props.license}>{(lic) => <Badge>{lic()}</Badge>}</Show>
             </div>
           </Show>
         </div>

@@ -1,9 +1,14 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
-import { AlertTriangle, Dices, Download, Play, RotateCcw, Save, Square, Trash2, X } from "lucide";
+import { AlertTriangle, Dices, Download, Play, RotateCcw, Save, Square, X } from "lucide";
 import { trialEvent } from "../../engine-bridge/footstep-trial";
+import { TextField } from "./components/ui/Field";
+import { Choices } from "./components/ui/Choices";
+import { RowAction, DeleteAction } from "./components/ui/Row";
+import { Notice, GroupHead, Value, TextLink } from "./components/ui/Text";
+import { Adjustment, NumberField } from "./components/ui/Adjustment";
 import { Button } from "./components/ui/Button";
-import { Action, AudioRange, Input, Segments, Select, icon } from "./components/ui/Controls";
+import { Action, Select, icon } from "./components/ui/Controls";
 import type { Evidence } from "./credits";
 import type { LayoutEditor } from "./layout-editor";
 import { libraryEndpoint } from "../library-tiles.ts";
@@ -367,12 +372,10 @@ export function createKit(setting: LayoutEditor["setting"]) {
   const Notes = () => (
     <>
       <Show when={error()}>
-        <div class="sfx-error" role="alert">
-          {error()}
-        </div>
+        <Notice tone="error">{error()}</Notice>
       </Show>
       <Show when={status() || busy()}>
-        <small role="status">{busy() || status()}</small>
+        <Notice tone="status">{busy() || status()}</Notice>
       </Show>
     </>
   );
@@ -384,30 +387,25 @@ export function createKit(setting: LayoutEditor["setting"]) {
     });
     return (
       <Show when={matches().length}>
-        <div class="sfx-group">
-          <div class="sfx-group-label">
-            <span>Recipes</span>
-            <span class="badge">{matches().length}</span>
-          </div>
+        <div class="pack-group">
+          <GroupHead name="Recipes" count={matches().length} />
           <Show when={!recipe().clips.length}>
             <Notes />
           </Show>
           <For each={matches()}>
             {(item) => (
-              <div class="sfx-line">
-                <Button data-variant="ghost" onClick={() => loadRecipe(item)}>
+              <div class="line">
+                <Button variant="ghost" onClick={() => loadRecipe(item)}>
                   <span>{item.name}</span>
-                  <small>
+                  <Value>
                     {item.clips.length} · {formatSeconds(recipeDuration(item))}
-                  </small>
+                  </Value>
                 </Button>
-                <Action
-                  tip={`Delete ${item.name}`}
-                  data-variant="ghost"
-                  onClick={() => void deleteRecipe(item.name)}
-                >
-                  {icon(Trash2)}
-                </Action>
+                <DeleteAction
+                  label={item.name}
+                  busy={!!busy()}
+                  run={() => void deleteRecipe(item.name)}
+                />
               </div>
             )}
           </For>
@@ -419,21 +417,25 @@ export function createKit(setting: LayoutEditor["setting"]) {
   function Tray() {
     onCleanup(() => queueMicrotask(stopAudio));
     return (
-      <div class="sfx sfx-tray" role="group" aria-label="Recipe">
+      <div class="sfx tray" role="group" aria-label="Recipe">
         <Notes />
-        <div class="sfx-line">
-          <label class="input">
-            <Input
-              aria-label="Recipe name"
-              placeholder="Recipe name"
-              value={recipe().name}
-              onValueChange={(name) => updateRecipe({ name })}
-            />
-          </label>
-          <Action tip="Save recipe" disabled={!!busy()} onClick={() => void saveRecipe()}>
+        <div class="line">
+          <TextField
+            label="Recipe name"
+            placeholder="Recipe name"
+            value={recipe().name}
+            change={(name) => updateRecipe({ name })}
+          />
+          <Action
+            size="icon"
+            tip="Save recipe"
+            disabled={!!busy()}
+            onClick={() => void saveRecipe()}
+          >
             {icon(Save)}
           </Action>
           <Action
+            size="icon"
             tip="Clear kit"
             onClick={() => {
               stopAudio();
@@ -450,54 +452,43 @@ export function createKit(setting: LayoutEditor["setting"]) {
           <For each={recipe().clips}>
             {(clip) => (
               <div class="sfx-clip">
-                <div class="sfx-line">
+                <div class="line">
                   <span>{clip.label}</span>
-                  <Action
-                    tip="Remove clip"
-                    data-variant="ghost"
-                    onClick={() => removeClip(clip.id)}
-                  >
+                  <RowAction tip="Remove clip" onClick={() => removeClip(clip.id)}>
                     {icon(X)}
-                  </Action>
+                  </RowAction>
                 </div>
-                <AudioRange
+                <Adjustment
                   label="Gain"
                   min={0}
                   max={200}
+                  step={5}
+                  unit="%"
                   value={Math.round(clip.gain * 100)}
                   change={(v) => updateClip(clip.id, { gain: v / 100 })}
+                  commit={(v) => updateClip(clip.id, { gain: v / 100 })}
                 />
-                <div class="sfx-line">
-                  <label class="sfx-meta">
-                    In
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      aria-label={`${clip.label} trim start`}
-                      value={String(clip.trimStart)}
-                      onValueChange={(v) =>
-                        updateClip(clip.id, {
-                          trimStart: Math.max(0, Number.parseFloat(v) || 0),
-                        })
-                      }
-                    />
-                  </label>
-                  <label class="sfx-meta">
-                    Out
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      aria-label={`${clip.label} trim end`}
-                      value={String(clip.trimEnd)}
-                      onValueChange={(v) =>
-                        updateClip(clip.id, {
-                          trimEnd: Math.max(0, Number.parseFloat(v) || 0),
-                        })
-                      }
-                    />
-                  </label>
+                <div class="pair">
+                  <NumberField
+                    label="In"
+                    min={0}
+                    max={600}
+                    step={0.01}
+                    digits={2}
+                    unit="s"
+                    value={clip.trimStart}
+                    commit={(trimStart) => updateClip(clip.id, { trimStart })}
+                  />
+                  <NumberField
+                    label="Out"
+                    min={0}
+                    max={600}
+                    step={0.01}
+                    digits={2}
+                    unit="s"
+                    value={clip.trimEnd}
+                    commit={(trimEnd) => updateClip(clip.id, { trimEnd })}
+                  />
                 </div>
               </div>
             )}
@@ -506,7 +497,7 @@ export function createKit(setting: LayoutEditor["setting"]) {
 
         <Show when={usedPacks().length}>
           <Button
-            class={hasUnknownLicense() ? "sfx-warn" : undefined}
+            variant={hasUnknownLicense() ? "warn" : "secondary"}
             aria-expanded={showSources() ? "true" : "false"}
             onClick={() => setShowSources((v) => !v)}
           >
@@ -516,47 +507,59 @@ export function createKit(setting: LayoutEditor["setting"]) {
           <Show when={showSources()}>
             <For each={usedPacks()}>
               {(p) => (
-                <div class="sfx-meta">
-                  <a href={p.source} target="_blank" rel="noreferrer">
+                <div class="line">
+                  <TextLink href={p.source}>
                     {p.title} · {p.creator ?? "Unknown"}
-                  </a>
-                  <span>{formatLicense(evidence()[p.id])}</span>
+                  </TextLink>
+                  <Value>{formatLicense(evidence()[p.id])}</Value>
                 </div>
               )}
             </For>
           </Show>
         </Show>
 
-        <AudioRange
+        <Adjustment
           label="Volume"
           min={0}
           max={100}
           value={Math.round(recipe().volume * 100)}
+          step={5}
+          unit="%"
           change={tuneVolume}
+          commit={tuneVolume}
         />
-        <AudioRange
+        <Adjustment
           label="Pace"
           min={50}
           max={400}
           value={Math.round(recipe().pace * 100)}
+          step={5}
+          unit="%"
           change={tunePace}
+          commit={tunePace}
         />
-        <AudioRange
+        <Adjustment
           label="Vol jitter"
           min={0}
           max={50}
           value={Math.round(recipe().volumeJitter * 100)}
+          step={5}
+          unit="%"
           change={(v) => updateRecipe({ volumeJitter: v / 100 })}
+          commit={(v) => updateRecipe({ volumeJitter: v / 100 })}
         />
-        <AudioRange
+        <Adjustment
           label="Pitch jitter"
           min={0}
           max={30}
           value={Math.round(recipe().pitchJitter * 100)}
+          step={5}
+          unit="%"
           change={(v) => updateRecipe({ pitchJitter: v / 100 })}
+          commit={(v) => updateRecipe({ pitchJitter: v / 100 })}
         />
 
-        <div class="sfx-line">
+        <div class="line">
           <Select
             label="Steps"
             value={String(recipe().stepCount)}
@@ -564,40 +567,37 @@ export function createKit(setting: LayoutEditor["setting"]) {
             name={(v) => `${v} steps`}
             change={(v) => updateRecipe({ stepCount: Number(v) })}
           />
-          <small>
+          <Value>
             {formatSeconds(recipeDuration(recipe()))} · #{recipe().seed}
-          </small>
-          <Action tip="Reset to defaults" onClick={resetSettings}>
+          </Value>
+          <Action size="icon" tip="Reset to defaults" onClick={resetSettings}>
             {icon(RotateCcw)}
           </Action>
-          <Action tip="Re-roll seed & settings" onClick={rerollSeed}>
+          <Action size="icon" tip="Re-roll seed & settings" onClick={rerollSeed}>
             {icon(Dices)}
           </Action>
         </div>
 
-        <Segments label="Gait" value={running() ? "Run" : "Walk"}>
-          <For each={["Walk", "Run"]}>
-            {(gait) => (
-              <Button
-                aria-pressed={(gait === "Run") === running() ? "true" : "false"}
-                onClick={() => {
-                  setRunning(gait === "Run");
-                  preview?.move(true, gait === "Run");
-                }}
-              >
-                {gait}
-              </Button>
-            )}
-          </For>
-        </Segments>
+        <Choices
+          label="Gait"
+          value={running() ? "run" : "walk"}
+          options={[
+            ["walk", "Walk"],
+            ["run", "Run"],
+          ]}
+          change={(gait) => {
+            setRunning(gait === "run");
+            preview?.move(true, gait === "run");
+          }}
+        />
 
-        <div class="sfx-line">
+        <div class="line">
           <Button onClick={() => void runRecipe("preview")}>
             {icon(playing() ? Square : Play)}
             {playing() ? "Stop" : "Preview"}
           </Button>
           <Button onClick={() => void runRecipe("trial")}>Try in game</Button>
-          <Button data-variant="primary" disabled={!!busy()} onClick={() => void bakeLoop()}>
+          <Button variant="primary" disabled={!!busy()} onClick={() => void bakeLoop()}>
             {icon(Download)}
             Bake
           </Button>

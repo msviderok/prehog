@@ -457,23 +457,25 @@ export function EngineTools() {
         <>
           <Show when={engine.shown().readouts}>
             <Portal mount={host} ref={(node) => (node.slot = 'readouts')}>
-              <div class="grid w-56 grid-cols-2 gap-x-1.5 border border-border bg-card p-2 font-mono text-[11px] text-card-foreground tabular-nums">
-                <span class="text-muted-foreground">route</span>
-                <span class="truncate text-right text-foreground">{location().pathname}</span>
-                <span class="text-muted-foreground">player.x</span>
-                <span class="text-right text-foreground">{telemetry().x}</span>
-                <span class="text-muted-foreground">camera.tx</span>
-                <span class="text-right text-foreground">{telemetry().tx}px</span>
-                <span class="text-muted-foreground">--scale</span>
-                <span class="text-right text-foreground">{telemetry().scale}</span>
-                <span class="text-muted-foreground">popover</span>
-                <span class="truncate text-right text-foreground">{popover.activeNodeId() ?? '—'}</span>
-                <span class="text-muted-foreground">dialog</span>
-                <span class="truncate text-right text-foreground">{dialog.activeNodeId() ?? '—'}</span>
-                <span class="text-muted-foreground">action</span>
-                <span class="text-right text-foreground">
-                  {player.action()} {player.isLocked() ? '(locked)' : ''}
-                </span>
+              <div class="tools tool-readouts">
+                <dl class="tool-pairs">
+                  <dt>route</dt>
+                  <dd>{location().pathname}</dd>
+                  <dt>player.x</dt>
+                  <dd>{telemetry().x}</dd>
+                  <dt>camera.tx</dt>
+                  <dd>{telemetry().tx}px</dd>
+                  <dt>--scale</dt>
+                  <dd>{telemetry().scale}</dd>
+                  <dt>popover</dt>
+                  <dd>{popover.activeNodeId() ?? '—'}</dd>
+                  <dt>dialog</dt>
+                  <dd>{dialog.activeNodeId() ?? '—'}</dd>
+                  <dt>action</dt>
+                  <dd>
+                    {player.action()} {player.isLocked() ? '(locked)' : ''}
+                  </dd>
+                </dl>
               </div>
             </Portal>
           </Show>

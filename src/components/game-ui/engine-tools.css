@@ -2,7 +2,7 @@
    these are its sizes and its tokens, which come through the slot. See engine/DESIGN.md. */
 .tools {
   color: var(--foreground);
-  font: 500 12px/18px var(--font-sans);
+  font: 500 var(--e-text) / 1.5 var(--font-sans);
   user-select: none;
 }
 .tool-section {
@@ -10,12 +10,12 @@
   background: var(--band);
 }
 .tool-section:nth-child(even of .tool-section) {
-  --band: color-mix(in oklch, var(--background) 60%, var(--card));
+  --band: var(--e-band);
 }
 .tool-head {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--e-space-6);
   height: 32px;
   padding: 0 10px;
   font-weight: 600;
@@ -32,7 +32,7 @@
 }
 .tool-body {
   display: grid;
-  gap: 4px;
+  gap: var(--e-space-4);
   padding: 0 10px 10px;
 }
 .tool-body:first-child {
@@ -40,7 +40,7 @@
 }
 .tool-row {
   display: flex;
-  gap: 4px;
+  gap: var(--e-space-4);
 }
 .tool-row > * {
   flex: 1;
@@ -48,7 +48,7 @@
 .tool-note {
   margin: 0;
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: var(--e-text-small);
 }
 .tool-note[data-alert] {
   color: var(--destructive);
@@ -57,9 +57,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--e-space-6);
   min-width: 0;
-  height: 28px;
+  height: var(--e-control);
   padding: 0 10px;
   border: 1px solid var(--border);
   background: var(--secondary);
@@ -67,11 +67,23 @@
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
+  transition: transform 100ms;
+}
+.tool-button:enabled:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-button {
+    transition: none;
+  }
+  .tool-button:enabled:active {
+    transform: none;
+  }
 }
 .tool-button svg {
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: var(--e-icon);
+  height: var(--e-icon);
 }
 .tool-button[data-variant='primary'] {
   border-color: transparent;
@@ -89,12 +101,12 @@
   color: var(--muted-foreground);
 }
 .tool-button[data-icon] {
-  width: 24px;
-  height: 24px;
+  width: var(--e-control-small);
+  height: var(--e-control-small);
   padding: 0;
 }
 .tool-button:disabled {
-  opacity: 0.4;
+  opacity: var(--e-disabled);
   cursor: default;
 }
 .tool-button:focus-visible,
@@ -102,6 +114,9 @@
 .tool-sl input[type='range']:focus-visible {
   outline: 2px solid var(--sidebar-primary);
   outline-offset: 1px;
+}
+.tool-button:focus-visible {
+  outline-offset: -2px;
 }
 @media (hover: hover) and (pointer: fine) {
   .tool-button:enabled:hover {
@@ -130,16 +145,22 @@
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 }
 .tool-choice .tool-button {
-  height: 24px;
+  height: 22px;
   padding: 0 6px;
   border-color: transparent;
   background: transparent;
   color: var(--muted-foreground);
 }
 .tool-choice .tool-button[aria-pressed='true'] {
-  border-color: var(--border);
-  background: var(--secondary);
+  background: var(--e-on);
   color: var(--foreground);
+}
+.tool-button[aria-pressed='true'] {
+  background: var(--e-on);
+  color: var(--foreground);
+}
+.tool-button[aria-pressed='true'] svg {
+  color: var(--e-mark);
 }
 .tool-choice[data-pictures] .tool-button {
   flex-direction: column;
@@ -150,18 +171,13 @@
 .tool-check {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  height: 26px;
-  color: var(--muted-foreground);
+  gap: var(--e-space-6);
+  min-height: var(--e-row);
   cursor: pointer;
 }
-.tool-check:has(:checked) {
-  color: var(--foreground);
-}
 .tool-check input {
-  width: 14px;
-  height: 14px;
+  width: var(--e-icon);
+  height: var(--e-icon);
   margin: 0;
   accent-color: var(--sidebar-primary);
 }
@@ -184,10 +200,10 @@
 }
 .tool-sl {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) 62px;
+  grid-template-columns: var(--e-label) minmax(0, 1fr) var(--e-number);
   align-items: center;
-  gap: 8px;
-  height: 26px;
+  gap: var(--e-space-8);
+  height: var(--e-row);
 }
 .tool-sl > span:first-child {
   overflow: hidden;
@@ -196,12 +212,8 @@
   white-space: nowrap;
 }
 .tool-sl input[type='range'] {
-  --track: linear-gradient(
-      to right,
-      var(--sidebar-primary) var(--at),
-      color-mix(in oklch, var(--foreground) 16%, transparent) var(--at)
-    )
-    center / 100% 4px no-repeat;
+  --track: linear-gradient(to right, var(--sidebar-primary) var(--at), var(--e-well) var(--at)) center / 100% 4px
+    no-repeat;
   appearance: none;
   width: 100%;
   height: 20px;
@@ -229,7 +241,7 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: 26px;
+  height: var(--e-row);
   border: 1px solid transparent;
   background: var(--background);
 }
@@ -264,13 +276,20 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: var(--e-space-6);
 }
 .tool-beats i {
   width: 10px;
   height: 10px;
-  background: color-mix(in oklch, var(--foreground) 16%, transparent);
+  background: var(--e-well);
 }
 .tool-beats i[data-on] {
   background: var(--sidebar-primary);
+}
+/* What the game says about itself, over the canvas. */
+.tool-readouts {
+  width: 224px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
 }

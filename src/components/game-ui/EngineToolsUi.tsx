@@ -69,8 +69,8 @@ export function ToolChoice<T extends string | number>(props: {
 export function ToolCheck(props: { label: string; checked: boolean; change: (checked: boolean) => void }) {
   return (
     <label class="tool-check">
-      {props.label}
       <input type="checkbox" checked={props.checked} onChange={(event) => props.change(event.currentTarget.checked)} />
+      {props.label}
     </label>
   )
 }

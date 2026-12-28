@@ -36,7 +36,7 @@ export function AlignTools(props: { editor: LayoutEditor }) {
           <span>
             <For each={["start", "center", "end"] as const}>
               {(mode, i) => (
-                <Action tip={names[axis][i()]!} onClick={() => align(axis, mode)}>
+                <Action size="icon" tip={names[axis][i()]!} onClick={() => align(axis, mode)}>
                   {icon(icons[axis][i()]!)}
                 </Action>
               )}
@@ -46,13 +46,19 @@ export function AlignTools(props: { editor: LayoutEditor }) {
       </For>
       <span>
         <Action
+          size="icon"
           tip="Spread evenly across"
           disabled={few()}
           onClick={() => align("x", "distribute")}
         >
           {icon(AlignHorizontalSpaceBetween)}
         </Action>
-        <Action tip="Spread evenly down" disabled={few()} onClick={() => align("y", "distribute")}>
+        <Action
+          size="icon"
+          tip="Spread evenly down"
+          disabled={few()}
+          onClick={() => align("y", "distribute")}
+        >
           {icon(AlignVerticalSpaceBetween)}
         </Action>
       </span>

@@ -18,11 +18,13 @@ import {
   Play,
   Plus,
   Repeat,
-  Search,
   Square,
   X,
 } from "lucide";
-import { Action, Input, icon } from "./ui/Controls";
+import { SearchField } from "./ui/Field";
+import { RowEnd, RowAction } from "./ui/Row";
+import { Notice, Empty, Value } from "./ui/Text";
+import { Action, icon } from "./ui/Controls";
 import { PackHoverCard } from "./ui/HoverCard";
 import { Section } from "./ui/Section";
 import { FileTree } from "./ui/Tree";
@@ -553,19 +555,17 @@ export function SfxPacks(props: {
   }
 
   if (live()) {
-    void Promise.all([
-      request<CatalogPack[]>("catalog", { tag: SFX_TAG }, shelf.signal),
-      request<Listing[]>("discover", { tag: SFX_TAG }, shelf.signal),
-    ])
-      .then(([cats, listings]) => {
-        setCatalog(cats);
-        shelf.setFeed(listings);
-      })
-      .catch((err) => {
-        if (!shelf.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Could not load SFX packs.");
-        }
-      });
+    const failed = (err: unknown) => {
+      if (!shelf.signal.aborted)
+        setError(err instanceof Error ? err.message : "Could not load SFX packs.");
+    };
+    // Apart, so the downloaded packs are there when itch.io isn't.
+    request<CatalogPack[]>("catalog", { tag: SFX_TAG }, shelf.signal)
+      .then(setCatalog)
+      .catch(failed);
+    request<Listing[]>("discover", { tag: SFX_TAG }, shelf.signal)
+      .then(shelf.setFeed)
+      .catch(failed);
     void fetchGoodGameSounds(shelf.signal)
       .then((list) => setGoodGameSounds(list))
       .catch(() => {});
@@ -895,43 +895,22 @@ export function SfxPacks(props: {
   }
 
   return (
-    <div class="sfx-library">
-      <label class="input">
-        {icon(Search)}
-        <Input
-          placeholder="Search SFX, packs, or Good Game Sounds"
-          aria-label="Search SFX, packs, or Good Game Sounds"
-          value={search()}
-          onValueChange={(value) => setSearch(value)}
-        />
-        <Show when={search()}>
-          <Action
-            tip="Clear search"
-            class="button sfx-clear"
-            data-variant="ghost"
-            data-size="icon-sm"
-            onClick={() => setSearch("")}
-          >
-            {icon(X)}
-          </Action>
-        </Show>
-      </label>
+    <div class="pack-browser">
+      <SearchField label="Search the sounds" value={search()} change={setSearch} />
       <Show when={error()}>
-        <div role="alert" class="sfx-error">
-          {error()}
-        </div>
+        <Notice tone="error">{error()}</Notice>
       </Show>
       <Show when={props.kit && selectedSounds().length > 1}>
-        <div class="sfx-line sfx-batch" role="region" aria-label="Selected sounds">
-          <small>{selectedSounds().length} selected</small>
+        <div class="line pack-selection" role="region" aria-label="Selected sounds">
+          <Value>{selectedSounds().length} selected</Value>
           <Action
             tip={
               addableSelected().length
                 ? `Add ${addableSelected().length} to recipe`
                 : "All selected sounds are already in the recipe"
             }
-            class="button"
-            data-variant="primary"
+            variant="primary"
+            size="small"
             disabled={addableSelected().length === 0}
             onClick={() => {
               props.kit?.addMany(
@@ -949,9 +928,6 @@ export function SfxPacks(props: {
           <Action
             tip="Clear selection"
             aria-label="Clear selection"
-            class="button"
-            data-variant="ghost"
-            data-size="icon-sm"
             onClick={() => {
               setSelectedValues([]);
               setSelected("");
@@ -961,11 +937,8 @@ export function SfxPacks(props: {
           </Action>
         </div>
       </Show>
-      <Show
-        when={groups().length > 0}
-        fallback={<div class="empty">No matching sounds or packs</div>}
-      >
-        <div class="sfx-groups">
+      <Show when={groups().length > 0} fallback={<Empty because="search" />}>
+        <div class="pack-list">
           {props.kit && <props.kit.Recipes search={search()} />}
           <For each={groups()}>
             {(group) => {
@@ -1019,7 +992,7 @@ export function SfxPacks(props: {
                         {(pack) => (
                           <Show when={pack().cover} fallback={icon(Package)}>
                             {(cover) => (
-                              <img class="sfx-thumb" src={cover()} alt="" loading="lazy" />
+                              <img class="tree-thumb" src={cover()} alt="" loading="lazy" />
                             )}
                           </Show>
                         )}
@@ -1074,24 +1047,22 @@ export function SfxPacks(props: {
                               />
                             }
                           >
-                            <span class="sfx-meta">
-                              <span class="sfx-num sfx-dur">{pack().count}</span>
+                            <RowEnd>
+                              <Value width="s">{pack().count}</Value>
                               <Show when={pack().totalSize}>
-                                {(size) => (
-                                  <span class="sfx-num sfx-size">{formatBytes(size())}</span>
-                                )}
+                                {(size) => <Value width="m">{formatBytes(size())}</Value>}
                               </Show>
                               <Show when={live()}>
                                 <Trash value={node.value} label={node.label} />
                               </Show>
-                            </span>
+                            </RowEnd>
                           </Show>
                         )}
                       </Match>
                       <Match when={node.data?.kind === "folder" && inPack(node.value)}>
-                        <span class="sfx-meta">
+                        <RowEnd>
                           <Trash value={node.value} label={node.label} />
-                        </span>
+                        </RowEnd>
                       </Match>
                       <Match when={node.data?.kind === "sound" ? node.data.meta : undefined}>
                         {(meta) => {
@@ -1100,41 +1071,33 @@ export function SfxPacks(props: {
                             <>
                               <Show when={playing() === node.value && meta().duration > 0}>
                                 <span
-                                  class="sfx-progress sfx-playing"
+                                  class="row-progress row-playing"
                                   data-loop={looping() ? "" : undefined}
                                   aria-hidden="true"
                                   style={{ "animation-duration": `${meta().duration}s` }}
                                 />
                               </Show>
-                              <span class="sfx-meta">
-                                <Action
+                              <RowEnd>
+                                <RowAction
                                   tip={looping() ? "Loop: on" : "Loop: off"}
                                   aria-label={`Loop ${node.label}`}
                                   aria-pressed={looping() ? "true" : "false"}
-                                  class="button sfx-loop"
-                                  data-variant="ghost"
-                                  data-size="icon-sm"
-                                  onClick={(event: MouseEvent) => {
-                                    event.stopPropagation();
+                                  reveal="narrow"
+                                  onClick={() => {
                                     toggleLoop(node.value, meta());
                                   }}
                                 >
                                   {icon(Repeat)}
-                                </Action>
+                                </RowAction>
                                 <Show when={meta().duration > 0}>
-                                  <span class="sfx-num sfx-dur">
-                                    {formatDuration(meta().duration)}
-                                  </span>
+                                  <Value width="s">{formatDuration(meta().duration)}</Value>
                                 </Show>
-                                <Action
+                                <RowAction
                                   tip={formatDetails({ ...meta(), loop: looping() })}
                                   aria-label={`${playing() === node.value ? "Stop" : "Play"} ${node.label}`}
-                                  class="button sfx-play"
-                                  data-variant="ghost"
-                                  data-size="icon-sm"
+                                  reveal="narrow"
                                   data-playing={playing() === node.value ? "" : undefined}
-                                  onClick={(event: MouseEvent) => {
-                                    event.stopPropagation();
+                                  onClick={() => {
                                     if (!selectedValues().includes(node.value)) {
                                       setSelectedValues([node.value]);
                                       setSelected(node.value);
@@ -1143,7 +1106,7 @@ export function SfxPacks(props: {
                                   }}
                                 >
                                   {icon(playing() === node.value ? Square : Play)}
-                                </Action>
+                                </RowAction>
                                 <Show when={props.kit && meta().source}>
                                   {(source) => {
                                     const added = () => props.kit!.has(source());
@@ -1152,7 +1115,7 @@ export function SfxPacks(props: {
                                       selectedValues().includes(node.value) &&
                                       addableSelected().length > 0;
                                     return (
-                                      <Action
+                                      <RowAction
                                         tip={
                                           batchAdd()
                                             ? `Add ${addableSelected().length} selected to the recipe`
@@ -1166,11 +1129,8 @@ export function SfxPacks(props: {
                                             : `${added() ? "Remove" : "Add"} ${node.label}`
                                         }
                                         aria-pressed={added() ? "true" : "false"}
-                                        class="button sfx-add"
-                                        data-variant="ghost"
-                                        data-size="icon-sm"
-                                        onClick={(event: MouseEvent) => {
-                                          event.stopPropagation();
+                                        reveal="keep"
+                                        onClick={() => {
                                           if (batchAdd()) {
                                             props.kit!.addMany(
                                               addableSelected().map(
@@ -1191,7 +1151,7 @@ export function SfxPacks(props: {
                                         }}
                                       >
                                         {icon(added() ? Check : Plus)}
-                                      </Action>
+                                      </RowAction>
                                     );
                                   }}
                                 </Show>
@@ -1202,7 +1162,7 @@ export function SfxPacks(props: {
                                     usedIn={meta().usedIn}
                                   />
                                 </Show>
-                              </span>
+                              </RowEnd>
                             </>
                           );
                         }}
@@ -1220,10 +1180,10 @@ export function SfxPacks(props: {
                 <Section name={group.label} count={group.count} state={sectionState(group.id)} fit>
                   <Show
                     when={group.sections}
-                    fallback={<div class="sfx-group">{renderGroupTree(group)}</div>}
+                    fallback={<div class="pack-group">{renderGroupTree(group)}</div>}
                   >
                     {(sections) => (
-                      <div class="sfx-subgroups">
+                      <div class="pack-nested">
                         <For each={sections()}>
                           {(section) => (
                             <Section
@@ -1232,7 +1192,7 @@ export function SfxPacks(props: {
                               state={sectionState(section.id)}
                               fit
                             >
-                              <div class="sfx-group">{renderGroupTree(section)}</div>
+                              <div class="pack-group">{renderGroupTree(section)}</div>
                             </Section>
                           )}
                         </For>

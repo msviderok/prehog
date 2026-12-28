@@ -1,0 +1,67 @@
+/* Every size, fill and meaning of the engine. `theme.css` has the palette, and stays as it is.
+   They start with `--e-` because the game's tools inherit them through a slot, next to Tailwind's own. */
+:host {
+  /* Heights. A form row is 26px, a control with a text 28px, the same without one 28 or 24px. */
+  --e-control: 28px;
+  --e-control-small: 24px;
+  --e-row: 26px;
+  --e-head: 32px;
+  --e-icon: 14px;
+
+  --e-text: 0.75rem;
+  --e-text-small: 11px;
+
+  /* The only gaps. */
+  --e-space-2: 2px;
+  --e-space-4: 4px;
+  --e-space-6: 6px;
+  --e-space-8: 8px;
+  --e-space-10: 10px;
+
+  /* The columns of a slider, and the names in a form. */
+  --e-label: 76px;
+  --e-number: 62px;
+
+  /* States */
+  --e-hover: var(--muted);
+  --e-on: var(--secondary);
+  --e-mark: var(--sidebar-primary);
+  --e-selected: color-mix(in oklch, var(--primary), transparent 65%);
+  --e-disabled: 0.4;
+
+  /* Grounds */
+  --e-band: color-mix(in oklch, var(--background) 60%, var(--card));
+  --e-well: color-mix(in oklch, var(--foreground) 16%, transparent);
+  --e-glass: color-mix(in oklch, var(--popover), transparent 8%);
+  --e-scrim: color-mix(in oklch, var(--background) 65%, transparent);
+
+  /* What ui-sdk draws by itself */
+  --ui-background: var(--background);
+  --ui-foreground: var(--foreground);
+  --ui-muted: var(--accent);
+  --ui-muted-foreground: var(--muted-foreground);
+  --ui-border: var(--border);
+  --ui-input: var(--input);
+  --ui-primary: var(--sidebar-primary);
+  --ui-primary-foreground: var(--sidebar-primary-foreground);
+  --ui-destructive: var(--destructive);
+  --ui-ring: var(--e-mark);
+  --ui-ring-border: var(--e-mark);
+  --ui-overlay: var(--e-scrim);
+  --ui-font-size: var(--e-text);
+  --ui-font-sans: var(--font-sans);
+  /* The canvas, motion and shapes */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --obst: var(--destructive);
+  --trig: var(--chart-1);
+  --edge: var(--sidebar-primary);
+  --hot: var(--chart-1);
+  --halo: color-mix(in oklch, var(--background) 70%, transparent);
+  --selection-ring: 0 0 0 3px var(--background), inset 0 0 0 1px var(--background);
+  --hover-ring: 0 0 0 1px var(--halo);
+  --selected-ring: 0 0 0 2px var(--halo), 0 0 16px 2px var(--hot);
+  --round: 999px;
+  --halt: orange;
+  --far: dodgerblue;
+  --near: orange;
+}

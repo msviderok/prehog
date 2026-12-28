@@ -26,7 +26,6 @@ import type { Depth } from "./depth-view";
 import type { LayoutEditor } from "./layout-editor";
 import { BoxModes, Num } from "./layout-inspector";
 
-const ghost = { "data-variant": "ghost", "data-size": "icon" } as const;
 const far = 1e6;
 const width = { label: "W", min: 1, max: far, step: 1, digits: 0 };
 const height = { ...width, label: "H" };
@@ -78,12 +77,12 @@ export function ObjectBar(props: {
     return l.selected().length < 2 && item?.kind === kind ? item : null;
   };
   const Duplicate = () => (
-    <Action {...ghost} tip="Duplicate" hint="⌘D" onClick={() => e.transfer("d")}>
+    <Action size="icon" tip="Duplicate" hint="⌘D" onClick={() => e.transfer("d")}>
       {icon(Copy)}
     </Action>
   );
   const LockIt = () => (
-    <Action {...ghost} tip="Lock" onClick={e.lock}>
+    <Action size="icon" tip="Lock" onClick={e.lock}>
       {icon(Lock)}
     </Action>
   );
@@ -103,7 +102,7 @@ export function ObjectBar(props: {
             fallback={
               <>
                 <Action
-                  {...ghost}
+                  size="icon"
                   tip="Bring to front"
                   disabled={backdrop().at(-1)?.id === p.item.id}
                   onClick={() => order(backdrop().at(-1)!.id)}
@@ -111,7 +110,7 @@ export function ObjectBar(props: {
                   {icon(BringToFront)}
                 </Action>
                 <Action
-                  {...ghost}
+                  size="icon"
                   tip="Send to back"
                   disabled={backdrop()[0]?.id === p.item.id}
                   onClick={() => order(backdrop()[0]!.id)}
@@ -122,7 +121,7 @@ export function ObjectBar(props: {
             }
           >
             <Action
-              {...ghost}
+              size="icon"
               tip="Depth and collision"
               aria-pressed={e.depth() ? "true" : "false"}
               onClick={() => e.setDepth(e.depth() ? null : "colour")}
@@ -148,7 +147,7 @@ export function ObjectBar(props: {
               edit={change.setDepth}
             />
             <Action
-              {...ghost}
+              size="icon"
               tip="One step behind"
               disabled={props.depth.ends(p.item.id).first}
               onClick={() => props.depth.move(p.item.id, -1)}
@@ -156,7 +155,7 @@ export function ObjectBar(props: {
               {icon(ChevronUp)}
             </Action>
             <Action
-              {...ghost}
+              size="icon"
               tip="One step in front"
               disabled={props.depth.ends(p.item.id).last}
               onClick={() => props.depth.move(p.item.id, 1)}
@@ -226,7 +225,7 @@ export function ObjectBar(props: {
       <Show
         when={!e.lockedPick().length}
         fallback={
-          <Button data-variant="ghost" onClick={e.unlock}>
+          <Button variant="ghost" onClick={e.unlock}>
             {icon(LockOpen)}
             Unlock
           </Button>

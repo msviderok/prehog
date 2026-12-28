@@ -25,6 +25,7 @@ import type { EngineHost, Tool } from "./host";
 import { SfxPacks } from "./components/SfxPacks";
 import { createCamera } from "./camera";
 import { Components } from "./components/Components";
+import { Kbd, Divider } from "./components/ui/Text";
 import { Action, Check, Layer, Toggle, icon } from "./components/ui/Controls";
 import { Button } from "./components/ui/Button";
 import { Flyout } from "./components/ui/Flyout";
@@ -384,9 +385,7 @@ export function mount(
     }
     function focusSearch(): boolean {
       if (!isOpen()) return false;
-      const candidates = root.querySelectorAll<HTMLInputElement>(
-        'input[type="search"], input[aria-label^="Search" i], input[placeholder^="Search" i]',
-      );
+      const candidates = root.querySelectorAll<HTMLInputElement>("input[data-search]");
       for (const input of candidates) {
         if (input.disabled || input.closest("[hidden], [data-open='false']")) continue;
         if (!input.getClientRects().length) continue;
@@ -475,7 +474,6 @@ export function mount(
             actions: () => (
               <Toggle
                 side="top"
-                class="quick-listen"
                 tip="Quick listen (play on hover & arrow keys)"
                 on={quickListen ? quickListen[0]() : false}
                 change={(on) => quickListen?.[1](on)}
@@ -594,6 +592,7 @@ export function mount(
             <For each={places.filter(({ id }) => parts?.[id].length)}>
               {(one) => (
                 <Action
+                  variant="bare"
                   class="strip-button"
                   side="left"
                   tip={one.name}
@@ -609,6 +608,7 @@ export function mount(
             </For>
             <i />
             <Action
+              variant="bare"
               class="strip-button pause"
               side="left"
               tip={paused() ? "Resume" : "Pause"}
@@ -620,6 +620,7 @@ export function mount(
               <span>{paused() ? "Resume" : "Pause"}</span>
             </Action>
             <Action
+              variant="bare"
               class="strip-button"
               side="left"
               tip={camera.walking() ? "WASD walks" : "WASD moves the canvas"}
@@ -659,6 +660,7 @@ export function mount(
               <For each={views}>
                 {(v, i) => (
                   <Button
+                    variant="bare"
                     class="fly-item"
                     data-view={v.id}
                     aria-pressed={view() === v.id ? "true" : "false"}
@@ -666,7 +668,7 @@ export function mount(
                   >
                     {icon(v.svg)}
                     {v.name}
-                    <kbd>{i() + 1}</kbd>
+                    <Kbd>{i() + 1}</Kbd>
                   </Button>
                 )}
               </For>
@@ -692,7 +694,7 @@ export function mount(
                   />
                 )}
               </For>
-              <hr />
+              <Divider />
               {dev && (
                 <>
                   <Check label="Hitboxes" on={hitboxes()} change={setHitboxes} />
@@ -704,10 +706,11 @@ export function mount(
                 on={!!editor.depth()}
                 change={(on) => editor.setDepth(on ? "colour" : null)}
               />
-              <hr />
+              <Divider />
               <Check label="Labels" on={labels()} change={setLabels} />
             </Flyout>
             <Action
+              variant="bare"
               class="strip-button"
               side="left"
               tip="Exit"
