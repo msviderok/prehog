@@ -1,6 +1,6 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
-import { FileArchive, Folder, FolderOpen, Package, Plus, Search } from "lucide";
+import { FileArchive, Folder, FolderOpen, Package, Plus } from "lucide";
 import type { LayoutEditor } from "../layout-editor";
 import { request, type Asset, type Pack } from "../library-data";
 import { scenesWith, type ImageUse } from "../logic/image-use";
@@ -8,7 +8,10 @@ import type { Source } from "../logic/placement";
 import { createKeeper, filterTree, inPack, packTree, type TreeNode } from "../logic/tree-nodes";
 import { createShelf, sameUrl, type Listing, type Upload } from "../pack-shelf";
 import { titleCase } from "../scenery";
-import { Action, Input, icon } from "./ui/Controls";
+import { SearchField } from "./ui/Field";
+import { RowEnd, RowAction } from "./ui/Row";
+import { Notice, Empty, GroupHead, Value } from "./ui/Text";
+import { icon } from "./ui/Controls";
 import { PackHoverCard } from "./ui/HoverCard";
 import { FileTree } from "./ui/Tree";
 
@@ -184,33 +187,20 @@ export function ImagePacks(props: { editor: LayoutEditor; active: boolean }) {
   return (
     <div class="packs">
       <div class="section-tools">
-        <label class="input">
-          {icon(Search)}
-          <Input
-            value={search()}
-            aria-label="Search itch.io packs"
-            placeholder="Search packs and files"
-            onValueChange={(value) => setSearch(value)}
-          />
-        </label>
+        <SearchField label="Search itch.io packs" value={search()} change={setSearch} />
       </div>
       <Show when={shelf.error()}>
-        <div role="alert" class="sfx-error">
-          {shelf.error()}
-        </div>
+        <Notice tone="error">{shelf.error()}</Notice>
       </Show>
-      <div class="rscroll sfx-groups">
+      <div class="rscroll pack-list">
         <For
           each={groups()}
           keyed={(group) => group.id}
-          fallback={<div class="empty">{looking() ? "Loading…" : "No matching packs"}</div>}
+          fallback={<Empty because={looking() ? "loading" : search().trim() ? "search" : "none"} />}
         >
           {(group) => (
-            <div class="sfx-group">
-              <div class="sfx-group-label">
-                <span>{group().label}</span>
-                <span class="badge">{group().nodes.length}</span>
-              </div>
+            <div class="pack-group">
+              <GroupHead name={group().label} count={group().nodes.length} />
               <FileTree<NodeData>
                 label={group().label}
                 nodes={group().nodes}
@@ -301,9 +291,9 @@ export function ImagePacks(props: { editor: LayoutEditor; active: boolean }) {
                             <Show
                               when={!node.children}
                               fallback={
-                                <span class="sfx-meta">
-                                  <span class="sfx-num">{node.children?.length} files</span>
-                                </span>
+                                <RowEnd>
+                                  <Value>{node.children?.length} files</Value>
+                                </RowEnd>
                               }
                             >
                               <Offer
@@ -314,10 +304,10 @@ export function ImagePacks(props: { editor: LayoutEditor; active: boolean }) {
                             </Show>
                           }
                         >
-                          <span class="sfx-meta">
-                            <span class="sfx-num">{pack().count}</span>
+                          <RowEnd>
+                            <Value>{pack().count}</Value>
                             <Trash value={node.value} label={node.label} />
-                          </span>
+                          </RowEnd>
                         </Show>
                       )}
                     </Match>
@@ -327,31 +317,26 @@ export function ImagePacks(props: { editor: LayoutEditor; active: boolean }) {
                       )}
                     </Match>
                     <Match when={node.data?.kind === "folder"}>
-                      <span class="sfx-meta">
+                      <RowEnd>
                         <Trash value={node.value} label={node.label} />
-                      </span>
+                      </RowEnd>
                     </Match>
                     <Match when={node.data?.kind === "image" ? node.data : undefined}>
                       {(data) => (
-                        <span class="sfx-meta">
-                          <span class="sfx-num">
+                        <RowEnd>
+                          <Value>
                             {data().width}×{data().height}
-                          </span>
-                          <Action
-                            class="button sfx-add"
-                            data-variant="ghost"
-                            data-size="icon-sm"
+                          </Value>
+                          <RowAction
+                            reveal="keep"
                             tip="Put it in the middle of the canvas"
                             aria-label={`Place ${node.label}`}
-                            onClick={(event: MouseEvent) => {
-                              event.stopPropagation();
-                              place(node);
-                            }}
+                            onClick={() => place(node)}
                           >
                             {icon(Plus)}
-                          </Action>
+                          </RowAction>
                           <Trash value={node.value} label={node.label} />
-                        </span>
+                        </RowEnd>
                       )}
                     </Match>
                   </Switch>

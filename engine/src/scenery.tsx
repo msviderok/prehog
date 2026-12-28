@@ -13,7 +13,9 @@ import {
   TriangleAlert,
 } from "lucide";
 import type { EditorCamera } from "./camera";
-import { Action, ContextMenu, Toggle, icon, type MenuEntry } from "./components/ui/Controls";
+import { RowEnd, RowAction } from "./components/ui/Row";
+import { Value } from "./components/ui/Text";
+import { ContextMenu, Toggle, icon, type MenuEntry } from "./components/ui/Controls";
 import { RenameInput } from "./components/ui/Field";
 import { FileTree } from "./components/ui/Tree";
 import type { LayoutEditor } from "./layout-editor";
@@ -261,7 +263,7 @@ export function Scenery(props: {
               </span>
             </Show>
             <Show when={off()}>
-              <span class="sfx-num">Off</span>
+              <Value>Off</Value>
             </Show>
           </>
         }
@@ -279,37 +281,34 @@ export function Scenery(props: {
   function Marks(p: { id: string; label: string }) {
     const locked = () => l.flags().locked.includes(p.id);
     const hidden = () => l.flags().hidden.includes(p.id);
-    const press = (flag: "locked" | "hidden") => (event: MouseEvent) => {
-      event.stopPropagation();
-      toggle(p.id, flag);
-    };
+    const press = (flag: "locked" | "hidden") => () => toggle(p.id, flag);
     return (
-      <span class="tree-marks">
-        <Action
-          class="lo-plain"
-          data-on={locked() ? "" : undefined}
+      <RowEnd>
+        <RowAction
+          reveal="hover"
+          aria-pressed={locked() ? "true" : "false"}
           tip={locked() ? "Unlock" : "Lock"}
           aria-label={(locked() ? "Unlock " : "Lock ") + p.label}
           onClick={press("locked")}
         >
           {locked() ? icon(Lock) : icon(LockOpen)}
-        </Action>
-        <Action
-          class="lo-plain"
-          data-on={hidden() ? "" : undefined}
+        </RowAction>
+        <RowAction
+          reveal="hover"
+          aria-pressed={hidden() ? "true" : "false"}
           tip={hidden() ? "Show while editing" : "Hide while editing"}
           aria-label={(hidden() ? "Show " : "Hide ") + p.label}
           onClick={press("hidden")}
         >
           {hidden() ? icon(EyeOff) : icon(Eye)}
-        </Action>
-      </span>
+        </RowAction>
+      </RowEnd>
     );
   }
   return (
     <>
       <div
-        class="rscroll scenery"
+        class="rscroll list scenery"
         onKeyDown={(ev) => {
           if (ev.key !== "F2") return;
           const row = (ev.target as Element).closest<HTMLElement>("[role=treeitem]")
@@ -338,15 +337,14 @@ export function Scenery(props: {
             node.data && "id" in node.data ? (
               <Marks id={node.data.id} label={node.label} />
             ) : (
-              <span class="sfx-meta">
-                <span class="sfx-num">{node.children?.length}</span>
+              <RowEnd>
+                <Value>{node.children?.length}</Value>
                 <Show when={node.label === "Collisions"}>
                   {/* The row would open and close with it. */}
                   <span onClick={(event) => event.stopPropagation()}>
                     <Toggle
                       tip="Draw collision boxes"
                       hint="B"
-                      class="boxes"
                       on={e.drawing()}
                       change={e.toggleDrawing}
                     >
@@ -354,7 +352,7 @@ export function Scenery(props: {
                     </Toggle>
                   </span>
                 </Show>
-              </span>
+              </RowEnd>
             )
           }
         />

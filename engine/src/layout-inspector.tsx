@@ -36,10 +36,11 @@ import type {
 import { obstacleRect } from "../../engine-bridge/layout-types";
 import { castsShadow } from "../../engine-bridge/asset-shadow";
 import type { EditorCamera } from "./camera";
+import { Choices } from "./components/ui/Choices";
+import { Notice, GroupHead, TextLink, FormRow } from "./components/ui/Text";
 import { Adjustment, NumberField } from "./components/ui/Adjustment";
-import { Button } from "./components/ui/Button";
-import { Action, Segments, Select, Toggle, icon } from "./components/ui/Controls";
-import { EditorInput } from "./components/ui/Field";
+import { Action, Select, Toggle, icon } from "./components/ui/Controls";
+import { TitleField } from "./components/ui/Field";
 import { Parts, type Part } from "./components/ui/Tabs";
 import { assetEdits, boxEdit, triggerEdit, type BoxMode } from "./asset-edits";
 import type { LayoutEditor } from "./layout-editor";
@@ -78,8 +79,6 @@ const look = [
   ["sepia", { label: "Sepia", min: 0, max: 100, step: 1, reset: 0, unit: "%" }, 100],
 ] as const satisfies readonly (readonly [LookField, Spec, number])[];
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
-const ghost = { "data-variant": "ghost", "data-size": "icon-sm" } as const;
-
 export function Num(props: {
   editor: LayoutEditor;
   spec: Spec;
@@ -120,27 +119,6 @@ function Slide(props: {
     />
   );
 }
-export function Choices<T extends string>(props: {
-  label: string;
-  value: T;
-  options: readonly (readonly [T, string])[];
-  change: (value: T) => void;
-}) {
-  return (
-    <Segments label={props.label} value={props.value}>
-      <For each={props.options}>
-        {([value, label]) => (
-          <Button
-            aria-pressed={value === props.value ? "true" : "false"}
-            onClick={() => props.change(value)}
-          >
-            {label}
-          </Button>
-        )}
-      </For>
-    </Segments>
-  );
-}
 function Head(
   props: ParentProps<{
     editor: LayoutEditor;
@@ -149,31 +127,17 @@ function Head(
     picture?: JSX.Element;
   }>,
 ) {
-  const rename = (node: HTMLInputElement) => {
+  const rename = (name: string) => {
     const item = props.item;
-    if (!item || node.value.trim() === elementName(item)) return;
-    props.editor.edit({ type: "rename", id: item.id, name: node.value });
+    if (!item || name.trim() === elementName(item)) return;
+    props.editor.edit({ type: "rename", id: item.id, name });
   };
   return (
     <div class="ins-head">
       <span class="ins-pic">{props.picture}</span>
       <div class="ins-ttl">
         <Show when={props.item} fallback={<b>{props.title}</b>}>
-          {(item) => (
-            <EditorInput
-              class="ins-name"
-              aria-label="Name"
-              maxlength={100}
-              value={elementName(item())}
-              onBlur={(ev) => rename(ev.currentTarget)}
-              onKeyDown={(ev) => {
-                if (ev.isComposing || (ev.key !== "Enter" && ev.key !== "Escape")) return;
-                ev.stopPropagation();
-                if (ev.key === "Escape") ev.currentTarget.value = elementName(item());
-                ev.currentTarget.blur();
-              }}
-            />
-          )}
+          {(item) => <TitleField label="Name" value={elementName(item())} commit={rename} />}
         </Show>
       </div>
       <div class="ins-acts">{props.children}</div>
@@ -189,18 +153,18 @@ function Common(props: {
   const e = props.editor;
   return (
     <>
-      <Action {...ghost} tip="Fit on screen" hint="F" onClick={() => props.camera.fit(true)}>
+      <Action tip="Fit on screen" hint="F" onClick={() => props.camera.fit(true)}>
         {icon(Focus)}
       </Action>
       <Show when={props.copy}>
-        <Action {...ghost} tip="Duplicate" hint="⌘D" onClick={() => e.transfer("d")}>
+        <Action tip="Duplicate" hint="⌘D" onClick={() => e.transfer("d")}>
           {icon(Copy)}
         </Action>
       </Show>
-      <Action {...ghost} class="button lo-danger" tip="Delete" hint="⌫" onClick={e.remove}>
+      <Action tip="Delete" hint="⌫" onClick={e.remove}>
         {icon(Trash2)}
       </Action>
-      <Action {...ghost} tip="Close" hint="]" onClick={() => props.close()}>
+      <Action tip="Close" hint="]" onClick={() => props.close()}>
         {icon(X)}
       </Action>
     </>
@@ -305,7 +269,6 @@ function AssetInspector(props: ObjectProps & { asset: AssetElement }) {
         <>
           <Show when={moved()}>
             <Action
-              {...ghost}
               tip="Back to the picture's own size and angle"
               onClick={() =>
                 e.edit(
@@ -360,7 +323,6 @@ function AssetInspector(props: ObjectProps & { asset: AssetElement }) {
             />
             <Toggle
               tip={linked() ? "Sides keep their ratio" : "Sides change on their own"}
-              class="link"
               on={linked()}
               change={(on) => update({ sizing: on ? "scale" : "stretch" })}
             >
@@ -460,6 +422,7 @@ function AssetInspector(props: ObjectProps & { asset: AssetElement }) {
               fallback={
                 <div class="acts">
                   <Action
+                    size="icon"
                     tip="Bring to front"
                     disabled={backdrop().at(-1)?.id === props.asset.id}
                     onClick={() => order(backdrop().at(-1)?.id)}
@@ -467,6 +430,7 @@ function AssetInspector(props: ObjectProps & { asset: AssetElement }) {
                     {icon(ArrowUpToLine)}
                   </Action>
                   <Action
+                    size="icon"
                     tip="Send to back"
                     disabled={backdrop()[0]?.id === props.asset.id}
                     onClick={() => order(backdrop()[0]?.id)}
@@ -502,7 +466,6 @@ function AssetInspector(props: ObjectProps & { asset: AssetElement }) {
         <>
           <Show when={styled()}>
             <Action
-              {...ghost}
               tip="Reset the look"
               onClick={() =>
                 update({
@@ -612,9 +575,8 @@ function AssetInspector(props: ObjectProps & { asset: AssetElement }) {
       >
         <Toggle
           tip={props.asset.disabled ? "Off in the game" : "In the game"}
-          class="off"
-          on={!!props.asset.disabled}
-          change={(disabled) => update({ disabled })}
+          on={!props.asset.disabled}
+          change={(on) => update({ disabled: !on })}
         >
           {props.asset.disabled ? icon(EyeOff) : icon(Eye)}
         </Toggle>
@@ -628,22 +590,16 @@ function AssetInspector(props: ObjectProps & { asset: AssetElement }) {
         scrolls={props.scrolls}
       />
       <Show when={e.host.registry().behaviours.includes(props.asset.id)}>
-        <p class="ins-note" title="This object has its own code in the game">
-          {icon(Braces)} {props.asset.id}
-        </p>
+        <Notice icon={icon(Braces)}>{props.asset.id}</Notice>
       </Show>
       <Show when={props.asset.upload?.credit}>
         {(credit) => (
-          <p class="ins-note">
-            <span>
-              {[credit().pack, credit().creator, credit().license].filter(Boolean).join(" · ")}{" "}
-              <Show when={credit().source}>
-                <a href={credit().source} target="_blank" rel="noopener noreferrer">
-                  Source
-                </a>
-              </Show>
-            </span>
-          </p>
+          <Notice>
+            {[credit().pack, credit().creator, credit().license].filter(Boolean).join(" · ")}{" "}
+            <Show when={credit().source}>
+              <TextLink href={credit().source}>Source</TextLink>
+            </Show>
+          </Notice>
         )}
       </Show>
     </>
@@ -672,13 +628,10 @@ function EncounterInspector(props: ObjectProps & { item: EncounterElement }) {
         <Common editor={e} camera={props.camera} close={props.close} />
       </Head>
       <Show when={missing()}>
-        <p class="ins-note" data-alert="" role="alert">
-          Nothing in the game is called “{props.item.encounter}”.
-        </p>
+        <Notice tone="error">Nothing in the game is called “{props.item.encounter}”.</Notice>
       </Show>
-      <div class="secin first">
-        <label class="wide">
-          <span>Code</span>
+      <div class="secin">
+        <FormRow label="Code">
           <Select
             label="Code"
             value={props.item.encounter}
@@ -686,7 +639,7 @@ function EncounterInspector(props: ObjectProps & { item: EncounterElement }) {
             name={(code) => (registry().includes(code) ? code : code + " (missing)")}
             change={(code) => e.edit({ type: "encounter", id: props.item.id, code })}
           />
-        </label>
+        </FormRow>
         <div class="nums">
           <Num
             editor={e}
@@ -780,12 +733,14 @@ function MultiInspector(props: ObjectProps) {
             />
             <div class="acts">
               <Action
+                size="icon"
                 tip={"Put " + gap() + " px between them, left to right"}
                 onClick={() => align("x", "space")}
               >
                 {icon(MoveHorizontal)}
               </Action>
               <Action
+                size="icon"
                 tip={"Put " + gap() + " px between them, top to bottom"}
                 onClick={() => align("y", "space")}
               >
@@ -793,20 +748,31 @@ function MultiInspector(props: ObjectProps) {
               </Action>
             </div>
           </div>
-          <div class="wide">
-            <span>Same as the first</span>
+          <FormRow label="Same as the first">
             <div class="acts">
-              <Action tip="Same width" onClick={() => e.edit(matchSize(l.boxes(), "width"))}>
+              <Action
+                size="icon"
+                tip="Same width"
+                onClick={() => e.edit(matchSize(l.boxes(), "width"))}
+              >
                 {icon(StretchHorizontal)}
               </Action>
-              <Action tip="Same height" onClick={() => e.edit(matchSize(l.boxes(), "height"))}>
+              <Action
+                size="icon"
+                tip="Same height"
+                onClick={() => e.edit(matchSize(l.boxes(), "height"))}
+              >
                 {icon(StretchVertical)}
               </Action>
-              <Action tip="Same size" onClick={() => e.edit(matchSize(l.boxes(), "both"))}>
+              <Action
+                size="icon"
+                tip="Same size"
+                onClick={() => e.edit(matchSize(l.boxes(), "both"))}
+              >
                 {icon(Scaling)}
               </Action>
             </div>
-          </div>
+          </FormRow>
         </div>
       ),
     },
@@ -920,10 +886,7 @@ function World(
         if (e.selection() !== props.id) e.select(props.id);
       }}
     >
-      <div class="world-head">
-        <span>{props.name}</span>
-        {props.actions}
-      </div>
+      <GroupHead name={props.name} actions={props.actions} />
       {props.children}
     </div>
   );
@@ -1012,7 +975,6 @@ export function WorldSettings(props: { editor: LayoutEditor }) {
             actions={
               <Show when={custom()}>
                 <Action
-                  {...ghost}
                   tip="Reset the perspective"
                   onClick={() => e.edit({ type: "reset-perspective" })}
                 >
@@ -1069,7 +1031,7 @@ export function ObjectInspector(props: ObjectProps) {
             <Head editor={e} item={item()} picture={<span class="lo-glyph lo-obst" />}>
               <Common editor={e} camera={props.camera} close={props.close} copy />
             </Head>
-            <div class="secin first">
+            <div class="secin">
               <BoxFields editor={e} id={item().id} rect={obstacleRect(item())} />
             </div>
           </>

@@ -1,8 +1,10 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import { Plus, Search, X } from "lucide";
+import { Plus, X } from "lucide";
+import { SearchField } from "./components/ui/Field";
+import { Empty } from "./components/ui/Text";
 import { Button } from "./components/ui/Button";
-import { Action, Input, ThumbnailRange, icon } from "./components/ui/Controls";
+import { Action, ThumbnailRange, icon } from "./components/ui/Controls";
 import { Section } from "./components/ui/Section";
 import { itchSource } from "./components/ImagePacks";
 import type { LayoutEditor } from "./layout-editor";
@@ -91,31 +93,28 @@ export function Library(props: { editor: LayoutEditor }) {
       actions={<ThumbnailRange size={size()} change={setSize} />}
     >
       <div class="section-tools">
-        <label class="input">
-          {icon(Search)}
-          <Input
-            value={search()}
-            aria-label="Search the library"
-            placeholder="Search"
-            onValueChange={(value) => {
-              setSearch(value);
-              scroll.scrollTop = 0;
-              setLimit(page);
-              setChosen("");
-            }}
-          />
-        </label>
+        <SearchField
+          label="Search the library"
+          value={search()}
+          change={(value) => {
+            setSearch(value);
+            scroll.scrollTop = 0;
+            setLimit(page);
+            setChosen("");
+          }}
+        />
       </div>
       <div class="rscroll" ref={scroll}>
-        <div class="lo-assets" style={{ "--thumb": size() + "px" }}>
+        <div class="tiles" style={{ "--thumb": size() + "px" }}>
           <For
             each={results().slice(0, limit())}
             keyed={(a) => a.id}
-            fallback={<div class="empty">Nothing found</div>}
+            fallback={<Empty because="search" />}
           >
             {(a) => (
               <Button
-                class="lo-asset"
+                variant="bare"
+                class="tile"
                 aria-label={a().name}
                 aria-pressed={chosen() === a().id ? "true" : "false"}
                 title={a().name + " · " + a().info}
@@ -140,18 +139,12 @@ export function Library(props: { editor: LayoutEditor }) {
               <small>{a().info}</small>
             </div>
             <Action
-              data-size="icon-sm"
               tip="Put it in the middle of the canvas"
               onClick={() => e.placement.begin(a().image)}
             >
               {icon(Plus)}
             </Action>
-            <Action
-              data-variant="ghost"
-              data-size="icon-sm"
-              tip="Close"
-              onClick={() => setChosen("")}
-            >
+            <Action tip="Close" onClick={() => setChosen("")}>
               {icon(X)}
             </Action>
           </div>

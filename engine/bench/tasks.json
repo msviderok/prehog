@@ -1,0 +1,36 @@
+[
+  {
+    "id": "notes",
+    "prompt": "Add a part called Notes to the Sound panel of the engine. It lists short notes, finds them by text, adds a new one and deletes one. Keep the notes in memory. Say so when there are none.",
+    "uses": [["SearchField"], ["AddField"], ["FileTree"], ["DeleteAction"], ["Empty"]]
+  },
+  {
+    "id": "grid",
+    "prompt": "Add a closing section called Guides to the Scene panel of the engine. It has: guides shown or not, their opacity from 0 to 100%, their style (lines, dots or crosses) and their colour, one of twelve names. Keep the values in memory; nothing has to be drawn on the canvas.",
+    "uses": [["Section"], ["Check"], ["Adjustment"], ["Choices"], ["Select"]]
+  },
+  {
+    "id": "reset",
+    "prompt": "In the engine's shortcut help, the button that resets the sidebar and the view does it at once. Ask first, with a way back.",
+    "uses": [["Dialog"], ["Button"]],
+    "props": ["variant=\"ghost\"", "variant=\"primary\"|variant=\"warn\""]
+  },
+  {
+    "id": "copy-names",
+    "prompt": "At the end of the Scenery section of the engine, add a button that copies the names of all objects of the scene to the clipboard. Show that it worked, or why it did not.",
+    "uses": [["Button"], ["Notice"]],
+    "props": ["tone=\"error\"", "tone=\"status\""]
+  },
+  {
+    "id": "mirror",
+    "prompt": "The bar next to a selected object in the engine needs a way to mirror the picture. It shows whether the picture is mirrored.",
+    "uses": [["Toggle"]],
+    "props": ["size=\"icon\""]
+  },
+  {
+    "id": "copy-id",
+    "prompt": "Every object in the Scenery list of the engine needs a small button at the end of its row that copies the object's id. It is only there while the pointer or the focus is on the row.",
+    "uses": [["CopyAction"]],
+    "props": ["reveal=\"hover\""]
+  }
+]

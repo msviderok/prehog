@@ -2,6 +2,142 @@
 
 Uses shadcn preset `b5de5C2ni` (Mira, neutral dark, teal, Geist, zero radius, translucent menus). Adapt registry markup to `@ui-sdk/solid` in `src/components/ui`; never install React registry components directly. Add each new primitive to `/?engine=components`.
 
+## Building UI
+
+Follow this and two people who build the same thing get the same result. `pnpm --dir engine run verify:ds` checks most of it. Every component is on `/?engine=components`.
+
+### Which component
+
+| You need                                  | Use                                                          | From `components/ui/` |
+| ----------------------------------------- | ------------------------------------------------------------ | --------------------- |
+| An action with a text                     | `Button`                                                     | `Button`              |
+| An action with only an icon               | `Action`, always with a `tip`                                | `Controls`            |
+| An icon that stays on or off              | `Toggle`                                                     | `Controls`            |
+| On or off, with a text                    | `Check`                                                      | `Controls`            |
+| One of up to seven short choices          | `Choices`                                                    | `Choices`             |
+| One of many, or of long names             | `Select`                                                     | `Controls`            |
+| A number with a useful range              | `Adjustment`                                                 | `Adjustment`          |
+| A number without one, or two side by side | `NumberField`                                                | `Adjustment`          |
+| A line of text                            | `TextField`                                                  | `Field`               |
+| Adding something with a name to a list    | `AddField`                                                   | `Field`               |
+| A search                                  | `SearchField`, first in its panel                            | `Field`               |
+| A name that is also a title               | `TitleField`                                                 | `Field`               |
+| A name next to any other control          | `FormRow`                                                    | `Text`                |
+| A list of things, with levels or without  | `FileTree`                                                   | `Tree`                |
+| The end of a row                          | `RowEnd` with `Value`, then `RowAction`, then `DeleteAction` | `Row`, `Text`         |
+| Deleting                                  | `DeleteAction`, never another button                         | `Row`                 |
+| Copying something of a row                | `CopyAction`, which also shows that it worked                | `Row`                 |
+| A part of a panel that closes             | `Section`                                                    | `Section`             |
+| A part that does not                      | `GroupHead`                                                  | `Text`                |
+| Parts of a panel, one at a time           | `Parts`                                                      | `Tabs`                |
+| An error, a status or a remark            | `Notice` with `tone`                                         | `Text`                |
+| A list with nothing in it                 | `Empty`, and why it is empty. It has the words.              | `Text`                |
+| A key, a licence, a link, a line          | `Kbd`, `Badge`, `TextLink`, `Divider`                        | `Text`                |
+| Options next to a button                  | `Flyout`                                                     | `Flyout`              |
+| Actions at the pointer                    | `ContextMenu`                                                | `Controls`            |
+| A question over everything                | `Dialog`                                                     | `Dialog`              |
+
+Nothing fits? Add a primitive to `components/ui`, its styles to `ui.css`, an example to `Components.tsx` and a line to this table. Do not build it in the feature.
+
+### Buttons
+
+- `variant`: `primary` is the one thing a panel or a dialog is for, at most once. `warn` is dangerous or needs a second click. `ghost` is every icon, and Cancel. `secondary` is everything else, and the default of `Button`.
+- `size`: 24px (`icon-sm`, the default of `Action` and `Toggle`) in headers and rows; 28px (`icon`) in bars and forms. With a text 28px, and `small` (24px) only next to 24px icons.
+- On is `aria-pressed`: a grey fill and a teal icon. Nothing else, and amber only for pause.
+- `variant="bare"` with a class is for rows, tiles and pills. Its look goes into `editor.css`.
+
+### Numbers
+
+- Heights: header 32px, control 28px, form row, list row and menu row 26px, small control 24px. Icons 14px; only the strip has 16px.
+- Text: `--e-text` (12px), and `--e-text-small` (11px) for values, badges, keys and names on the canvas. Weight 500, titles 600, sentences 400.
+- Gaps: `--e-space-2` between icon buttons, `-4` between the rows of a form, `-6` between an icon and its text, `-8` between a name and its control. A panel's padding is 10px.
+- Colours, grounds and states come from `theme.css` and `tokens.css`. `theme.css` is the preset and does not change.
+
+### Layout classes
+
+A feature arranges components with these: `secin` (the body of a part), `pair` (two next to each other), `nums` (two numbers with a link between), `acts` (icon buttons), `line` (a field and what belongs to it), `rscroll list` (the rows, scrolling). It restyles no component: no new rule may name a class of `ui.css` or a `data-` attribute of a component.
+
+### What goes where
+
+- A new part of a panel is the last one, and so is a new section.
+- A panel with a list: `secin` with `SearchField`, then `AddField`, then other options. Under it, not in it, a `div` with `rscroll list`, and in that the `FileTree` or `Empty`.
+- A new item is the last of its list. Only what says "recent" is sorted the other way.
+- The end of a row: `Value`, then the buttons in the order they were added, a new one last. Only `DeleteAction` is always after it.
+
+### Buttons in a row
+
+They are there all the time unless they have a `reveal`:
+
+| `reveal` | When it shows                                                              |
+| -------- | -------------------------------------------------------------------------- |
+| `hover`  | With the pointer or the focus on the row, or while it is on. The usual one |
+| `narrow` | The same, but only in a narrow panel. For what a row is for, like Play     |
+| `keep`   | Like `narrow`, and it stays while it is on                                 |
+
+`DeleteAction` does this by itself. Never write CSS for it.
+
+### Words
+
+- Tooltips and buttons: a verb and what it acts on, first letter capital, no full stop. `aria-label` adds the name when there are several: "Delete Red brick".
+- Leaving is "Close", emptying is "Clear …", going back to defaults is "Reset …". Deleting a file is "Delete", taking something out of a list is "Remove …".
+- `hint` shows the key.
+
+### An example
+
+```tsx
+<Section name="Bricks" count={bricks().length} state={open}>
+  <div class="secin">
+    <SearchField label="Search the bricks" value={search()} change={setSearch} />
+    <FormRow label="Colour">
+      <Select label="Colour" value={colour()} items={colours} change={setColour} />
+    </FormRow>
+    <Adjustment
+      label="Size"
+      min={10}
+      max={200}
+      step={5}
+      unit="%"
+      value={size()}
+      change={preview}
+      commit={save}
+    />
+    <Show when={error()}>{(text) => <Notice tone="error">{text()}</Notice>}</Show>
+    <Button variant="primary" onClick={place}>
+      Place
+    </Button>
+  </div>
+</Section>
+```
+
+A part with a list:
+
+```tsx
+<>
+  <div class="secin">
+    <SearchField label="Search the bricks" value={search()} change={setSearch} />
+    <AddField what="brick" add={add} />
+  </div>
+  <div class="rscroll list">
+    <Show when={found().length} fallback={<Empty because={bricks().length ? "search" : "none"} />}>
+      <FileTree
+        label="Bricks"
+        nodes={found()}
+        expanded={[]}
+        onExpandedChange={() => {}}
+        renderMeta={(node) => (
+          <RowEnd>
+            <CopyAction what="id" label={node.label} text={node.value} reveal="hover" />
+            <DeleteAction label={node.label} run={() => remove(node.value)} />
+          </RowEnd>
+        )}
+      />
+    </Show>
+  </div>
+</>
+```
+
+## How it behaves
+
 - The only thing that is always there is a strip of icons on the right. An icon opens its panel, one at a time, and closes it again (`]`): Scene, Sound, Feel, Player. The engine opens with none of them. The labels under the icons can be switched off in Show.
 - Scene is one list of sections, from the ground up: Floor and perspective, Scenery, Library, itch.io. Each opens and closes; the lists that are open share the height and scroll on their own.
 - Everything with levels is the same tree (`FileTree`): scenery, sounds, packs. Rows are told apart by their value, so one that changes keeps its place and the focus. A click on a branch opens it; the controls of a row are at its end.
@@ -29,7 +165,7 @@ Uses shadcn preset `b5de5C2ni` (Mira, neutral dark, teal, Geist, zero radius, tr
 - Packs from itch.io work the same for images and sounds (`pack-shelf.tsx`): Downloaded and Available, with sizes, a button or the reason there is none, and progress in the row. An image pack with several files opens to show them. Images are dragged from their row onto the canvas.
 - Deleting takes two clicks on the same trash button, within three seconds. A file, a folder or a whole pack can go, but not while anything in it is in use: by the game, by a recipe or in any scene. The button then says where. An image that is in no scene anymore is free again. A pack that can't be imported shows its size, the reason and a link instead of a download.
 - Sections alternate between two grounds (`--band`), each under a 32px header with its name, its count and the tools that belong to it.
-- What the game puts into a panel is built from `src/components/game-ui/EngineToolsUi.tsx`, which copies the engine's controls. Change both together.
+- What the game puts into a panel is built from `src/components/game-ui/EngineToolsUi.tsx`, which copies the engine's controls. `verify:ds` compares them.
 - Muting is for the game. What is played on purpose in the engine is always heard, and stops when its panel is left.
 - Teal marks selection and the active scene; amber marks pause.
 - Positions and sizes are in scene pixels.

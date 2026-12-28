@@ -1,7 +1,9 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor styles. */
 import { createMemo, createSignal, For } from "solid-js";
 import { Button } from "./components/ui/Button";
-import { EditorInput } from "./components/ui/Field";
+import { Dialog } from "./components/ui/Dialog";
+import { SearchField } from "./components/ui/Field";
+import { Empty, GroupHead, Kbd } from "./components/ui/Text";
 import { label, searchShortcuts } from "./logic/shortcuts";
 
 export function ShortcutHelp(props: { ref: (node: HTMLDialogElement) => void; reset: () => void }) {
@@ -9,46 +11,15 @@ export function ShortcutHelp(props: { ref: (node: HTMLDialogElement) => void; re
   const groups = createMemo(() => searchShortcuts(query()));
   let dialog!: HTMLDialogElement;
   return (
-    <dialog
-      class="shortcut-help"
-      data-surface="hud"
-      aria-labelledby="shortcut-title"
+    <Dialog
+      title="Shortcuts"
+      size="large"
       ref={(node) => {
         dialog = node;
         props.ref(node);
       }}
       onClose={() => setQuery("")}
-    >
-      <header>
-        <h1 id="shortcut-title">Shortcuts</h1>
-        <Button onClick={() => dialog.close()}>Close</Button>
-      </header>
-      <EditorInput
-        autofocus
-        class="lo-layer-input"
-        aria-label="Search shortcuts"
-        placeholder="Search"
-        value={query()}
-        onInput={(event) => setQuery(event.currentTarget.value)}
-      />
-      <div class="shortcut-results">
-        <For each={groups()} fallback={<p>No matching shortcuts</p>}>
-          {(group) => (
-            <section>
-              <h2>{group.task}</h2>
-              <For each={group.entries}>
-                {([key, title]) => (
-                  <div>
-                    {title}
-                    <kbd>{label(key)}</kbd>
-                  </div>
-                )}
-              </For>
-            </section>
-          )}
-        </For>
-      </div>
-      <footer>
+      footer={
         <Button
           onClick={() => {
             dialog.close();
@@ -57,7 +28,24 @@ export function ShortcutHelp(props: { ref: (node: HTMLDialogElement) => void; re
         >
           Reset the sidebar and the view
         </Button>
-      </footer>
-    </dialog>
+      }
+    >
+      <SearchField autofocus label="Search shortcuts" value={query()} change={setQuery} />
+      <For each={groups()} fallback={<Empty because="search" />}>
+        {(group) => (
+          <div>
+            <GroupHead name={group.task} />
+            <For each={group.entries}>
+              {([key, title]) => (
+                <div class="shortcut">
+                  {title}
+                  <Kbd>{label(key)}</Kbd>
+                </div>
+              )}
+            </For>
+          </div>
+        )}
+      </For>
+    </Dialog>
   );
 }

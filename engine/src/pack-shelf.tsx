@@ -1,7 +1,9 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
-import { Download, ExternalLink, LoaderCircle, Trash2 } from "lucide";
-import { Action, icon } from "./components/ui/Controls";
+import { Download, ExternalLink, LoaderCircle } from "lucide";
+import { Value } from "./components/ui/Text";
+import { icon } from "./components/ui/Controls";
+import { DeleteAction, RowEnd, RowAction } from "./components/ui/Row";
 import type { Evidence } from "./credits";
 import { request } from "./library-data";
 
@@ -61,11 +63,8 @@ export function createShelf<P>(options: {
   const [downloading, setDownloading] = createSignal<string | null>(null);
   const [step, setStep] = createSignal<Step | null>(null);
   const [evidence, setEvidence] = createSignal<Record<string, Evidence>>({});
-  const [armed, setArmed] = createSignal<string | null>(null);
   const [removing, setRemoving] = createSignal<string | null>(null);
-  let armTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => {
-    clearTimeout(armTimer);
     lifetime.abort();
   });
 
@@ -168,21 +167,6 @@ export function createShelf<P>(options: {
       setRemoving(null);
     }
   }
-  /** The first click asks, the second one does it. */
-  function requestDelete(value: string) {
-    if (removing()) return;
-    clearTimeout(armTimer);
-    if (armed() === value) {
-      setArmed(null);
-      void erase(value);
-      return;
-    }
-    setArmed(value);
-    armTimer = setTimeout(() => {
-      if (armed() === value) setArmed(null);
-    }, 3000);
-  }
-
   const askedLicense = new Set<string>();
   function lookLicense(pack: string) {
     if (!options.live() || askedLicense.has(pack)) return;
@@ -211,36 +195,20 @@ export function createShelf<P>(options: {
   function Trash(p: { value: string; label: string; usedIn?: readonly string[] }) {
     const known = () => options.usedIn(p.value);
     const used = () => [...(p.usedIn ?? []), ...(known() ?? [])];
-    const locked = () => !known() || used().length > 0;
-    const ready = () => armed() === p.value;
-    const tip = () => {
+    const blocked = () => {
       if (!known()) return "Not known yet if it is in use";
-      if (used().length)
-        return used().length === 1
-          ? `Used in: ${used()[0]}`
-          : `Used in ${used().length} places: ${used().join(", ")}`;
-      return ready() ? "Click again to delete" : "Delete";
+      if (!used().length) return undefined;
+      return used().length === 1
+        ? `Used in: ${used()[0]}`
+        : `Used in ${used().length} places: ${used().join(", ")}`;
     };
     return (
-      <Action
-        tip={tip()}
-        forceOpen={ready() && !locked()}
-        aria-label={
-          used().length
-            ? `${p.label} is in use`
-            : `${ready() ? "Confirm delete" : "Delete"} ${p.label}`
-        }
-        class="button sfx-del"
-        data-variant={ready() ? "warn" : "ghost"}
-        data-size="icon-sm"
-        disabled={locked() || removing() === p.value}
-        onClick={(event: MouseEvent) => {
-          event.stopPropagation();
-          if (!locked()) requestDelete(p.value);
-        }}
-      >
-        {icon(Trash2)}
-      </Action>
+      <DeleteAction
+        label={p.label}
+        blocked={blocked()}
+        busy={removing() !== null}
+        run={() => void erase(p.value)}
+      />
     );
   }
 
@@ -263,57 +231,48 @@ export function createShelf<P>(options: {
       <>
         <Show when={busy()}>
           <span
-            class="sfx-progress"
+            class="row-progress"
             aria-hidden="true"
             style={{
               width: `${step()?.total ? Math.min(100, (step()!.done / step()!.total) * 100) : 0}%`,
             }}
           />
         </Show>
-        <span class="sfx-meta">
+        <RowEnd>
           <Show when={p.count !== undefined}>
-            <span class="sfx-num sfx-dur">{p.count}</span>
+            <Value width="s">{p.count}</Value>
           </Show>
-          <Show when={size()}>
-            {(bytes) => <span class="sfx-num sfx-size">{formatBytes(bytes())}</span>}
-          </Show>
+          <Show when={size()}>{(bytes) => <Value width="m">{formatBytes(bytes())}</Value>}</Show>
           <Show
             when={why()}
             fallback={
-              <Action
-                class="button sfx-dl"
-                data-size="icon-sm"
+              <RowAction
                 disabled={busy()}
                 forceOpen={busy()}
                 tip={busy() ? stepText(step()) : `Download ${file()?.filename ?? ""}`}
                 aria-label={`Download ${p.label}`}
-                onClick={(event: MouseEvent) => {
-                  event.stopPropagation();
+                onClick={() => {
                   if (p.start) p.start();
                   else void download(p.url, p.upload);
                 }}
               >
                 {busy() ? icon(LoaderCircle) : icon(Download)}
-              </Action>
+              </RowAction>
             }
           >
             {(text) => (
-              <Action
-                class="button sfx-dl"
-                data-size="icon-sm"
-                data-variant="ghost"
+              <RowAction
                 tip={`${text()}. Open the page`}
                 aria-label={`Open the page of ${p.label}`}
-                onClick={(event: MouseEvent) => {
-                  event.stopPropagation();
+                onClick={() => {
                   window.open(p.url, "_blank", "noreferrer");
                 }}
               >
                 {icon(ExternalLink)}
-              </Action>
+              </RowAction>
             )}
           </Show>
-        </span>
+        </RowEnd>
       </>
     );
   }
