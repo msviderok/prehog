@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Prehog · Editor styles</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light dark;
+        --line: var(--border, light-dark(#d9dfdf, #343e44));
+        --dim: var(--muted-foreground, light-dark(#53636a, #a3b0b7));
+        --ink: var(--foreground, light-dark(#18262b, #edf6f4));
+        --tint: var(--secondary, light-dark(#eff3f4, #202a30));
+        --green: light-dark(#087663, #64ddbf);
+      }
+      body {
+        margin: 0 auto;
+        max-width: 1050px;
+        font: 14px/1.52 var(--font-sans, system-ui);
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      header,
+      .top,
+      nav,
+      .controls,
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header {
+        padding: 18px 0;
+        border-bottom: 1px solid var(--line);
+        justify-content: space-between;
+      }
+      .brand {
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        font-size: 11px;
+        text-transform: uppercase;
+      }
+      small,
+      .sub,
+      p {
+        color: var(--dim);
+      }
+      small {
+        font-size: 12px;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 6px 11px;
+      }
+      button:hover,
+      button[aria-pressed="true"] {
+        background: var(--tint);
+        color: var(--ink);
+      }
+      nav {
+        gap: 18px;
+        flex-wrap: nowrap;
+        overflow: auto;
+        border-bottom: 1px solid var(--line);
+      }
+      nav button {
+        font-weight: 550;
+        font-size: 13px;
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        border-bottom: 2px solid transparent;
+        padding: 13px 1px;
+        color: var(--dim);
+      }
+      nav button[aria-pressed="true"] {
+        color: var(--green);
+        border-color: currentColor;
+        background: none;
+      }
+      h1 {
+        font-size: clamp(23px, 4vw, 32px);
+        line-height: 1.2;
+        letter-spacing: -0.04em;
+        margin: 20px 0 8px;
+      }
+      h2 {
+        font-size: 17px;
+        letter-spacing: -0.02em;
+        margin: 22px 0 8px;
+      }
+      p {
+        margin: 6px 0 14px;
+        max-width: 82ch;
+      }
+      .legend {
+        gap: 20px;
+        padding: 10px 0;
+        font-size: 13px;
+      }
+      .dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        background: var(--c);
+        margin-right: 6px;
+      }
+      .charts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+        column-gap: 32px;
+      }
+      .chart {
+        border-top: 1px solid var(--line);
+        padding: 14px 0;
+      }
+      .chart strong {
+        display: block;
+        margin-bottom: 9px;
+      }
+      .line {
+        display: grid;
+        grid-template-columns: 62px 1fr 86px;
+        gap: 8px;
+        font-size: 12px;
+        align-items: center;
+        margin: 6px 0;
+      }
+      .track {
+        height: 10px;
+        border-radius: 2px;
+        background: var(--tint);
+      }
+      .bar {
+        height: 10px;
+        border-radius: 2px;
+        background: var(--c);
+      }
+      .num {
+        text-align: right;
+        font-family: var(--font-mono, monospace);
+      }
+      .controls {
+        margin: 16px 0;
+        gap: 6px;
+      }
+      .scroll {
+        overflow: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: right;
+        border-bottom: 1px solid var(--line);
+        padding: 9px 6px;
+        white-space: nowrap;
+      }
+      th {
+        font-size: 12px;
+        color: var(--dim);
+        font-weight: 500;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+        padding-left: 0;
+      }
+      .good {
+        color: var(--green);
+        font-weight: 600;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        padding: 12px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 550;
+      }
+      pre {
+        max-height: 480px;
+        overflow: auto;
+        background: var(--tint);
+        padding: 14px;
+        font: 12px/1.55 var(--font-mono, monospace);
+        border-radius: 8px;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+      }
+      figure {
+        margin: 10px 0;
+        overflow: auto;
+      }
+      figure.zoom img {
+        width: 1440px;
+        max-width: none;
+      }
+      code {
+        overflow-wrap: anywhere;
+      }
+      footer {
+        margin: 18px 0 8px;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      @media (max-width: 500px) {
+        nav {
+          gap: 13px;
+        }
+        .legend {
+          gap: 12px;
+        }
+        select {
+          max-width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">Prehog &nbsp; / &nbsp; Editor styles</div>
+      <small>28 Dec 2026 &nbsp; · &nbsp; fc2622d</small>
+    </header>
+    <nav id="tabs"></nav>
+    <main id="panel"></main>
+    <footer>
+      <small
+        >Chrome 159.0.8154.113 &nbsp; · &nbsp; Apple M3 Max &nbsp; · &nbsp; 1440 × 900, DPR 1</small
+      >
+    </footer>
+    <script id="data" type="application/json">
+      {}
+    </script>
+    <script>
+      const d = JSON.parse(document.getElementById("data").textContent);
+      const keys = ["css", "tailwind", "stylex"],
+        names = ["CSS", "Tailwind", "StyleX"],
+        colors = ["#22aa90", "#6495ed", "#bb86e6"];
+      const pages = ["Overview", "Build", "Runtime", "Agents", "Pixels", "Method"];
+      let tab = 0,
+        cpu = 1,
+        metric = "task",
+        kind = 0,
+        task = 0,
+        wide = 480,
+        view = "object";
+      const esc = (s) =>
+        String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+      const label = (i) =>
+        '<span><i class="dot" style="--c:' + colors[i] + '"></i>' + names[i] + "</span>";
+      const legend = '<div class="legend">' + keys.map((_, i) => label(i)).join("") + "</div>";
+      const median = (a) => a.slice().sort((a, b) => a - b)[Math.floor(a.length / 2)];
+      const build = (k) =>
+        keys.map((name) => median(d.builds.filter((r) => r.kind === name).map((r) => r[k])));
+      const values = (action, key) =>
+        keys.map((name) =>
+          median(
+            d.runtime
+              .filter((r) => r.kind === name && r.rate === cpu && r.action === action)
+              .map((r) => r[key]),
+          ),
+        );
+      const chart = (title, vals, unit, dec = 1) =>
+        '<div class="chart"><strong>' +
+        title +
+        "</strong>" +
+        vals
+          .map(
+            (v, i) =>
+              '<div class="line"><span>' +
+              names[i] +
+              '</span><div class="track"><div class="bar" style="--c:' +
+              colors[i] +
+              ";width:" +
+              (v / Math.max(1, ...vals)) * 100 +
+              '%"></div></div><span class="num">' +
+              v.toFixed(dec) +
+              " " +
+              unit +
+              "</span></div>",
+          )
+          .join("") +
+        "</div>";
+      const table = (cols, rows) =>
+        '<div class="scroll"><table><thead><tr>' +
+        cols.map((c) => "<th>" + c + "</th>").join("") +
+        "</tr></thead><tbody>" +
+        rows
+          .map((row) => "<tr>" + row.map((c) => "<td>" + c + "</td>").join("") + "</tr>")
+          .join("") +
+        "</tbody></table></div>";
+      const buttons = (values, current, prop) =>
+        values
+          .map(
+            (v, i) =>
+              '<button aria-pressed="' +
+              (i === current) +
+              '" onclick="' +
+              prop +
+              "=" +
+              i +
+              ';draw()">' +
+              v +
+              "</button>",
+          )
+          .join("");
+      const widths = () =>
+        '<button aria-pressed="' +
+        (wide === 480) +
+        '" onclick="wide=480;draw()">480 px</button><button aria-pressed="' +
+        (wide === 256) +
+        '" onclick="wide=256;draw()">256 px</button>';
+      const pick = (opts, current, prop) =>
+        '<select aria-label="' +
+        prop +
+        '" onchange="' +
+        prop +
+        '=this.value;draw()">' +
+        opts
+          .map(
+            ([key, v]) =>
+              '<option value="' +
+              key +
+              '" ' +
+              (key == current ? "selected" : "") +
+              ">" +
+              v +
+              "</option>",
+          )
+          .join("") +
+        "</select>";
+      const raw = (title, o) =>
+        "<details><summary>" +
+        title +
+        "</summary><pre>" +
+        esc(JSON.stringify(o, null, 2)) +
+        "</pre></details>";
+      const photo = (key) =>
+        d.images?.[key]
+          ? '<figure><img alt="' +
+            key +
+            '" src="data:image/png;base64,' +
+            d.images[key] +
+            '" onclick="this.parentElement.classList.toggle(\'zoom\')"></figure><small>Click the capture for 1:1 pixels. Scroll to inspect the right rail.</small>'
+          : "<p>Full-size captures are in the standalone HTML file.</p>";
+      const tasks = [
+        "Selected scenery",
+        "Favorite sounds",
+        "Intensity meter",
+        "Asset summary",
+        "Compact rows",
+        "Invalid fields",
+      ];
+      const actions = {
+        mount: "Open editor",
+        switch: "Switch panels",
+        scroll: "Scroll list",
+        resize: "Resize rail",
+        drag: "Drag slider",
+      };
+      function draw() {
+        document.getElementById("tabs").innerHTML = buttons(pages, tab, "tab");
+        let h = "";
+        if (tab === 0) {
+          h =
+            "<h1>Same pixels, different build costs</h1><p>All three matched in " +
+            d.check.results.length +
+            " settled views. Plain CSS had the lowest median build and edit times. Tailwind came closest. StyleX took the longest to compile.</p>" +
+            legend;
+          h +=
+            '<div class="charts">' +
+            chart("Clean build", build("clean"), "ms", 0) +
+            chart("Edit to visible update", build("edit"), "ms", 0) +
+            chart(
+              "Brotli output",
+              build("brotli").map((x) => x / 1024),
+              "KiB",
+            ) +
+            chart(
+              "Source lines added across six tasks",
+              keys.map((k) =>
+                d.trials.filter((r) => r.id.startsWith(k)).reduce((n, r) => n + r.add, 0),
+              ),
+              "lines",
+              0,
+            ) +
+            "</div>";
+          h +=
+            "<h2>How to read the result</h2><p>All 18 submissions built and passed types. CSS and Tailwind each changed a shared component in one feature task. All three omitted associated error text in the invalid-field task. One attempt per task leaves agent reliability uncertain.</p><p>These are generated ports with shared class maps. The runtime and bundle costs include that integration. No winner has been selected.</p>";
+        } else if (tab === 1) {
+          h =
+            "<h1>Build and delivery</h1><p>Three fresh Node processes per approach, with rotating order. Each edit changed the same spacing token, rebuilt the bundle and remounted the editor in Chrome.</p>" +
+            legend +
+            '<div class="charts">' +
+            chart("Clean build", build("clean"), "ms") +
+            chart("Edit to visible update", build("edit"), "ms") +
+            "</div>";
+          h += table(
+            ["Output", "Raw bytes", "Gzip", "Brotli"],
+            keys.map((k, i) => [
+              label(i),
+              ...["raw", "gzip", "brotli"].map((x) => build(x)[i].toLocaleString("en-US")),
+            ]),
+          );
+          h +=
+            "<p>Whole editor output, compressed per asset. CSS travels inside JavaScript. The HTML host and game are excluded. Edit timing excludes file watcher and network delays.</p><h2>Styling dependencies</h2><p>All share UI SDK, Geist, Solid and Vite. Tailwind uses tailwindcss 4.3.5. StyleX uses @stylexjs/stylex and its Babel plugin 0.19.2. PostCSS and its selector parser generate the ports outside the timed runs.</p>" +
+            raw("Individual build samples", d.builds);
+        } else if (tab === 2) {
+          h =
+            '<h1>Interaction cost</h1><div class="controls">' +
+            [1, 4]
+              .map(
+                (n) =>
+                  '<button aria-pressed="' +
+                  (cpu === n) +
+                  '" onclick="cpu=' +
+                  n +
+                  ';draw()">' +
+                  (n === 1 ? "Normal speed" : "4× slowdown") +
+                  "</button>",
+              )
+              .join("") +
+            pick(
+              [
+                ["task", "Main-thread work"],
+                ["style", "Style recalculation"],
+                ["layout", "Layout"],
+                ["elapsed", "Driver elapsed"],
+              ],
+              metric,
+              "metric",
+            ) +
+            "</div>" +
+            legend +
+            '<div class="charts">' +
+            Object.entries(actions)
+              .map(([k, v]) => chart(v, values(k, metric), "ms", 2))
+              .join("") +
+            "</div>";
+          h +=
+            "<p>Medians of three runs. Mount uses a warm module. Switching covers five panels, scrolling and drags use 12 steps. Driver elapsed includes automation and two animation frames. Small differences can reflect scheduling noise.</p>";
+          h += table(
+            ["All actions", "Slow frames", "Frames", "Share"],
+            keys.map((k, i) => {
+              const a = d.runtime.filter((r) => r.kind === k && r.rate === cpu),
+                sum = (x) => a.reduce((n, r) => n + r[x], 0);
+              return [
+                label(i),
+                sum("slow"),
+                sum("frames"),
+                ((100 * sum("slow")) / sum("frames")).toFixed(1) + "%",
+              ];
+            }),
+          );
+          h +=
+            "<p>Intervals over 16.7 ms across the three runs, excluding floating-point rounding.</p>" +
+            raw(
+              "Runtime samples and frame intervals",
+              d.runtime.filter((r) => r.rate === cpu),
+            );
+        } else if (tab === 3) {
+          const r = d.trials.find((t) => t.id === keys[kind] + (Number(task) + 1));
+          h =
+            '<h1>First-pass changes</h1><p>Six tasks per approach, each in a fresh context. All passed types and built. Counts cover source files only. Review the actual diff before comparing line counts.</p><div class="controls">' +
+            pick(
+              tasks.map((v, i) => [i, v]),
+              task,
+              "task",
+            ) +
+            "</div>";
+          h += table(
+            ["Approach", "Files", "Added", "Removed", "Review"],
+            keys.map((k, i) => {
+              const x = d.trials.find((t) => t.id === k + (Number(task) + 1));
+              return [label(i), x.files.length, "+" + x.add, "−" + x.del, x.review];
+            }),
+          );
+          h +=
+            '<div class="controls">' +
+            buttons(names, kind, "kind") +
+            widths() +
+            "</div><p>" +
+            d.notes[task] +
+            "</p><p>" +
+            r.note +
+            "</p>" +
+            photo(r.id + "-" + wide) +
+            "<details><summary>Source diff</summary><pre>" +
+            esc(r.diff) +
+            "</pre></details>" +
+            raw("Browser observations", r[wide]);
+        } else if (tab === 4) {
+          const id = wide + "-" + view,
+            row = d.check.results.find((r) => r.id === id);
+          h =
+            '<h1>Pixel comparison</h1><p>Each settled frame is compared against CSS, including a second CSS run to check repeatability. No masks or tolerance. Identical PNGs share one copy in this file.</p><div class="controls">' +
+            pick(
+              d.check.results
+                .filter((r) => r.id.startsWith("480-"))
+                .map((r) => [r.id.slice(4), r.id.slice(4)]),
+              view,
+              "view",
+            ) +
+            widths() +
+            "</div>";
+          h +=
+            table(["Changed pixels", "CSS repeat", "Tailwind", "StyleX"], [[id, ...row.counts]]) +
+            photo(id) +
+            raw("All pixel counts", d.check) +
+            raw("Motion checks", d.motion);
+        } else {
+          h =
+            "<h1>Scope and limits</h1><p>The incumbent is unchanged. The two generated ports cover the engine stylesheet and controls, preserving semantic classes and the Shadow DOM. Tailwind uses a utility map and @apply. StyleX uses compiled atomic classes in source order. Rules that need unclassed subjects, zero specificity or named keyframe steps remain in CSS.</p><p>The fixture uses an in-memory scene, 30 objects, a sound, the real editor bundle and actual game control primitives with sample values. Readouts use fixed markup. A test-only hook opens the credit question. Live game state, network traffic, all combinations of interactions and exhaustive motion paths were not tested.</p><p>Motion checks cover primary-button hover, press, keyboard and reduced motion, plus keyboard-opened select timing. The actual screenshots capture settled states.</p><p>GPT-6.3 Astra, medium effort, one independent submission per task. Runs were grouped by availability. Agent token counts and comparable elapsed times were unavailable. The first three Tailwind trials encountered a harness initialization issue on direct invocation. Imported builds worked. The harness was fixed without repairing submissions.</p><p>Source counts exclude generated output, docs and removed legacy stylesheets. Feature tasks disallow shared system changes. No aggregate score was used.</p>" +
+            raw("Tailwind fallback steps", d.fallbacks.tailwind) +
+            raw("StyleX fallback selectors", d.fallbacks.stylex);
+        }
+        document.getElementById("panel").innerHTML = h;
+      }
+      draw();
+    </script>
+  </body>
+</html>
