@@ -7,6 +7,7 @@ import { Button, type ButtonSize, type ButtonVariant } from "./ui/Button";
 import { Choices } from "./ui/Choices";
 import { Action, Check, ContextMenu, Select, ThumbnailRange, Toggle, icon } from "./ui/Controls";
 import { Dialog } from "./ui/Dialog";
+import { Fader } from "./ui/Fader";
 import { AddField, RenameInput, SearchField, TextField, TitleField } from "./ui/Field";
 import { Flyout } from "./ui/Flyout";
 import { PackHoverCard } from "./ui/HoverCard";
@@ -34,6 +35,7 @@ export function Components() {
   const [part, setPart] = createSignal("buttons");
   const [on, setOn] = createSignal(true);
   const [scale, setScale] = createSignal(1);
+  const [gain, setGain] = createSignal(100);
   const [x, setX] = createSignal(120);
   const [size, setSize] = createSignal(64);
   const [plane, setPlane] = createSignal("Floor");
@@ -135,6 +137,18 @@ export function Components() {
                   <NumberField label="X" min={-999} max={999} reset={0} value={x()} commit={setX} />
                   <NumberField label="Y" min={0} max={0} value={0} commit={none} disabled />
                 </div>
+                <FormRow label="Gain">
+                  <Fader
+                    label="Gain"
+                    min={0}
+                    max={200}
+                    step={5}
+                    unit="%"
+                    value={gain()}
+                    reset={100}
+                    change={setGain}
+                  />
+                </FormRow>
                 <FormRow label="Step">
                   <NumericInput label="Step" unit="px" min={1} max={64} value={x()} commit={setX} />
                 </FormRow>

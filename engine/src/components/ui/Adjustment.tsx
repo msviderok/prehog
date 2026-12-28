@@ -189,10 +189,16 @@ export function NumericInput(p: NumericProps) {
   );
 }
 /** A number in a grid of numbers: its name inside the box, dragged to adjust. */
-export function NumberField(p: NumericProps) {
+export function NumberField(
+  p: NumericProps & {
+    /** Without a ground, for the end of a row. */
+    quiet?: boolean;
+  },
+) {
   return (
     <div
       class="nf"
+      data-quiet={p.quiet ? "" : undefined}
       data-changed={changed(p) ? "" : undefined}
       data-disabled={p.disabled ? "" : undefined}
     >

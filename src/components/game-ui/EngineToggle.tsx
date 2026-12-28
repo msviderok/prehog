@@ -1,4 +1,5 @@
 import { freeze } from '@/lib/freeze'
+import { withoutHeld } from '@/lib/held-keys'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { framing } from '@/routes/_authed/-components/framing/framing'
 import { layoutBackend, layoutSurface } from '@/routes/_authed/-components/layoutEditor'
@@ -155,6 +156,8 @@ export function EngineToggle() {
     const { signal } = listeners
     const tracker = getKeyStateTracker()
     const setHeldKeys = tracker.store.setState
+    // The tracker remembers every key, and tells about all of them when any other goes down or up.
+    const hidden = new Set<string>()
     let decided: { event: Event; mine: boolean } | undefined
     const isMine = (event: KeyboardEvent) => {
       if (decided?.event !== event) decided = { event, mine: mine(event) }
@@ -163,9 +166,14 @@ export function EngineToggle() {
     // The tracker listens on the window before anybody else, so it is asked here and not stopped on the way.
     tracker.store.setState = (update) => {
       const event = window.event
-      if (event instanceof KeyboardEvent && event.type === 'keydown' && !isMine(event)) return
-      setHeldKeys(update)
+      if (event instanceof KeyboardEvent && event.type === 'keydown') {
+        if (!isMine(event)) return void hidden.add(event.code)
+        hidden.delete(event.code)
+      }
+      setHeldKeys((state) => withoutHeld(update(state), hidden))
     }
+    window.addEventListener('keyup', (event) => hidden.delete(event.code), { capture: true, signal })
+    window.addEventListener('blur', () => hidden.clear(), { signal })
     // Hotkeys listen on the document. They sit out the keys that are not theirs, also those from the engine's fields.
     let release: (() => void) | undefined
     const listen = () => {

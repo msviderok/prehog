@@ -17,6 +17,7 @@ Follow this and two people who build the same thing get the same result. `pnpm -
 | One of up to seven short choices          | `Choices`                                                    | `Choices`             |
 | One of many, or of long names             | `Select`                                                     | `Controls`            |
 | A number with a useful range              | `Adjustment`                                                 | `Adjustment`          |
+| The same where there is no room for one   | `Fader`, up to five in a line, or `quiet` in a row           | `Fader`               |
 | A number without one, or two side by side | `NumberField`                                                | `Adjustment`          |
 | A line of text                            | `TextField`                                                  | `Field`               |
 | Adding something with a name to a list    | `AddField`                                                   | `Field`               |
@@ -141,7 +142,7 @@ A part with a list:
 
 ## How it behaves
 
-- The only thing that is always there is a strip of icons on the right. An icon opens its panel, one at a time, and closes it again (`]`): Scene, Sound, Feel, Player. The engine opens with none of them. The labels under the icons can be switched off in Show.
+- The only thing that is always there is a strip of icons on the right. An icon opens its panel, one at a time, and closes it again (`]`): Scene, Sound, Feel, Player. The engine opens with the panel it was closed with, and closing it for a moment also keeps the selection and its settings. The labels under the icons can be switched off in Show.
 - Scene is one list of sections, from the ground up: Floor and perspective, Scenery, Library, itch.io. Each opens and closes; the lists that are open share the height and scroll on their own.
 - Everything with levels is the same tree (`FileTree`): scenery, sounds, packs. Rows are told apart by their value, so one that changes keeps its place and the focus. A click on a branch opens it; the controls of a row are at its end.
 - Scenery lists an object that blocks the way twice: under Floor for the picture, under Collisions for its box. Cmd-click adds, Shift-click takes a range, F2 renames, and rows of Backdrop are dragged into order.
@@ -149,7 +150,7 @@ A part with a list:
 - The open tab has the ground of its panel and a teal line on top; the others lie behind it.
 - Every other panel has the same row of tabs and shows one part at a time; it opens on the part it was left on, exactly as it was: open folders, search, scroll and drafts stay, also after a reload. A new tool becomes a tab of the panel it belongs to: never a section to unfold, and never a panel for leftovers.
 - At the foot of the strip: Pause, Walk, Snap, Screen, Show, Exit. Snap, Screen and Show open their options on hover, and a click keeps them open. Show has everything that can be drawn over the canvas.
-- A panel appears only for something to work on: the sound composer is a tray under the library, there from the first `+` until it is empty.
+- A panel appears only for something to work on: the sound composer is a tray under the library, there from the first `+` until it is empty. It has a ground of its own, and asks for a name only when something is saved or baked.
 - One click selects an object and shows a bar next to it, with only what is changed most. A double click opens its settings (Transform, Look, Collision), and they then follow the selection. The same goes for a row in Scenery, and the list stays. Clicking something locked offers nothing but Unlock.
 - Depth, from the bar or from Show, is one view for what covers what and for what blocks the way. Colour tints the real scene from blue (far) to amber (near), with a line where each object is passed; Tilt pulls it apart into sheets. An object has one depth, for the picture and for the hedgehog; the list, the lines and the bar all change that number.
 - The panel resizes, snaps shut and fits a 900px window.

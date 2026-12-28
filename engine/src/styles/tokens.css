@@ -31,6 +31,10 @@
 
   /* Grounds */
   --e-band: color-mix(in oklch, var(--background) 60%, var(--card));
+  /* A tool that stands on a panel, and is not a part of it. */
+  --e-raised: color-mix(in oklab, var(--primary) 24%, var(--card));
+  /* What stands over everything for as long as it is held. */
+  --e-held: color-mix(in oklab, var(--primary) 70%, var(--card));
   --e-well: color-mix(in oklch, var(--foreground) 16%, transparent);
   --e-glass: color-mix(in oklch, var(--popover), transparent 8%);
   --e-scrim: color-mix(in oklch, var(--background) 65%, transparent);
