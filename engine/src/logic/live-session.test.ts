@@ -38,6 +38,7 @@ async function setup(live = layout(asset("a"), asset("b"), asset("c"))) {
   await session.ready;
   const go = (direction: Direction, from = history) => {
     const step = from.next(direction)!;
+    if ("kind" in step) return false;
     const next = takeStep(session.snapshot!, step, direction);
     from.pass(direction, !!next);
     if (next) session.replace(next);

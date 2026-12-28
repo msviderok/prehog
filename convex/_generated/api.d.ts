@@ -36,8 +36,8 @@ import type * as model_users from "../model/users.js";
 import type * as pings from "../pings.js";
 import type * as posthog from "../posthog.js";
 import type * as presence from "../presence.js";
-import type * as touchPhysics from "../touchPhysics.js";
 import type * as users from "../users.js";
+import type * as worldSettings from "../worldSettings.js";
 
 import type {
   ApiFromModules,
@@ -74,8 +74,8 @@ declare const fullApi: ApiFromModules<{
   pings: typeof pings;
   posthog: typeof posthog;
   presence: typeof presence;
-  touchPhysics: typeof touchPhysics;
   users: typeof users;
+  worldSettings: typeof worldSettings;
 }>;
 
 /**

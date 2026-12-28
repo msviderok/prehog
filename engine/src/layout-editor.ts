@@ -14,6 +14,7 @@ import { createLayers } from "./layers";
 import { translate } from "./logic/selection";
 import { createLibrary } from "./library";
 import type { EngineHost } from "./host";
+import type { WorldSettings } from "../../engine-bridge/world-settings";
 import { createHistory, takeStep, type Direction } from "./logic/history";
 import { LiveSession } from "./logic/live-session";
 import { obstacleRect, scenes } from "../../engine-bridge/layout-types";
@@ -133,7 +134,7 @@ export function createLayoutEditor(engine: EngineHost) {
   /** Set by the camera. */
   const view = { reveal: (_ids: string[], _scene: CurrentScene) => {} };
   let travelling = false;
-  /** Goes through one history for all scenes, and to the scene that changes. */
+  /** Goes through one history for all scenes and world settings, and to the scene that changes. */
   async function travel(direction: Direction) {
     if (gesture() || travelling) return;
     clearTimeout(nudgeTimer);
@@ -141,6 +142,16 @@ export function createLayoutEditor(engine: EngineHost) {
     travelling = true;
     try {
       for (let step = history.next(direction); step; step = history.next(direction)) {
+        if ("kind" in step) {
+          const target = direction === "undo" ? step.before : step.after;
+          history.pass(direction, true);
+          engine.world.update({
+            filmGrain: target.filmGrain,
+            shadow: target.shadow,
+            touch: target.touch,
+          });
+          return;
+        }
         const { key } = step;
         const one = get(key);
         await one.ready;
@@ -550,6 +561,9 @@ export function createLayoutEditor(engine: EngineHost) {
     },
     edit,
     remove,
+    recordWorld(before: WorldSettings, after: WorldSettings) {
+      history.record({ kind: "world", before, after });
+    },
   };
 }
 

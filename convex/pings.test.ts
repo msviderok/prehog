@@ -96,10 +96,10 @@ it('gives the ping back when Telegram fails, and says so when it is not set up',
   expect(await t.action(api.users.pingAdmin, guest)).toEqual({ ok: false, reason: 'not_configured' })
 })
 
-it('gives guests the walking settings without letting them edit', async () => {
+it('gives guests the world settings without letting them edit', async () => {
   const t = convexTest(schema, modules)
-  expect(await t.query(api.touchPhysics.get, {})).toEqual({ settings: null, canEdit: false })
-  expect(await t.withIdentity({ subject: 'no-user-yet' }).query(api.touchPhysics.get, {})).toMatchObject({
+  expect(await t.query(api.worldSettings.get, {})).toEqual({ settings: null, canEdit: false })
+  expect(await t.withIdentity({ subject: 'no-user-yet' }).query(api.worldSettings.get, {})).toMatchObject({
     canEdit: false,
   })
 })
