@@ -278,6 +278,11 @@ export const assets = {
       size: { width: 281 as number, height: 313 as number },
       src: globPaths['/_authed/main/']['/src/routes/_authed/main/-assets/experience.png']!,
     },
+    'hawg_finger_guns.png': {
+      name: 'hawg_finger_guns.png',
+      size: { width: 281 as number, height: 313 as number },
+      src: globPaths['/_authed/main/']['/src/routes/_authed/main/-assets/hawg_finger_guns.png']!,
+    },
     'intro.png': {
       name: 'intro.png',
       size: { width: 900 as number, height: 580 as number },

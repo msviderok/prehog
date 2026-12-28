@@ -20,3 +20,6 @@ __unconfig*
 # Generated screenshots and mockups
 .scratch/**/shots/
 .scratch/scene-layout/mockup.html
+
+# Local SFX composer recipes
+.itch-library/

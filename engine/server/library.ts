@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile, realpath } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import type { Connect } from "vite";
 import { fitsCrop, parseTileId, validImageHash, validPackId } from "../library-tiles";
+import { slugifyRecipeName, validateRecipe } from "../src/logic/sfx-recipe";
 
 type ImageFile = { path: string; width: number; height: number };
 const python = resolve("scripts/itch/library.py");
@@ -13,6 +14,67 @@ const pythonEnv = { HOME: homedir(), PATH: process.env.PATH };
 
 const run = promisify(execFile);
 const root = join(homedir(), "Library/Application Support/Prehog/itch");
+const recipesDir = resolve(".itch-library", "recipes");
+const bakedDir = resolve(".itch-library", "baked");
+const manifestPath = resolve("src", "audio", "manifest.json");
+const MAX_WAV_BYTES = 64 * 1024 * 1024;
+
+function readBody(req: Connect.IncomingMessage, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolveBody, rejectBody) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    req.on("data", (chunk: Buffer) => {
+      total += chunk.byteLength;
+      if (total > maxBytes) {
+        req.destroy();
+        rejectBody(new Error("Payload too large"));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolveBody(Buffer.concat(chunks)));
+    req.on("error", rejectBody);
+  });
+}
+
+async function probeAudioFile(filePath: string) {
+  try {
+    const { stdout } = await run(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-select_streams",
+        "a:0",
+        "-show_entries",
+        "stream=sample_rate,channels:format=duration",
+        "-of",
+        "json",
+        filePath,
+      ],
+      { timeout: 10000 },
+    );
+    const parsed = JSON.parse(stdout) as {
+      streams?: { sample_rate?: string; channels?: number }[];
+      format?: { duration?: string };
+    };
+    const stream = parsed.streams?.[0] ?? {};
+    const duration = Number(parsed.format?.duration);
+    const sampleRate = Number(stream.sample_rate);
+    const channels = Number(stream.channels);
+    return {
+      ...(Number.isFinite(duration) && duration > 0
+        ? { duration: Number(duration.toFixed(3)) }
+        : {}),
+      ...(Number.isFinite(sampleRate) && sampleRate > 0 ? { sampleRate } : {}),
+      ...(channels === 1 || channels === 2
+        ? { channels: channels === 1 ? ("mono" as const) : ("stereo" as const) }
+        : {}),
+    };
+  } catch {
+    return {};
+  }
+}
 const formats: Record<string, string> = {
   ".png": "image/png",
   ".webp": "image/webp",
@@ -130,6 +192,138 @@ export function libraryMiddleware(): Connect.NextHandleFunction {
         tiles.set(id, null);
       }
       return json({ id });
+    }
+    if (action === "recipes") {
+      if (req.headers["x-prehog-editor"] !== "1")
+        return json({ error: "Invalid library request" }, 400);
+      try {
+        if (req.method === "GET") {
+          await mkdir(recipesDir, { recursive: true });
+          const entries = await readdir(recipesDir);
+          const list = [];
+          for (const file of entries.sort()) {
+            if (!file.endsWith(".json")) continue;
+            try {
+              const parsed = validateRecipe(
+                JSON.parse(await readFile(join(recipesDir, file), "utf8")),
+              );
+              if (parsed) list.push(parsed);
+            } catch {}
+          }
+          return json(list);
+        }
+        if (req.method === "POST") {
+          const body = await readBody(req, 512 * 1024);
+          const parsed = validateRecipe(JSON.parse(body.toString("utf8")));
+          if (!parsed) return json({ error: "Invalid recipe payload." }, 422);
+          await mkdir(recipesDir, { recursive: true });
+          const target = join(recipesDir, `${parsed.name}.json`);
+          await writeFile(target, JSON.stringify(parsed, null, 2) + "\n", "utf8");
+          return json(parsed);
+        }
+        if (req.method === "DELETE") {
+          const slug = slugifyRecipeName(searchParams.get("name") ?? "");
+          if (!slug) return json({ error: "Invalid recipe name." }, 400);
+          await unlink(join(recipesDir, `${slug}.json`)).catch(() => {});
+          return json({ ok: true, name: slug });
+        }
+        return json({ error: "Method not allowed" }, 405);
+      } catch (err) {
+        return json({ error: err instanceof Error ? err.message : "Recipe error." }, 500);
+      }
+    }
+    if (action === "bake-sfx") {
+      if (req.method !== "POST" || req.headers["x-prehog-editor"] !== "1")
+        return json({ error: "Invalid library request" }, 400);
+      const slug = slugifyRecipeName(searchParams.get("name") ?? "");
+      if (!slug) return json({ error: "Enter a valid sound name." }, 400);
+      const wavPath = join(bakedDir, `${slug}.tmp.wav`);
+      const webmPath = join(bakedDir, `${slug}.webm`);
+      try {
+        const wav = await readBody(req, MAX_WAV_BYTES);
+        if (wav.byteLength < 44) return json({ error: "Empty WAV payload." }, 422);
+        await mkdir(bakedDir, { recursive: true });
+        await writeFile(wavPath, wav);
+        await run(
+          "ffmpeg",
+          [
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            wavPath,
+            "-vn",
+            "-c:a",
+            "libopus",
+            "-b:a",
+            "96k",
+            "-vbr",
+            "on",
+            "-ar",
+            "48000",
+            webmPath,
+          ],
+          { timeout: 60000 },
+        );
+        const bytes = await readFile(webmPath);
+        const sha256 = createHash("sha256").update(bytes).digest("hex");
+        const meta = await probeAudioFile(webmPath);
+        const filename = `${slug}.webm`;
+        const token = process.env.UPLOADTHING_TOKEN;
+        if (!token) {
+          return json({
+            ok: true,
+            uploaded: false,
+            name: filename,
+            size: bytes.byteLength,
+            localPath: `.itch-library/baked/${filename}`,
+            ...meta,
+            notice: "UPLOADTHING_TOKEN not set; saved WebM locally.",
+          });
+        }
+        const { UTApi, UTFile } = await import("uploadthing/server");
+        const client = new UTApi({ token, logLevel: "None" });
+        const response = await client.uploadFiles(
+          new UTFile([bytes], `${sha256}.webm`, { type: "audio/webm" }),
+        );
+        if (response.error) {
+          return json({ error: response.error.message || "UploadThing upload failed." }, 502);
+        }
+        const { key, ufsUrl: url } = response.data;
+        let manifest: Record<string, unknown> = {};
+        try {
+          manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
+        } catch {}
+        manifest[filename] = {
+          sha256,
+          key,
+          url,
+          size: bytes.byteLength,
+          format: "webm",
+          mime: "audio/webm",
+          ...meta,
+        };
+        const sorted = Object.fromEntries(
+          Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)),
+        );
+        await writeFile(manifestPath, JSON.stringify(sorted, null, 2) + "\n", "utf8");
+        return json({
+          ok: true,
+          uploaded: true,
+          name: filename,
+          url,
+          size: bytes.byteLength,
+          ...meta,
+        });
+      } catch (err) {
+        return json(
+          { error: err instanceof Error ? err.message : "Could not bake WebM/Opus loop." },
+          500,
+        );
+      } finally {
+        await unlink(wavPath).catch(() => {});
+      }
     }
     if (
       !["catalog", "discover", "uploads", "import", "evidence"].includes(action) ||
