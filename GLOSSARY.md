@@ -39,3 +39,19 @@ _Avoid_: working copy, staging
 **Encounter**:
 Something in a **Scene** the **Player** can trigger: a marker dialog, an easter egg, a mini-mode, a toast.
 _Avoid_: thing, hotspot, interaction (when you mean the trigger itself)
+
+**SFX library**:
+A collection of sound effects from itch.io packs that can be heard individually before choosing any for the game.
+_Avoid_: scrambler
+
+**Footstep trial**:
+A temporary audition of a sound as the **Player**'s footsteps during play. The game's saved sounds stay unchanged.
+_Avoid_: replacement, import
+
+**Footstep candidate**:
+A walking loop or a set of individual step sounds heard in variation. The same candidate can be heard in a simulated walk or a **Footstep trial**.
+_Avoid_: track, sample
+
+**SFX shortlist**:
+A personal collection of sounds or **Footstep candidates** kept for later comparison with their sources and license information. Shortlisting leaves the game's sounds unchanged.
+_Avoid_: playlist

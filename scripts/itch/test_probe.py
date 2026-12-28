@@ -23,7 +23,7 @@ class ProbeTests(unittest.TestCase):
         self.assertTrue(probe.allowed(upload))
         self.assertTrue(probe.allowed(dict(storage="build", size=100)))
         for change in (dict(storage="external"), dict(size=probe.LIMIT+1),
-                       dict(filename="setup.exe"), dict(preorder=True)):
+                       dict(filename="setup.exe"), dict(preorder=True), dict(minPrice=100)):
             self.assertFalse(probe.allowed(upload | change))
 
     def test_import_from_simulated_daemon(self):
