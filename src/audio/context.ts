@@ -19,7 +19,7 @@ export interface AudioManagerState {
   setVolume: Setter<number>
   bgMusic: Accessor<boolean>
   setBgMusic: Setter<boolean>
-  setGuestSteps: Setter<{ walking: boolean; running: boolean }>
+  setGuestSteps: Setter<{ walking: boolean; running: boolean; scene: CurrentScene }>
   footstepSettings: Accessor<FootstepSettings>
   updateFootstepSettings: (patch: Partial<FootstepSettings>) => void
   resetFootstepSettings: () => void

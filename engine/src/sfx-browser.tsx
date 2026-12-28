@@ -169,7 +169,7 @@ export function SfxBrowser() {
       clips: other.length < c.clips.length ? other : c.mode === "steps" ? [...other, clip] : [clip],
     });
   }
-  async function listen(c: Choice, id: string, trial = false) {
+  async function listen(c: Choice, id: string) {
     stop();
     setError("");
     const controller = new AbortController();
@@ -186,7 +186,7 @@ export function SfxBrowser() {
         player.dispose();
         return;
       }
-      if (trial) {
+      if (id === "trial") {
         setPlaying("");
         if (
           window.dispatchEvent(new CustomEvent(trialEvent, { detail: player, cancelable: true }))
@@ -213,6 +213,13 @@ export function SfxBrowser() {
   }
   const single = (f: Clip): Choice => ({ ...initial, mode: "clip", clips: [f] });
   const selected = (clip: Clip) => choice().clips.some((f) => f.sha256 === clip.sha256);
+  function license(pack: Pack) {
+    const data = evidence()[pack.id];
+    if (!data || data.truncated || data.notices.length || data.licenseEvidence.length !== 1)
+      return "License unknown";
+    const line = data.licenseEvidence[0]!.trim();
+    return /^(?:license: *)?CC(?:0| BY)(?: [1-4]\.0)?$/i.test(line) ? line : "License unknown";
+  }
   const [showCredits, setShowCredits] = createSignal(false);
   return (
     <div class="sfx">
@@ -309,9 +316,7 @@ export function SfxBrowser() {
           <For
             each={results().slice(0, limit())}
             fallback={
-              <small>
-                {files().length ? "No matching sounds" : "Download a pack to browse files"}
-              </small>
+              <small>{files().length ? "No matching sounds" : "No downloaded sounds"}</small>
             }
           >
             {(clip) => (
@@ -407,10 +412,7 @@ export function SfxBrowser() {
           aria-expanded={showCredits() ? "true" : "false"}
         >
           Sources · {sources().length} ·{" "}
-          {sources().length &&
-          sources().every((p) =>
-            evidence()[p.id]?.licenseEvidence.some((line) => /\bCC0\b|\bCC BY\b/i.test(line)),
-          )
+          {sources().length && sources().every((p) => license(p) !== "License unknown")
             ? "Review license"
             : "License unknown"}
         </Button>
@@ -424,6 +426,7 @@ export function SfxBrowser() {
                 <a href={p.source} target="_blank" rel="noreferrer">
                   {p.title} · {p.creator ?? "Unknown creator"}
                 </a>
+                <div>{license(p)}</div>
                 <For each={evidence()[p.id]?.licenseEvidence}>{(line) => <p>{line}</p>}</For>
                 <For each={evidence()[p.id]?.notices}>
                   {(n) => (
@@ -473,7 +476,7 @@ export function SfxBrowser() {
             {playing() === "preview" ? "Stop" : "Preview"}
           </Button>
           <Show when={choice().mode !== "clip"}>
-            <Button onClick={() => listen(choice(), "trial", true)}>Try in game</Button>
+            <Button onClick={() => listen(choice(), "trial")}>Try in game</Button>
           </Show>
           <Button onClick={() => keep(choice())}>{icon(Star)} Save</Button>
         </div>

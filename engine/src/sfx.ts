@@ -50,6 +50,7 @@ export async function prepareSound(
       signal.throwIfAborted();
       if (!/^[a-f0-9]{64}$/.test(hash)) throw new Error("Invalid sound");
       const response = await fetch(libraryEndpoint + "sound/" + hash, { signal });
+      if (response.status === 409) throw new Error("The local sound has changed.");
       if (!response.ok) throw new Error("Sound unavailable. Reopen the pack.");
       buffers.push(await ctx.decodeAudioData(await response.arrayBuffer()));
     }

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
@@ -65,6 +66,8 @@ export function libraryMiddleware(): Connect.NextHandleFunction {
         const type = (audio ? audioFormats : formats)[extname(path).toLowerCase()];
         if (!type || (await realpath(path)) !== path) return res.writeHead(404).end();
         const bytes = await readFile(path);
+        if (audio && createHash("sha256").update(bytes).digest("hex") !== image[2])
+          return json({ error: "The local sound has changed." }, 409);
         res.writeHead(200, {
           "Content-Type": type,
           "Cache-Control": "private, max-age=31536000, immutable",

@@ -20,7 +20,7 @@ export function AudioManagerProvider(props: ParentProps) {
     },
   }
   // A guest's steps never reach Convex, so the game reports them here directly.
-  const [guestSteps, setGuestSteps] = createSignal({ walking: false, running: false })
+  const [guestSteps, setGuestSteps] = createSignal({ walking: false, running: false, scene: 'main' as CurrentScene })
   const { data: savedIsWalking } = useStableQuery(
     api.gameState.getMyIsWalking,
     {},
@@ -28,8 +28,9 @@ export function AudioManagerProvider(props: ParentProps) {
   )
   const isWalking = createMemo(() => (guest.playing() ? guestSteps().walking : savedIsWalking()))
   const { data: currentScene } = useStableQuery(api.gameState.currentScene, {}, saved)
+  const walkingScene = createMemo(() => (guest.playing() ? guestSteps().scene : currentScene()?.scene))
   const soundWalking = createMemo(() => {
-    const audio = currentScene()?.scene === 'tour' ? SOUNDS.footsteps.stone : SOUNDS.footsteps.concrete
+    const audio = walkingScene() === 'tour' ? SOUNDS.footsteps.stone : SOUNDS.footsteps.concrete
     return { audio }
   })
   const [footstepSettings, setFootstepSettings] = createSignal<FootstepSettings>(DEFAULT_FOOTSTEP_SETTINGS)
@@ -80,6 +81,7 @@ export function AudioManagerProvider(props: ParentProps) {
     mergeProps(saved, { initialData: false }),
   )
   const isRunning = createMemo(() => (guest.playing() ? guestSteps().running : savedIsRunning()))
+  const [frozen, setFrozen] = createSignal(false)
   const [trial, setTrial] = createSignal<FootstepTrial>()
   const [original, setOriginal] = createSignal(false)
   const candidate = () => (original() ? undefined : trial())
@@ -89,6 +91,10 @@ export function AudioManagerProvider(props: ParentProps) {
     setOriginal(false)
   }
   if (import.meta.env.DEV && typeof window !== 'undefined') {
+    const syncFreeze = () => setFrozen(document.documentElement.hasAttribute('data-frozen'))
+    const observer = new MutationObserver(syncFreeze)
+    observer.observe(document.documentElement, { attributeFilter: ['data-frozen'] })
+    syncFreeze()
     const receive = (event: Event) => {
       if (!(event instanceof CustomEvent)) return
       event.preventDefault()
@@ -96,6 +102,7 @@ export function AudioManagerProvider(props: ParentProps) {
     }
     window.addEventListener(trialEvent, receive)
     onCleanup(() => {
+      observer.disconnect()
       window.removeEventListener(trialEvent, receive)
       trial()?.dispose()
     })
@@ -109,7 +116,7 @@ export function AudioManagerProvider(props: ParentProps) {
   createEffect(() => {
     const audio = soundWalking().audio
     const player = candidate()
-    if (isWalking() && !player) {
+    if (isWalking() && !player && !frozen()) {
       applyFootstepSpatial(audio, true)
       if (!audio.playing()) audio.play()
     } else audio.pause()
@@ -118,7 +125,7 @@ export function AudioManagerProvider(props: ParentProps) {
   createEffect(() => {
     const audio = soundWalking().audio
     audio.rate(getSoundBaseRate(audio) * (isRunning() ? 2 : 1))
-    trial()?.move(!original() && !!isWalking(), !!isRunning())
+    trial()?.move(!frozen() && !original() && !!isWalking(), !!isRunning())
   })
   createEffect(syncSpatial)
   const soundFire = SOUNDS.effects.fire

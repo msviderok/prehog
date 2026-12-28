@@ -559,6 +559,11 @@ function createMovement(
   const updateIsRunning = useMutation(api.gameState.setIsRunning)
   const updateDirection = useMutation(api.gameState.setDirection)
   const { setGuestSteps } = useAudioManager()
+  createEffect(() => {
+    if (!guest.playing()) return
+    const player = getPlayer()
+    setGuestSteps({ walking: player.isWalking(), running: player.isRunning(), scene: getGameState().currentScene() })
+  })
   const heldKeys = createHeldKeys()
   const [hasMoved, setHasMoved] = createSignal(false)
   const stopped: MoveInput = { direction: 0, speed: 0 }
@@ -623,10 +628,7 @@ function createMovement(
       player.__gameloop.speed = speed
     })
 
-    if (guest.playing()) {
-      if (prevWalking !== walking || prevRunning !== running) setGuestSteps({ walking, running })
-      return
-    }
+    if (guest.playing()) return
     if (prevWalking !== walking) void updateIsWalking.mutate({ isWalking: walking })
     if (prevRunning !== running) void updateIsRunning.mutate({ isRunning: running })
     if (direction !== 0 && prevDirection !== direction) void updateDirection.mutate({ direction })
