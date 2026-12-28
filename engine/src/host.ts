@@ -23,9 +23,24 @@ export type BoardScene = Point & {
   readonly height: number;
 };
 
+export type SfxAsset = {
+  readonly name: string;
+  readonly url: string;
+  readonly size: number;
+  readonly format: string;
+  readonly duration?: number;
+  readonly sampleRate?: number;
+  readonly channels?: "mono" | "stereo";
+  readonly loop?: boolean;
+  readonly group?: string;
+  readonly usedIn?: readonly string[];
+};
+
 export type EngineHost = {
   host: LayoutHost;
   backend: LayoutBackend;
+  /** Uploaded sound effects for the engine's SFX browser. */
+  sounds(): readonly SfxAsset[];
   clip(): DOMRect;
   bounds(id: string): DOMRect | null;
   /** Every Player in the active Scene, with the collision foot box in Scene percent; `me` marks the local Player. */

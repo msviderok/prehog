@@ -13,6 +13,31 @@ import probe
 
 
 class LocalLibraryTests(unittest.TestCase):
+    def test_sound_pack_optimizes_and_strips_non_audio(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp) / "files"
+            folder.mkdir()
+            (folder / "clip.ogg").write_bytes(b"ogg-bytes")
+            (folder / "readme.txt").write_text("junk")
+            (folder / "cover.png").write_bytes(b"png")
+            (folder / "empty").mkdir()
+            report = probe.inspect_pack(folder)
+            fake_meta = dict(duration=1.25, sampleRate=48000, channels="mono")
+            with patch.object(probe, "probe_audio", return_value=fake_meta):
+                probe.optimize_sound_pack(folder.resolve(), report)
+            self.assertEqual([p.name for p in folder.iterdir()], ["clip.ogg"])
+            self.assertEqual(report["images"], [])
+            entry = report["sounds"][0]
+            self.assertEqual(entry["size"], len(b"ogg-bytes"))
+            self.assertEqual(entry["duration"], 1.25)
+            self.assertEqual(entry["sampleRate"], 48000)
+            self.assertEqual(entry["channels"], "mono")
+            self.assertEqual(entry["sha256"], hashlib.sha256(b"ogg-bytes").hexdigest())
+            (Path(temp) / "credits.json").write_text(json.dumps(report))
+            forwarded = library.sound_pack(Path(temp))["sounds"][0]
+            self.assertEqual(forwarded["duration"], 1.25)
+            self.assertEqual(forwarded["size"], len(b"ogg-bytes"))
+
     def test_sound_catalog_keeps_audio_only_packs_separate(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(probe, "ROOT", Path(temp)):
             pack = Path(temp) / "123-456"

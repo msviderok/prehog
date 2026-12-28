@@ -1,26 +1,13 @@
-import { Howl, Howler } from 'howler'
+import { Howl, Howler, type HowlOptions } from 'howler'
+import manifest from './manifest.json'
 import { sound } from './sound'
 import { createHoverWhooshLoop, createWhooshSound } from './whoosh'
-import accept from './files/accept.m4a'
-import call from './files/call.m4a'
-import cancel from './files/cancel.webm'
-import dial from './files/dial.m4a'
-import end from './files/end.m4a'
-import fire from './files/fire.webm'
-import footstepsConcrete from './files/foley_footstep_concrete.webm'
-import footstepsWood from './files/foley_footstep_carpet_sprite.webm'
-import footstepsFloor from './files/footsteps_floor.webm'
-import footstepsStone from './files/footsteps_stone.webm'
-import matchSynth1 from './files/match_synth_1.webm'
-import matchSynth2 from './files/match_synth_2.webm'
-import oblivion_npc_piano from './files/oblpiano.mp3'
-import pop1 from './files/pop_1.webm'
-import pop3 from './files/pop_3.webm'
-import prehogLoop1 from './files/prehog_loop_1.webm'
-import reject from './files/reject.m4a'
-import sciFiHoverHigh from './files/sci_fi_hover_high.webm'
-import toggleOn from './files/toggle_on.webm'
-import dramaticMusic from './files/dramatic_music.webm'
+
+function howl(name: keyof typeof manifest, options: Omit<HowlOptions, 'src' | 'format'> = {}) {
+  const entry = manifest[name]
+  // UploadThing URLs have no file extension, so Howler needs the format explicitly.
+  return new Howl({ src: [entry.url], format: [entry.format], ...options })
+}
 
 const VOLUME = 1
 
@@ -31,31 +18,31 @@ export type SoundsUIType = {
 
 function createSounds() {
   return {
-    dial: new Howl({ src: dial, loop: true, volume: VOLUME }),
-    call: new Howl({ src: call, loop: true, volume: VOLUME }),
-    end: new Howl({ src: end, loop: false, volume: VOLUME }),
-    reject: new Howl({ src: reject, loop: false, volume: VOLUME }),
-    accept: new Howl({ src: accept, loop: false, volume: VOLUME }),
+    dial: howl('dial.m4a', { loop: true, volume: VOLUME }),
+    call: howl('call.m4a', { loop: true, volume: VOLUME }),
+    end: howl('end.m4a', { loop: false, volume: VOLUME }),
+    reject: howl('reject.m4a', { loop: false, volume: VOLUME }),
+    accept: howl('accept.m4a', { loop: false, volume: VOLUME }),
     music: {
-      prehog_loop_1: new Howl({ src: prehogLoop1, loop: true, volume: VOLUME * 0.5 }),
-      oblivion_npc_piano: new Howl({ src: oblivion_npc_piano, loop: true, volume: VOLUME }),
-      dramatic: new Howl({ src: dramaticMusic, loop: false, volume: VOLUME }),
+      prehog_loop_1: howl('prehog_loop_1.webm', { loop: true, volume: VOLUME * 0.5 }),
+      oblivion_npc_piano: howl('oblpiano.mp3', { loop: true, volume: VOLUME }),
+      dramatic: howl('dramatic_music.webm', { loop: false, volume: VOLUME }),
     },
     footsteps: {
-      concrete: new Howl({ src: footstepsConcrete, loop: true, volume: 0.5 }),
-      wood: new Howl({ src: footstepsWood, loop: true, volume: 0.5, rate: 2 }),
-      floor: new Howl({ src: footstepsFloor, loop: true, volume: 0.5, rate: 0.2 }),
-      stone: new Howl({ src: footstepsStone, loop: true, volume: 0.5, rate: 0.8 }),
+      concrete: howl('foley_footstep_concrete.webm', { loop: true, volume: 0.5 }),
+      wood: howl('foley_footstep_carpet_sprite.webm', { loop: true, volume: 0.5, rate: 2 }),
+      floor: howl('footsteps_floor.webm', { loop: true, volume: 0.5, rate: 0.2 }),
+      stone: howl('footsteps_stone.webm', { loop: true, volume: 0.5, rate: 0.8 }),
     },
     effects: {
-      // fire: new Howl({ src: fire, loop: true, volume: VOLUME * 0.1, rate: 1 }),
-      fire: new Howl({ src: fire, loop: true, volume: VOLUME * 0, rate: 1 }),
-      markerEnter: new Howl({ src: pop3, volume: VOLUME * 0.25, rate: 0.85 }),
-      markerLeave: new Howl({ src: pop3, volume: VOLUME * 0.2, rate: 0.55 }),
-      markerPop: new Howl({ src: pop1, volume: VOLUME * 0.35, rate: 1.15 }),
-      teleportEnter: new Howl({ src: matchSynth1, volume: VOLUME * 0.4, rate: 1 }),
-      teleportExit: new Howl({ src: matchSynth2, volume: VOLUME * 0.4, rate: 1.1 }),
-      voidOpen: new Howl({ src: sciFiHoverHigh, volume: VOLUME * 0.3, rate: 1 }),
+      // fire: howl('fire.webm', { loop: true, volume: VOLUME * 0.1, rate: 1 }),
+      fire: howl('fire.webm', { loop: true, volume: VOLUME * 0, rate: 1 }),
+      markerEnter: howl('pop_3.webm', { volume: VOLUME * 0.25, rate: 0.85 }),
+      markerLeave: howl('pop_3.webm', { volume: VOLUME * 0.2, rate: 0.55 }),
+      markerPop: howl('pop_1.webm', { volume: VOLUME * 0.35, rate: 1.15 }),
+      teleportEnter: howl('match_synth_1.webm', { volume: VOLUME * 0.4, rate: 1 }),
+      teleportExit: howl('match_synth_2.webm', { volume: VOLUME * 0.4, rate: 1.1 }),
+      voidOpen: howl('sci_fi_hover_high.webm', { volume: VOLUME * 0.3, rate: 1 }),
       tourAssetLift: createWhooshSound({ duration: 0.3, startFreq: 280, endFreq: 980, peakGain: 0.22, q: 0.9 }),
       tourAssetDrop: createWhooshSound({ duration: 0.26, startFreq: 820, endFreq: 240, peakGain: 0.18, q: 0.9 }),
       tourAssetHover: createHoverWhooshLoop({
@@ -70,11 +57,11 @@ function createSounds() {
       tourAssetFlyOut: createWhooshSound({ duration: 0.34, startFreq: 1150, endFreq: 280, peakGain: 0.26, q: 0.85 }),
     },
     ui: {
-      cancel: new Howl({ src: cancel, volume: VOLUME, rate: 1 }),
-      keydown: new Howl({ src: toggleOn, volume: VOLUME * 0.3, rate: 1.5, sprite: { default: [100, 200] } }),
-      keyup: new Howl({ src: toggleOn, volume: VOLUME * 0.3, rate: 1, sprite: { default: [150, 300] } }),
-      carouselChangeSlideHorizontal: new Howl({ src: cancel, volume: VOLUME * 0.7, rate: 4 }),
-      carouselChangeSlideVertical: new Howl({ src: cancel, volume: VOLUME * 0.7, rate: 3 }),
+      cancel: howl('cancel.webm', { volume: VOLUME, rate: 1 }),
+      keydown: howl('toggle_on.webm', { volume: VOLUME * 0.3, rate: 1.5, sprite: { default: [100, 200] } }),
+      keyup: howl('toggle_on.webm', { volume: VOLUME * 0.3, rate: 1, sprite: { default: [150, 300] } }),
+      carouselChangeSlideHorizontal: howl('cancel.webm', { volume: VOLUME * 0.7, rate: 4 }),
+      carouselChangeSlideVertical: howl('cancel.webm', { volume: VOLUME * 0.7, rate: 3 }),
     },
   } as const
 }

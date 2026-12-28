@@ -27,10 +27,22 @@ def free_packs(tag):
     if tag not in ("textures", "pixel-art", "tileset", "sound-effects"):
         raise ValueError("Unsupported category")
     items = ET.fromstring(read_url(FEED.format(tag=tag))).findall("./channel/item")
-    return [dict(url=item.findtext("link"), title=item.findtext("plainTitle"),
-                 cover=item.findtext("imageurl", "")) for item in items
-            if item.findtext("price") == "$0.00" and
-            re.fullmatch(r"https://[a-z0-9-]+\.itch\.io/[a-z0-9-]+", item.findtext("link", ""))]
+    result = []
+    for item in items:
+        link = item.findtext("link", "")
+        if item.findtext("price") != "$0.00" or not re.fullmatch(
+            r"https://[a-z0-9-]+\.itch\.io/[a-z0-9-]+", link
+        ):
+            continue
+        raw_desc = (item.findtext("description") or "").split("<img", 1)[0]
+        description = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", raw_desc)).split())
+        result.append(dict(
+            url=link,
+            title=item.findtext("plainTitle"),
+            cover=item.findtext("imageurl", ""),
+            description=description,
+        ))
+    return result
 
 
 def discover(tag="textures"):
@@ -124,6 +136,106 @@ def allowed(upload):
              (upload.get("storage") == "hosted" and upload["filename"].lower().endswith(".zip"))))
 
 
+AUDIO_EXTS = {".wav", ".mp3", ".ogg", ".m4a", ".webm", ".flac", ".opus", ".aac"}
+LOSSLESS_EXTS = {".wav", ".flac", ".aif", ".aiff"}
+MP3_TRANSCODE_BYTES = 256 * 1024
+
+
+def probe_audio(path):
+    if not shutil.which("ffprobe"):
+        return {}
+    try:
+        res = subprocess.run(
+            [
+                "ffprobe", "-v", "error", "-select_streams", "a:0",
+                "-show_entries", "stream=sample_rate,channels:format=duration",
+                "-of", "json", str(path),
+            ],
+            capture_output=True, text=True, timeout=15,
+        )
+        if res.returncode != 0:
+            return {}
+        parsed = json.loads(res.stdout)
+        stream = (parsed.get("streams") or [{}])[0]
+        meta = {}
+        duration = float(parsed.get("format", {}).get("duration") or 0)
+        if duration > 0:
+            meta["duration"] = round(duration, 3)
+        sample_rate = int(stream.get("sample_rate") or 0)
+        if sample_rate > 0:
+            meta["sampleRate"] = sample_rate
+        channels = int(stream.get("channels") or 0)
+        if channels == 1:
+            meta["channels"] = "mono"
+        elif channels == 2:
+            meta["channels"] = "stereo"
+        return meta
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {}
+
+
+def optimize_sound(path, meta):
+    ext = path.suffix.lower()
+    size = path.stat().st_size
+    should_transcode = ext in LOSSLESS_EXTS or (ext == ".mp3" and size > MP3_TRANSCODE_BYTES)
+    if not should_transcode or not shutil.which("ffmpeg"):
+        return path, meta
+    duration = meta.get("duration") or 0
+    channels = meta.get("channels")
+    is_sfx = duration > 0 and duration < 10
+    bitrate = "64k" if (is_sfx and channels == "mono") else ("96k" if is_sfx else "128k")
+    dest = path.with_suffix(".webm")
+    if dest.exists():
+        return path, meta
+    tmp = path.with_suffix(".tmp.webm")
+    try:
+        res = subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(path), "-vn", "-c:a", "libopus",
+                "-b:a", bitrate, "-vbr", "on", "-ar", "48000",
+                str(tmp),
+            ],
+            capture_output=True, timeout=60,
+        )
+        if res.returncode == 0 and tmp.is_file() and 0 < tmp.stat().st_size < size:
+            tmp.replace(dest)
+            path.unlink()
+            return dest, probe_audio(dest)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    finally:
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+    return path, meta
+
+
+def optimize_sound_pack(folder, report):
+    # Remove non-audio files from extracted SFX packs and optimize lossless/bloated audio in place.
+    keep_paths = set()
+    sounds = []
+    for entry in report["sounds"]:
+        src = folder / entry["file"]
+        if not src.resolve().is_relative_to(folder) or not src.is_file() or src.is_symlink():
+            continue
+        meta = probe_audio(src)
+        final, meta = optimize_sound(src, meta)
+        keep_paths.add(final.resolve())
+        with final.open("rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        item = dict(file=str(final.relative_to(folder)), sha256=digest, size=final.stat().st_size)
+        item.update(meta)
+        sounds.append(item)
+    for path in sorted(folder.rglob("*"), reverse=True):
+        if path.is_file() and not path.is_symlink() and path.resolve() not in keep_paths:
+            path.unlink(missing_ok=True)
+        elif path.is_dir() and path != folder and not any(path.iterdir()):
+            path.rmdir()
+    report["sounds"] = sounds
+    report["images"] = []
+    return report
+
+
 def acquire(api, game, upload, metadata):
     if not allowed(upload):
         raise ValueError("Expected a hosted ZIP or Butler build up to 64 MiB")
@@ -141,6 +253,7 @@ def acquire(api, game, upload, metadata):
         if metadata.get("tag") == "sound-effects":
             if not report["sounds"]:
                 raise ValueError("No supported sounds extracted")
+            optimize_sound_pack(folder.resolve(), report)
         elif not report["images"]:
             raise ValueError("No supported images extracted")
         report.update(metadata)

@@ -15,6 +15,7 @@ import {
 } from "lucide";
 import type { EngineHost } from "./host";
 import { AssetBrowser } from "./asset-browser";
+import { SfxPacks } from "./components/SfxPacks";
 import { createCamera } from "./camera";
 import { Components } from "./components/Components";
 import { Button } from "./components/ui/Button";
@@ -64,7 +65,7 @@ export function mount(
   engine: EngineHost,
   options: { readonly playground: boolean },
 ) {
-  const shadow = host.attachShadow({ mode: "open" });
+  const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
   style.textContent = css.replaceAll(":root", ":host");
   const fonts = document.createElement("style");
@@ -167,8 +168,11 @@ export function mount(
     const popup = () => root.querySelector(popups) ?? layer.querySelector(".menu:not([hidden])");
     function ours(event: KeyboardEvent) {
       if (!editor || !camera) return true;
+      const inField = event
+        .composedPath()
+        .some((node) => node instanceof Element && node.matches(fields));
       const active = focused();
-      if (active?.closest(fields) || open() || popup()) return true;
+      if (inField || active?.closest(fields) || open() || popup()) return true;
       if (active?.closest(steppers) && /^(Arrow|Home|End|Page|Escape)/.test(event.key)) return true;
       // A question of the game that is being answered.
       if (!active && document.activeElement?.closest(fields)) return false;
@@ -424,6 +428,7 @@ export function mount(
                     <Scenery editor={editor} camera={camera} />
                   </Section>
                   <AssetBrowser editor={editor} />
+                  <SfxPacks sounds={engine.sounds()} sectionId="ins-sfx" closed />
                   <Section id="ins-debug" title="Debug" closed change={engine.debug}>
                     <slot name="debug" />
                   </Section>

@@ -130,8 +130,15 @@ def write_tile(path, digest, x, y, size, output):
 
 def sound_pack(pack):
     report = json.loads((pack / "credits.json").read_text())
-    sounds = [dict(file=item["file"], sha256=item["sha256"]) for item in report.get("sounds", [])
-              if relative_file(item["file"]) and re.fullmatch("[a-f0-9]{64}", item["sha256"])]
+    sounds = []
+    for item in report.get("sounds", []):
+        if not (relative_file(item["file"]) and re.fullmatch("[a-f0-9]{64}", item["sha256"])):
+            continue
+        entry = dict(file=item["file"], sha256=item["sha256"])
+        for key in ("size", "duration", "sampleRate", "channels"):
+            if key in item and item[key] is not None:
+                entry[key] = item[key]
+        sounds.append(entry)
     if not sounds:
         return None
     result = public_pack(dict(report, id=pack.name, images=[]))
