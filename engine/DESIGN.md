@@ -63,6 +63,9 @@ A feature arranges components with these: `secin` (the body of a part), `pair` (
 - A panel with a list: `secin` with `SearchField`, then `AddField`, then other options. Under it, not in it, a `div` with `rscroll list`, and in that the `FileTree` or `Empty`.
 - A new item is the last of its list. Only what says "recent" is sorted the other way.
 - The end of a row: `Value`, then the buttons in the order they were added, a new one last. Only `DeleteAction` is always after it.
+- A button for a whole section or list is the last thing in it: in a `secin` of its own under the list, and the `Notice` about how it went right under the button. It needs no CSS.
+- The bar next to an object: numbers, a divider (`<i />`), then the buttons. A new one goes right before Duplicate and Lock, which are always last.
+- A question in a `Dialog`: the title is the question, and under it one `Notice` says what changes and what stays. Cancel has the focus unless there are fields, and the button that does it is last and says what it does, like Reset.
 
 ### Buttons in a row
 

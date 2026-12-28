@@ -87,10 +87,6 @@ Round 2 does not show that the rules work for other screens: those components we
 
 In round 3 the script first failed Gemini and GPT in copy-names for `tone`, which they set with a variable. `tasks.json` accepts that now; GPT still fails for its CSS.
 
-Gaps round 3 found, not fixed yet:
-
-- Where a button at the end of a section goes: in a `secin`, under the list.
-- Whether a question in a `Dialog` needs a sentence about what happens.
-- Where a new button goes in the bar next to an object.
+Gaps round 3 found: where a button for a whole section goes, whether a question needs a sentence, and where a new button goes in the bar next to an object. All three are in "What goes where" now, and a `Dialog` without content fails the type check. No round has run since.
 
 Still up to each model in the notes task: whether adding a note clears the search, whether the search is remembered, and whether a row has a tooltip.

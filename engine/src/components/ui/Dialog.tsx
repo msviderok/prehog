@@ -1,25 +1,25 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
-import { createUniqueId, Show, type ParentProps } from "solid-js";
+import { createUniqueId, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { X } from "lucide";
 import { Action, icon } from "./Controls";
 
 /** A question or a page over everything. The browser keeps the focus in it and closes it with Escape. */
-export function Dialog(
-  p: ParentProps<{
-    title: string;
-    /** A large one keeps its height and scrolls. */
-    size?: "small" | "large";
-    /** Before the title. */
-    picture?: JSX.Element;
-    /** After the title. */
-    aside?: JSX.Element;
-    /** What it ends with, the main button last. */
-    footer?: JSX.Element;
-    ref: (node: HTMLDialogElement) => void;
-    onClose: () => void;
-  }>,
-) {
+export function Dialog(p: {
+  title: string;
+  /** A large one keeps its height and scrolls. */
+  size?: "small" | "large";
+  /** Before the title. */
+  picture?: JSX.Element;
+  /** After the title. */
+  aside?: JSX.Element;
+  /** What it ends with, the main button last. */
+  footer?: JSX.Element;
+  ref: (node: HTMLDialogElement) => void;
+  onClose: () => void;
+  /** Never empty. A question says here what changes and what stays. */
+  children: JSX.Element;
+}) {
   const id = createUniqueId();
   let dialog!: HTMLDialogElement;
   return (
