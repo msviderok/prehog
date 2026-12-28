@@ -30,7 +30,9 @@ export async function request<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch(libraryEndpoint + action + "?" + new URLSearchParams(params), {
-    method: action === "import" || action === "register-tile" ? "POST" : "GET",
+    method: ["import", "register-tile", "delete", "delete-project"].includes(action)
+      ? "POST"
+      : "GET",
     headers: { "X-Prehog-Editor": "1" },
     signal,
   });

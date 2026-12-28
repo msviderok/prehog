@@ -1,7 +1,6 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { createSignal, For, Show, onCleanup } from "solid-js";
-import { ChevronDown, Magnet } from "lucide";
-import { Action, Toggle, icon } from "./components/ui/Controls";
+import { Check } from "./components/ui/Controls";
 import type { AssetElement, Point, Rect } from "../../engine-bridge/layout-types";
 import type { LayoutEditor } from "./layout-editor";
 import type { EditorCamera } from "./camera";
@@ -21,79 +20,46 @@ import { uploadElementId } from "./logic/layout-edit";
 import { prepareItch } from "./layout-itch";
 import { Button } from "./components/ui/Button";
 import { NumericInput } from "./components/ui/Adjustment";
-import { Checkbox } from "./components/ui/Checkbox";
-import { Popover } from "./components/ui/Popover";
 
-export function SnapTools(p: { editor: LayoutEditor }) {
-  const [open, setOpen] = createSignal(false);
+export function SnapOptions(p: { editor: LayoutEditor }) {
   const s = p.editor.placement.snapping;
-  let trigger!: HTMLElement;
   return (
     <>
-      <span class="group" role="group" aria-label="Snapping">
-        <Toggle tip="Snap to the grid" on={s.grid[0]()} change={s.grid[1]}>
-          {icon(Magnet)}
-        </Toggle>
-        <Action
-          class="button snap-trigger"
-          data-variant="ghost"
-          ref={(n) => (trigger = n)}
-          tip="Grid step and snapping"
-          aria-expanded={open() ? "true" : "false"}
-          onClick={() => setOpen(!open())}
-        >
-          {s.step[0]()}
-          {icon(ChevronDown)}
-        </Action>
-      </span>
-      <Popover
-        labelId="snap-title"
-        open={open()}
-        trigger={() => trigger}
-        onCancel={() => setOpen(false)}
+      <For
+        each={
+          [
+            ["grid", "Snap to grid"],
+            ["visible", "Show grid"],
+            ["objects", "Snap to objects"],
+            ["pixels", "Whole pixels"],
+          ] as const
+        }
       >
-        <strong id="snap-title">Snapping</strong>
-        <For
-          each={
-            [
-              ["grid", "Snap to grid"],
-              ["visible", "Show grid"],
-              ["objects", "Objects"],
-              ["pixels", "Whole pixels"],
-            ] as const
-          }
-        >
-          {([key, label]) => (
-            <label class="lo-inline">
-              <Checkbox checked={s[key][0]()} change={s[key][1]} />
-              {label}
-            </label>
+        {([key, label]) => <Check label={label} on={s[key][0]()} change={s[key][1]} />}
+      </For>
+      <div class="snap-presets">
+        <For each={[1, 2, 4, 8, 16, 32, 64]}>
+          {(n) => (
+            <Button
+              aria-pressed={s.step[0]() === n ? "true" : "false"}
+              onClick={() => s.step[1](n)}
+            >
+              {n}
+            </Button>
           )}
         </For>
-        <div class="snap-presets">
-          <For each={[1, 2, 4, 8, 16, 32, 64]}>
-            {(n) => (
-              <Button
-                aria-pressed={s.step[0]() === n ? "true" : "false"}
-                onClick={() => s.step[1](n)}
-              >
-                {n}
-              </Button>
-            )}
-          </For>
-        </div>
-        <label class="lo-inline">
-          <NumericInput
-            showLabel
-            label="Step"
-            unit="px"
-            min={1}
-            max={Number.MAX_SAFE_INTEGER}
-            value={s.step[0]()}
-            commit={s.step[1]}
-          />
-        </label>
-      </Popover>
+      </div>
+      <label class="lo-inline">
+        <NumericInput
+          showLabel
+          label="Step"
+          unit="px"
+          min={1}
+          max={Number.MAX_SAFE_INTEGER}
+          value={s.step[0]()}
+          commit={s.step[1]}
+        />
+      </label>
     </>
   );
 }
@@ -236,7 +202,6 @@ export function createPlacement(
     const { signal } = controller,
       opts = { signal, capture: true };
     const scene = e.scene(),
-      plane = tools.plane(),
       viewport = clip();
     let x = start?.clientX ?? (viewport.left + viewport.right) / 2,
       y = start?.clientY ?? (viewport.top + viewport.bottom - camera.foot()) / 2;
@@ -304,9 +269,9 @@ export function createPlacement(
         asset = replaceImage(target, source);
         setHint({ point: { x: asset.x, y: asset.y }, guides: [] });
       } else {
-        const initial = newAsset(source, plane, point, d, "preview");
+        const initial = newAsset(source, "floor", point, d, "preview");
         const anchor = !start ? point : solve(point, layerBox(initial, source, d), [], bypass);
-        asset = newAsset(source, plane, anchor, d, "preview");
+        asset = newAsset(source, "floor", anchor, d, "preview");
       }
       const foot =
         asset.plane === "backdrop"

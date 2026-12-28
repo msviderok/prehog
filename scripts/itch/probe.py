@@ -1,5 +1,6 @@
 """Local milestone 0 probe. Requires Python 3.11+ and itch.io Butler."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import html
 import json
@@ -15,7 +16,12 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path.home() / "Library/Application Support/Prehog/itch"
 FEED = "https://itch.io/game-assets/free/tag-{tag}.xml"
-LIMIT = 64 * 1024**2
+LIMIT = 512 * 1024**2
+
+
+def tell(stage, done, total):
+    """One line for whoever watches an import. The result itself goes to stdout."""
+    print(json.dumps(dict(stage=stage, done=done, total=total)), file=sys.stderr, flush=True)
 
 
 def read_url(url):
@@ -76,7 +82,7 @@ class Butler:
         ], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         self.seq = 0
 
-    def call(self, method, **params):
+    def call(self, method, on_log=None, **params):
         self.seq += 1
         message = dict(jsonrpc="2.0", id=self.seq, method=method, params=params)
         print(json.dumps(message), file=self.process.stdin, flush=True)
@@ -85,6 +91,8 @@ class Butler:
             if "method" in reply:
                 if "id" in reply:
                     raise ValueError(f"Needs user interaction: {reply['method']}")
+                if on_log and reply["method"] == "Log":
+                    on_log(reply.get("params", {}).get("message") or "")
                 continue
             if reply.get("id") != self.seq:
                 continue
@@ -104,7 +112,21 @@ class Butler:
         self.process.stdout.close()
 
 
-def inspect_pack(folder):
+def watch_download(folder):
+    """Butler sends no percentage, but it names every file when it gets to it, after it made them all empty."""
+    done = total = 0
+
+    def on_log(message):
+        nonlocal done, total
+        if "Pre-allocated" in message:
+            total = sum(path.is_file() for path in folder.rglob("*"))
+        elif total and message.startswith("→ ") and message.endswith(")") and not message.endswith(" dir)"):
+            done = min(done + 1, total)
+            tell("download", done, total)
+    return on_log
+
+
+def inspect_pack(folder, most=512 * 1024**2):
     images, sounds, notices = [], [], {}
     total = 0
     for count, path in enumerate(folder.rglob("*")):
@@ -113,8 +135,8 @@ def inspect_pack(folder):
         if path.is_symlink() or not path.is_file() or ".itch" in path.parts:
             continue
         total += path.stat().st_size
-        if total > 512 * 1024**2:
-            raise ValueError("Extracted pack exceeds 512 MiB")
+        if total > most:
+            raise ValueError(f"Extracted pack exceeds {most // 1024**2} MiB")
         name = str(path.relative_to(folder))
         ext = path.suffix.lower()
         if ext in {".wav", ".mp3", ".ogg", ".m4a", ".webm", ".flac", ".opus", ".aac",
@@ -130,10 +152,19 @@ def inspect_pack(folder):
     return dict(images=images, sounds=sounds, notices=notices, reviewRequired=True)
 
 
+def blocked(upload):
+    """Why an upload can't be imported, or None."""
+    if upload.get("preorder") or upload.get("minPrice"):
+        return "Not free"
+    if upload.get("storage") not in ("build", "hosted") or not upload.get("size"):
+        return "Hosted outside itch.io"
+    if upload["storage"] == "hosted" and not upload["filename"].lower().endswith((".zip", ".rar", ".7z")):
+        return "Not an archive"
+    return "Too big to import" if upload["size"] > LIMIT else None
+
+
 def allowed(upload):
-    return (not upload.get("preorder") and not upload.get("minPrice") and 0 < upload.get("size", 0) <= LIMIT and
-            (upload.get("storage") == "build" or
-             (upload.get("storage") == "hosted" and upload["filename"].lower().endswith(".zip"))))
+    return not blocked(upload)
 
 
 AUDIO_EXTS = {".wav", ".mp3", ".ogg", ".m4a", ".webm", ".flac", ".opus", ".aac"}
@@ -212,20 +243,38 @@ def optimize_sound(path, meta):
 
 def optimize_sound_pack(folder, report):
     # Remove non-audio files from extracted SFX packs and optimize lossless/bloated audio in place.
-    keep_paths = set()
-    sounds = []
-    for entry in report["sounds"]:
+    def convert(entry):
         src = folder / entry["file"]
         if not src.resolve().is_relative_to(folder) or not src.is_file() or src.is_symlink():
-            continue
+            return None
         meta = probe_audio(src)
         final, meta = optimize_sound(src, meta)
-        keep_paths.add(final.resolve())
         with final.open("rb") as f:
             digest = hashlib.file_digest(f, "sha256").hexdigest()
         item = dict(file=str(final.relative_to(folder)), sha256=digest, size=final.stat().st_size)
         item.update(meta)
-        sounds.append(item)
+        return item
+
+    # Sounds that differ only in extension would become the same file, so they wait for each other.
+    groups = {}
+    for index, entry in enumerate(report["sounds"]):
+        groups.setdefault(str(Path(entry["file"]).with_suffix("")).casefold(), []).append(index)
+    converted = [None] * len(report["sounds"])
+
+    def convert_group(indexes):
+        for index in indexes:
+            converted[index] = convert(report["sounds"][index])
+        return len(indexes)
+
+    done = 0
+    tell("convert", done, len(converted))
+    # Half of the cores, so the game and the editor stay smooth meanwhile.
+    with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
+        for job in as_completed([pool.submit(convert_group, indexes) for indexes in groups.values()]):
+            done += job.result()
+            tell("convert", done, len(converted))
+    sounds = [item for item in converted if item]
+    keep_paths = {(folder / item["file"]).resolve() for item in sounds}
     for path in sorted(folder.rglob("*"), reverse=True):
         if path.is_file() and not path.is_symlink() and path.resolve() not in keep_paths:
             path.unlink(missing_ok=True)
@@ -236,9 +285,10 @@ def optimize_sound_pack(folder, report):
     return report
 
 
-def acquire(api, game, upload, metadata):
-    if not allowed(upload):
-        raise ValueError("Expected a hosted ZIP or Butler build up to 64 MiB")
+def acquire(api, game, upload, metadata, keep_images=False):
+    sounds = metadata.get("tag") == "sound-effects"
+    if reason := blocked(upload):
+        raise ValueError(reason)
     target = ROOT / f"{game['id']}-{upload['id']}"
     if target.exists():
         raise ValueError(f"Already imported at {target}")
@@ -247,13 +297,16 @@ def acquire(api, game, upload, metadata):
         job = api.call("Install.Queue", game=game, upload=upload, noCave=True,
                        installFolder=str(folder), stagingFolder=str(Path(tmp) / "staging"),
                        ignoreInstallers=True)
-        api.call("Install.Perform", id=job["id"], stagingFolder=job["stagingFolder"])
+        tell("download", 0, 0)
+        api.call("Install.Perform", id=job["id"], stagingFolder=job["stagingFolder"],
+                 on_log=watch_download(folder))
         shutil.rmtree(Path(tmp) / "staging", ignore_errors=True)
-        report = inspect_pack(folder)
-        if metadata.get("tag") == "sound-effects":
+        report = inspect_pack(folder, 2 * 1024**3)
+        if sounds:
             if not report["sounds"]:
                 raise ValueError("No supported sounds extracted")
-            optimize_sound_pack(folder.resolve(), report)
+            if not keep_images:
+                optimize_sound_pack(folder.resolve(), report)
         elif not report["images"]:
             raise ValueError("No supported images extracted")
         report.update(metadata)

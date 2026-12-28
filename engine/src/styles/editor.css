@@ -83,9 +83,8 @@
   border-color: transparent;
   color: var(--muted-foreground);
 }
-.sech .tgl,
 .ins .tgl,
-.sech > .button {
+.parts-acts > .button {
   width: 24px;
   min-width: 24px;
   height: 24px;
@@ -332,7 +331,7 @@ kbd {
 }
 .nf:focus-within,
 .sl .num-box:focus-within,
-.lo-popover .num-box:focus-within {
+.fly .num-box:focus-within {
   border-color: var(--sidebar-primary);
 }
 .nf[data-disabled] {
@@ -437,10 +436,6 @@ kbd {
 .handle[data-active]::after {
   background: var(--sidebar-primary);
 }
-/* A closed rail can still be pulled back in from the edge. */
-.handle:last-child {
-  margin-right: 0;
-}
 
 .grid {
   display: grid;
@@ -484,90 +479,11 @@ kbd {
   color: var(--muted-foreground);
   font-weight: 400;
 }
-.itch {
-  margin-top: 12px;
-  border-top: 1px solid var(--border);
-}
-.pack {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-}
-.pack img {
-  width: 40px;
-  height: 40px;
-  object-fit: cover;
-  image-rendering: pixelated;
-}
-.pack b {
-  display: block;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pack small {
-  display: block;
-  color: var(--muted-foreground);
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-/* sections (ui-sdk Collapsible) */
-.sec {
-  border-bottom: 1px solid var(--border);
-}
-.sech {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 34px;
-  padding: 0 6px 0 4px;
-}
-.sect {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: 1;
-  height: 28px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: var(--foreground);
-  font: 600 0.75rem var(--font-heading);
-  cursor: pointer;
-  text-align: left;
-}
-.sect svg {
-  color: var(--muted-foreground);
-  transition: transform 150ms var(--ease-out);
-}
-.sec[data-open="false"] .sect svg {
-  transform: rotate(-90deg);
-}
-.secb {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 150ms var(--ease-out);
-}
-.sec[data-open="false"] .secb {
-  grid-template-rows: 0fr;
-}
-.secb > div {
-  overflow: hidden;
-  min-height: 0;
-}
 .secin {
   display: grid;
   gap: 4px;
   padding: 0 10px 10px;
-}
-.secin.first {
-  padding-top: 10px;
 }
 
 .rscroll {
@@ -698,8 +614,8 @@ kbd {
 }
 @media (prefers-reduced-motion: reduce) {
   .button,
-  .secb,
-  .sect svg {
+  .strip-button,
+  .tilt-sheet {
     transition: none;
   }
   .button:enabled:active {
@@ -714,16 +630,6 @@ kbd {
 .button {
   height: 28px;
 }
-.cmp {
-  position: fixed;
-  z-index: 4;
-  transform: translateX(-50%);
-  padding: 2px 8px;
-  background: var(--foreground);
-  color: var(--background);
-  font-weight: 600;
-  pointer-events: none;
-}
 
 /* Scene layout */
 :host {
@@ -731,53 +637,56 @@ kbd {
   --trig: var(--chart-1);
   --edge: var(--sidebar-primary);
 }
-.lo-outline {
-  padding: 0 4px;
-}
-.lo-ohead {
+.section-head {
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: 100%;
-  height: 26px;
-  padding: 0 6px 0 2px;
+  height: 32px;
+  padding-right: 10px;
+  background: var(--band, var(--card));
+}
+.section-head > .tgl {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  margin-left: 6px;
+}
+.section-title {
+  display: flex;
+  justify-content: flex-start;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 10px;
   border: 0;
-  background: var(--card);
-  color: var(--muted-foreground);
+  background: transparent;
+  color: var(--foreground);
   font: inherit;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
-.lo-ohead span:last-child {
+.section-title svg,
+.section-count {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.section-title:focus-visible {
+  outline: 2px solid var(--sidebar-primary);
+  outline-offset: -2px;
+}
+.section-count {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
-.lo-ohead:hover {
-  color: var(--foreground);
-}
-.lo-ogroup[data-open="false"] .lo-ohead svg {
+[data-open="false"] > .section-head .section-title svg {
   transform: rotate(-90deg);
 }
-.lo-orow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 28px;
-  padding: 0 6px 0 4px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-}
-.lo-orow[aria-disabled="true"] {
-  cursor: default;
-}
 /* Some art is nearly as dark as the panel. */
-.lo-thumb,
 .ins-pic {
   display: grid;
   place-items: center;
@@ -786,34 +695,14 @@ kbd {
   height: 22px;
   overflow: hidden;
 }
-.lo-thumb:has(img),
 .ins-pic:has(img) {
   background: color-mix(in oklch, var(--foreground) 16%, transparent);
 }
-.lo-thumb img,
 .ins-pic img {
   width: 100%;
   height: 100%;
   min-height: 0;
   object-fit: contain;
-}
-.lo-orow:hover {
-  background: var(--accent);
-}
-.lo-orow[aria-selected="true"] {
-  background: var(--secondary);
-  background-image: linear-gradient(90deg, var(--sidebar-primary) 2px, transparent 2px);
-}
-.lo-orow .lo-nm {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lo-orow .lo-meta {
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
 }
 .lo-warn {
   display: flex;
@@ -871,14 +760,6 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.lo-confirm {
-  display: grid;
-  gap: 6px;
-  padding: 8px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  margin-bottom: 8px;
 }
 .lo-ov,
 .lo-pbox,
@@ -1066,12 +947,9 @@ kbd {
   pointer-events: auto;
   cursor: grab;
 }
-/* The selected object's box is over its neighbours', and one click away. */
+/* The selected object's box is over its neighbours'. */
 .lo-box[data-state="selected"] {
   z-index: 1;
-}
-.lo-box[data-asset][data-state="selected"] {
-  cursor: pointer;
 }
 .lo-box-handle {
   border-color: var(--obst);
@@ -1101,10 +979,6 @@ kbd {
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-}
-/* Counted from the end, so the scene's sections keep their shade whatever is selected. */
-.ins > :nth-last-child(even of .sec, .part) {
-  background-color: color-mix(in oklch, var(--foreground) 7%, var(--card));
 }
 .ins-head {
   position: sticky;
@@ -1206,13 +1080,8 @@ kbd {
 .ins-note a {
   color: inherit;
 }
-.nums > .link {
-  justify-self: center;
-}
-.sech .badge {
-  margin-left: 4px;
-}
-.part[data-on] {
+.part[data-on],
+.world[data-on] {
   background-image: linear-gradient(90deg, var(--sidebar-primary) 2px, transparent 2px);
 }
 .lo-inline {
@@ -1224,18 +1093,9 @@ kbd {
   accent-color: var(--sidebar-primary);
 }
 
-.lo-orow,
 .lo-asset {
   color: inherit;
   font: inherit;
-}
-
-.lo-agroup {
-  grid-column: 1 / -1;
-  margin: 6px 0 0;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--muted-foreground);
 }
 
 /* Canvas emphasis: idle boxes recede; Scenery hover lifts one; selection is unmistakable. */
@@ -1246,6 +1106,10 @@ kbd {
   --hover-ring: 0 0 0 1px var(--halo);
   --selected-ring: 0 0 0 2px var(--halo), 0 0 16px 2px var(--hot);
   --round: 999px;
+  --halt: orange;
+  /* How deep something stands, from the back of the scene to the front. */
+  --far: dodgerblue;
+  --near: orange;
 }
 .lo-ov.lo-box,
 .lo-ov.lo-trig,
@@ -1320,74 +1184,7 @@ kbd {
 .lo-canvas[data-peek] .lo-frame > :not(.revision-overlay) {
   visibility: hidden;
 }
-.lo-popover label:not(.lo-inline) {
-  display: grid;
-  gap: 4px;
-}
-.lo-popover .input {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-}
 
-.cmp.lo-popover {
-  display: none;
-  position-area: block-end span-inline-start;
-  position-try-fallbacks: flip-block;
-  inset: auto;
-  margin: 8px 0;
-  justify-self: end;
-  transform: none;
-  color: var(--foreground);
-  background: var(--card);
-  border-radius: var(--radius);
-  font-weight: normal;
-  pointer-events: auto;
-}
-.cmp.lo-popover:popover-open {
-  display: grid;
-}
-.asset-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.asset-body {
-  flex: 1;
-}
-.asset-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 8px 6px;
-  color: var(--muted-foreground);
-}
-.asset-tools .input {
-  flex: 1 0 100%;
-  box-sizing: border-box;
-  min-width: 0;
-}
-.asset-tools .select {
-  max-width: 50%;
-}
-.asset-tools .seg {
-  gap: 0;
-  padding: 1px;
-}
-.asset-tools .seg .button {
-  height: 22px;
-}
-.asset-body .lo-assets {
-  grid-template-columns: repeat(auto-fill, minmax(var(--thumb), 1fr));
-  overflow: visible;
-}
-.asset-body .lo-asset {
-  min-width: 0;
-  overflow: hidden;
-  padding: 0;
-}
 .lo-asset img {
   position: absolute;
   inset: 0;
@@ -1502,25 +1299,6 @@ kbd {
 }
 
 /* Layer controls and selection geometry stay in screen pixels. */
-.lo-layer {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 28px;
-}
-.lo-layer .lo-orow {
-  min-width: 0;
-  flex: 1;
-}
-.lo-layer[data-off] .lo-orow {
-  opacity: 0.5;
-}
-.lo-layer[data-drop] {
-  background-image: linear-gradient(var(--hot) 2px, transparent 2px);
-}
-.lo-layer[data-hover="true"] .lo-orow {
-  background-color: var(--accent);
-}
 .lo-layer-input {
   margin: 4px 10px;
   min-width: 0;
@@ -1531,17 +1309,8 @@ kbd {
   color: var(--foreground);
   font: inherit;
 }
-.lo-layer .lo-layer-input {
-  margin: 0;
-  flex: 1;
-}
 .lo-meta {
   font-size: 11px;
-}
-/* On top of the row's end. What is locked or hidden keeps showing it. */
-.lo-layer-actions {
-  display: flex;
-  align-items: center;
 }
 .lo-plain {
   display: none;
@@ -1553,10 +1322,6 @@ kbd {
   background: transparent;
   color: var(--muted-foreground);
   cursor: pointer;
-}
-.lo-plain[data-on],
-.lo-layer:is(:hover, :has(:focus-visible)) .lo-plain {
-  display: grid;
 }
 .lo-plain:hover,
 .lo-plain[data-on] {
@@ -1703,36 +1468,7 @@ kbd {
   z-index: 8;
   cursor: move;
 }
-.lo-sel span {
-  position: absolute;
-  left: 50%;
-  top: calc(100% + 6px);
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  background: var(--popover);
-  color: var(--foreground);
-  padding: 2px 5px;
-}
 
-.snap-trigger {
-  anchor-name: --snap-trigger;
-  gap: 2px;
-  min-width: 0;
-  padding: 0 4px;
-  font-variant-numeric: tabular-nums;
-}
-.snap-trigger svg {
-  width: 12px;
-  height: 12px;
-  color: var(--muted-foreground);
-}
-.cmp.lo-popover[aria-labelledby="snap-title"] {
-  position-anchor: --snap-trigger;
-  gap: 9px;
-  min-width: 220px;
-}
 .snap-presets {
   display: flex;
   gap: 2px;
@@ -1744,10 +1480,6 @@ kbd {
 .snap-presets .button[aria-pressed="true"] {
   background: var(--secondary);
   color: var(--hot);
-}
-.asset-body .rscroll {
-  flex: none;
-  height: 280px;
 }
 .asset-detail {
   flex: none;
@@ -1902,46 +1634,10 @@ kbd {
   padding: 4px 0;
 }
 
-.top {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  height: 36px;
-  padding: 0 6px;
-}
-.top + .top {
-  border-bottom: 1px solid var(--border);
-}
-.top > .button:last-child {
-  margin-left: auto;
-}
-.top > .seg {
-  gap: 0;
-  padding: 1px;
-}
-.sech input {
+.parts-acts input {
   width: 72px;
   min-width: 0;
   accent-color: var(--muted-foreground);
-}
-.group {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.tgl.pause[aria-pressed="true"] {
-  background: var(--halt);
-  color: var(--background);
-}
-/* A closed section is only its name. */
-.sec[data-open="false"]:not(.ins-scenery) .sech > :not(.sect) {
-  display: none;
-}
-.ins-assets .secin,
-.ins-scenery .secin {
-  padding-inline: 0;
 }
 
 /* the board */
@@ -2054,10 +1750,6 @@ kbd {
 .lo-pill kbd {
   font: inherit;
   opacity: 0.7;
-}
-.ins-scenery .sech .tgl[aria-pressed="true"] {
-  background: var(--obst);
-  color: var(--background);
 }
 .lo-pill.lo-note {
   position: fixed;
@@ -2310,7 +2002,7 @@ kbd {
   font-size: 11px;
 }
 .sfx-warn {
-  color: var(--pause);
+  color: var(--halt);
 }
 .sfx-clip {
   display: grid;
@@ -2362,6 +2054,7 @@ kbd {
   display: block;
 }
 .sfx-hcard {
+  pointer-events: auto;
   position: fixed;
   z-index: 60;
   width: 240px;
@@ -2402,6 +2095,52 @@ kbd {
   display: flex;
   align-items: center;
   padding-top: 2px;
+}
+.sfx-hcard-foot {
+  gap: 8px;
+  justify-content: space-between;
+}
+.sfx-hcard-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sidebar-primary);
+  font-size: 11px;
+}
+.sfx-hcard-link svg {
+  width: 11px;
+  height: 11px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tree-row:not(:hover, :focus-within) .sfx-del:not([data-variant="warn"]) {
+    opacity: 0;
+  }
+  [data-slot="tree-item"]:focus-visible > .tree-row .sfx-del:not(:disabled) {
+    opacity: 1;
+  }
+}
+/* A narrow panel keeps its room for the names: the controls of a file come with the pointer or the focus. */
+.sfx-groups {
+  container-type: inline-size;
+}
+@media (hover: hover) and (pointer: fine) {
+  @container (max-width: 400px) {
+    .tree-row:has(.sfx-play, .sfx-add):not(
+        :hover,
+        :focus-within,
+        :has([data-playing], .sfx-del[data-variant="warn"])
+      )
+      .sfx-meta
+      > :not(.sfx-add[aria-pressed="true"]) {
+      display: none;
+    }
+    .tree-row:not(:hover, :focus-within) .sfx-del:not([data-variant="warn"]) {
+      display: none;
+    }
+    [data-slot="tree-item"]:focus-visible > .tree-row .sfx-meta > :not(#_) {
+      display: inline-flex;
+    }
+  }
 }
 .sfx-group {
   display: grid;
@@ -2487,4 +2226,685 @@ kbd {
     width: 100%;
     animation: none;
   }
+}
+
+/* The strip at the edge: one icon per panel, and what is always at hand below. */
+.strip {
+  position: relative;
+  z-index: 10;
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 44px;
+  padding: 6px 0;
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  pointer-events: auto;
+}
+.strip[data-labels] {
+  width: 66px;
+}
+.strip > i {
+  flex: 1;
+}
+.strip-button {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-sizing: border-box;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: 500 10.5px/14px var(--font-sans);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.strip-button svg {
+  width: 16px;
+  height: 16px;
+}
+.strip-button span {
+  display: none;
+}
+.strip[data-labels] .strip-button {
+  width: 58px;
+  min-height: 40px;
+}
+.strip[data-labels] .strip-button span {
+  display: block;
+}
+.strip-button[aria-pressed="true"],
+.fly[data-pinned] > .strip-button {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.strip-button[data-panel][aria-pressed="true"] {
+  background-image: linear-gradient(90deg, var(--sidebar-primary) 2px, transparent 2px);
+}
+.fly[data-active] > .strip-button {
+  background: color-mix(in oklch, var(--sidebar-primary) 20%, transparent);
+  color: var(--sidebar-primary);
+}
+.strip-button.pause[aria-pressed="true"] {
+  background: color-mix(in oklch, var(--halt) 20%, transparent);
+  color: var(--halt);
+}
+@media (hover: hover) and (pointer: fine) {
+  .strip-button:hover {
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+}
+
+/* options next to a button */
+.fly {
+  position: relative;
+}
+.fly-box {
+  position: absolute;
+  z-index: 11;
+  display: grid;
+  gap: 6px;
+  min-width: 168px;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  white-space: nowrap;
+}
+.fly[data-side="left"] > .fly-box {
+  right: calc(100% + 6px);
+  bottom: 0;
+}
+.fly[data-side="bottom"] > .fly-box {
+  top: calc(100% + 6px);
+  left: 0;
+}
+.fly-box .lo-inline {
+  min-height: 20px;
+  cursor: pointer;
+}
+.fly-box hr {
+  width: 100%;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.fly-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.fly-item kbd {
+  margin-left: auto;
+}
+.fly-item:hover {
+  background: var(--muted);
+}
+.fly-item[aria-pressed="true"] {
+  background: var(--secondary);
+  background-image: linear-gradient(90deg, var(--sidebar-primary) 2px, transparent 2px);
+}
+
+/* the parts of a panel (ui-sdk Tabs) */
+.ins {
+  display: flex;
+  flex-direction: column;
+}
+.place {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.place[hidden],
+.rail[hidden] {
+  display: none;
+}
+.parts {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.parts-row {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-height: 36px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+.ins-head + .parts .parts-row {
+  top: 49px;
+}
+/* The open tab is one with its panel, the others lie behind it. */
+.parts-row:has(.parts-list) {
+  padding-left: 0;
+  background: var(--background);
+  border-bottom: 0;
+}
+.parts-name {
+  font-weight: 600;
+}
+.parts-list {
+  display: flex;
+  border: 0;
+}
+.parts-tab {
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-top: 2px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.parts-tab:hover {
+  color: var(--foreground);
+}
+.parts-tab[aria-selected="true"] {
+  border-top-color: var(--sidebar-primary);
+  background: var(--card);
+  color: var(--foreground);
+}
+.parts-acts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.parts-panel {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+}
+.parts-panel[hidden] {
+  display: none;
+}
+.secin {
+  padding-top: 10px;
+}
+.part + .part {
+  border-top: 1px solid var(--border);
+}
+.tgl.boxes[aria-pressed="true"] {
+  background: var(--obst);
+  color: var(--background);
+}
+.sfx-library {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+}
+.sfx-library .sfx-line .button {
+  min-width: 0;
+}
+.sfx-library .sfx-line > :first-child {
+  justify-content: flex-start;
+}
+.sfx-library .sfx-line small {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.sfx-add {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  color: var(--muted-foreground);
+}
+.sfx-add[aria-pressed="true"] {
+  color: var(--sidebar-primary);
+}
+.sfx-tray {
+  flex: none;
+  max-height: 55%;
+  box-sizing: border-box;
+  padding: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--sidebar-primary);
+}
+
+/* the bar next to the selection */
+.bar {
+  position: fixed;
+  z-index: 4;
+  display: grid;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.bar-row > i {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--border);
+}
+.bar .nf {
+  width: 72px;
+}
+.bar-row + .bar-row .nf {
+  width: 96px;
+}
+.bar .button {
+  color: var(--muted-foreground);
+}
+.bar .button:hover,
+.bar .button[aria-pressed="true"] {
+  color: var(--foreground);
+}
+.bar .button[data-variant="ghost"][aria-pressed="true"] {
+  background: var(--secondary);
+}
+.bar .seg {
+  gap: 0;
+  padding: 1px;
+}
+.bar .seg .button {
+  height: 22px;
+}
+.lo-locked {
+  position: absolute;
+  z-index: 4;
+  outline: 2px dashed var(--muted-foreground);
+  pointer-events: none;
+}
+
+/* what the game says about itself */
+.lo-readouts {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* How deep everything stands. */
+.lo-canvas[data-depth="colour"] .lo-sel i {
+  display: none;
+}
+.lo-canvas[data-depth="tilt"] .lo-frame {
+  visibility: hidden;
+}
+.depth-line {
+  position: absolute;
+  z-index: 3;
+  height: 14px;
+  translate: 0 -50%;
+  cursor: ns-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.depth-line[data-fixed] {
+  pointer-events: none;
+}
+.depth-line::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0 auto;
+  border-top: 2px dashed var(--c);
+}
+.depth-line[data-on] {
+  z-index: 5;
+}
+.depth-line[data-on]::before {
+  border-top-style: solid;
+}
+.depth-line b {
+  position: absolute;
+  right: 0;
+  bottom: calc(50% + 2px);
+  padding: 0 5px;
+  border-left: 3px solid var(--c);
+  background: var(--card);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.depth-list {
+  position: absolute;
+  z-index: 9;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  width: 176px;
+  max-height: calc(100% - 100px);
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  pointer-events: auto;
+}
+.depth-list > small {
+  padding: 2px 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.depth-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.depth-top .seg {
+  flex: 1;
+  gap: 0;
+  padding: 1px;
+}
+.depth-top .seg .button {
+  flex: 1;
+  height: 22px;
+}
+.depth-rows {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.depth-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 6px;
+  border: 0;
+  border-left: 3px solid var(--c);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+}
+.depth-row img {
+  flex: none;
+  width: var(--z);
+  height: var(--z);
+  object-fit: contain;
+}
+.depth-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.depth-row:hover {
+  background: var(--muted);
+}
+.depth-row[aria-pressed="true"],
+.depth-row[data-dragged] {
+  background: var(--secondary);
+}
+.depth-row[data-dragged] {
+  cursor: grabbing;
+}
+.depth-row[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.depth-hog {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin: 2px 0;
+  padding: 0 6px;
+  border-block: 1px solid var(--sidebar-primary);
+  color: var(--sidebar-primary);
+}
+.depth-hog i {
+  width: 22px;
+  height: 24px;
+  background-size: 8600% 100%;
+  background-repeat: no-repeat;
+}
+.tilt {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow: hidden;
+  background: var(--background);
+  pointer-events: auto;
+}
+.tilt-space {
+  position: absolute;
+  inset: 0;
+  transform: perspective(1500px) translateY(-4%) rotateX(-12deg) rotateY(36deg) scale(0.56);
+  transform-style: preserve-3d;
+}
+.tilt-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--c, var(--foreground)) 45%, transparent);
+  pointer-events: none;
+  transition: transform 200ms var(--ease-out);
+}
+.tilt-back {
+  background: var(--card);
+  filter: brightness(0.6);
+}
+.tilt-sheet[data-hover] {
+  background: color-mix(in oklch, var(--c) 8%, transparent);
+}
+.tilt-sheet[data-on] {
+  border: 3px solid var(--hot);
+  background: color-mix(in oklch, var(--hot) 8%, transparent);
+}
+.tilt-frame {
+  position: absolute;
+}
+.tilt-frame img {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.tilt-back img {
+  pointer-events: none;
+}
+.tilt-hog {
+  opacity: 1;
+  filter: none;
+}
+
+/* Every other section has a darker ground, so it shows where one ends. The game's tools do the same. */
+.section,
+.sfx-group,
+.parts-panel .part {
+  --band: var(--card);
+  background-color: var(--band);
+}
+.section:nth-child(even of .section),
+.sfx-group:nth-child(even of .sfx-group),
+.parts-panel .part:nth-child(even of .part) {
+  --band: color-mix(in oklch, var(--background) 60%, var(--card));
+}
+.sfx-library {
+  padding: 10px 0 0;
+}
+.sfx-library > :not(.sfx-groups) {
+  margin-inline: 10px;
+}
+.sfx-groups {
+  gap: 0;
+}
+.sfx-group {
+  padding: 6px 6px 8px;
+}
+/* The sections of a panel. The lists that are open share the height, and scroll on their own. */
+.sections {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+}
+.section + .section {
+  border-top: 1px solid var(--border);
+}
+.section[data-open="true"]:not([data-fit]) {
+  flex: 1 1 0;
+  min-height: 150px;
+}
+.section-body,
+.packs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+/* No room, but still there: a list that is not laid out forgets where it was. */
+[data-open="false"] > .section-body {
+  flex: none;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+[data-open="false"] > .section-body .rscroll {
+  flex: none;
+  height: 200px;
+}
+.section-tools {
+  padding: 0 10px 6px;
+}
+.section-tools .input {
+  box-sizing: border-box;
+  width: 100%;
+}
+.section-head input[type="range"] {
+  flex: none;
+  width: 84px;
+  margin-left: 10px;
+  accent-color: var(--sidebar-primary);
+}
+.packs .sfx-group {
+  background: none;
+  padding-top: 0;
+}
+.packs .sfx-error,
+.packs .empty {
+  padding-inline: 10px;
+}
+.section .lo-assets {
+  grid-template-columns: repeat(auto-fill, minmax(var(--thumb), 1fr));
+  overflow: visible;
+}
+.section .lo-asset {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.world {
+  display: grid;
+  gap: 4px;
+  padding: 0 10px 10px;
+}
+.world-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+}
+.scenery {
+  padding: 0 6px 8px;
+}
+.tree-row[data-row],
+.tree-row[data-drag] {
+  user-select: none;
+}
+.tree-row[data-drag] {
+  touch-action: none;
+}
+.tree-row[data-hover]:not([data-selected]) {
+  background: var(--muted);
+}
+.tree-row[data-off] > :not(.tree-meta) {
+  opacity: 0.5;
+}
+.tree-row[data-drop] {
+  background-image: linear-gradient(var(--hot) 2px, transparent 2px);
+}
+/* Some art is nearly as dark as the panel. */
+.tree-thumb {
+  width: 20px;
+  height: 20px;
+  background: color-mix(in oklch, var(--foreground) 16%, transparent);
+  object-fit: contain;
+}
+.tree-ico:has(.tree-thumb) {
+  width: 20px;
+  height: 20px;
+}
+.tree-rename {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--sidebar-primary);
+  outline: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+.tree-marks {
+  display: flex;
+}
+/* What is locked or hidden keeps showing it. */
+.lo-plain[data-on],
+.tree-row:hover .lo-plain,
+[data-slot="tree-item"]:focus-visible > .tree-row .lo-plain {
+  display: grid;
+}
+.sfx-hcard-img[data-pixels] {
+  background: color-mix(in oklch, var(--foreground) 16%, var(--background));
+  object-fit: contain;
+  image-rendering: pixelated;
 }

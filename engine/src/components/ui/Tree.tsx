@@ -2,30 +2,37 @@
 import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ChevronRight } from "lucide";
-import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/solid/tree";
+import {
+  Tree,
+  TreeGroup,
+  TreeItem,
+  TreeItemIndicator,
+  TreeItemLabel,
+  type TreeMode,
+  type TreeProps,
+} from "@ui-sdk/solid/tree";
+import type { TreeNode } from "../../logic/tree-nodes";
 import { icon } from "./Controls";
 
-export type TreeNode<T = undefined> = {
-  value: string;
-  label: string;
-  data?: T;
-  children?: TreeNode<T>[];
-  disabled?: boolean;
-};
-
-function TreeNodes<T>(props: {
-  nodes: readonly TreeNode<T>[];
+export type { TreeNode };
+type Renderers<T> = {
   renderIcon?: (node: TreeNode<T>, expanded: boolean) => JSX.Element;
   renderLabel?: (node: TreeNode<T>, expanded: boolean) => JSX.Element;
   renderMeta?: (node: TreeNode<T>) => JSX.Element;
-}) {
+  /** What the row itself listens to and shows. */
+  rowProps?: (
+    node: TreeNode<T>,
+  ) => Omit<JSX.HTMLAttributes<HTMLSpanElement>, "style" | "class" | "children">;
+};
+
+function TreeNodes<T>(props: Renderers<T> & { nodes: readonly TreeNode<T>[] }) {
   return (
-    <For each={props.nodes}>
+    <For each={props.nodes} keyed={(node) => node.value}>
       {(node) => {
-        const isBranch = () => node.children !== undefined;
+        const isBranch = () => node().children !== undefined;
         return (
-          <TreeItem value={node.value} branch={isBranch()} disabled={node.disabled}>
-            <TreeItemLabel class="tree-row">
+          <TreeItem value={node().value} branch={isBranch()} disabled={node().disabled}>
+            <TreeItemLabel {...props.rowProps?.(node())} class="tree-row">
               {(state) => (
                 <>
                   <Show
@@ -35,21 +42,21 @@ function TreeNodes<T>(props: {
                     <TreeItemIndicator class="tree-ind">{icon(ChevronRight)}</TreeItemIndicator>
                   </Show>
                   <Show when={props.renderIcon}>
-                    {(render) => <span class="tree-ico">{render()(node, state.expanded)}</span>}
+                    {(render) => <span class="tree-ico">{render()(node(), state.expanded)}</span>}
                   </Show>
                   <Show
                     when={props.renderLabel}
-                    fallback={<span class="tree-name">{node.label}</span>}
+                    fallback={<span class="tree-name">{node().label}</span>}
                   >
-                    {(render) => render()(node, state.expanded)}
+                    {(render) => <>{render()(node(), state.expanded)}</>}
                   </Show>
                   <Show when={props.renderMeta}>
-                    {(render) => <span class="tree-meta">{render()(node)}</span>}
+                    {(render) => <span class="tree-meta">{render()(node())}</span>}
                   </Show>
                 </>
               )}
             </TreeItemLabel>
-            <Show when={node.children}>
+            <Show when={node().children}>
               {(children) => (
                 <TreeGroup class="tree-group">
                   <TreeNodes
@@ -57,6 +64,7 @@ function TreeNodes<T>(props: {
                     renderIcon={props.renderIcon}
                     renderLabel={props.renderLabel}
                     renderMeta={props.renderMeta}
+                    rowProps={props.rowProps}
                   />
                 </TreeGroup>
               )}
@@ -68,25 +76,43 @@ function TreeNodes<T>(props: {
   );
 }
 
-export function FileTree<T>(props: {
-  label: string;
-  nodes: readonly TreeNode<T>[];
-  value?: string | null;
-  defaultExpanded?: string[];
-  onValueChange?: (value: string | null) => void;
-  onAction?: (value: string) => void;
-  renderIcon?: (node: TreeNode<T>, expanded: boolean) => JSX.Element;
-  renderLabel?: (node: TreeNode<T>, expanded: boolean) => JSX.Element;
-  renderMeta?: (node: TreeNode<T>) => JSX.Element;
-}) {
+/** Rows are told apart by their value, so one that changes keeps its place and the focus. */
+export function FileTree<T>(
+  props: Renderers<T> & {
+    label: string;
+    nodes: readonly TreeNode<T>[];
+    value?: string | null;
+    /** Instead of `value`: several can be selected. */
+    values?: string[];
+    /** Answers false if it stays as it is. */
+    onValuesChange?: (values: string[], event: Event | undefined) => boolean;
+    expanded: string[];
+    onExpandedChange: (expanded: string[]) => void;
+    onValueChange?: (value: string | null) => void;
+    onAction?: (value: string) => void;
+  },
+) {
+  const selection = (): Partial<TreeProps<TreeMode>> =>
+    props.values
+      ? {
+          mode: "multiple",
+          value: props.values,
+          onValueChange: (next, { event, cancel }) => {
+            if (props.onValuesChange?.([...(next as string[])], event) === false) cancel();
+          },
+        }
+      : {
+          value: props.value,
+          onValueChange: (next) => props.onValueChange?.(typeof next === "string" ? next : null),
+        };
   return (
-    <Tree
+    <Tree<TreeMode>
       class="tree"
       aria-label={props.label}
       expandOnPress
-      value={props.value}
-      defaultExpanded={props.defaultExpanded}
-      onValueChange={(next) => props.onValueChange?.(typeof next === "string" ? next : null)}
+      {...selection()}
+      expanded={props.expanded}
+      onExpandedChange={(next) => props.onExpandedChange([...next])}
       onAction={(value) => props.onAction?.(value)}
     >
       <TreeNodes
@@ -94,6 +120,7 @@ export function FileTree<T>(props: {
         renderIcon={props.renderIcon}
         renderLabel={props.renderLabel}
         renderMeta={props.renderMeta}
+        rowProps={props.rowProps}
       />
     </Tree>
   );

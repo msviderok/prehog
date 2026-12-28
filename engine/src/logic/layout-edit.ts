@@ -84,19 +84,12 @@ function editElement(element: Element, edit: LayoutEdit): Element {
     const delta = { x: x - element.x, y: y - element.y };
     if (element.kind === "encounter")
       return { ...element, x, y, trigger: shiftRect(element.trigger, delta) };
-    if (
-      element.kind === "asset" &&
-      element.obstacle?.box === "drawn" &&
-      !element.obstacle.detached
-    ) {
-      return {
-        ...element,
-        x,
-        y,
-        obstacle: { ...element.obstacle, rect: shiftRect(element.obstacle.rect, delta) },
-      };
-    }
-    return { ...element, x, y };
+    if (element.kind !== "asset") return { ...element, x, y };
+    const next = { ...element, x, y };
+    if (next.depthY !== undefined) next.depthY = clamp(next.depthY + delta.y, 0, 100);
+    if (next.obstacle?.box === "drawn" && !next.obstacle.detached)
+      next.obstacle = { ...next.obstacle, rect: shiftRect(next.obstacle.rect, delta) };
+    return next;
   }
   if (element.kind === "encounter") {
     if (edit.type === "encounter") return { ...element, encounter: edit.code };

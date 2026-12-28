@@ -46,7 +46,7 @@ export const TOUCH_PHYSICS_DEFAULTS: TouchPhysics = {
   touchUi: 'auto',
 }
 
-/** Slider metadata (DebugPanel) and server-side clamp ranges. Order = render order. */
+/** Slider metadata (EngineTools) and server-side clamp ranges. Order = render order. */
 export const TOUCH_PHYSICS_FIELDS = [
   {
     group: 'Movement',

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 from tempfile import NamedTemporaryFile
 
@@ -19,7 +20,9 @@ def index_pack(pack):
     thumbs = probe.ROOT / ".thumbnails"
     thumbs.mkdir(exist_ok=True)
     indexed = {}
-    for entry in report["images"]:
+    for count, entry in enumerate(report["images"], 1):
+        if count % 20 == 0:
+            probe.tell("index", count, len(report["images"]))
         digest = entry["sha256"]
         if digest in indexed or not re.fullmatch("[0-9a-f]{64}", digest):
             continue
@@ -138,6 +141,8 @@ def sound_pack(pack):
         for key in ("size", "duration", "sampleRate", "channels"):
             if key in item and item[key] is not None:
                 entry[key] = item[key]
+        if "size" not in entry and (pack / "files" / item["file"]).is_file():
+            entry["size"] = (pack / "files" / item["file"]).stat().st_size
         sounds.append(entry)
     if not sounds:
         return None
@@ -146,8 +151,97 @@ def sound_pack(pack):
     return result
 
 
+def delete_files(pack_id, path, kind):
+    """Deletes one sound or image, a folder of them, or all without a path. The other kind stays."""
+    if not re.fullmatch(r"[0-9]{1,16}-[0-9]{1,16}", pack_id):
+        raise ValueError("Invalid pack ID")
+    pack = probe.ROOT / pack_id
+    credits = pack / "credits.json"
+    if pack.is_symlink() or (pack / "files").is_symlink() or not credits.is_file():
+        raise ValueError("This pack is not there anymore")
+    report = json.loads(credits.read_text())
+    gone, rest = [], []
+    for item in report.get(kind, []):
+        name = item["file"]
+        (gone if not path or name == path or name.startswith(path + "/") else rest).append(item)
+    if not gone:
+        raise ValueError("This is not there anymore")
+    if not rest and not report.get("images" if kind == "sounds" else "sounds"):
+        shutil.rmtree(pack)
+        return dict(id=pack_id, sounds=[], images=[])
+    report[kind] = rest
+    write_json(credits, report)
+    folder = (pack / "files").resolve()
+    for item in gone:
+        file = folder / item["file"]
+        if not relative_file(item["file"]) or not file.parent.resolve().is_relative_to(folder):
+            continue
+        file.unlink(missing_ok=True)
+        for parent in file.parents:
+            if parent == folder or not parent.is_dir() or any(parent.iterdir()):
+                break
+            parent.rmdir()
+    if kind == "sounds":
+        return sound_pack(pack) or dict(id=pack_id, sounds=[], images=[])
+    cache = pack / "catalog.json"
+    if cache.is_file():
+        indexed = json.loads(cache.read_text())
+        names = {item["file"] for item in gone}
+        indexed["images"] = [item for item in indexed["images"] if item["file"] not in names]
+        if indexed["images"]:
+            write_json(cache, indexed)
+            return public_pack(indexed)
+        cache.unlink()
+    return dict(id=pack_id, sounds=[], images=[])
+
+
+def write_json(path, data):
+    with NamedTemporaryFile("w", dir=path.parent, delete=False) as tmp:
+        json.dump(data, tmp, indent=2)
+    Path(tmp.name).replace(path)
+
+
+def restore_images(api, game, upload, metadata, target):
+    """Its images were deleted but its sounds are in use. Those were converted, so exactly they stay."""
+    aside = target.with_name("." + target.name)
+    shutil.rmtree(aside, ignore_errors=True)
+    target.rename(aside)
+    try:
+        probe.acquire(api, game, upload, metadata)
+        report = json.loads((target / "credits.json").read_text())
+        for item in report["sounds"]:
+            (target / "files" / item["file"]).unlink(missing_ok=True)
+        report["sounds"] = json.loads((aside / "credits.json").read_text())["sounds"]
+        for item in report["sounds"]:
+            if relative_file(item["file"]) and (aside / "files" / item["file"]).is_file():
+                file = target / "files" / item["file"]
+                file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(aside / "files" / item["file"], file)
+        write_json(target / "credits.json", report)
+    except BaseException:
+        shutil.rmtree(target, ignore_errors=True)
+        aside.rename(target)
+        raise
+    shutil.rmtree(aside, ignore_errors=True)
+
+
+def restore_sounds(api, game, upload, metadata, target):
+    """Its sounds were deleted but its images are in use, so all of it comes again."""
+    aside = target.with_name("." + target.name)
+    shutil.rmtree(aside, ignore_errors=True)
+    target.rename(aside)
+    try:
+        probe.acquire(api, game, upload, metadata, keep_images=True)
+    except BaseException:
+        aside.rename(target)
+        raise
+    shutil.rmtree(aside, ignore_errors=True)
+
+
 def request(action, tag, url, selected):
     audio = tag == "sound-effects"
+    if action == "delete":
+        return delete_files(selected, url, "sounds" if audio else "images")
     if action == "catalog" and audio:
         return [entry for pack in sorted(probe.ROOT.iterdir())
                 if re.fullmatch(r"\d+-\d+", pack.name) and not pack.is_symlink()
@@ -165,15 +259,30 @@ def request(action, tag, url, selected):
     try:
         game, uploads = probe.fetch_uploads(api, url, metadata["projectId"])
         eligible = [u for u in uploads if probe.allowed(u)]
+        if action == "uploads" and uploads and not eligible:
+            # The one that comes closest, to tell what is in the way.
+            near = min(uploads, key=lambda u: (probe.blocked(u) != "Too big to import", u.get("size") or 0))
+            return [dict(id=near["id"], filename=near["filename"], size=near.get("size") or 0,
+                         blocked=probe.blocked(near))]
         if action == "uploads":
+            # Often the same files are there as RAR and as ZIP.
+            zips = {Path(u["filename"]).stem for u in eligible if u["filename"].lower().endswith(".zip")}
+            eligible = [u for u in eligible if u["filename"].lower().endswith(".zip")
+                        or Path(u["filename"]).stem not in zips]
             return [dict(id=u["id"], filename=u["filename"], size=u["size"]) for u in eligible]
         upload = next((u for u in eligible if str(u["id"]) == selected), None)
         if not upload:
-            raise ValueError("This upload is unavailable or exceeds 64 MiB")
+            raise ValueError("This upload is not available anymore")
         target = probe.ROOT / f"{game['id']}-{upload['id']}"
         if not target.exists():
             metadata["tag"] = tag
             target = probe.acquire(api, game, upload, metadata)
+        elif audio and not sound_pack(target):
+            metadata["tag"] = tag
+            restore_sounds(api, game, upload, metadata, target)
+        elif not audio and not json.loads((target / "credits.json").read_text()).get("images"):
+            metadata["tag"] = tag
+            restore_images(api, game, upload, metadata, target)
         if audio:
             entry = sound_pack(target)
             if not entry:

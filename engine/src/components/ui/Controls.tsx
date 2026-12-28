@@ -21,9 +21,9 @@ import {
   SelectItem,
   SelectItemText,
 } from "@ui-sdk/solid/select";
-import { Collapsible } from "@ui-sdk/solid/collapsible";
 import { SegmentedControl } from "@ui-sdk/solid/segmented-control";
 import { Button } from "./Button";
+import { Checkbox } from "./Checkbox";
 import type { ButtonProps } from "@ui-sdk/solid/button";
 export { ScrollArea } from "@ui-sdk/solid/scroll-area";
 export { Input } from "@ui-sdk/solid/input";
@@ -40,10 +40,12 @@ export function Toggle(props: {
   on: boolean;
   change: (on: boolean) => void;
   class?: string;
+  side?: "top" | "left";
   children: JSX.Element;
 }) {
   return (
     <Action
+      side={props.side}
       class={"button tgl " + (props.class ?? "")}
       tip={props.tip}
       hint={props.hint}
@@ -160,7 +162,9 @@ export function ContextMenu(props: {
   );
 }
 let closed = -Infinity;
-export function Action(props: ButtonProps & { tip: string; hint?: string; forceOpen?: boolean }) {
+export function Action(
+  props: ButtonProps & { tip: string; hint?: string; forceOpen?: boolean; side?: "top" | "left" },
+) {
   const layer = useContext(Layer);
   const [instant, setInstant] = createSignal(false);
   const [open, setOpen] = createSignal(false);
@@ -208,7 +212,7 @@ export function Action(props: ButtonProps & { tip: string; hint?: string; forceO
           />
         )}
       />
-      <TooltipContent class="tip" data-anim={instant() ? undefined : ""}>
+      <TooltipContent side={props.side} class="tip" data-anim={instant() ? undefined : ""}>
         {props.tip}
         {props.hint && <kbd>{props.hint}</kbd>}
       </TooltipContent>
@@ -256,54 +260,19 @@ export function Segments(p: ParentProps<{ label: string; value: string }>) {
     </SegmentedControl>
   );
 }
-const key = "prehog.engine.sections.v1";
-export function sections(): Record<string, boolean> {
-  try {
-    const data = JSON.parse(localStorage.getItem(key) ?? "null");
-    if (
-      data &&
-      typeof data === "object" &&
-      !Array.isArray(data) &&
-      Object.values(data).every((v) => typeof v === "boolean")
-    )
-      return data;
-  } catch {}
-  return {};
-}
-export function Section(
-  p: ParentProps<{
-    id: string;
-    title: string;
-    count?: number;
-    action?: JSX.Element;
-    /** Until somebody opens it. */
-    closed?: boolean;
-    change?: (open: boolean) => void;
-  }>,
-) {
-  const [open, setOpen] = createSignal(untrack(() => sections()[p.id] ?? !p.closed));
-  function toggle() {
-    const next = !open();
-    setOpen(next);
-    localStorage.setItem(key, JSON.stringify({ ...sections(), [p.id]: next }));
-    p.change?.(next);
-  }
+/** A choice in a list of choices, on or off. */
+export function Check(p: {
+  label: string;
+  on: boolean;
+  change: (on: boolean) => void;
+  glyph?: string;
+}) {
   return (
-    <Collapsible open={open()} class={"sec " + p.id} data-open={String(open())}>
-      <div class="sech">
-        <Button class="sect" aria-expanded={open() ? "true" : "false"} onClick={toggle}>
-          {icon(ChevronDown)}
-          {p.title}
-          {p.count !== undefined && <span class="badge">{p.count}</span>}
-        </Button>
-        {p.action}
-      </div>
-      <div class="secb">
-        <div>
-          <div class="secin">{p.children}</div>
-        </div>
-      </div>
-    </Collapsible>
+    <label class="lo-inline">
+      <Checkbox checked={p.on} change={p.change} />
+      {p.glyph && <span class={"lo-glyph " + p.glyph} />}
+      {p.label}
+    </label>
   );
 }
 

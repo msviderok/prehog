@@ -47,3 +47,32 @@ export function Filter(props: {
 export function EditorInput(props: JSX.IntrinsicElements["input"]) {
   return <input {...props} />;
 }
+
+/** A name in a row of a tree, while it is changed. Nothing it hears reaches the row. */
+export function RenameInput(props: { value: string; close: (name: string | null) => void }) {
+  let done = false;
+  function close(name: string | null) {
+    if (done) return;
+    done = true;
+    props.close(name);
+  }
+  function mount(node: HTMLInputElement) {
+    for (const type of ["pointerdown", "mousedown", "click", "dblclick"])
+      node.addEventListener(type, (event) => event.stopPropagation());
+    node.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+      event.preventDefault();
+      close(event.key === "Enter" ? node.value : null);
+    });
+    node.addEventListener("blur", () => close(node.value));
+    // The menu it was opened from gives the focus back first.
+    requestAnimationFrame(() => {
+      node.focus();
+      node.select();
+    });
+  }
+  return (
+    <input class="tree-rename" aria-label="Name" maxlength={100} value={props.value} ref={mount} />
+  );
+}

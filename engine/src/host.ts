@@ -36,6 +36,9 @@ export type SfxAsset = {
   readonly usedIn?: readonly string[];
 };
 
+/** The parts of the game's own tools. */
+export type Tool = "touch" | "void" | "float" | "film" | "go" | "outfit" | "fixes" | "mix";
+
 export type EngineHost = {
   host: LayoutHost;
   backend: LayoutBackend;
@@ -65,8 +68,10 @@ export type EngineHost = {
   keys(mine: (event: KeyboardEvent) => boolean): void;
   /** Applies the layout to [data-game-frame] via CSS custom properties on <html>. */
   layout(next: FrameLayout): void;
-  /** The game's own debug tools. While `open`, the game puts them into `<slot name="debug">`. */
-  debug(open: boolean): void;
+  /** Which of the game's own tools is open. The game puts it into `<slot name="tool">`. */
+  tool(part: Tool | null): void;
+  /** What the game shows about itself. The readouts go into `<slot name="readouts">`. */
+  show(what: { readonly hitboxes: boolean; readonly readouts: boolean }): void;
   /**
    * Takes the hedgehog's phone out over the canvas, or puts it away. The game answers with a `phone` event on the host
    * element, also when somebody puts it away on the phone itself. `detail` is whether it is out.

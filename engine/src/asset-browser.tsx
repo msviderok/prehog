@@ -1,58 +1,29 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { Plus, Search, X } from "lucide";
 import { Button } from "./components/ui/Button";
-import { Plus, Search, Star, Type, X } from "lucide";
-import {
-  Action,
-  Input,
-  Section,
-  Segments,
-  Select,
-  ThumbnailRange,
-  Toggle,
-  icon,
-} from "./components/ui/Controls";
+import { Action, Input, ThumbnailRange, icon } from "./components/ui/Controls";
+import { Section } from "./components/ui/Section";
+import { itchSource } from "./components/ImagePacks";
 import type { LayoutEditor } from "./layout-editor";
 import { uploadedName, type Source } from "./logic/placement";
-import { SfxComposer } from "./sfx-composer";
-import { preference } from "./library";
-import { pushRecent, toggleFavorite } from "./logic/library-filter";
 
-type Entry = {
-  id: string;
-  source: string;
-  name: string;
-  src: string;
-  info: string;
-  image: Source;
-};
-export function AssetBrowser(props: {
-  editor: LayoutEditor;
-  sounds?: readonly import("./host").SfxAsset[];
-}) {
+type Entry = { id: string; name: string; src: string; info: string; image: Source };
+/** So many more are drawn each time the end of the list comes near. */
+const page = 96;
+
+/** Every image there is, to drag onto the canvas. */
+export function Library(props: { editor: LayoutEditor }) {
   const e = props.editor;
   const lib = e.itch() ? e.itchLibrary() : undefined;
-  const [sfx, setSfx] = createSignal(false);
   const [size, setSize] = e.setting<number>("thumb", 64);
-  const [names, setNames] = e.setting<boolean>("names", false);
-  const [favorites, setFavorites] = preference("favorites");
-  const [recent, setRecent] = preference("recent");
-  const [source, setSource] = createSignal("All");
-  const [search, setSearch] = createSignal("");
+  const [search, setSearch] = e.setting<string>("asset-search", "");
+  const open = e.setting<boolean>("assets-library", true);
   const [chosen, setChosen] = createSignal("");
-  const [limit, setLimit] = createSignal(96);
-  const sources = [
-    "All",
-    "Scene art",
-    "Uploaded",
-    ...(lib ? ["itch.io"] : []),
-    "Favorites",
-    "Recently used",
-  ];
+  const [limit, setLimit] = createSignal(page);
   const entries = createMemo(() => {
     const data: Entry[] = e.host.images().map((image) => ({
       id: image.routeId + "/" + image.name,
-      source: "Scene art",
       name: image.name,
       src: image.src,
       info: image.width + " × " + image.height + " · Scene art",
@@ -63,7 +34,6 @@ export function AssetBrowser(props: {
       if (!c.confirmed) continue;
       data.push({
         id: "uploaded:" + name,
-        source: "Uploaded",
         name: c.image,
         src: upload.url,
         info: [upload.width + " × " + upload.height, c.creator, c.license]
@@ -79,188 +49,113 @@ export function AssetBrowser(props: {
         },
       });
     }
-    if (lib)
-      for (const a of lib.assets().values())
-        if (a.image)
-          data.push({
-            id: a.name,
-            source: "itch.io",
-            name: a.label,
-            src: a.src,
-            info: [a.pack?.title, a.pack?.creator].join(" · "),
-            image: {
-              src: a.original,
-              routeId: "upload",
-              name: a.name,
-              width: a.crop?.size ?? a.image.width,
-              height: a.crop?.size ?? a.image.height,
-              itch: a,
-            },
-          });
-    return new Map(data.map((item) => [item.id, item]));
+    for (const asset of lib?.assets().values() ?? [])
+      if (asset.image)
+        data.push({
+          id: asset.name,
+          name: asset.label,
+          src: asset.src,
+          info: [asset.pack?.title, asset.pack?.creator].filter(Boolean).join(" · "),
+          image: itchSource(asset),
+        });
+    return data;
   });
-  const query = lib?.search ?? search;
   const results = createMemo(() => {
-    const all = entries();
-    const text = query().trim().toLowerCase();
-    const ids =
-      source() === "Favorites" ? favorites() : source() === "Recently used" ? recent() : null;
-    const list = ids
-      ? ids.flatMap((id) => all.get(id) ?? [])
-      : Array.from(all.values()).filter((a) => source() === "All" || a.source === source());
-    return list.filter((a) => (a.name + " " + a.info).toLowerCase().includes(text));
+    const text = search().trim().toLowerCase();
+    return entries().filter((a) => (a.name + " " + a.info).toLowerCase().includes(text));
   });
-  const selected = () => entries().get(chosen());
+  const selected = () => entries().find(({ id }) => id === chosen());
   let scroll!: HTMLDivElement;
-  function reset() {
-    scroll.scrollTop = 0;
-    setLimit(96);
-    setChosen("");
-    lib?.clear();
-  }
-  function inspect(a: Entry) {
-    setChosen(a.id);
-    lib?.select(a.source === "itch.io" ? a.id : undefined);
-    setRecent(pushRecent(recent(), a.id));
-  }
+  let end!: HTMLDivElement;
+  let watcher: IntersectionObserver | undefined;
+  createEffect(
+    () => [limit(), results().length, size()],
+    () => {
+      watcher ??= new IntersectionObserver(
+        (seen) => {
+          if (seen.at(-1)!.isIntersecting && limit() < results().length) setLimit(limit() + page);
+        },
+        { root: scroll, rootMargin: "400px" },
+      );
+      // Watched anew, it tells again if the end is still near.
+      watcher.unobserve(end);
+      watcher.observe(end);
+    },
+  );
+  onCleanup(() => watcher?.disconnect());
   return (
     <Section
-      id="ins-assets"
-      title="Assets"
-      change={(open) => {
-        if (!open) setSfx(false);
-      }}
-      action={
-        <>
-          {lib && (
-            <Segments label="Library" value={sfx() ? "SFX" : "Art"}>
-              <Button aria-pressed={!sfx() ? "true" : "false"} onClick={() => setSfx(false)}>
-                Art
-              </Button>
-              <Button aria-pressed={sfx() ? "true" : "false"} onClick={() => setSfx(true)}>
-                SFX
-              </Button>
-            </Segments>
-          )}
-          <Show when={!sfx()}>
-            <ThumbnailRange size={size()} change={setSize} />
-            <Toggle tip="File names" on={names()} change={setNames}>
-              {icon(Type)}
-            </Toggle>
-          </Show>
-        </>
-      }
+      name="Library"
+      count={results().length}
+      state={open}
+      actions={<ThumbnailRange size={size()} change={setSize} />}
     >
-      <Show
-        when={sfx()}
-        fallback={
-          <div class="asset-body" style={{ "--thumb": size() + "px" }}>
-            <div class="asset-tools">
-              <label class="input">
-                {icon(Search)}
-                <Input
-                  value={query()}
-                  aria-label="Search assets"
-                  placeholder="Search"
-                  onValueChange={(v) => {
-                    (lib?.query ?? setSearch)(v);
-                    reset();
-                  }}
-                />
-              </label>
-              <Select
-                label="Asset source"
-                items={sources}
-                value={source()}
-                change={(v) => {
-                  setSource(v);
-                  reset();
+      <div class="section-tools">
+        <label class="input">
+          {icon(Search)}
+          <Input
+            value={search()}
+            aria-label="Search the library"
+            placeholder="Search"
+            onValueChange={(value) => {
+              setSearch(value);
+              scroll.scrollTop = 0;
+              setLimit(page);
+              setChosen("");
+            }}
+          />
+        </label>
+      </div>
+      <div class="rscroll" ref={scroll}>
+        <div class="lo-assets" style={{ "--thumb": size() + "px" }}>
+          <For
+            each={results().slice(0, limit())}
+            keyed={(a) => a.id}
+            fallback={<div class="empty">Nothing found</div>}
+          >
+            {(a) => (
+              <Button
+                class="lo-asset"
+                aria-label={a().name}
+                aria-pressed={chosen() === a().id ? "true" : "false"}
+                title={a().name + " · " + a().info}
+                onPointerDown={(ev) => {
+                  if (ev.button === 0) e.placement.begin(a().image, ev);
                 }}
-              />
-              <Segments label="Goes on the" value={e.placement.plane()}>
-                <For each={["floor", "backdrop"] as const}>
-                  {(plane) => (
-                    <Button
-                      aria-pressed={e.placement.plane() === plane ? "true" : "false"}
-                      onClick={() => e.placement.setPlane(plane)}
-                    >
-                      {plane === "floor" ? "Floor" : "Backdrop"}
-                    </Button>
-                  )}
-                </For>
-              </Segments>
+                onClick={() => setChosen(a().id)}
+                onDblClick={() => e.placement.begin(a().image)}
+              >
+                <img loading="lazy" draggable="false" src={a().src} alt="" />
+              </Button>
+            )}
+          </For>
+        </div>
+        <div ref={end} />
+      </div>
+      <Show when={selected()}>
+        {(a) => (
+          <div class="asset-detail">
+            <div>
+              <strong>{a().name}</strong>
+              <small>{a().info}</small>
             </div>
-            <div class="rscroll" ref={scroll}>
-              <div class="lo-assets">
-                <For
-                  each={results().slice(0, limit())}
-                  fallback={<div class="lo-agroup">Nothing found</div>}
-                >
-                  {(a) => (
-                    <Button
-                      class="lo-asset"
-                      aria-label={a.name}
-                      aria-pressed={chosen() === a.id ? "true" : "false"}
-                      title={a.name + " · " + a.info}
-                      onPointerDown={(ev) => {
-                        if (ev.button === 0) e.placement.begin(a.image, ev);
-                      }}
-                      onClick={() => inspect(a)}
-                      onDblClick={() => e.placement.begin(a.image)}
-                    >
-                      <img loading="lazy" draggable="false" src={a.src} alt="" />
-                      <Show when={names()}>
-                        <span>{a.name}</span>
-                      </Show>
-                    </Button>
-                  )}
-                </For>
-              </div>
-              <Show when={results().length > limit()}>
-                <Button onClick={() => setLimit((n) => n + 96)}>
-                  Show more ({results().length - limit()})
-                </Button>
-              </Show>
-              <Show when={lib && (source() === "All" || source() === "itch.io")}>
-                {lib && <lib.Packs />}
-              </Show>
-            </div>
-            <Show when={selected()}>
-              {(a) => (
-                <div class="asset-detail">
-                  <div>
-                    <strong>{a().name}</strong>
-                    <small>{a().info}</small>
-                  </div>
-                  <Toggle
-                    tip="Favorite"
-                    on={favorites().includes(a().id)}
-                    change={() => setFavorites(toggleFavorite(favorites(), a().id))}
-                  >
-                    {icon(Star)}
-                  </Toggle>
-                  <Action
-                    data-size="icon-sm"
-                    tip="Put it in the middle of the canvas"
-                    onClick={() => e.placement.begin(a().image)}
-                  >
-                    {icon(Plus)}
-                  </Action>
-                  <Action
-                    data-variant="ghost"
-                    data-size="icon-sm"
-                    tip="Close"
-                    onClick={() => setChosen("")}
-                  >
-                    {icon(X)}
-                  </Action>
-                </div>
-              )}
-            </Show>
+            <Action
+              data-size="icon-sm"
+              tip="Put it in the middle of the canvas"
+              onClick={() => e.placement.begin(a().image)}
+            >
+              {icon(Plus)}
+            </Action>
+            <Action
+              data-variant="ghost"
+              data-size="icon-sm"
+              tip="Close"
+              onClick={() => setChosen("")}
+            >
+              {icon(X)}
+            </Action>
           </div>
-        }
-      >
-        <SfxComposer sounds={props.sounds ?? []} />
+        )}
       </Show>
     </Section>
   );

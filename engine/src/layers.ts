@@ -68,15 +68,17 @@ export function createLayers(
     if (!extend || !assets().some((a) => a.id === id)) return select(id);
     choose(ids().includes(id) ? ids().filter((x) => x !== id) : [...ids(), id]);
   }
-  function toggle(id: string, flag: Flag) {
+  /** For all of them at once. A second write would not know about the first yet. */
+  function mark(which: readonly string[], flag: Flag, on: boolean) {
     const state = { ...flags() };
-    state[flag] = state[flag].includes(id)
-      ? state[flag].filter((x) => x !== id)
-      : [...state[flag], id];
+    const rest = state[flag].filter((id) => !which.includes(id));
+    state[flag] = on ? [...rest, ...which] : rest;
     remember(key(), state);
     refresh((v) => v + 1);
-    if (state[flag].includes(id) && ids().includes(id)) choose(ids().filter((x) => x !== id));
+    if (on && ids().some((id) => which.includes(id)))
+      choose(ids().filter((id) => !which.includes(id)));
   }
+  const toggle = (id: string, flag: Flag) => mark([id], flag, !flags()[flag].includes(id));
   return {
     reset() {
       setIds([]);
@@ -90,6 +92,7 @@ export function createLayers(
     chooseAdded,
     pick,
     toggle,
+    mark,
     eligible,
     flags,
     image,

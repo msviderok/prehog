@@ -1,6 +1,6 @@
 import { SOUNDS } from '@/audio'
 import { EngineToggle } from '@/components/game-ui/EngineToggle'
-import { DebugPanel } from '@/components/game-ui/DebugPanel'
+import { EngineTools } from '@/components/game-ui/EngineTools'
 import { api } from '@/convex/api'
 import {
   PLAYER_JUMP_END_ANIMATION_MS,
@@ -215,7 +215,7 @@ function GlobalStateProvider(
             {/*<GameUI />*/}
             <TouchControls />
             <Show when={!guest.playing() && (import.meta.env.DEV || touchPhysics.canEdit())}>
-              <DebugPanel />
+              <EngineTools />
             </Show>
             <Show when={!guest.playing() && (import.meta.env.DEV || player.isAdmin())}>
               <EngineToggle />

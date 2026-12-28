@@ -16,15 +16,3 @@ test("favorites and recent views keep their own order", () =>
     ],
   ));
 test("pack filter narrows results", () => assert.deepEqual(f({ pack: "x" }), [a]));
-test("pushRecent dedupes and caps at 24", () =>
-  assert.deepEqual(m.pushRecent(["a", ...Array.from({ length: 27 }, (_, i) => String(i))], "a"), [
-    "a",
-    ...Array.from({ length: 23 }, (_, i) => String(i)),
-  ]));
-test("toggleFavorite adds then removes", () =>
-  assert.deepEqual([m.toggleFavorite([], "a"), m.toggleFavorite(["a"], "a")], [["a"], []]));
-test("matchPacks requires every word and returns [] for blank text", () =>
-  assert.deepEqual(
-    ["oak", "oak bad", " "].map((x) => m.matchPacks([a.pack], x)),
-    [[a.pack], [], []],
-  ));

@@ -1,7 +1,10 @@
 import { createSignal } from 'solid-js'
+import type { Tool } from '../../../engine/src/host'
 
 const [isOpen, setOpen] = createSignal(false)
-const [debugIn, setDebugIn] = createSignal<HTMLElement>()
+const [element, setElement] = createSignal<HTMLElement>()
+const [tool, setTool] = createSignal<Tool | null>(null)
+const [shown, setShown] = createSignal({ hitboxes: false, readouts: false })
 const [isPreview, setPreview] = createSignal(false)
 const [phoneOut, setPhoneOut] = createSignal(false)
 /** Where the scene with the player is on the canvas, in px from its top left corner. */
@@ -12,9 +15,15 @@ const [enter, setEnter] = createSignal<() => void>()
 export const engine = {
   isOpen,
   setOpen,
-  /** The engine's element while its debug tools are open. `DebugPanel` renders into it. */
-  debugIn,
-  setDebugIn,
+  /** The engine's element while it is open. `EngineTools` renders into it. */
+  element,
+  setElement,
+  /** Which of the game's own tools the engine shows. */
+  tool,
+  setTool,
+  /** What the game shows about itself. */
+  shown,
+  setShown,
   setPreview,
   /** Open with its canvas. Not while it shows the game as it is on a desktop, tablet or phone. */
   isEditing: () => isOpen() && !isPreview(),

@@ -1,11 +1,11 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
-import { AlertTriangle, Check, Dices, Download, Play, Plus, Save, Square, Trash2, X } from "lucide";
+import { AlertTriangle, Dices, Download, Play, Save, Square, Trash2, X } from "lucide";
 import { trialEvent } from "../../engine-bridge/footstep-trial";
 import { Button } from "./components/ui/Button";
 import { Action, AudioRange, Input, Segments, Select, icon } from "./components/ui/Controls";
 import type { Evidence } from "./credits";
-import type { SfxAsset } from "./host";
+import type { LayoutEditor } from "./layout-editor";
 import { libraryEndpoint } from "../library-tiles.ts";
 import { request } from "./library-data";
 import {
@@ -41,10 +41,6 @@ type BakeResult = {
 
 const SFX_TAG = "sound-effects";
 
-function basename(filePath: string): string {
-  return filePath.split("/").pop() ?? filePath;
-}
-
 function formatLicense(data: Evidence | undefined): string {
   if (!data || data.truncated || data.notices.length || data.licenseEvidence.length !== 1) {
     return "License unknown";
@@ -57,45 +53,22 @@ function formatSeconds(s: number): string {
   return `${s.toFixed(2)}s`;
 }
 
-export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
-  const [sourceTab, setSourceTab] = createSignal("Project");
-  const [search, setSearch] = createSignal("");
-  const [packFilter, setPackFilter] = createSignal("All");
+/** The recipe that is being composed. It stays while the panel or the engine is closed. */
+export function createKit(setting: LayoutEditor["setting"]) {
   const [packs, setPacks] = createSignal<Pack[]>([]);
   const [recipes, setRecipes] = createSignal<SfxRecipe[]>([]);
-  const [recipe, setRecipe] = createSignal<SfxRecipe>(defaultRecipe());
+  const [recipe, setRecipe] = setting<SfxRecipe>("recipe", defaultRecipe());
   const [running, setRunning] = createSignal(false);
-  const [playing, setPlaying] = createSignal<"" | "preview" | string>("");
+  const [playing, setPlaying] = createSignal(false);
   const [busy, setBusy] = createSignal("");
   const [status, setStatus] = createSignal("");
   const [error, setError] = createSignal("");
   const [evidence, setEvidence] = createSignal<Record<string, Evidence>>({});
   const [showSources, setShowSources] = createSignal(false);
-  const [limit, setLimit] = createSignal(60);
 
   const lifetime = new AbortController();
   let pending: AbortController | undefined;
   let preview: Audition | undefined;
-  let singleAudio: HTMLAudioElement | undefined;
-
-  const itchFiles = createMemo(() =>
-    packs().flatMap((p) => p.sounds.map((f) => ({ ...f, pack: p.id, packUrl: p.source }))),
-  );
-
-  const projectMatches = createMemo(() => {
-    const q = search().trim().toLowerCase();
-    return props.sounds.filter(
-      (a) => !q || a.name.toLowerCase().includes(q) || (a.group ?? "").toLowerCase().includes(q),
-    );
-  });
-
-  const itchMatches = createMemo(() => {
-    const q = search().trim().toLowerCase();
-    const filter = packFilter();
-    return itchFiles().filter(
-      (f) => (filter === "All" || filter === f.pack) && (!q || f.file.toLowerCase().includes(q)),
-    );
-  });
 
   const selectedKeys = createMemo(
     () => new Set(recipe().clips.map((c) => clipSourceKey(c.source))),
@@ -113,21 +86,20 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
     usedPacks().some((p) => formatLicense(evidence()[p.id]) === "License unknown"),
   );
 
-  function stopAudio() {
+  function silence() {
     pending?.abort();
     pending = undefined;
     preview?.dispose();
     preview = undefined;
-    if (singleAudio) {
-      singleAudio.pause();
-      singleAudio.currentTime = 0;
-      singleAudio = undefined;
-    }
-    setPlaying("");
+  }
+  function stopAudio() {
+    silence();
+    setPlaying(false);
   }
 
+  // Nothing may be written while the engine closes: that throws, and leaves half of it on the screen.
   onCleanup(() => {
-    stopAudio();
+    silence();
     lifetime.abort();
   });
 
@@ -150,8 +122,16 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
     } catch {}
   }
 
-  void loadCatalog();
-  void loadRecipes();
+  let loaded = false;
+  /** Once somebody looks at the sounds. */
+  function load() {
+    if (loaded) return;
+    loaded = true;
+    void loadCatalog();
+    void loadRecipes();
+    for (const { source } of recipe().clips)
+      if (source.kind === "itch") fetchEvidenceFor(source.pack);
+  }
 
   function fetchEvidenceFor(packId: string) {
     if (evidence()[packId]) return;
@@ -161,7 +141,7 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
   }
 
   function updateRecipe(patch: Partial<SfxRecipe>) {
-    setRecipe((prev) => ({ ...prev, ...patch }));
+    setRecipe({ ...recipe(), ...patch });
   }
 
   function addOrRemoveClip(clip: RecipeClip) {
@@ -194,30 +174,8 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
     }
   }
 
-  function auditionSingle(id: string, url: string) {
-    const wasPlaying = playing() === id;
-    stopAudio();
-    if (wasPlaying) return;
-    setError("");
-    setPlaying(id);
-    const el = new Audio(url);
-    el.addEventListener("ended", () => {
-      if (singleAudio === el) stopAudio();
-    });
-    el.addEventListener("error", () => {
-      if (singleAudio === el) {
-        stopAudio();
-        setError("Sound unavailable.");
-      }
-    });
-    singleAudio = el;
-    void el.play().catch(() => {
-      if (singleAudio === el) stopAudio();
-    });
-  }
-
   async function runRecipe(target: "preview" | "trial") {
-    if (target === "preview" && playing() === "preview") {
+    if (target === "preview" && playing()) {
       stopAudio();
       return;
     }
@@ -226,7 +184,7 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
     setStatus("");
     const controller = new AbortController();
     pending = controller;
-    if (target === "preview") setPlaying("preview");
+    if (target === "preview") setPlaying(true);
     try {
       const player = await prepareRecipe(recipe(), controller.signal);
       if (controller.signal.aborted) {
@@ -234,7 +192,7 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
         return;
       }
       if (target === "trial") {
-        setPlaying("");
+        setPlaying(false);
         if (
           window.dispatchEvent(new CustomEvent(trialEvent, { detail: player, cancelable: true }))
         ) {
@@ -257,19 +215,19 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
   function tuneVolume(pct: number) {
     const volume = pct / 100;
     updateRecipe({ volume });
-    if (playing() === "preview") preview?.tune(volume, recipe().pace);
+    if (playing()) preview?.tune(volume, recipe().pace);
   }
 
   function tunePace(pct: number) {
     const pace = pct / 100;
     updateRecipe({ pace });
-    if (playing() === "preview") preview?.tune(recipe().volume, pace);
+    if (playing()) preview?.tune(recipe().volume, pace);
   }
 
   function rerollSeed() {
     const seed = Math.floor(Math.random() * 1_000_000) + 1;
     updateRecipe({ seed });
-    if (playing() === "preview") void runRecipe("preview");
+    if (playing()) void runRecipe("preview");
   }
 
   async function saveRecipe() {
@@ -361,28 +319,9 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
     }
   }
 
-  return (
-    <div class="sfx">
-      <div class="sfx-line">
-        <Segments label="SFX source" value={sourceTab()}>
-          <For each={["Project", "itch.io", "Recipes"]}>
-            {(tab) => (
-              <Button
-                aria-pressed={sourceTab() === tab ? "true" : "false"}
-                onClick={() => {
-                  setSourceTab(tab);
-                  setSearch("");
-                  setLimit(60);
-                }}
-              >
-                {tab}
-                {tab === "Recipes" && recipes().length ? ` ${recipes().length}` : ""}
-              </Button>
-            )}
-          </For>
-        </Segments>
-      </div>
-
+  /** What went wrong, or what takes a moment. */
+  const Notes = () => (
+    <>
       <Show when={error()}>
         <div class="sfx-error" role="alert">
           {error()}
@@ -391,138 +330,25 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
       <Show when={status() || busy()}>
         <small role="status">{busy() || status()}</small>
       </Show>
-
-      <Show when={sourceTab() !== "Recipes"}>
-        <label class="input">
-          <Input
-            aria-label="Filter sounds"
-            placeholder={sourceTab() === "Project" ? "Filter project sounds" : "Filter pack sounds"}
-            value={search()}
-            onValueChange={(v) => {
-              setSearch(v);
-              setLimit(60);
-            }}
-          />
-        </label>
-      </Show>
-
-      <Show when={sourceTab() === "Project"}>
-        <div class="sfx-list">
-          <For
-            each={projectMatches().slice(0, limit())}
-            fallback={<small>No matching sounds</small>}
-          >
-            {(asset) => {
-              const key = `project:${asset.url}`;
-              const added = () => selectedKeys().has(key);
-              return (
-                <div class="sfx-line">
-                  <Action
-                    tip={asset.name}
-                    data-variant="ghost"
-                    onClick={() => auditionSingle(key, asset.url)}
-                  >
-                    {icon(playing() === key ? Square : Play)}
-                    <span>{asset.name}</span>
-                  </Action>
-                  <Action
-                    tip={added() ? "Remove from kit" : "Add to kit"}
-                    aria-pressed={added() ? "true" : "false"}
-                    onClick={() =>
-                      addOrRemoveClip({
-                        id: key,
-                        label: asset.name,
-                        source: {
-                          kind: "project",
-                          name: asset.name,
-                          url: asset.url,
-                          group: asset.group,
-                        },
-                        trimStart: 0,
-                        trimEnd: 0,
-                        gain: 1,
-                        duration: asset.duration,
-                      })
-                    }
-                  >
-                    {icon(added() ? Check : Plus)}
-                  </Action>
-                </div>
-              );
-            }}
-          </For>
-        </div>
-      </Show>
-
-      <Show when={sourceTab() === "itch.io"}>
-        <Show when={packs().length}>
-          <Select
-            label="Sound pack"
-            value={packFilter()}
-            items={["All", ...packs().map((p) => p.id)]}
-            name={(id) => packs().find((p) => p.id === id)?.title ?? "All packs"}
-            change={(id) => {
-              setPackFilter(id);
-              setLimit(60);
-            }}
-          />
-        </Show>
-        <div class="sfx-list">
-          <For
-            each={itchMatches().slice(0, limit())}
-            fallback={
-              <small>{itchFiles().length ? "No matching sounds" : "No downloaded packs"}</small>
-            }
-          >
-            {(item) => {
-              const key = `itch:${item.sha256}`;
-              const added = () => selectedKeys().has(key);
-              return (
-                <div class="sfx-line">
-                  <Action
-                    tip={item.file}
-                    data-variant="ghost"
-                    onClick={() => auditionSingle(key, `${libraryEndpoint}sound/${item.sha256}`)}
-                  >
-                    {icon(playing() === key ? Square : Play)}
-                    <span>{basename(item.file)}</span>
-                  </Action>
-                  <Action
-                    tip={added() ? "Remove from kit" : "Add to kit"}
-                    aria-pressed={added() ? "true" : "false"}
-                    onClick={() =>
-                      addOrRemoveClip({
-                        id: key,
-                        label: basename(item.file),
-                        source: {
-                          kind: "itch",
-                          pack: item.pack,
-                          file: item.file,
-                          sha256: item.sha256,
-                          sourceUrl: item.packUrl,
-                        },
-                        trimStart: 0,
-                        trimEnd: 0,
-                        gain: 1,
-                        duration: item.duration,
-                      })
-                    }
-                  >
-                    {icon(added() ? Check : Plus)}
-                  </Action>
-                </div>
-              );
-            }}
-          </For>
-          <Show when={limit() < itchMatches().length}>
-            <Button onClick={() => setLimit((n) => n + 60)}>Show more</Button>
+    </>
+  );
+  /** Saved recipes, for the list of sounds. */
+  function Recipes(props: { search: string }) {
+    const matches = createMemo(() => {
+      const query = props.search.trim().toLowerCase();
+      return recipes().filter((item) => item.name.toLowerCase().includes(query));
+    });
+    return (
+      <Show when={matches().length}>
+        <div class="sfx-group">
+          <div class="sfx-group-label">
+            <span>Recipes</span>
+            <span class="badge">{matches().length}</span>
+          </div>
+          <Show when={!recipe().clips.length}>
+            <Notes />
           </Show>
-        </div>
-      </Show>
-
-      <Show when={sourceTab() === "Recipes"}>
-        <div class="sfx-list">
-          <For each={recipes()} fallback={<small>No saved recipes</small>}>
+          <For each={matches()}>
             {(item) => (
               <div class="sfx-line">
                 <Button data-variant="ghost" onClick={() => loadRecipe(item)}>
@@ -543,32 +369,39 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
           </For>
         </div>
       </Show>
+    );
+  }
+  /** Under the list, as long as there is something in it. */
+  function Tray() {
+    onCleanup(() => queueMicrotask(stopAudio));
+    return (
+      <div class="sfx sfx-tray" role="group" aria-label="Recipe">
+        <Notes />
+        <div class="sfx-line">
+          <label class="input">
+            <Input
+              aria-label="Recipe name"
+              placeholder="Recipe name"
+              value={recipe().name}
+              onValueChange={(name) => updateRecipe({ name })}
+            />
+          </label>
+          <Action tip="Save recipe" disabled={!!busy()} onClick={() => void saveRecipe()}>
+            {icon(Save)}
+          </Action>
+          <Action
+            tip="Clear kit"
+            onClick={() => {
+              stopAudio();
+              updateRecipe({ clips: [] });
+              setError("");
+              setStatus("");
+            }}
+          >
+            {icon(X)}
+          </Action>
+        </div>
 
-      <div class="sfx-line">
-        <label class="input">
-          <Input
-            aria-label="Recipe name"
-            placeholder="Recipe name"
-            value={recipe().name}
-            onValueChange={(name) => updateRecipe({ name })}
-          />
-        </label>
-        <Action tip="Save recipe" disabled={!!busy()} onClick={() => void saveRecipe()}>
-          {icon(Save)}
-        </Action>
-        <Action
-          tip="Clear kit"
-          disabled={!recipe().clips.length}
-          onClick={() => {
-            stopAudio();
-            updateRecipe({ clips: [] });
-          }}
-        >
-          {icon(X)}
-        </Action>
-      </div>
-
-      <Show when={recipe().clips.length}>
         <div class="sfx-list">
           <For each={recipe().clips}>
             {(clip) => (
@@ -713,8 +546,8 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
 
         <div class="sfx-line">
           <Button onClick={() => void runRecipe("preview")}>
-            {icon(playing() === "preview" ? Square : Play)}
-            {playing() === "preview" ? "Stop" : "Preview"}
+            {icon(playing() ? Square : Play)}
+            {playing() ? "Stop" : "Preview"}
           </Button>
           <Button onClick={() => void runRecipe("trial")}>Try in game</Button>
           <Button data-variant="primary" disabled={!!busy()} onClick={() => void bakeLoop()}>
@@ -722,7 +555,32 @@ export function SfxComposer(props: { sounds: readonly SfxAsset[] }) {
             Bake
           </Button>
         </div>
-      </Show>
-    </div>
-  );
+      </div>
+    );
+  }
+  return {
+    load,
+    refresh: loadCatalog,
+    any: () => recipe().clips.length > 0,
+    /** The recipes that need a sound of this kind. */
+    recipesWith: (test: (source: RecipeClip["source"]) => boolean) => [
+      ...new Set(
+        [recipe(), ...recipes()]
+          .filter(({ clips }) => clips.some(({ source }) => test(source)))
+          .map(({ name }) => name),
+      ),
+    ],
+    has: (source: RecipeClip["source"]) => selectedKeys().has(clipSourceKey(source)),
+    toggle: (clip: Omit<RecipeClip, "id" | "trimStart" | "trimEnd" | "gain">) =>
+      addOrRemoveClip({
+        ...clip,
+        id: clipSourceKey(clip.source),
+        trimStart: 0,
+        trimEnd: 0,
+        gain: 1,
+      }),
+    Recipes,
+    Tray,
+  };
 }
+export type Kit = ReturnType<typeof createKit>;

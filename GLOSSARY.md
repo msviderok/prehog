@@ -28,6 +28,10 @@ _Avoid_: scenery, positions, config
 Anything that blocks the **Player**'s feet: an asset, with a box from its sprite or drawn by hand, or a box of its own with no picture.
 _Avoid_: collider, on-the-way asset, wall
 
+**Depth**:
+The line on the floor that decides what is in front: whoever stands below it is drawn over the asset, whoever stands above it is behind. It is at the asset's feet unless set by hand, and is separate from its **Obstacle** box.
+_Avoid_: z-index, layer, collision layer
+
 **Revision**:
 A numbered snapshot of a **Scene**'s **Layout**, or of the **Perspective**. Exactly one is live. The engine saves its changes straight into the live one.
 _Avoid_: version, release

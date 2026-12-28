@@ -208,7 +208,8 @@ export function Adjustment(p: {
   max: number;
   step: number;
   unit?: string;
-  reset: number;
+  digits?: number;
+  reset?: number;
   value: number;
   change: (v: number) => void;
   commit: (v: number) => void;

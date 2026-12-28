@@ -1,12 +1,23 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
-import { For, Show, createMemo, createSignal, type ParentProps } from "solid-js";
+import { Show, createMemo, createSignal } from "solid-js";
 import type { Layout, AssetElement } from "../../engine-bridge/layout-types";
-import { ChevronDown, Eye, EyeOff, Lock, LockOpen, Pencil, TriangleAlert } from "lucide";
+import {
+  Eye,
+  EyeOff,
+  Folder,
+  FolderOpen,
+  Lock,
+  LockOpen,
+  Pencil,
+  SquarePlus,
+  TriangleAlert,
+} from "lucide";
 import type { EditorCamera } from "./camera";
-import { Action, ContextMenu, icon, type MenuEntry } from "./components/ui/Controls";
-import { EditorInput } from "./components/ui/Field";
-import { Button } from "./components/ui/Button";
+import { Action, ContextMenu, Toggle, icon, type MenuEntry } from "./components/ui/Controls";
+import { RenameInput } from "./components/ui/Field";
+import { FileTree } from "./components/ui/Tree";
 import type { LayoutEditor } from "./layout-editor";
+import { createKeeper, type TreeNode } from "./logic/tree-nodes";
 import { objectMenu } from "./object-menu";
 
 export const titleCase = (id: string) =>
@@ -28,39 +39,108 @@ export const elementName = (element: Layout["elements"][number]) => {
   return id.startsWith("hog_") ? titleCase(id.slice(4)) + " hog" : titleCase(id);
 };
 
+type Item = Layout["elements"][number];
+const names = ["Encounters", "Collisions", "Floor", "Backdrop"] as const;
+type Group = (typeof names)[number];
+type NodeData = { group: Group } | { id: string };
+
+/** An object that blocks the way has a second row, in Collisions. */
+const boxRow = "box:";
+const groupRow = "group:";
+const idOf = (row: string) => (row.startsWith(boxRow) ? row.slice(boxRow.length) : row);
+
 /** Everything that stands in the scene. */
-export function Scenery(props: { editor: LayoutEditor; camera: EditorCamera }) {
+export function Scenery(props: {
+  editor: LayoutEditor;
+  camera: EditorCamera;
+  /** Shows the settings of the selection. */
+  open: () => void;
+}) {
   const e = props.editor;
   const l = e.layers;
+  const [expanded, setExpanded] = e.setting<string[]>("scenery-open", []);
+  /** Rows, not objects: only the one that was asked for turns into a field. */
   const [rename, setRename] = createSignal<string | null>(null);
-  const [menu, setMenu] = createSignal<{ x: number; y: number; id: string } | null>(null);
+  const [menu, setMenu] = createSignal<{ x: number; y: number; row: string } | null>(null);
   const [drop, setDrop] = createSignal<string | null>(null);
+  /** The row that was picked last. The other one of the same object stays quiet. */
+  const [touched, setTouched] = createSignal("");
   const depth = (a: AssetElement) => a.depthY ?? e.host.footY(a);
+  const items = createMemo(() => new Map(e.elements().map((item) => [item.id, item])));
   // Front to back, the way it looks on the canvas.
-  const groups = {
-    Encounters: createMemo(() => e.elements().filter((a) => a.kind === "encounter")),
-    Collisions: createMemo(() => e.elements().filter((a) => a.kind === "obstacle")),
-    Floor: createMemo(() =>
-      e
-        .elements()
-        .filter((a) => a.kind === "asset")
-        .filter((a) => a.plane === "floor")
-        .sort((a, b) => depth(b) - depth(a)),
+  const groups = createMemo((): Record<Group, Item[]> => {
+    const all = e.elements();
+    const assets = all.filter((a) => a.kind === "asset");
+    return {
+      Encounters: all.filter((a) => a.kind === "encounter"),
+      Collisions: all.filter(
+        (a) => a.kind === "obstacle" || (a.kind === "asset" && !a.disabled && !!a.obstacle),
+      ),
+      Floor: assets.filter((a) => a.plane === "floor").sort((a, b) => depth(b) - depth(a)),
+      Backdrop: assets.filter((a) => a.plane === "backdrop").reverse(),
+    };
+  });
+  const keep = createKeeper<NodeData>();
+  const nodes = createMemo(() =>
+    keep(
+      names
+        // Boxes can be drawn when there are none yet.
+        .filter((name) => name === "Collisions" || groups()[name].length)
+        .map((group) => ({
+          value: groupRow + group,
+          label: group,
+          data: { group },
+          children: groups()[group].map((item) => ({
+            value: group === "Collisions" && item.kind === "asset" ? boxRow + item.id : item.id,
+            label: elementName(item),
+            data: { id: item.id },
+          })),
+        })),
     ),
-    Backdrop: createMemo(() =>
-      e
-        .elements()
-        .filter((a) => a.kind === "asset")
-        .filter((a) => a.plane === "backdrop")
-        .reverse(),
-    ),
-  };
-  const names = ["Encounters", "Collisions", "Floor", "Backdrop"] as const;
-  let dragging = "";
-  /** Picked in this list, so the camera goes there.  */
-  function pick(id: string, extend = false) {
-    l.pick(id, extend);
-    if (!extend) props.camera.reveal(id);
+  );
+  const isOpen = (group: Group) => expanded().includes(groupRow + group);
+  /** The row that shows an object is selected. */
+  function rowOf(id: string) {
+    const item = items().get(id);
+    if (item?.kind !== "asset" || !item.obstacle || item.disabled) return id;
+    if (touched() && idOf(touched()) === id) return touched();
+    return isOpen("Collisions") && !isOpen("Floor") ? boxRow + id : id;
+  }
+  const selected = createMemo(() => {
+    const id = e.selection();
+    const ids = l.ids().length ? l.ids() : id && items().has(id) ? [id] : [];
+    return ids.map(rowOf);
+  });
+  function select(rows: string[], event?: Event): boolean {
+    const { metaKey, ctrlKey, shiftKey } = (event ?? {}) as Partial<MouseEvent>;
+    // Pressed again, the tree lets go of a row. Here it stays, or a double click would find nothing.
+    if (!rows.length && !metaKey && !ctrlKey && !shiftKey) {
+      const id = e.selection();
+      if (id) props.camera.reveal(id);
+      return false;
+    }
+    const wanted = rows.filter((row) => !row.startsWith(groupRow));
+    // A group only opens and closes.
+    if (rows.length && !wanted.length) return false;
+    const ids = [...new Set(wanted.map(idOf))].filter(l.eligible);
+    if (wanted.length && !ids.length) return false;
+    if (ids.length > 1) {
+      setTouched("");
+      l.choose(ids);
+      return true;
+    }
+    const [id] = ids;
+    if (!id) {
+      e.select(null);
+      return true;
+    }
+    const row = wanted.find((one) => idOf(one) === id)!;
+    setTouched(row);
+    l.pick(id);
+    // From Collisions its box is what is wanted.
+    e.setCollision(row.startsWith(boxRow));
+    props.camera.reveal(id);
+    return true;
   }
   const toggle = (id: string, flag: "locked" | "hidden") => {
     l.toggle(id, flag);
@@ -68,8 +148,9 @@ export function Scenery(props: { editor: LayoutEditor; camera: EditorCamera }) {
     e.setHovered(null);
   };
   const entries = createMemo<MenuEntry[]>(() => {
-    const id = menu()?.id;
-    if (!id) return [];
+    const row = menu()?.row;
+    if (!row) return [];
+    const id = idOf(row);
     if (!l.eligible(id))
       return (["hidden", "locked"] as const)
         .filter((flag) => l.flags()[flag].includes(id))
@@ -79,177 +160,204 @@ export function Scenery(props: { editor: LayoutEditor; camera: EditorCamera }) {
           run: () => toggle(id, flag),
         }));
     return [
-      { label: "Rename", hint: "F2", icon: Pencil, run: () => setRename(id) },
+      { label: "Rename", hint: "F2", icon: Pencil, run: () => setRename(row) },
       ...objectMenu(e, props.camera),
     ];
   });
-  function Row(p: { item: Layout["elements"][number] }) {
-    const id = p.item.id;
-    const hidden = () => l.flags().hidden.includes(id);
-    const locked = () => l.flags().locked.includes(id);
-    const selected = () => l.ids().includes(id) || e.selection() === id;
-    const src = () =>
-      p.item.kind === "asset" ? (p.item.upload?.url ?? l.image(p.item)?.src) : undefined;
-    const missing = () =>
-      p.item.kind === "encounter" && !e.host.registry().encounters.includes(p.item.encounter);
-    const orderable = () =>
-      p.item.kind === "asset" && p.item.plane === "backdrop" && l.eligible(id);
-    const save = (name: string) => {
-      if (rename() !== id) return;
-      setRename(null);
-      if (name.trim() !== elementName(p.item)) e.edit({ type: "rename", id, name });
+
+  let dragging = "";
+  const orderable = (id: string) => {
+    const item = items().get(id);
+    return item?.kind === "asset" && item.plane === "backdrop" && l.eligible(id);
+  };
+  function rowProps(node: TreeNode<NodeData>) {
+    if (!node.data || "group" in node.data) return {};
+    const { id } = node.data;
+    const row = node.value;
+    const item = items().get(id);
+    return {
+      "data-row": row,
+      "data-hover": e.hovered() === id ? "" : undefined,
+      "data-off": !l.eligible(id) || (item?.kind === "asset" && item.disabled) ? "" : undefined,
+      "data-drop": drop() === id ? "" : undefined,
+      draggable: orderable(id) && rename() !== row ? ("true" as const) : ("false" as const),
+      onPointerEnter: () => {
+        if (l.eligible(id)) e.setHovered(id);
+      },
+      onPointerLeave: () => e.setHovered(null),
+      onContextMenu: (ev: MouseEvent) => {
+        ev.preventDefault();
+        if (l.eligible(id) && !l.ids().includes(id) && e.selection() !== id) {
+          setTouched(row);
+          l.pick(id);
+        }
+        setMenu({ x: ev.clientX, y: ev.clientY, row });
+      },
+      onDblClick: (ev: MouseEvent) => {
+        if (l.eligible(id) && !(ev.target as Element).closest("button,input")) props.open();
+      },
+      onDragStart: (ev: DragEvent) => {
+        if (!orderable(id)) return ev.preventDefault();
+        dragging = id;
+        ev.dataTransfer?.setData("text/plain", id);
+      },
+      onDragEnd: () => {
+        dragging = "";
+        setDrop(null);
+      },
+      onDragOver: (ev: DragEvent) => {
+        if (!dragging || !orderable(id)) return;
+        ev.preventDefault();
+        setDrop(id);
+      },
+      onDrop: (ev: DragEvent) => {
+        ev.preventDefault();
+        if (dragging && orderable(id) && l.eligible(dragging))
+          e.edit({ type: "order", id: dragging, target: id });
+        dragging = "";
+        setDrop(null);
+      },
+    };
+  }
+  function Picture(p: { id: string }) {
+    const item = () => items().get(p.id);
+    const src = () => {
+      const one = item();
+      return one?.kind === "asset" ? (one.upload?.url ?? l.image(one)?.src) : undefined;
     };
     return (
-      <div
-        class="lo-layer"
-        data-row={id}
-        data-hover={String(e.hovered() === id)}
-        data-off={hidden() || (p.item.kind === "asset" && p.item.disabled) ? "" : undefined}
-        data-drop={drop() === id ? "" : undefined}
-        onPointerEnter={() => {
-          if (l.eligible(id)) e.setHovered(id);
-        }}
-        onPointerLeave={() => e.setHovered(null)}
-        onContextMenu={(ev) => {
-          ev.preventDefault();
-          if (l.eligible(id) && !selected()) l.pick(id);
-          setMenu({ x: ev.clientX, y: ev.clientY, id });
-        }}
-        draggable={orderable() && !rename() ? "true" : "false"}
-        onDragStart={(ev) => {
-          if (!orderable()) return ev.preventDefault();
-          dragging = id;
-          ev.dataTransfer?.setData("text/plain", id);
-        }}
-        onDragEnd={() => {
-          dragging = "";
-          setDrop(null);
-        }}
-        onDragOver={(ev) => {
-          if (!dragging || !orderable()) return;
-          ev.preventDefault();
-          setDrop(id);
-        }}
-        onDrop={(ev) => {
-          ev.preventDefault();
-          if (dragging && orderable() && l.eligible(dragging))
-            e.edit({ type: "order", id: dragging, target: id });
-          dragging = "";
-          setDrop(null);
-        }}
+      <Show
+        when={src()}
+        fallback={
+          <span class={"lo-glyph " + (item()?.kind === "obstacle" ? "lo-obst" : "lo-enc")} />
+        }
       >
-        <Show
-          when={rename() === id}
-          fallback={
-            <Button
-              class="lo-orow"
-              role="option"
-              aria-selected={selected() ? "true" : "false"}
-              disabled={!l.eligible(id)}
-              onClick={(ev) => pick(id, ev.shiftKey)}
-              onDblClick={() => {
-                if (l.eligible(id)) setRename(id);
-              }}
-              onKeyDown={(ev) => {
-                if (ev.key === "F2" && l.eligible(id)) setRename(id);
-              }}
-            >
-              <span class="lo-thumb">
-                <Show
-                  when={src()}
-                  fallback={
-                    <span
-                      class={"lo-glyph " + (p.item.kind === "obstacle" ? "lo-obst" : "lo-enc")}
-                    />
-                  }
-                >
-                  {(url) => <img src={url()} draggable="false" alt="" loading="lazy" />}
-                </Show>
-              </span>
-              <span class="lo-nm">{elementName(p.item)}</span>
-              <Show when={missing()}>
-                <span class="lo-warn" title="No code is registered for it">
-                  {icon(TriangleAlert)}
-                </span>
-              </Show>
-              <Show when={p.item.kind === "asset" && p.item.disabled}>
-                <span class="lo-meta">Off</span>
-              </Show>
-            </Button>
-          }
-        >
-          <EditorInput
-            class="lo-layer-input"
-            aria-label="Name"
-            maxlength={100}
-            value={elementName(p.item)}
-            ref={(node) => queueMicrotask(() => node.select())}
-            onBlur={(ev) => save(ev.currentTarget.value)}
-            onKeyDown={(ev) => {
-              if (ev.isComposing) return;
-              if (ev.key === "Escape") {
-                ev.preventDefault();
-                ev.stopPropagation();
-                setRename(null);
-              }
-              if (ev.key === "Enter") save(ev.currentTarget.value);
-            }}
-          />
-        </Show>
-        <div class="lo-layer-actions">
-          <Action
-            class="lo-plain"
-            data-on={locked() ? "" : undefined}
-            tip={locked() ? "Unlock" : "Lock"}
-            aria-label={(locked() ? "Unlock " : "Lock ") + elementName(p.item)}
-            onClick={() => toggle(id, "locked")}
-          >
-            {locked() ? icon(Lock) : icon(LockOpen)}
-          </Action>
-          <Action
-            class="lo-plain"
-            data-on={hidden() ? "" : undefined}
-            tip={hidden() ? "Show while editing" : "Hide while editing"}
-            aria-label={(hidden() ? "Show " : "Hide ") + elementName(p.item)}
-            onClick={() => toggle(id, "hidden")}
-          >
-            {hidden() ? icon(EyeOff) : icon(Eye)}
-          </Action>
-        </div>
-      </div>
+        {(url) => <img class="tree-thumb" src={url()} draggable="false" alt="" loading="lazy" />}
+      </Show>
     );
   }
-  function Group(p: ParentProps<{ name: (typeof names)[number]; count: number }>) {
-    const [open, setOpen] = e.setting<boolean>("group." + p.name, false);
+  function Label(p: { row: string; label: string }) {
+    const id = idOf(p.row);
+    const item = () => items().get(id);
+    const missing = () => {
+      const one = item();
+      return one?.kind === "encounter" && !e.host.registry().encounters.includes(one.encounter);
+    };
+    const off = () => {
+      const one = item();
+      return one?.kind === "asset" && one.disabled;
+    };
     return (
-      <Show when={p.count}>
-        <div class="lo-ogroup" data-open={String(open())}>
-          <Button
-            class="lo-ohead"
-            aria-expanded={open() ? "true" : "false"}
-            onClick={() => setOpen(!open())}
-          >
-            {icon(ChevronDown)}
-            <span>{p.name}</span>
-            <span>{p.count}</span>
-          </Button>
-          <Show when={open()}>{p.children}</Show>
-        </div>
+      <Show
+        when={rename() === p.row}
+        fallback={
+          <>
+            <span class="tree-name" title={p.label}>
+              {p.label}
+            </span>
+            <Show when={missing()}>
+              <span class="lo-warn" title="No code is registered for it">
+                {icon(TriangleAlert)}
+              </span>
+            </Show>
+            <Show when={off()}>
+              <span class="sfx-num">Off</span>
+            </Show>
+          </>
+        }
+      >
+        <RenameInput
+          value={p.label}
+          close={(name) => {
+            setRename(null);
+            if (name !== null && name.trim() !== p.label) e.edit({ type: "rename", id, name });
+          }}
+        />
       </Show>
+    );
+  }
+  function Marks(p: { id: string; label: string }) {
+    const locked = () => l.flags().locked.includes(p.id);
+    const hidden = () => l.flags().hidden.includes(p.id);
+    const press = (flag: "locked" | "hidden") => (event: MouseEvent) => {
+      event.stopPropagation();
+      toggle(p.id, flag);
+    };
+    return (
+      <span class="tree-marks">
+        <Action
+          class="lo-plain"
+          data-on={locked() ? "" : undefined}
+          tip={locked() ? "Unlock" : "Lock"}
+          aria-label={(locked() ? "Unlock " : "Lock ") + p.label}
+          onClick={press("locked")}
+        >
+          {locked() ? icon(Lock) : icon(LockOpen)}
+        </Action>
+        <Action
+          class="lo-plain"
+          data-on={hidden() ? "" : undefined}
+          tip={hidden() ? "Show while editing" : "Hide while editing"}
+          aria-label={(hidden() ? "Show " : "Hide ") + p.label}
+          onClick={press("hidden")}
+        >
+          {hidden() ? icon(EyeOff) : icon(Eye)}
+        </Action>
+      </span>
     );
   }
   return (
     <>
-      <div class="lo-outline" role="listbox" aria-multiselectable="true" aria-label="Scenery">
-        <For each={names}>
-          {(name) => (
-            <Group name={name} count={groups[name]().length}>
-              <For each={groups[name]()} keyed={(a) => a.id}>
-                {(item) => <Row item={item()} />}
-              </For>
-            </Group>
-          )}
-        </For>
+      <div
+        class="rscroll scenery"
+        onKeyDown={(ev) => {
+          if (ev.key !== "F2") return;
+          const row = (ev.target as Element).closest<HTMLElement>("[role=treeitem]")
+            ?.firstElementChild as HTMLElement | null | undefined;
+          const id = row?.dataset.row;
+          if (id && l.eligible(idOf(id))) setRename(id);
+        }}
+      >
+        <FileTree<NodeData>
+          label="Scenery"
+          nodes={nodes()}
+          values={selected()}
+          onValuesChange={select}
+          expanded={expanded()}
+          onExpandedChange={setExpanded}
+          rowProps={rowProps}
+          renderIcon={(node, open) =>
+            node.data && "id" in node.data ? (
+              <Picture id={node.data.id} />
+            ) : (
+              icon(open ? FolderOpen : Folder)
+            )
+          }
+          renderLabel={(node) => <Label row={node.value} label={node.label} />}
+          renderMeta={(node) =>
+            node.data && "id" in node.data ? (
+              <Marks id={node.data.id} label={node.label} />
+            ) : (
+              <span class="sfx-meta">
+                <span class="sfx-num">{node.children?.length}</span>
+                <Show when={node.label === "Collisions"}>
+                  {/* The row would open and close with it. */}
+                  <span onClick={(event) => event.stopPropagation()}>
+                    <Toggle
+                      tip="Draw collision boxes"
+                      hint="B"
+                      class="boxes"
+                      on={e.drawing()}
+                      change={e.toggleDrawing}
+                    >
+                      {icon(SquarePlus)}
+                    </Toggle>
+                  </span>
+                </Show>
+              </span>
+            )
+          }
+        />
       </div>
       <ContextMenu label="Object" at={menu()} close={() => setMenu(null)} entries={entries()} />
     </>
