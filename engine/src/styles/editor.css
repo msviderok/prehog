@@ -2309,6 +2309,26 @@ kbd {
   color: var(--destructive);
   font-size: 11px;
 }
+.sfx-warn {
+  color: var(--pause);
+}
+.sfx-clip {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklch, var(--secondary), transparent 55%);
+}
+.sfx-clip input[type="number"] {
+  width: 56px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
 .sfx-clear {
   width: 20px;
   height: 20px;

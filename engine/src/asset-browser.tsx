@@ -14,7 +14,7 @@ import {
 } from "./components/ui/Controls";
 import type { LayoutEditor } from "./layout-editor";
 import { uploadedName, type Source } from "./logic/placement";
-import { SfxBrowser } from "./sfx-browser";
+import { SfxComposer } from "./sfx-composer";
 import { preference } from "./library";
 import { pushRecent, toggleFavorite } from "./logic/library-filter";
 
@@ -26,7 +26,10 @@ type Entry = {
   info: string;
   image: Source;
 };
-export function AssetBrowser(props: { editor: LayoutEditor }) {
+export function AssetBrowser(props: {
+  editor: LayoutEditor;
+  sounds?: readonly import("./host").SfxAsset[];
+}) {
   const e = props.editor;
   const lib = e.itch() ? e.itchLibrary() : undefined;
   const [sfx, setSfx] = createSignal(false);
@@ -257,7 +260,7 @@ export function AssetBrowser(props: { editor: LayoutEditor }) {
           </div>
         }
       >
-        <SfxBrowser />
+        <SfxComposer sounds={props.sounds ?? []} />
       </Show>
     </Section>
   );

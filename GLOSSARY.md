@@ -55,3 +55,11 @@ _Avoid_: track, sample
 **SFX shortlist**:
 A personal collection of sounds or **Footstep candidates** kept for later comparison with their sources and license information. Shortlisting leaves the game's sounds unchanged.
 _Avoid_: playlist
+
+**SFX recipe**:
+A local, editable set of source clips (Project or **SFX library**), trim bounds, per-clip gain, pace, volume/pitch jitter, step count, and seed used to build a **Footstep candidate**. Kept out of git as a dev-only scratchpad.
+_Avoid_: preset, project, session
+
+**Baked loop**:
+The single looping audio file exported from an **SFX recipe** into the project's sound manifest and UploadThing. Once baked, the game plays the loop directly without needing the recipe.
+_Avoid_: export, render, bounce

@@ -427,7 +427,7 @@ export function mount(
                   >
                     <Scenery editor={editor} camera={camera} />
                   </Section>
-                  <AssetBrowser editor={editor} />
+                  <AssetBrowser editor={editor} sounds={engine.sounds()} />
                   <SfxPacks sounds={engine.sounds()} sectionId="ins-sfx" closed />
                   <Section id="ins-debug" title="Debug" closed change={engine.debug}>
                     <slot name="debug" />
