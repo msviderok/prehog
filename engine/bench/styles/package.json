@@ -1,0 +1,12 @@
+{
+  "name": "prehog-styles-bench",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@stylexjs/babel-plugin": "0.19.2",
+    "@stylexjs/stylex": "0.19.2",
+    "postcss": "8.5.35",
+    "postcss-selector-parser": "7.2.1",
+    "tailwindcss": "4.3.5"
+  }
+}
