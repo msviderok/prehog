@@ -889,7 +889,7 @@
 .sfx-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--e-space-2);
+  gap: 0;
   max-height: 210px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -932,10 +932,31 @@
 }
 .sfx-clip {
   display: grid;
+}
+.sfx-clip[data-open] {
+  background: color-mix(in oklch, var(--secondary), transparent 65%);
+}
+.sfx-clip-row {
+  display: flex;
+  align-items: center;
   gap: var(--e-space-4);
-  padding: 6px;
-  border: 1px solid var(--border);
+  min-height: 26px;
+  padding: 0 var(--e-space-4);
+}
+.sfx-clip-row:hover {
   background: color-mix(in oklch, var(--secondary), transparent 55%);
+}
+.sfx-clip-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sfx-clip-controls {
+  display: grid;
+  gap: var(--e-space-4);
+  padding: var(--e-space-4) var(--e-space-6) var(--e-space-6);
 }
 /* A narrow panel keeps its room for the names: the controls of a file come with the pointer or the focus. */
 .pack-group {

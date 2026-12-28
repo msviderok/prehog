@@ -16,6 +16,7 @@ export function packTree<T, F extends { file: string }>(
   files: readonly F[],
   leaf: (file: F, name: string) => T,
   folder: T,
+  prefix = "itch",
 ): TreeNode<T>[] {
   type Bucket = { folders: Map<string, Bucket>; files: TreeNode<T>[] };
   const root: Bucket = { folders: new Map(), files: [] };
@@ -30,7 +31,7 @@ export function packTree<T, F extends { file: string }>(
       bucket = next;
     }
     bucket.files.push({
-      value: `itch/${pack}/${file.file}`,
+      value: `${prefix}/${pack}/${file.file}`,
       label: name,
       data: leaf(file, name),
     });
@@ -49,12 +50,18 @@ export function packTree<T, F extends { file: string }>(
     if (cut) for (const file of list) file.short = file.label.slice(cut);
     return [...folders, ...list];
   }
-  return nodes(`itch/${pack}`, root);
+  return nodes(`${prefix}/${pack}`, root);
 }
 
 /** What a row stands for: a whole pack, or a folder or file in it. */
 export function inPack(value: string) {
   const match = /^itch[:/](\d+-\d+)(?:\/(.+))?$/.exec(value);
+  return match ? { pack: match[1]!, path: match[2] ?? "" } : null;
+}
+
+/** What a Kenney row stands for: a whole pack, or a folder or file in it. */
+export function inKenneyPack(value: string) {
+  const match = /^kenney[:/]([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(.+))?$/.exec(value);
   return match ? { pack: match[1]!, path: match[2] ?? "" } : null;
 }
 

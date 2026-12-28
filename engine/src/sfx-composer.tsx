@@ -1,10 +1,20 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
-import { AlertTriangle, Dices, Download, Play, RotateCcw, Save, Square, X } from "lucide";
+import {
+  AlertTriangle,
+  Dices,
+  Download,
+  Play,
+  RotateCcw,
+  Save,
+  SlidersHorizontal,
+  Square,
+  X,
+} from "lucide";
 import { trialEvent } from "../../engine-bridge/footstep-trial";
 import { TextField } from "./components/ui/Field";
 import { Choices } from "./components/ui/Choices";
-import { RowAction, DeleteAction } from "./components/ui/Row";
+import { RowAction, RowEnd, DeleteAction } from "./components/ui/Row";
 import { Notice, GroupHead, Value, TextLink } from "./components/ui/Text";
 import { Adjustment, NumberField } from "./components/ui/Adjustment";
 import { Button } from "./components/ui/Button";
@@ -71,6 +81,7 @@ export function createKit(setting: LayoutEditor["setting"]) {
   const [error, setError] = createSignal("");
   const [evidence, setEvidence] = createSignal<Record<string, Evidence>>({});
   const [showSources, setShowSources] = createSignal(false);
+  const [openClip, setOpenClip] = createSignal<string | null>(null);
 
   const lifetime = new AbortController();
   let pending: AbortController | undefined;
@@ -450,48 +461,84 @@ export function createKit(setting: LayoutEditor["setting"]) {
 
         <div class="sfx-list">
           <For each={recipe().clips}>
-            {(clip) => (
-              <div class="sfx-clip">
-                <div class="line">
-                  <span>{clip.label}</span>
-                  <RowAction tip="Remove clip" onClick={() => removeClip(clip.id)}>
-                    {icon(X)}
-                  </RowAction>
+            {(clip) => {
+              const expanded = () => openClip() === clip.id;
+              const summary = () => {
+                const gain = `${Math.round(clip.gain * 100)}%`;
+                if (clip.trimStart > 0 || clip.trimEnd > 0) {
+                  return `${gain} · ${clip.trimStart.toFixed(2)}–${clip.trimEnd.toFixed(2)}s`;
+                }
+                return gain;
+              };
+              return (
+                <div class="sfx-clip" data-open={expanded() ? "" : undefined}>
+                  <div class="sfx-clip-row">
+                    <span class="sfx-clip-name" title={clip.label}>
+                      {clip.label}
+                    </span>
+                    <RowEnd>
+                      <Value width="s">{summary()}</Value>
+                      <RowAction
+                        tip={expanded() ? "Hide clip controls" : "Edit gain and trim"}
+                        aria-label={`Edit ${clip.label}`}
+                        aria-pressed={expanded() ? "true" : "false"}
+                        reveal="keep"
+                        onClick={() => setOpenClip((cur) => (cur === clip.id ? null : clip.id))}
+                      >
+                        {icon(SlidersHorizontal)}
+                      </RowAction>
+                      <RowAction
+                        tip="Remove clip"
+                        aria-label={`Remove ${clip.label}`}
+                        reveal="hover"
+                        onClick={() => {
+                          if (openClip() === clip.id) setOpenClip(null);
+                          removeClip(clip.id);
+                        }}
+                      >
+                        {icon(X)}
+                      </RowAction>
+                    </RowEnd>
+                  </div>
+                  <Show when={expanded()}>
+                    <div class="sfx-clip-controls">
+                      <Adjustment
+                        label="Gain"
+                        min={0}
+                        max={200}
+                        step={5}
+                        unit="%"
+                        value={Math.round(clip.gain * 100)}
+                        change={(v) => updateClip(clip.id, { gain: v / 100 })}
+                        commit={(v) => updateClip(clip.id, { gain: v / 100 })}
+                      />
+                      <div class="pair">
+                        <NumberField
+                          label="In"
+                          min={0}
+                          max={600}
+                          step={0.01}
+                          digits={2}
+                          unit="s"
+                          value={clip.trimStart}
+                          commit={(trimStart) => updateClip(clip.id, { trimStart })}
+                        />
+                        <NumberField
+                          label="Out"
+                          min={0}
+                          max={600}
+                          step={0.01}
+                          digits={2}
+                          unit="s"
+                          value={clip.trimEnd}
+                          commit={(trimEnd) => updateClip(clip.id, { trimEnd })}
+                        />
+                      </div>
+                    </div>
+                  </Show>
                 </div>
-                <Adjustment
-                  label="Gain"
-                  min={0}
-                  max={200}
-                  step={5}
-                  unit="%"
-                  value={Math.round(clip.gain * 100)}
-                  change={(v) => updateClip(clip.id, { gain: v / 100 })}
-                  commit={(v) => updateClip(clip.id, { gain: v / 100 })}
-                />
-                <div class="pair">
-                  <NumberField
-                    label="In"
-                    min={0}
-                    max={600}
-                    step={0.01}
-                    digits={2}
-                    unit="s"
-                    value={clip.trimStart}
-                    commit={(trimStart) => updateClip(clip.id, { trimStart })}
-                  />
-                  <NumberField
-                    label="Out"
-                    min={0}
-                    max={600}
-                    step={0.01}
-                    digits={2}
-                    unit="s"
-                    value={clip.trimEnd}
-                    commit={(trimEnd) => updateClip(clip.id, { trimEnd })}
-                  />
-                </div>
-              </div>
-            )}
+              );
+            }}
           </For>
         </div>
 

@@ -64,6 +64,22 @@ const sampleClips = [
     trimEnd: 0,
     gain: 1,
   },
+  {
+    id: "e",
+    label: "footstep00.ogg",
+    source: {
+      kind: "kenney",
+      pack: "rpg-audio",
+      file: "Audio/footstep00.ogg",
+      sha256: "c".repeat(64),
+      sourceUrl: "https://kenney.nl/assets/rpg-audio",
+      creator: "Kenney",
+      license: "CC0 1.0",
+    },
+    trimStart: 0,
+    trimEnd: 0,
+    gain: 1,
+  },
 ];
 
 test("buildSequence is deterministic for a given seed and avoids immediate repeats", () => {
@@ -98,8 +114,9 @@ test("validateRecipe accepts valid mixed sources and rejects invalid input", () 
   });
   assert.ok(valid);
   assert.equal(valid.name, "stone-steps");
-  assert.equal(valid.clips.length, 4);
+  assert.equal(valid.clips.length, 5);
   assert.equal(clipSourceKey(valid.clips[3].source), "ggs:bsb-0514");
+  assert.equal(clipSourceKey(valid.clips[4].source), `kenney:${"c".repeat(64)}`);
   assert.equal(validateRecipe(null), null);
   assert.equal(validateRecipe({ name: "bad", clips: [{ id: "x" }] }), null);
   assert.equal(slugifyRecipeName("  My Footsteps!!  "), "my-footsteps");
