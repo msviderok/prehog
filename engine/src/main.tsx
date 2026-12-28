@@ -17,6 +17,7 @@ import {
   Smartphone,
   SquarePlus,
   Tablet,
+  Volume2,
   X,
   type IconNode,
 } from "lucide";
@@ -368,6 +369,8 @@ export function mount(
           return shown() ? closePanel() : openPlace(lastPlace());
         case "phone":
           return engine.phone(!phoneOut());
+        case "search":
+          return focusSearch();
         case "view-fit":
           return show("fit");
         case "view-desktop":
@@ -376,6 +379,20 @@ export function mount(
           return show("tablet");
         case "view-phone":
           return show("phone");
+      }
+      return false;
+    }
+    function focusSearch(): boolean {
+      if (!isOpen()) return false;
+      const candidates = root.querySelectorAll<HTMLInputElement>(
+        'input[type="search"], input[aria-label^="Search" i], input[placeholder^="Search" i]',
+      );
+      for (const input of candidates) {
+        if (input.disabled || input.closest("[hidden], [data-open='false']")) continue;
+        if (!input.getClientRects().length) continue;
+        input.focus();
+        input.select();
+        return true;
       }
       return false;
     }
@@ -440,6 +457,7 @@ export function mount(
     window.addEventListener("resize", relayout, { signal });
     relayout();
     const kit = editor?.itch() ? createKit(editor.setting) : undefined;
+    const quickListen = editor?.setting<boolean>("sfx-quick-listen", false);
     const slotted = ([id, name]: readonly [Tool, string]): Part => ({
       id,
       name,
@@ -454,12 +472,24 @@ export function mount(
           {
             id: "library",
             name: "Library",
+            actions: () => (
+              <Toggle
+                side="top"
+                class="quick-listen"
+                tip="Quick listen (play on hover & arrow keys)"
+                on={quickListen ? quickListen[0]() : false}
+                change={(on) => quickListen?.[1](on)}
+              >
+                {icon(Volume2)}
+              </Toggle>
+            ),
             body: () => (
               <SfxPacks
                 sounds={engine.sounds()}
                 kit={kit}
                 setting={editor.setting}
                 active={composing()}
+                quickListen={quickListen ? quickListen[0]() : false}
               />
             ),
           },

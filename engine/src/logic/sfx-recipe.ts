@@ -11,6 +11,15 @@ export type RecipeClipSource =
       name: string;
       url: string;
       group?: string;
+    }
+  | {
+      kind: "ggs";
+      id: string;
+      name: string;
+      url: string;
+      sourceUrl?: string;
+      creator?: string;
+      license?: string;
     };
 
 export type RecipeClip = {
@@ -78,7 +87,9 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export function clipSourceKey(source: RecipeClipSource): string {
-  return source.kind === "itch" ? `itch:${source.sha256}` : `project:${source.url}`;
+  if (source.kind === "itch") return `itch:${source.sha256}`;
+  if (source.kind === "ggs") return `ggs:${source.id}`;
+  return `project:${source.url}`;
 }
 
 export function recipeDuration(recipe: Pick<SfxRecipe, "stepCount" | "pace">): number {
@@ -178,6 +189,23 @@ export function validateRecipe(raw: unknown): SfxRecipe | null {
         name: s.name,
         url: s.url,
         ...(typeof s.group === "string" ? { group: s.group } : {}),
+      };
+    } else if (
+      s.kind === "ggs" &&
+      typeof s.id === "string" &&
+      s.id.trim().length > 0 &&
+      typeof s.name === "string" &&
+      typeof s.url === "string" &&
+      /^https:\/\//.test(s.url)
+    ) {
+      source = {
+        kind: "ggs",
+        id: s.id.trim(),
+        name: s.name,
+        url: s.url,
+        ...(typeof s.sourceUrl === "string" ? { sourceUrl: s.sourceUrl } : {}),
+        ...(typeof s.creator === "string" ? { creator: s.creator } : {}),
+        ...(typeof s.license === "string" ? { license: s.license } : {}),
       };
     } else {
       return null;

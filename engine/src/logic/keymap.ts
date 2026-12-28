@@ -7,7 +7,8 @@ export type KeyAction =
   | "view-tablet"
   | "view-phone"
   | "sidebar"
-  | "phone";
+  | "phone"
+  | "search";
 export type KeyInput = {
   key: string;
   code: string;
@@ -27,6 +28,7 @@ export const bindings = [
   { key: "]", action: "sidebar", title: "Open or close the panel" },
   { key: "P", action: "phone", title: "Hedgehog's phone" },
   { key: "?", action: "help", title: "Shortcuts" },
+  { key: "/", action: "search", title: "Focus search" },
 ] as const;
 const keys = new Map<string, KeyAction>(bindings.map((b) => [b.key.toLowerCase(), b.action]));
 const edit = ["h", "b", "f", "+", "=", "-", "delete", "backspace"];

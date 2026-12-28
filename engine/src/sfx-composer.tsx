@@ -1,6 +1,6 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- Scoped editor CSS. */
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
-import { AlertTriangle, Dices, Download, Play, Save, Square, Trash2, X } from "lucide";
+import { AlertTriangle, Dices, Download, Play, RotateCcw, Save, Square, Trash2, X } from "lucide";
 import { trialEvent } from "../../engine-bridge/footstep-trial";
 import { Button } from "./components/ui/Button";
 import { Action, AudioRange, Input, Segments, Select, icon } from "./components/ui/Controls";
@@ -12,6 +12,7 @@ import {
   STEP_COUNTS,
   clipSourceKey,
   defaultRecipe,
+  mulberry32,
   recipeDuration,
   slugifyRecipeName,
   type RecipeClip,
@@ -144,6 +145,26 @@ export function createKit(setting: LayoutEditor["setting"]) {
     setRecipe({ ...recipe(), ...patch });
   }
 
+  function addClips(clips: Omit<RecipeClip, "id" | "trimStart" | "trimEnd" | "gain">[]) {
+    if (!clips.length) return;
+    const seen = new Set(selectedKeys());
+    const added: RecipeClip[] = [];
+    for (const clip of clips) {
+      const key = clipSourceKey(clip.source);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (clip.source.kind === "itch") fetchEvidenceFor(clip.source.pack);
+      added.push({
+        ...clip,
+        id: key,
+        trimStart: 0,
+        trimEnd: 0,
+        gain: 1,
+      });
+    }
+    if (added.length) updateRecipe({ clips: [...recipe().clips, ...added] });
+  }
+
   function addOrRemoveClip(clip: RecipeClip) {
     const key = clipSourceKey(clip.source);
     if (selectedKeys().has(key)) {
@@ -174,12 +195,17 @@ export function createKit(setting: LayoutEditor["setting"]) {
     }
   }
 
-  async function runRecipe(target: "preview" | "trial") {
-    if (target === "preview" && playing()) {
+  async function runRecipe(target: "preview" | "trial", restart = false) {
+    if (target === "preview" && playing() && !restart) {
       stopAudio();
       return;
     }
-    stopAudio();
+    if (restart) {
+      pending?.abort();
+      pending = undefined;
+    } else {
+      stopAudio();
+    }
     setError("");
     setStatus("");
     const controller = new AbortController();
@@ -192,7 +218,7 @@ export function createKit(setting: LayoutEditor["setting"]) {
         return;
       }
       if (target === "trial") {
-        setPlaying(false);
+        stopAudio();
         if (
           window.dispatchEvent(new CustomEvent(trialEvent, { detail: player, cancelable: true }))
         ) {
@@ -202,6 +228,7 @@ export function createKit(setting: LayoutEditor["setting"]) {
         setStatus("Footstep trial active");
         return;
       }
+      preview?.dispose();
       preview = player;
       player.move(true, running());
     } catch (err) {
@@ -226,8 +253,25 @@ export function createKit(setting: LayoutEditor["setting"]) {
 
   function rerollSeed() {
     const seed = Math.floor(Math.random() * 1_000_000) + 1;
-    updateRecipe({ seed });
-    if (playing()) void runRecipe("preview");
+    const rng = mulberry32(seed);
+    const volume = Math.round((0.6 + rng() * 0.3) * 100) / 100;
+    const pace = Math.round((1.2 + rng() * 1.6) * 20) / 20;
+    const volumeJitter = Math.round((0.05 + rng() * 0.2) * 100) / 100;
+    const pitchJitter = Math.round((0.03 + rng() * 0.13) * 100) / 100;
+    updateRecipe({ seed, volume, pace, volumeJitter, pitchJitter });
+    if (playing()) void runRecipe("preview", true);
+  }
+
+  function resetSettings() {
+    const defaults = defaultRecipe(recipe().name);
+    updateRecipe({
+      stepCount: defaults.stepCount,
+      pace: defaults.pace,
+      volume: defaults.volume,
+      volumeJitter: defaults.volumeJitter,
+      pitchJitter: defaults.pitchJitter,
+    });
+    if (playing()) preview?.tune(defaults.volume, defaults.pace);
   }
 
   async function saveRecipe() {
@@ -523,7 +567,10 @@ export function createKit(setting: LayoutEditor["setting"]) {
           <small>
             {formatSeconds(recipeDuration(recipe()))} · #{recipe().seed}
           </small>
-          <Action tip="Re-roll seed" onClick={rerollSeed}>
+          <Action tip="Reset to defaults" onClick={resetSettings}>
+            {icon(RotateCcw)}
+          </Action>
+          <Action tip="Re-roll seed & settings" onClick={rerollSeed}>
             {icon(Dices)}
           </Action>
         </div>
@@ -571,6 +618,7 @@ export function createKit(setting: LayoutEditor["setting"]) {
       ),
     ],
     has: (source: RecipeClip["source"]) => selectedKeys().has(clipSourceKey(source)),
+    addMany: addClips,
     toggle: (clip: Omit<RecipeClip, "id" | "trimStart" | "trimEnd" | "gain">) =>
       addOrRemoveClip({
         ...clip,

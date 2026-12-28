@@ -93,6 +93,10 @@
   background: var(--secondary);
   color: var(--foreground);
 }
+.quick-listen[aria-pressed="true"] {
+  background: var(--sidebar-primary);
+  color: var(--sidebar-primary-foreground);
+}
 .tgl[aria-pressed="false"] .lo-glyph {
   opacity: 0.4;
 }
@@ -111,6 +115,10 @@
   }
   .tgl[aria-pressed="false"]:enabled:hover {
     color: var(--foreground);
+  }
+  .quick-listen[aria-pressed="true"]:enabled:hover {
+    background: color-mix(in oklch, var(--sidebar-primary), white 10%);
+    color: var(--sidebar-primary-foreground);
   }
   .button[data-variant="primary"]:enabled:hover {
     background: color-mix(in oklch, var(--primary), white 10%);
@@ -2155,6 +2163,23 @@ kbd {
   font-size: 11px;
   font-weight: 600;
 }
+.sfx-groups > .section > .section-head {
+  z-index: 2;
+}
+.sfx-subgroups {
+  padding-left: 10px;
+}
+.sfx-subgroups .section-head {
+  position: static;
+  background: none;
+}
+.sfx-subgroups .section {
+  background: none;
+}
+.sfx-subgroups .sfx-group {
+  background: none;
+  padding: 0 6px 6px;
+}
 .sfx-dl {
   flex: none;
   width: 22px;
@@ -2477,6 +2502,16 @@ kbd {
 .sfx-library .sfx-line small {
   margin-left: auto;
   color: var(--muted-foreground);
+}
+.sfx-library .sfx-batch > small {
+  margin-left: 0;
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.sfx-library .sfx-batch > .button:not([data-size="icon-sm"]) {
+  flex: none;
+  height: 24px;
+  padding: 0 8px;
 }
 .sfx-add {
   width: 22px;
