@@ -1,19 +1,39 @@
+import { DEBUG_SOUND_ENTRIES, setSoundRate, setSoundVolume } from '@/audio'
+import { audition } from '@/audio/audition'
+import { useAudioManager } from '@/audio/context'
+import { DEFAULT_FOOTSTEP_SETTINGS } from '@/audio/footsteps'
+import { audioLatency, MAX_AUDIO_LATENCY_MS, MIN_AUDIO_LATENCY_MS } from '@/audio/latency'
+import audioIndexSource from '@/audio/index.ts?raw'
+import soundManifest from '@/audio/manifest.json'
+import { sound } from '@/audio/sound'
+import { api } from '@/convex/api'
+import { SKIN_INDEX } from '@/lib/constants'
 import { freeze } from '@/lib/freeze'
 import { withoutHeld } from '@/lib/held-keys'
+import { useSingleFlightMutation } from '@/lib/useSingleFlightMutation'
+import { encounterPrefs } from '@/routes/_authed/-components/encounter-ui/encounterPrefs'
 import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
 import { framing } from '@/routes/_authed/-components/framing/framing'
 import { layoutBackend, layoutSurface } from '@/routes/_authed/-components/layoutEditor'
+import { filmGrain } from '@/routes/_authed/main/-tour/filmGrain'
 import { getHotkeyManager, getKeyStateTracker } from '@tanstack/solid-hotkeys'
+import { useLocation, useNavigate } from '@tanstack/solid-router'
 import { useConvexClient } from 'convex-solidjs'
-import { createEffect, createSignal, on, onCleanup, onMount } from 'solid-js'
+import { createEffect, createRoot, createSignal, on, onCleanup, onMount } from 'solid-js'
 import { editorURL, gameURL } from '../../../engine-bridge/url'
-
-import { layout, type EngineHost, type SfxAsset } from '../../../engine/src/host'
-import soundManifest from '@/audio/manifest.json'
-import audioIndexSource from '@/audio/index.ts?raw'
+import {
+  layout,
+  type EngineAudioApi,
+  type EngineHost,
+  type EnginePlayerApi,
+  type EngineWorldApi,
+  type SfxAsset,
+} from '../../../engine/src/host'
 import { fitFrame, readView } from '../../../engine/src/logic/frame'
+import { createAudioSyncCalibration } from './createAudioSyncCalibration'
 import { engine as engineSwitch } from './engine'
 import './engine-frame.css'
+import { LOOKS } from './phone/looks'
 import { phone } from './phone/phone'
 
 const onPhone = (event: Event) =>
@@ -27,6 +47,16 @@ const isTyping = (event: Event) =>
         node instanceof HTMLElement &&
         (node.isContentEditable || node.matches('input:not([type=checkbox], [type=range]), textarea, select')),
     )
+
+const ROUTES = [
+  { label: 'Main', scene: 'main', to: '/main' },
+  { label: 'Tour', scene: 'tour', to: '/tour' },
+  { label: 'App', scene: 'application', to: '/application' },
+  { label: 'Pet', scene: 'pet', to: '/pet' },
+  { label: 'Personal', scene: 'personal', to: '/personal' },
+] as const
+
+const SKIN_ENTRIES = Object.entries(SKIN_INDEX) as Array<[keyof typeof SKIN_INDEX, number]>
 
 /**
  * Mounts and unmounts the engine. Shift+Enter does both. It also opens from the phone, see `engine.ts`, or with
@@ -95,10 +125,27 @@ const SFX_ASSETS: SfxAsset[] = Object.entries(soundManifest).map(([name, entry])
 export function EngineToggle() {
   if (typeof window === 'undefined' || window.parent !== window) return null
   const client = useConvexClient()
-  const { gameState, scene, player, interaction, popover } = useGlobalState()
+  const { gameState, scene, player, interaction, popover, dialog, touchPhysics } = useGlobalState()
+  const { footstepSettings, updateFootstepSettings, resetFootstepSettings, getFootstepReadout } = useAudioManager()
+  const navigate = useNavigate()
+  const routeLocation = useLocation()
+  const setScene = useSingleFlightMutation(api.gameState.setScene)
+  const updateVisuals = useSingleFlightMutation(api.gameState.updateVisuals)
+  const updatePhone = useSingleFlightMutation(api.gameState.updatePhone)
+  const calibration = createAudioSyncCalibration({ isMuted: () => false })
   const { isOpen: open, setOpen } = engineSwitch
   const desktop = matchMedia('(min-width:900px) and (min-height:600px), (hover: hover) and (pointer: fine)')
   const [enabled, setEnabled] = createSignal(desktop.matches)
+  const [audioState, setAudioState] = createSignal<Record<string, { volume: number; rate: number }>>(
+    Object.fromEntries(
+      DEBUG_SOUND_ENTRIES.map((e) => [
+        e.id,
+        { volume: Number(e.defaultVolume.toFixed(2)), rate: Number(e.defaultRate.toFixed(2)) },
+      ]),
+    ),
+  )
+  const [playingLoops, setPlayingLoops] = createSignal<Record<string, boolean>>({})
+  let teleporting = false
   let dispose: (() => void) | undefined
   let unmountCurrent: (() => void) | undefined
   let activeEngine: EngineHost | undefined
@@ -107,6 +154,258 @@ export function EngineToggle() {
   let releaseKeyboard: (() => void) | undefined
   let element: HTMLElement | undefined
   const url = (next: URL) => History.prototype.replaceState.call(history, history.state, '', next)
+
+  const worldApi: EngineWorldApi = {
+    settings: () => touchPhysics.world(),
+    saveState: () => touchPhysics.saveState(),
+    subscribe(cb) {
+      let stop = () => {}
+      let alive = true
+      createRoot((dispose) => {
+        stop = () => {
+          alive = false
+          dispose()
+        }
+        createEffect(() => {
+          const next = { settings: touchPhysics.world(), saveState: touchPhysics.saveState() }
+          queueMicrotask(() => alive && cb(next))
+        })
+      })
+      return stop
+    },
+    update: (patch) => touchPhysics.updateWorld(patch),
+    reset: () => touchPhysics.reset(),
+    previewGrain: (on) => filmGrain.setPreviewing(on),
+    readout: () => {
+      const { source, hop } = player.touchReadout()
+      const direction = player.direction()
+      const facing = player.facingDirection() === 'left' ? '←' : '→'
+      const speed = player.__gameloop.speed.toFixed(2)
+      const motion = player.isRunning() ? ' run' : player.isWalking() ? ' walk' : ''
+      const air = hop
+        ? `${hop.phase} ${Math.round(hop.elapsed)}ms lift ${Math.round(hop.lift)}px · locked ${hop.speed.toFixed(2)}×`
+        : 'grounded'
+      return [
+        ['Source', source],
+        ['Direction', `${direction < 0 ? '←' : direction > 0 ? '→' : '·'} facing ${facing}`],
+        ['Speed', `${speed}×${motion}`],
+        ['Air', air],
+      ]
+    },
+  }
+
+  const playerToolsApi: EnginePlayerApi = {
+    scenes: ROUTES.map((route) => ({ id: route.scene, label: route.label })),
+    currentScene: () => ROUTES.find((route) => routeLocation().pathname.startsWith(route.to))?.scene,
+    subscribe(cb) {
+      let stop = () => {}
+      let alive = true
+      createRoot((dispose) => {
+        stop = () => {
+          alive = false
+          dispose()
+        }
+        createEffect(() => {
+          const next = {
+            scene: ROUTES.find((route) => routeLocation().pathname.startsWith(route.to))?.scene,
+            skin: player.skin(),
+            phone: player.phone(),
+            canCloseDialog: interaction.isActive(),
+          }
+          queueMicrotask(() => alive && cb(next))
+        })
+      })
+      return stop
+    },
+    async teleport(newScene) {
+      if (teleporting) return
+      teleporting = true
+      try {
+        if (interaction.isActive()) interaction.finish()
+        const targetX = player.x
+        gameState.initiateSceneChange(newScene)
+        await setScene.mutate({ scene: newScene, x: targetX })
+        await navigate({ to: `/${newScene}` })
+        gameState.update(newScene)
+      } finally {
+        gameState.sceneChangeSettled()
+        teleporting = false
+      }
+    },
+    skins: SKIN_ENTRIES.map(([name, id]) => ({ id, label: name[0]!.toUpperCase() + name.slice(1) })),
+    skin: () => player.skin(),
+    setSkin(skin) {
+      player.setSkin(skin)
+      void updateVisuals.mutate({ skin, hat: player.hat() ?? 0 })
+    },
+    phones: LOOKS.map((look, id) => ({ id, label: look.name })),
+    phone: () => player.phone(),
+    setPhone(next) {
+      player.setPhone(next)
+      engineSwitch.setPhoneOut(true)
+      void updatePhone.mutate({ phone: next })
+    },
+    unlock: () => player.setLocked(false),
+    canCloseDialog: () => interaction.isActive(),
+    closeDialog: () => interaction.finish(),
+    showHiddenTips: () => encounterPrefs.showAllTips(),
+  }
+
+  function updateEntry(id: string, patch: { volume?: number; rate?: number }) {
+    const entry = DEBUG_SOUND_ENTRIES.find((item) => item.id === id)
+    if (!entry) return
+    if (patch.volume !== undefined) setSoundVolume(entry.sound, patch.volume)
+    if (patch.rate !== undefined) setSoundRate(entry.sound, patch.rate)
+    setAudioState((prev) => ({
+      ...prev,
+      [id]: {
+        volume: patch.volume ?? prev[id]?.volume ?? entry.defaultVolume,
+        rate: patch.rate ?? prev[id]?.rate ?? entry.defaultRate,
+      },
+    }))
+  }
+
+  function audioSnapshot() {
+    const state = audioState()
+    const loops = playingLoops()
+    return {
+      muted: !sound.on(),
+      latencyMs: audioLatency.offsetMs(),
+      calibration: {
+        running: calibration.running(),
+        activeBeat: calibration.activeBeat(),
+        reportedMs: calibration.reportedMs(),
+      },
+      entries: DEBUG_SOUND_ENTRIES.map((entry) => {
+        const cur = state[entry.id]
+        return {
+          id: entry.id,
+          label: entry.label,
+          group: entry.group,
+          isLoop: Boolean(entry.isLoop),
+          defaultVolume: Number(entry.defaultVolume.toFixed(2)),
+          defaultRate: Number(entry.defaultRate.toFixed(2)),
+          volume: cur?.volume ?? Number(entry.defaultVolume.toFixed(2)),
+          rate: cur?.rate ?? Number(entry.defaultRate.toFixed(2)),
+          playing: Boolean(entry.isLoop && loops[entry.id]),
+        }
+      }),
+      footstep: footstepSettings(),
+    }
+  }
+
+  const audioApi: EngineAudioApi = {
+    latencyMinMs: MIN_AUDIO_LATENCY_MS,
+    latencyMaxMs: MAX_AUDIO_LATENCY_MS,
+    snapshot: audioSnapshot,
+    subscribe(cb) {
+      let stop = () => {}
+      let alive = true
+      createRoot((dispose) => {
+        stop = () => {
+          alive = false
+          dispose()
+        }
+        createEffect(() => {
+          const next = audioSnapshot()
+          queueMicrotask(() => alive && cb(next))
+        })
+      })
+      return stop
+    },
+    muted: () => !sound.on(),
+    setMuted: (muted) => sound.set(!muted),
+    latencyMs: () => audioLatency.offsetMs(),
+    setLatencyMs: (ms) => audioLatency.set(ms),
+    resetLatency: () => audioLatency.reset(),
+    calibration: () => ({
+      running: calibration.running(),
+      activeBeat: calibration.activeBeat(),
+      reportedMs: calibration.reportedMs(),
+    }),
+    toggleCalibration: () => calibration.toggle(),
+    stopCalibration: () => calibration.stop(),
+    entries: () => {
+      const state = audioState()
+      const loops = playingLoops()
+      return DEBUG_SOUND_ENTRIES.map((entry) => {
+        const cur = state[entry.id]
+        return {
+          id: entry.id,
+          label: entry.label,
+          group: entry.group,
+          isLoop: Boolean(entry.isLoop),
+          defaultVolume: Number(entry.defaultVolume.toFixed(2)),
+          defaultRate: Number(entry.defaultRate.toFixed(2)),
+          volume: cur?.volume ?? Number(entry.defaultVolume.toFixed(2)),
+          rate: cur?.rate ?? Number(entry.defaultRate.toFixed(2)),
+          playing: Boolean(entry.isLoop && loops[entry.id]),
+        }
+      })
+    },
+    updateEntry,
+    resetEntry(id) {
+      const entry = DEBUG_SOUND_ENTRIES.find((item) => item.id === id)
+      if (!entry) return
+      updateEntry(id, {
+        volume: Number(entry.defaultVolume.toFixed(2)),
+        rate: Number(entry.defaultRate.toFixed(2)),
+      })
+    },
+    toggleEntry(id) {
+      const entry = DEBUG_SOUND_ENTRIES.find((item) => item.id === id)
+      if (!entry) return
+      const cur = audioState()[id]
+      if (cur) {
+        setSoundVolume(entry.sound, cur.volume)
+        setSoundRate(entry.sound, cur.rate)
+      }
+      if (entry.isLoop) {
+        if (entry.sound.playing()) {
+          entry.sound.stop()
+          setPlayingLoops((prev) => ({ ...prev, [id]: false }))
+        } else {
+          audition(entry.sound, entry.sprite)
+          setPlayingLoops((prev) => ({ ...prev, [id]: true }))
+        }
+      } else {
+        entry.sound.stop()
+        audition(entry.sound, entry.sprite)
+      }
+    },
+    stopAll() {
+      for (const entry of DEBUG_SOUND_ENTRIES) entry.sound.stop()
+      setPlayingLoops({})
+    },
+    resetAll() {
+      for (const entry of DEBUG_SOUND_ENTRIES) {
+        updateEntry(entry.id, {
+          volume: Number(entry.defaultVolume.toFixed(2)),
+          rate: Number(entry.defaultRate.toFixed(2)),
+        })
+      }
+      resetFootstepSettings()
+    },
+    footstep: () => footstepSettings(),
+    footstepDefaults: () => DEFAULT_FOOTSTEP_SETTINGS,
+    updateFootstep: (patch) => updateFootstepSettings(patch),
+    resetFootstep: () => resetFootstepSettings(),
+    footstepReadout: () => getFootstepReadout(),
+  }
+
+  function readouts(): readonly (readonly [string, string])[] {
+    const scaleVal = getComputedStyle(document.documentElement).getPropertyValue('--scale').trim() || '1'
+    return [
+      ['route', routeLocation().pathname],
+      ['player.x', String(Math.round(player.__gameloop.tx * 100) / 100)],
+      ['camera.tx', `${Math.round(scene.tx)}px`],
+      ['--scale', Number(scaleVal).toFixed(2)],
+      ['popover', popover.activeNodeId() ?? '—'],
+      ['dialog', dialog.activeNodeId() ?? '—'],
+      ['action', `${player.action()}${player.isLocked() ? ' (locked)' : ''}`],
+    ]
+  }
+
   function clearFrame() {
     const root = document.documentElement
     root.removeAttribute('data-engine')
@@ -135,9 +434,9 @@ export function EngineToggle() {
     dispose?.()
     dispose = undefined
     freeze.stop()
-    engineSwitch.setTool(null)
-    engineSwitch.setShown({ hitboxes: false, readouts: false })
-    engineSwitch.setElement(undefined)
+    calibration.stop()
+    filmGrain.setPreviewing(false)
+    document.documentElement.removeAttribute('data-debug-hitboxes')
     engineSwitch.setPhoneOut(false)
     engineSwitch.setCamera(undefined)
     element?.remove()
@@ -213,7 +512,6 @@ export function EngineToggle() {
     host.className = 'engine-host'
     host.dataset.engineHost = ''
     document.body.append(host)
-    engineSwitch.setElement(host)
     setOpen(true)
     url(editorURL(location.href, playground))
     let mine = (_event: KeyboardEvent) => true
@@ -223,6 +521,10 @@ export function EngineToggle() {
       ...surface,
       backend: layoutBackend(client),
       sounds: () => SFX_ASSETS,
+      world: worldApi,
+      playerTools: playerToolsApi,
+      audio: audioApi,
+      readouts,
       layout(next) {
         layout(next)
         engineSwitch.setPreview(!!next.preview)
@@ -234,8 +536,12 @@ export function EngineToggle() {
       jump: () => void player.jump(),
       freeze: (on) => (on ? freeze.start((target) => !!target && host.contains(target)) : freeze.stop()),
       keys: (next) => void (mine = next),
-      tool: (part) => void engineSwitch.setTool(part),
-      show: (what) => void engineSwitch.setShown(what),
+      show: (what) => {
+        if (import.meta.env.DEV && typeof document !== 'undefined') {
+          if (what.hitboxes) document.documentElement.setAttribute('data-debug-hitboxes', 'true')
+          else document.documentElement.removeAttribute('data-debug-hitboxes')
+        }
+      },
       phone: engineSwitch.setPhoneOut,
       exit,
     }

@@ -2,14 +2,7 @@ import { defineSchema, defineTable } from 'convex/server'
 import type { Validator } from 'convex/values'
 import { v } from 'convex/values'
 import { layoutKey, snapshot, uploadFields } from './layoutPublishingFields'
-import {
-  introTourStatus,
-  introTourStep,
-  introTourTrack,
-  sceneSchema,
-  touchPhysicsSettings,
-  walkthroughStopId,
-} from './fields'
+import { introTourStatus, introTourStep, introTourTrack, sceneSchema, worldSettings, walkthroughStopId } from './fields'
 
 export default defineSchema({
   layout_uploads: defineTable(uploadFields.extend({ uploadedAt: v.number() })).index('by_sha256', ['sha256']),
@@ -45,7 +38,7 @@ export default defineSchema({
     startedAt: v.number(),
     count: v.number(),
   }).index('by_key', ['key']),
-  touch_physics_settings: defineTable({ settings: touchPhysicsSettings, updatedAt: v.number() }),
+  world_settings: defineTable({ settings: worldSettings, updatedAt: v.number() }),
   application_walkthrough: defineTable({
     userId: v.id('users'),
     visited: v.array(walkthroughStopId),

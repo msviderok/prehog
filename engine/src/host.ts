@@ -1,5 +1,10 @@
 import type { LayoutBackend, LayoutHost } from "../../engine-bridge/layout";
 import type { CurrentScene, Point, Rect } from "../../engine-bridge/layout-types";
+import type {
+  ShadowSettings,
+  TouchPhysics,
+  WorldSettings,
+} from "../../engine-bridge/world-settings";
 
 export type FrameLayout = {
   /** Gap reserved around the game frame, in CSS px of the viewport. */
@@ -36,14 +41,123 @@ export type SfxAsset = {
   readonly usedIn?: readonly string[];
 };
 
-/** The parts of the game's own tools. */
-export type Tool = "touch" | "void" | "float" | "film" | "go" | "outfit" | "fixes" | "mix";
+export type WorldSaveState = "idle" | "saving" | "saved" | "error";
+
+export type WorldPatch = {
+  filmGrain?: number;
+  shadow?: Partial<ShadowSettings>;
+  touch?: Partial<TouchPhysics>;
+};
+
+export type EngineWorldApi = {
+  settings(): WorldSettings;
+  saveState(): WorldSaveState;
+  subscribe(
+    cb: (state: { settings: WorldSettings; saveState: WorldSaveState }) => void,
+  ): () => void;
+  update(patch: WorldPatch): void;
+  reset(): void;
+  previewGrain(on: boolean): void;
+  readout(): readonly (readonly [string, string])[];
+};
+
+export type EnginePlayerApi = {
+  readonly scenes: readonly { readonly id: CurrentScene; readonly label: string }[];
+  currentScene(): CurrentScene | undefined;
+  subscribe(
+    cb: (state: {
+      scene: CurrentScene | undefined;
+      skin: number;
+      phone: number;
+      canCloseDialog: boolean;
+    }) => void,
+  ): () => void;
+  teleport(scene: CurrentScene): Promise<void>;
+  readonly skins: readonly { readonly id: number; readonly label: string }[];
+  skin(): number;
+  setSkin(skin: number): void;
+  readonly phones: readonly { readonly id: number; readonly label: string }[];
+  phone(): number;
+  setPhone(phone: number): void;
+  unlock(): void;
+  canCloseDialog(): boolean;
+  closeDialog(): void;
+  showHiddenTips(): void;
+};
+
+export type MixEntry = {
+  readonly id: string;
+  readonly label: string;
+  readonly group: string;
+  readonly isLoop: boolean;
+  readonly defaultVolume: number;
+  readonly defaultRate: number;
+  readonly volume: number;
+  readonly rate: number;
+  readonly playing: boolean;
+};
+
+export type FootstepSpatial = {
+  readonly minVolume: number;
+  readonly maxVolume: number;
+  readonly maxPan: number;
+};
+
+export type EngineAudioSnapshot = {
+  readonly muted: boolean;
+  readonly latencyMs: number;
+  readonly calibration: {
+    readonly running: boolean;
+    readonly activeBeat: number;
+    readonly reportedMs: number | null;
+  };
+  readonly entries: readonly MixEntry[];
+  readonly footstep: FootstepSpatial;
+};
+
+export type EngineAudioApi = {
+  readonly latencyMinMs: number;
+  readonly latencyMaxMs: number;
+  snapshot(): EngineAudioSnapshot;
+  subscribe(cb: (state: EngineAudioSnapshot) => void): () => void;
+  muted(): boolean;
+  setMuted(muted: boolean): void;
+  latencyMs(): number;
+  setLatencyMs(ms: number): void;
+  resetLatency(): void;
+  calibration(): {
+    readonly running: boolean;
+    readonly activeBeat: number;
+    readonly reportedMs: number | null;
+  };
+  toggleCalibration(): void;
+  stopCalibration(): void;
+  entries(): readonly MixEntry[];
+  updateEntry(id: string, patch: { volume?: number; rate?: number }): void;
+  resetEntry(id: string): void;
+  toggleEntry(id: string): void;
+  stopAll(): void;
+  resetAll(): void;
+  footstep(): FootstepSpatial;
+  footstepDefaults(): FootstepSpatial;
+  updateFootstep(patch: Partial<FootstepSpatial>): void;
+  resetFootstep(): void;
+  footstepReadout(): { readonly volume: number; readonly pan: number; readonly depthT: number };
+};
 
 export type EngineHost = {
   host: LayoutHost;
   backend: LayoutBackend;
   /** Uploaded sound effects for the engine's SFX browser. */
   sounds(): readonly SfxAsset[];
+  /** Unified world tuning (film grain, shadow, touch physics), backed by Convex. */
+  world: EngineWorldApi;
+  /** Player teleport, outfit, and quick-fix actions. */
+  playerTools: EnginePlayerApi;
+  /** Audio mixer, footstep spatial settings, and latency calibration. */
+  audio: EngineAudioApi;
+  /** Live key-value pairs for the readouts overlay. */
+  readouts(): readonly (readonly [string, string])[];
   clip(): DOMRect;
   bounds(id: string): DOMRect | null;
   /** Every Player in the active Scene, with the collision foot box in Scene percent; `me` marks the local Player. */
@@ -68,9 +182,7 @@ export type EngineHost = {
   keys(mine: (event: KeyboardEvent) => boolean): void;
   /** Applies the layout to [data-game-frame] via CSS custom properties on <html>. */
   layout(next: FrameLayout): void;
-  /** Which of the game's own tools is open. The game puts it into `<slot name="tool">`. */
-  tool(part: Tool | null): void;
-  /** What the game shows about itself. The readouts go into `<slot name="readouts">`. */
+  /** What the game shows about itself (hitboxes, readouts). */
   show(what: { readonly hitboxes: boolean; readonly readouts: boolean }): void;
   /**
    * Takes the hedgehog's phone out over the canvas, or puts it away. The game answers with a `phone` event on the host

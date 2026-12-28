@@ -5,6 +5,7 @@ import type {
   ObstacleElement,
   Snapshot,
 } from "../../../engine-bridge/layout-types";
+import type { WorldSettings } from "../../../engine-bridge/world-settings";
 import { validateSnapshot } from "../../../engine-bridge/layout-types.ts";
 import { equal } from "../../../engine-bridge/revision.ts";
 
@@ -18,6 +19,12 @@ export type Step = {
   order?: Pair<string[]>;
   fields: Record<string, Pair<unknown>>;
 };
+export type WorldStep = {
+  kind: "world";
+  before: WorldSettings;
+  after: WorldSettings;
+};
+export type HistoryEntry = Step | WorldStep;
 
 const storageKey = "prehog.engine.history.v1";
 const limit = 200;
@@ -67,14 +74,17 @@ export function takeStep(snapshot: Snapshot, step: Step, direction: Direction): 
   return validateSnapshot(step.key, result) ? null : result;
 }
 
-/** One history for all scenes. It is still there after a reload. */
+/** One history for all scenes and world settings. It is still there after a reload. */
 export function createHistory(storage: Pick<Storage, "getItem" | "setItem">) {
-  const steps: Record<Direction, Step[]> = { undo: [], redo: [] };
+  const steps: Record<Direction, HistoryEntry[]> = { undo: [], redo: [] };
+  const isEntry = (step: HistoryEntry): step is HistoryEntry =>
+    !!step &&
+    (("kind" in step && step.kind === "world" && !!step.before && !!step.after) ||
+      ("key" in step && !!step.key && !!step.elements && !!step.fields));
   try {
     const saved = JSON.parse(storage.getItem(storageKey) ?? "null");
     for (const side of ["undo", "redo"] as const)
-      if (Array.isArray(saved?.[side]))
-        steps[side] = saved[side].filter((step: Step) => step?.key && step.elements && step.fields);
+      if (Array.isArray(saved?.[side])) steps[side] = saved[side].filter(isEntry);
   } catch {}
   function save() {
     try {
@@ -82,7 +92,8 @@ export function createHistory(storage: Pick<Storage, "getItem" | "setItem">) {
     } catch {}
   }
   return {
-    record(step: Step) {
+    record(step: HistoryEntry) {
+      if ("kind" in step && step.kind === "world" && equal(step.before, step.after)) return;
       steps.undo = [...steps.undo, step].slice(-limit);
       steps.redo = [];
       save();

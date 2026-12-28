@@ -80,6 +80,31 @@ const obstacleCorners = [
   ["x2", "y2", "Bottom-right", "nwse-resize"],
 ] as const;
 
+import { FormRow, Value } from "./components/ui/Text";
+
+function ReadoutsPanel(props: { engine: EngineHost }) {
+  const [rows, setRows] = createSignal(props.engine.readouts());
+  createEffect(
+    () => props.engine,
+    (engine) => {
+      setRows(engine.readouts());
+      const id = window.setInterval(() => setRows(engine.readouts()), 150);
+      onCleanup(() => window.clearInterval(id));
+    },
+  );
+  return (
+    <div class="secin">
+      <For each={rows()}>
+        {([label, value]) => (
+          <FormRow label={label}>
+            <Value>{value}</Value>
+          </FormRow>
+        )}
+      </For>
+    </div>
+  );
+}
+
 /** Whatever has a collision box, or is one. */
 type Blocker = { item: AssetElement | ObstacleElement; rect: Rect; drawn: boolean };
 
@@ -90,6 +115,7 @@ export function Overlays(props: {
   /** The game as it is on a phone or a tablet. There is nothing to edit on it. */
   preview: boolean;
   paused: boolean;
+  readouts: boolean;
   resume: () => void;
   /** Shows the settings of the selection. */
   open: () => void;
@@ -1054,15 +1080,17 @@ export function Overlays(props: {
           entries={entries()}
         />
       </Show>
-      <div
-        class="lo-readouts"
-        style={{
-          right: px(innerWidth - gameFrame().right + 10),
-          top: px(gameFrame().top + 10),
-        }}
-      >
-        <slot name="readouts" />
-      </div>
+      <Show when={props.readouts}>
+        <div
+          class="lo-readouts"
+          style={{
+            right: px(innerWidth - gameFrame().right + 10),
+            top: px(gameFrame().top + 10),
+          }}
+        >
+          <ReadoutsPanel engine={props.engine} />
+        </div>
+      </Show>
       <Show when={camera.following() && !props.preview}>
         <div
           class="lo-paused lo-following"

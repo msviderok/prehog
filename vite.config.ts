@@ -6,7 +6,6 @@ import { defineConfig, loadEnv } from 'vite-plus'
 import { fmt } from './fmt.config'
 import solidPlugin from 'vite-plugin-solid'
 import { routeAssetsPlugin } from './assets.plugin.ts'
-import { debugDefaultsPlugin } from './debug-defaults.plugin.ts'
 import { devCompressPlugin } from './dev-compress.plugin.ts'
 import { devReconnectPlugin } from './dev-reconnect.plugin.ts'
 import { lucidePlugin } from './lucide.plugin.ts'
@@ -186,7 +185,6 @@ export default defineConfig(({ command, mode, isPreview }) => {
           solidPlugin({ ssr: true }),
           tailwindcss(),
           routeAssetsPlugin(),
-          debugDefaultsPlugin(),
         ],
     environments: {
       ssr: {

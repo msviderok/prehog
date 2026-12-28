@@ -13,7 +13,6 @@ import {
   Monitor,
   Pause,
   Play,
-  SlidersHorizontal,
   Smartphone,
   SquarePlus,
   Tablet,
@@ -21,7 +20,9 @@ import {
   X,
   type IconNode,
 } from "lucide";
-import type { EngineHost, Tool } from "./host";
+import type { EngineHost } from "./host";
+import { playerPart, worldPart } from "./game-panel";
+import { mixPart } from "./mix-panel";
 import { SfxPacks } from "./components/SfxPacks";
 import { createCamera } from "./camera";
 import { Components } from "./components/Components";
@@ -68,26 +69,9 @@ const overlays = [
 const places = [
   { id: "scene", name: "Scene", svg: MapIcon },
   { id: "sound", name: "Sound", svg: AudioLines },
-  { id: "feel", name: "Feel", svg: SlidersHorizontal },
-  { id: "player", name: "Player", svg: Gamepad2 },
+  { id: "game", name: "Game", svg: Gamepad2 },
 ] as const satisfies readonly { id: string; name: string; svg: IconNode }[];
 type Place = (typeof places)[number]["id"];
-/** What the game brings itself. Players can only change how it feels to touch. */
-const tools = {
-  feel: [
-    ["touch", "Touch"],
-    ["void", "Void"],
-    ["float", "Float"],
-    ["film", "Film"],
-  ],
-  player: [
-    ["go", "Go to"],
-    ["outfit", "Outfit"],
-    ["fixes", "Fixes"],
-  ],
-} as const satisfies Record<string, readonly (readonly [Tool, string])[]>;
-const isTool = (id: string | undefined): id is Tool =>
-  id === "mix" || Object.values(tools).some((parts) => parts.some(([tool]) => tool === id));
 /** The strip of icons at the edge of the window, in px. */
 const strip = { labels: 66, icons: 44 } as const;
 const arrows: Record<string, readonly [number, number]> = {
@@ -493,13 +477,7 @@ export function mount(
     relayout();
     const kit = editor?.itch() ? createKit(editor.setting) : undefined;
     const quickListen = editor?.setting<boolean>("sfx-quick-listen", false);
-    const slotted = ([id, name]: readonly [Tool, string]): Part => ({
-      id,
-      name,
-      body: () => <slot name="tool" />,
-      brief: true,
-    });
-    /** Every panel and its parts. Outside development the game has fewer of them. */
+    /** Every panel and its parts. Game and Sound -> Mix are dev-only. */
     const parts: Record<Place, readonly Part[]> | undefined = editor &&
       camera && {
         scene: [scenePart(editor, camera, openObject, () => shown() === "scene")],
@@ -527,12 +505,20 @@ export function mount(
               />
             ),
           },
-          ...(dev ? [slotted(["mix", "Mix"])] : []),
+          ...(dev ? [mixPart(engine, () => shown() === "sound" && tab("sound") === "mix")] : []),
         ],
-        feel: (dev ? tools.feel : tools.feel.slice(0, 1)).map(slotted),
-        player: dev ? tools.player.map(slotted) : [],
+        game: dev
+          ? [
+              worldPart(
+                engine,
+                () => shown() === "game" && tab("game") === "world",
+                editor.recordWorld,
+              ),
+              playerPart(engine),
+            ]
+          : [],
       };
-    const tab = (panel: Place) => {
+    const tab = (panel: Place): string | undefined => {
       const all = parts?.[panel] ?? [];
       return (all.find((part) => part.id === tabs()[panel]) ?? all[0])?.id;
     };
@@ -545,19 +531,10 @@ export function mount(
     });
     if (editor) {
       createEffect(
-        () => {
-          const panel = shown();
-          const id = panel && panel !== "object" ? tab(panel) : undefined;
-          return isTool(id) ? id : null;
-        },
-        (tool) => engine.tool(tool),
-      );
-      createEffect(
         () => ({ hitboxes: hitboxes(), readouts: readouts() }),
         (what) => engine.show(what),
       );
       onCleanup(() => {
-        engine.tool(null);
         engine.show({ hitboxes: false, readouts: false });
       });
     }
@@ -770,6 +747,7 @@ export function mount(
               editor={editor}
               preview={preview()}
               paused={paused()}
+              readouts={readouts()}
               resume={() => pause(false)}
               open={openObject}
             />

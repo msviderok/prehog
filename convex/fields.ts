@@ -40,9 +40,18 @@ export const introTourStep = v.union(
   v.literal('done'),
 )
 
+export const shadowSettings = v.object({
+  restOpacity: v.number(),
+  restBrightness: v.number(),
+  peakOpacity: v.number(),
+  peakBlur: v.number(),
+  lowScale: v.number(),
+  peakScale: v.number(),
+})
+
 export const touchPhysicsSettings = v.object({
   basePxPerSec: v.number(),
-  mobileMod: v.optional(v.number()), // absent in settings saved before it existed
+  mobileMod: v.number(),
   shiftRunMod: v.number(),
   ringPx: v.number(),
   knobPx: v.number(),
@@ -61,4 +70,10 @@ export const touchPhysicsSettings = v.object({
   airSteer: v.boolean(),
   hapticMs: v.number(),
   touchUi: v.union(v.literal('auto'), v.literal('on'), v.literal('off')),
+})
+
+export const worldSettings = v.object({
+  filmGrain: v.number(),
+  shadow: shadowSettings,
+  touch: touchPhysicsSettings,
 })

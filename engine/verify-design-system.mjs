@@ -7,7 +7,6 @@ import {
   featureRules,
   layoutRules,
   missingFromCatalogue,
-  parity,
   repeatedSelectors,
   styleRules,
 } from "./design-rules.mjs";
@@ -41,30 +40,6 @@ for (const file of readdirSync(join(import.meta.dirname, "src"), { recursive: tr
   );
 }
 assert.match(read("src/styles/tokens.css"), /--e-control:\s*28px;/);
-const look = ["border-color", "background", "color"];
-/** The controls the game copies, and what has to be the same. */
-const copies = [
-  [".button", ".tool-button", ["gap", "height", "padding", "border", "background", "color"]],
-  ['.button[data-size="icon-sm"]', ".tool-button[data-icon]", ["width", "height", "padding"]],
-  ['.button[data-variant="primary"]', '.tool-button[data-variant="primary"]', look],
-  ['.button[data-variant="warn"]', '.tool-button[data-variant="warn"]', look],
-  ['.button[data-variant="ghost"]', '.tool-button[data-variant="ghost"]', look],
-  [".seg", ".tool-choice", ["padding", "border", "background"]],
-  [".seg .button", ".tool-choice .tool-button", ["height", "padding"]],
-  [".sl", ".tool-sl", ["grid-template-columns", "gap", "height"]],
-  [".num-box", ".tool-num", ["height", "border", "background"]],
-  [".check", ".tool-check", ["gap", "min-height"]],
-  [".section-head", ".tool-head", ["gap", "height"]],
-  [".secin", ".tool-body", ["gap"]],
-];
-assert.deepEqual(
-  parity(
-    read("src/styles/ui.css") + read("src/styles/editor.css"),
-    read("../src/components/game-ui/engine-tools.css"),
-    copies,
-  ),
-  [],
-);
 
 const files = readdirSync(join(import.meta.dirname, "src"), { recursive: true });
 const load = (names) => names.map((name) => [name, read(join("src", name))]);
