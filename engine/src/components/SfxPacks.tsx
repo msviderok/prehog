@@ -24,8 +24,15 @@ import {
 } from "lucide";
 import { Action, Input, icon } from "./ui/Controls";
 import { PackHoverCard } from "./ui/HoverCard";
+import { Section } from "./ui/Section";
 import { FileTree } from "./ui/Tree";
 import { filterTree, inPack, packTree, type TreeNode } from "../logic/tree-nodes";
+import {
+  compareGoodGameCategories,
+  fetchGoodGameSounds,
+  formatGoodGameCategory,
+  type GoodGameSound,
+} from "../logic/goodgamesounds";
 import { createShelf, formatBytes, sameUrl, type Listing } from "../pack-shelf";
 import { request } from "../library-data";
 import { prepareSound, type Audition } from "../sfx";
@@ -63,6 +70,10 @@ type SfxMeta = {
   loop?: boolean;
   usedIn?: readonly string[];
   deletable?: boolean;
+  /** Extra text matched by search (tags, creator, family, category). */
+  search?: string;
+  /** Optional creator/license shown in tooltip details. */
+  credit?: string;
   /** Where a recipe finds it. */
   source?: RecipeClip["source"];
 };
@@ -275,6 +286,7 @@ function formatDetails(meta: SfxMeta): string {
   if (meta.rate !== "?") parts.push(meta.rate);
   if (meta.size !== undefined) parts.push(meta.channels);
   if (meta.loop) parts.push("loop");
+  if (meta.credit) parts.push(meta.credit);
   return parts.join(" · ");
 }
 
@@ -359,12 +371,63 @@ function buildUploadedNodes(
     .map(([group, children]) => folder(`uploaded/${group}`, group, children));
 }
 
+function buildGoodGameNodes(sounds: readonly GoodGameSound[]): TreeNode<SfxNodeData>[] {
+  const byCategory = new Map<string, Map<string, TreeNode<SfxNodeData>[]>>();
+  for (const item of sounds) {
+    let families = byCategory.get(item.category);
+    if (!families) byCategory.set(item.category, (families = new Map()));
+    let list = families.get(item.family);
+    if (!list) families.set(item.family, (list = []));
+    const creditParts = [item.creator, item.license].filter(Boolean);
+    list.push(
+      sound(`ggs/${item.id}`, item.title, {
+        url: item.url,
+        duration: item.duration,
+        size: item.bytes,
+        format: "wav",
+        rate: "?",
+        channels: "stereo",
+        search: item.searchText,
+        credit: creditParts.length ? creditParts.join(" · ") : undefined,
+        source: {
+          kind: "ggs",
+          id: item.id,
+          name: item.title,
+          url: item.url,
+          ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+          ...(item.creator ? { creator: item.creator } : {}),
+          ...(item.license ? { license: item.license } : {}),
+        },
+      }),
+    );
+  }
+  return [...byCategory.entries()]
+    .sort(([a], [b]) => compareGoodGameCategories(a, b))
+    .map(([category, families]) =>
+      folder(
+        `ggs/cat/${category}`,
+        formatGoodGameCategory(category),
+        [...families.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([family, children]) =>
+            folder(
+              `ggs/fam/${category}/${family}`,
+              family,
+              [...children].sort((a, b) => a.label.localeCompare(b.label)),
+            ),
+          ),
+      ),
+    );
+}
+
 export function SfxPacks(props: {
   sounds?: readonly SfxAsset[];
   /** Only where recipes can be saved. */
   kit?: Kit;
   /** Whether somebody sees it. Nothing goes on playing in a panel that was left. */
   active?: boolean;
+  /** Play a sound instantly when hovered or focused with the keyboard. */
+  quickListen?: boolean;
   setting?: LayoutEditor["setting"];
 }) {
   const kept = <T extends string | object>(name: string, initial: T) => {
@@ -376,14 +439,20 @@ export function SfxPacks(props: {
   const [expanded, setExpanded] = kept<Record<string, string[]>>("open", {
     local: [props.sounds ? "uploaded/footsteps" : "local/footsteps"],
   });
+  /** Which top-level groups or external subsections are collapsed. */
+  const [collapsed, setCollapsed] = kept<Record<string, boolean>>("collapsed", {});
   props.kit?.load();
   const live = () => props.sounds !== undefined;
   const [packs, setPacks] = createSignal<SfxPack[]>(INITIAL_PACKS);
   const [catalog, setCatalog] = createSignal<CatalogPack[]>([]);
+  const [goodGameSounds, setGoodGameSounds] = createSignal<GoodGameSound[]>([]);
   const [search, setSearch] = kept<string>("search", "");
   const [selected, setSelected] = kept<string>(
     "selected",
     props.sounds ? "" : "local/footsteps/concrete.webm",
+  );
+  const [selectedValues, setSelectedValues] = createSignal<string[]>(
+    selected() ? [selected()] : [],
   );
   const [playing, setPlaying] = createSignal<string | null>(null);
   const [loopOverrides, setLoopOverrides] = kept<Record<string, boolean>>("loops", {});
@@ -405,6 +474,7 @@ export function SfxPacks(props: {
   let audio: HTMLAudioElement | undefined;
   let audition: Audition | undefined;
   let pendingPlay: AbortController | undefined;
+  let quickPlayed = false;
 
   const isLooping = (value: string, meta: SfxMeta) => loopOverrides()[value] ?? Boolean(meta.loop);
 
@@ -414,6 +484,7 @@ export function SfxPacks(props: {
     pendingPlay = undefined;
     audition?.dispose();
     audition = undefined;
+    quickPlayed = false;
     if (audio) {
       audio.pause();
       audio.currentTime = 0;
@@ -427,6 +498,15 @@ export function SfxPacks(props: {
       if (!left) return;
       stopAudio();
       setPlaying(null);
+    },
+  );
+  createEffect(
+    () => Boolean(props.quickListen),
+    (on) => {
+      if (!on && quickPlayed) {
+        stopAudio();
+        setPlaying(null);
+      }
     },
   );
   onCleanup(() => {
@@ -445,7 +525,9 @@ export function SfxPacks(props: {
     props.kit?.recipesWith((source) =>
       source.kind === "itch"
         ? covers(value, source.pack, source.file)
-        : value.startsWith("uploaded/") && value.endsWith("/" + source.name),
+        : source.kind === "project" &&
+          value.startsWith("uploaded/") &&
+          value.endsWith("/" + source.name),
     ) ?? [];
 
   async function remove(value: string) {
@@ -484,6 +566,9 @@ export function SfxPacks(props: {
           setError(err instanceof Error ? err.message : "Could not load SFX packs.");
         }
       });
+    void fetchGoodGameSounds(shelf.signal)
+      .then((list) => setGoodGameSounds(list))
+      .catch(() => {});
   }
 
   const uploadedNodes = createMemo(() =>
@@ -565,6 +650,8 @@ export function SfxPacks(props: {
       }));
   });
 
+  const ggsNodes = createMemo(() => buildGoodGameNodes(goodGameSounds()));
+
   function countSounds(nodes: readonly TreeNode<SfxNodeData>[]): number {
     let total = 0;
     for (const node of nodes) {
@@ -575,13 +662,28 @@ export function SfxPacks(props: {
   }
 
   const words = ({ label, data }: TreeNode<SfxNodeData>) =>
-    label + " " + (data?.kind === "pack" ? (data.description ?? "") : "");
+    label +
+    " " +
+    (data?.kind === "pack"
+      ? (data.description ?? "")
+      : data?.kind === "sound"
+        ? (data.meta.search ?? "")
+        : "");
+  type SfxGroup = {
+    id: string;
+    label: string;
+    count: number;
+    nodes?: TreeNode<SfxNodeData>[];
+    sections?: SfxGroup[];
+  };
+
   const groups = createMemo(() => {
     const query = search().trim().toLowerCase();
     const primary = filterTree(primaryNodes(), query, words);
     const downloaded = filterTree(downloadedNodes(), query, words);
     const available = filterTree(availableNodes(), query, words);
-    const list: { id: string; label: string; count: number; nodes: TreeNode<SfxNodeData>[] }[] = [];
+    const ggs = filterTree(ggsNodes(), query, words);
+    const list: SfxGroup[] = [];
     if (!query || primary.length > 0) {
       list.push({
         id: "local",
@@ -598,19 +700,75 @@ export function SfxPacks(props: {
         nodes: downloaded,
       });
     }
+    const external: SfxGroup[] = [];
     if (available.length > 0) {
-      list.push({ id: "available", label: "Available", count: available.length, nodes: available });
+      external.push({
+        id: "itch",
+        label: "itch.io",
+        count: available.length,
+        nodes: available,
+      });
+    }
+    if (ggs.length > 0) {
+      external.push({
+        id: "goodgamesounds",
+        label: "Good Game Sounds",
+        count: query ? countSounds(ggs) : goodGameSounds().length,
+        nodes: ggs,
+      });
+    }
+    if (external.length > 0) {
+      list.push({
+        id: "external",
+        label: "External",
+        count: external.reduce((sum, section) => sum + section.count, 0),
+        sections: external,
+      });
     }
     return list;
   });
 
-  function togglePlay(value: string, meta: SfxMeta) {
-    const wasPlaying = playing() === value;
+  const isGroupOpen = (id: string) => !collapsed()[id];
+
+  const selectedSounds = createMemo(() => {
+    const picked = new Set(selectedValues());
+    if (picked.size === 0) return [];
+    const found: {
+      value: string;
+      label: string;
+      source: RecipeClip["source"];
+      duration?: number;
+    }[] = [];
+    const walk = (nodes: readonly TreeNode<SfxNodeData>[]) => {
+      for (const node of nodes) {
+        if (picked.has(node.value) && node.data?.kind === "sound" && node.data.meta.source) {
+          found.push({
+            value: node.value,
+            label: node.short ?? node.label,
+            source: node.data.meta.source,
+            duration: node.data.meta.duration || undefined,
+          });
+        }
+        if (node.children) walk(node.children);
+      }
+    };
+    const walkGroups = (items: readonly SfxGroup[]) => {
+      for (const group of items) {
+        if (group.nodes) walk(group.nodes);
+        if (group.sections) walkGroups(group.sections);
+      }
+    };
+    walkGroups(groups());
+    return found;
+  });
+
+  const addableSelected = createMemo(() =>
+    props.kit ? selectedSounds().filter((item) => !props.kit!.has(item.source)) : [],
+  );
+
+  function startAudio(value: string, meta: SfxMeta, fromQuickListen = false) {
     stopAudio();
-    if (wasPlaying) {
-      setPlaying(null);
-      return;
-    }
+    quickPlayed = fromQuickListen;
     setError("");
     setPlaying(value);
     const loop = isLooping(value, meta);
@@ -651,12 +809,14 @@ export function SfxPacks(props: {
       next.addEventListener("ended", () => {
         if (audio === next && playing() === value) {
           audio = undefined;
+          quickPlayed = false;
           setPlaying(null);
         }
       });
       next.addEventListener("error", () => {
         if (audio === next && playing() === value) {
           audio = undefined;
+          quickPlayed = false;
           setPlaying(null);
         }
       });
@@ -664,6 +824,7 @@ export function SfxPacks(props: {
       void next.play().catch(() => {
         if (audio === next && playing() === value) {
           audio = undefined;
+          quickPlayed = false;
           setPlaying(null);
         }
       });
@@ -671,9 +832,26 @@ export function SfxPacks(props: {
     }
     if (!loop) {
       playTimer = setTimeout(() => {
-        if (playing() === value) setPlaying(null);
+        if (playing() === value) {
+          quickPlayed = false;
+          setPlaying(null);
+        }
       }, meta.duration * 1000);
     }
+  }
+
+  function togglePlay(value: string, meta: SfxMeta) {
+    if (playing() === value) {
+      stopAudio();
+      setPlaying(null);
+      return;
+    }
+    startAudio(value, meta, false);
+  }
+
+  function quickPlay(value: string, meta: SfxMeta) {
+    if (!props.quickListen || playing() === value) return;
+    startAudio(value, meta, true);
   }
 
   function toggleLoop(value: string, meta: SfxMeta) {
@@ -721,8 +899,8 @@ export function SfxPacks(props: {
       <label class="input">
         {icon(Search)}
         <Input
-          placeholder="Search SFX or itch.io packs"
-          aria-label="Search SFX or itch.io packs"
+          placeholder="Search SFX, packs, or Good Game Sounds"
+          aria-label="Search SFX, packs, or Good Game Sounds"
           value={search()}
           onValueChange={(value) => setSearch(value)}
         />
@@ -743,6 +921,46 @@ export function SfxPacks(props: {
           {error()}
         </div>
       </Show>
+      <Show when={props.kit && selectedSounds().length > 1}>
+        <div class="sfx-line sfx-batch" role="region" aria-label="Selected sounds">
+          <small>{selectedSounds().length} selected</small>
+          <Action
+            tip={
+              addableSelected().length
+                ? `Add ${addableSelected().length} to recipe`
+                : "All selected sounds are already in the recipe"
+            }
+            class="button"
+            data-variant="primary"
+            disabled={addableSelected().length === 0}
+            onClick={() => {
+              props.kit?.addMany(
+                addableSelected().map(({ label, source, duration }) => ({
+                  label,
+                  source,
+                  duration,
+                })),
+              );
+            }}
+          >
+            {icon(Plus)}
+            <span>{addableSelected().length ? `Add ${addableSelected().length}` : "Added"}</span>
+          </Action>
+          <Action
+            tip="Clear selection"
+            aria-label="Clear selection"
+            class="button"
+            data-variant="ghost"
+            data-size="icon-sm"
+            onClick={() => {
+              setSelectedValues([]);
+              setSelected("");
+            }}
+          >
+            {icon(X)}
+          </Action>
+        </div>
+      </Show>
       <Show
         when={groups().length > 0}
         fallback={<div class="empty">No matching sounds or packs</div>}
@@ -750,34 +968,49 @@ export function SfxPacks(props: {
         <div class="sfx-groups">
           {props.kit && <props.kit.Recipes search={search()} />}
           <For each={groups()}>
-            {(group) => (
-              <div class="sfx-group">
-                <div class="sfx-group-label">
-                  <span>{group.label}</span>
-                  <span class="badge">{group.count}</span>
-                </div>
+            {(group) => {
+              const renderGroupTree = (section: SfxGroup) => (
                 <FileTree<SfxNodeData>
-                  label={group.label}
-                  nodes={group.nodes}
-                  value={selected() || null}
-                  expanded={expanded()[group.id] ?? []}
+                  label={section.label}
+                  nodes={section.nodes ?? []}
+                  values={selectedValues()}
+                  expanded={expanded()[section.id] ?? []}
+                  rowProps={(node) =>
+                    node.data?.kind === "sound"
+                      ? {
+                          onPointerEnter: () => {
+                            if (node.data?.kind === "sound") quickPlay(node.value, node.data.meta);
+                          },
+                        }
+                      : {}
+                  }
+                  onHighlight={(value) => {
+                    const hit = findNode(section.nodes ?? [], value);
+                    if (hit?.data?.kind === "sound") quickPlay(value, hit.data.meta);
+                  }}
                   onExpandedChange={(next) => {
-                    const closed = (expanded()[group.id] ?? []).filter((id) => !next.includes(id));
-                    setExpanded({ ...expanded(), [group.id]: next });
+                    const closed = (expanded()[section.id] ?? []).filter(
+                      (id) => !next.includes(id),
+                    );
+                    setExpanded({ ...expanded(), [section.id]: next });
                     const track = playing();
                     if (
                       track &&
                       closed.some((id) =>
-                        findNode(findNode(group.nodes, id)?.children ?? [], track),
+                        findNode(findNode(section.nodes ?? [], id)?.children ?? [], track),
                       )
                     ) {
                       stopAudio();
                       setPlaying(null);
                     }
                   }}
-                  onValueChange={(next) => setSelected(next ?? "")}
+                  onValuesChange={(next) => {
+                    setSelectedValues(next);
+                    setSelected(next.at(-1) ?? "");
+                    return true;
+                  }}
                   onAction={(value) => {
-                    const hit = findNode(group.nodes, value);
+                    const hit = findNode(section.nodes ?? [], value);
                     if (hit?.data?.kind === "sound") togglePlay(value, hit.data.meta);
                   }}
                   renderIcon={(node, expanded) => (
@@ -902,7 +1135,10 @@ export function SfxPacks(props: {
                                   data-playing={playing() === node.value ? "" : undefined}
                                   onClick={(event: MouseEvent) => {
                                     event.stopPropagation();
-                                    setSelected(node.value);
+                                    if (!selectedValues().includes(node.value)) {
+                                      setSelectedValues([node.value]);
+                                      setSelected(node.value);
+                                    }
                                     togglePlay(node.value, meta());
                                   }}
                                 >
@@ -911,16 +1147,42 @@ export function SfxPacks(props: {
                                 <Show when={props.kit && meta().source}>
                                   {(source) => {
                                     const added = () => props.kit!.has(source());
+                                    const batchAdd = () =>
+                                      selectedSounds().length > 1 &&
+                                      selectedValues().includes(node.value) &&
+                                      addableSelected().length > 0;
                                     return (
                                       <Action
-                                        tip={added() ? "Remove from the recipe" : "Add to a recipe"}
-                                        aria-label={`${added() ? "Remove" : "Add"} ${node.label}`}
+                                        tip={
+                                          batchAdd()
+                                            ? `Add ${addableSelected().length} selected to the recipe`
+                                            : added()
+                                              ? "Remove from the recipe"
+                                              : "Add to a recipe"
+                                        }
+                                        aria-label={
+                                          batchAdd()
+                                            ? `Add ${addableSelected().length} selected sounds`
+                                            : `${added() ? "Remove" : "Add"} ${node.label}`
+                                        }
                                         aria-pressed={added() ? "true" : "false"}
                                         class="button sfx-add"
                                         data-variant="ghost"
                                         data-size="icon-sm"
                                         onClick={(event: MouseEvent) => {
                                           event.stopPropagation();
+                                          if (batchAdd()) {
+                                            props.kit!.addMany(
+                                              addableSelected().map(
+                                                ({ label, source: s, duration }) => ({
+                                                  label,
+                                                  source: s,
+                                                  duration,
+                                                }),
+                                              ),
+                                            );
+                                            return;
+                                          }
                                           props.kit!.toggle({
                                             label: node.short ?? node.label,
                                             source: source(),
@@ -948,8 +1210,38 @@ export function SfxPacks(props: {
                     </Switch>
                   )}
                 />
-              </div>
-            )}
+              );
+              const sectionState = (id: string) =>
+                [
+                  () => isGroupOpen(id),
+                  (next: boolean) => setCollapsed({ ...collapsed(), [id]: !next }),
+                ] as const;
+              return (
+                <Section name={group.label} count={group.count} state={sectionState(group.id)} fit>
+                  <Show
+                    when={group.sections}
+                    fallback={<div class="sfx-group">{renderGroupTree(group)}</div>}
+                  >
+                    {(sections) => (
+                      <div class="sfx-subgroups">
+                        <For each={sections()}>
+                          {(section) => (
+                            <Section
+                              name={section.label}
+                              count={section.count}
+                              state={sectionState(section.id)}
+                              fit
+                            >
+                              <div class="sfx-group">{renderGroupTree(section)}</div>
+                            </Section>
+                          )}
+                        </For>
+                      </div>
+                    )}
+                  </Show>
+                </Section>
+              );
+            }}
           </For>
         </div>
       </Show>

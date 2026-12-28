@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildSequence,
+  clipSourceKey,
   defaultRecipe,
   encodeWav,
   recipeDuration,
@@ -48,6 +49,21 @@ const sampleClips = [
     trimEnd: 0,
     gain: 1.1,
   },
+  {
+    id: "d",
+    label: "Running on concrete",
+    source: {
+      kind: "ggs",
+      id: "bsb-0514",
+      name: "Running on concrete",
+      url: "https://goodgamesounds.com/audio/bsb_0514.wav",
+      creator: "Joseph SARDIN",
+      license: "CC0-1.0",
+    },
+    trimStart: 0,
+    trimEnd: 0,
+    gain: 1,
+  },
 ];
 
 test("buildSequence is deterministic for a given seed and avoids immediate repeats", () => {
@@ -82,7 +98,8 @@ test("validateRecipe accepts valid mixed sources and rejects invalid input", () 
   });
   assert.ok(valid);
   assert.equal(valid.name, "stone-steps");
-  assert.equal(valid.clips.length, 3);
+  assert.equal(valid.clips.length, 4);
+  assert.equal(clipSourceKey(valid.clips[3].source), "ggs:bsb-0514");
   assert.equal(validateRecipe(null), null);
   assert.equal(validateRecipe({ name: "bad", clips: [{ id: "x" }] }), null);
   assert.equal(slugifyRecipeName("  My Footsteps!!  "), "my-footsteps");

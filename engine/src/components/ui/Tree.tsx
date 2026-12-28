@@ -90,6 +90,7 @@ export function FileTree<T>(
     onExpandedChange: (expanded: string[]) => void;
     onValueChange?: (value: string | null) => void;
     onAction?: (value: string) => void;
+    onHighlight?: (value: string) => void;
   },
 ) {
   const selection = (): Partial<TreeProps<TreeMode>> =>
@@ -114,6 +115,7 @@ export function FileTree<T>(
       expanded={props.expanded}
       onExpandedChange={(next) => props.onExpandedChange([...next])}
       onAction={(value) => props.onAction?.(value)}
+      onHighlight={(value) => props.onHighlight?.(value)}
     >
       <TreeNodes
         nodes={props.nodes}
