@@ -3,6 +3,7 @@ export type KeyAction =
   | "walk"
   | "help"
   | "view-fit"
+  | "view-desktop"
   | "view-tablet"
   | "view-phone"
   | "sidebar"
@@ -19,9 +20,10 @@ export type KeyInput = {
 export const bindings = [
   { key: "F8", action: "pause", title: "Pause the game" },
   { key: "`", action: "walk", title: "WASD: walk or move the canvas" },
-  { key: "1", action: "view-fit", title: "Desktop" },
-  { key: "2", action: "view-tablet", title: "Tablet" },
-  { key: "3", action: "view-phone", title: "Phone" },
+  { key: "1", action: "view-fit", title: "Board" },
+  { key: "2", action: "view-desktop", title: "Desktop" },
+  { key: "3", action: "view-tablet", title: "Tablet" },
+  { key: "4", action: "view-phone", title: "Phone" },
   { key: "]", action: "sidebar", title: "Sidebar" },
   { key: "P", action: "phone", title: "Hedgehog's phone" },
   { key: "?", action: "help", title: "Shortcuts" },

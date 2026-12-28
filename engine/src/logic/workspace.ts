@@ -23,7 +23,7 @@ export function clearWorkspace() {
       if (
         key &&
         (key.startsWith(workspace) ||
-          [cameraKey, railKey, "prehog.engine.sections.v1"].includes(key))
+          [cameraKey, railKey, "prehog.engine.sections.v1", "prehog.engine.view.v1"].includes(key))
       )
         localStorage.removeItem(key);
     }

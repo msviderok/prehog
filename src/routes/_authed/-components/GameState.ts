@@ -351,9 +351,10 @@ export class GameState {
     root.style.setProperty('--stage-height', `${stage.height}px`)
     root.style.setProperty('--scene-sky', `${sky}px`)
     root.style.setProperty('--scene-road', `${road}px`)
+    const frameEl = document.querySelector<HTMLElement>('[data-game-frame]')
     root.style.setProperty(
       '--ui-scale',
-      `${layoutFraming(window.innerWidth, window.innerHeight, { editing: true }).scale}`,
+      `${layoutFraming(frameEl?.clientWidth || window.innerWidth, frameEl?.clientHeight || window.innerHeight, { editing: true }).scale}`,
     )
   }
 

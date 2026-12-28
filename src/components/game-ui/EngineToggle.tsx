@@ -8,6 +8,7 @@ import { createEffect, createSignal, on, onCleanup, onMount } from 'solid-js'
 import { editorURL, gameURL } from '../../../engine-bridge/url'
 
 import { layout, type EngineHost } from '../../../engine/src/host'
+import { fitFrame, readView } from '../../../engine/src/logic/frame'
 import { engine as engineSwitch } from './engine'
 import './engine-frame.css'
 import { phone } from './phone/phone'
@@ -29,14 +30,35 @@ export function EngineToggle() {
   const client = useConvexClient()
   const { gameState, scene, player, interaction, popover } = useGlobalState()
   const { isOpen: open, setOpen } = engineSwitch
-  const desktop = matchMedia('(min-width:900px) and (min-height:600px)')
+  const desktop = matchMedia('(min-width:900px) and (min-height:600px), (hover: hover) and (pointer: fine)')
   const [enabled, setEnabled] = createSignal(desktop.matches)
   let dispose: (() => void) | undefined
   let releaseKeyboard: (() => void) | undefined
   let element: HTMLElement | undefined
   const url = (next: URL) => History.prototype.replaceState.call(history, history.state, '', next)
+  function clearFrame() {
+    const root = document.documentElement
+    root.removeAttribute('data-engine')
+    root.removeAttribute('data-engine-preview')
+    for (const key of ['width', 'height', 'top', 'left', 'scale']) root.style.removeProperty('--engine-frame-' + key)
+  }
+  function applySavedPreview() {
+    const saved = readView()
+    if (saved === 'fit') {
+      const hadFrame = document.documentElement.hasAttribute('data-engine')
+      clearFrame()
+      engineSwitch.setPreview(false)
+      if (hadFrame) gameState.resizeFrame()
+      return
+    }
+    layout({
+      insets: { top: 0, right: 0, bottom: 0, left: 0 },
+      preview: fitFrame(saved, { width: innerWidth, height: innerHeight }),
+    })
+    engineSwitch.setPreview(true)
+    gameState.resizeFrame()
+  }
   function detach() {
-    const disposeFrame = document.documentElement.hasAttribute('data-engine')
     releaseKeyboard?.()
     releaseKeyboard = undefined
     dispose?.()
@@ -44,16 +66,11 @@ export function EngineToggle() {
     freeze.stop()
     engineSwitch.setDebugIn(undefined)
     engineSwitch.setPhoneOut(false)
-    engineSwitch.setPreview(false)
     engineSwitch.setCamera(undefined)
     element?.remove()
     element = undefined
-    const root = document.documentElement
-    root.removeAttribute('data-engine')
-    root.removeAttribute('data-engine-preview')
-    for (const key of ['width', 'height', 'top', 'left', 'scale']) root.style.removeProperty('--engine-frame-' + key)
-    if (disposeFrame) gameState.resizeFrame()
     setOpen(false)
+    applySavedPreview()
   }
   function exit() {
     detach()
@@ -180,6 +197,9 @@ export function EngineToggle() {
     onCleanup(() => window.removeEventListener('keydown', toggle, { capture: true }))
   })
   onMount(() => {
+    const onResize = () => {
+      if (!open() && !element) applySavedPreview()
+    }
     const change = () => {
       setEnabled(desktop.matches)
       if (!desktop.matches) detach()
@@ -187,11 +207,14 @@ export function EngineToggle() {
         const mode = new URL(location.href).searchParams.get('engine')
         if (mode !== null && ['', 'true', '1', 'components'].includes(mode))
           void enter({ playground: mode === 'components' })
+        else onResize()
       }
     }
     change()
+    window.addEventListener('resize', onResize)
     desktop.addEventListener('change', change)
     onCleanup(() => {
+      window.removeEventListener('resize', onResize)
       desktop.removeEventListener('change', change)
       detach()
     })

@@ -1,7 +1,18 @@
 /* oxlint-disable tailwindcss/no-unknown-classes -- The editor uses scoped CSS inside its shadow root. */
 import { createEffect, createSignal, For, Show, onCleanup } from "solid-js";
 import { render } from "@solidjs/web";
-import { Footprints, Hand, Monitor, Pause, Play, Smartphone, SquarePlus, Tablet, X } from "lucide";
+import {
+  Footprints,
+  Hand,
+  LayoutGrid,
+  Monitor,
+  Pause,
+  Play,
+  Smartphone,
+  SquarePlus,
+  Tablet,
+  X,
+} from "lucide";
 import type { EngineHost } from "./host";
 import { AssetBrowser } from "./asset-browser";
 import { createCamera } from "./camera";
@@ -13,7 +24,7 @@ import { CreditQuestion } from "./credit-question";
 import { createLayoutEditor, type LayoutEditor } from "./layout-editor";
 import { ObjectInspector, SceneInspector } from "./layout-inspector";
 import { Overlays } from "./layout-overlays";
-import { fitFrame, type View } from "./logic/frame";
+import { fitFrame, readView, saveView, type View } from "./logic/frame";
 import { engineKey, resolveKey } from "./logic/keymap";
 import { readRail, toggleRail, type RailState } from "./logic/rails";
 import { escapeStep } from "./logic/shortcuts";
@@ -25,7 +36,8 @@ import css from "./styles/editor.css?inline";
 
 const ghost = { "data-variant": "ghost", "data-size": "icon" } as const;
 const views = [
-  { id: "fit", name: "Desktop", svg: Monitor },
+  { id: "fit", name: "Board", svg: LayoutGrid },
+  { id: "desktop", name: "Desktop", svg: Monitor },
   { id: "tablet", name: "Tablet", svg: Tablet },
   { id: "phone", name: "Phone", svg: Smartphone },
 ] as const;
@@ -83,7 +95,7 @@ export function mount(
   function Shell() {
     const editor = options.playground ? undefined : createLayoutEditor(engine);
     const [paused, setPaused] = createSignal(false);
-    const [view, setView] = createSignal<View>("fit");
+    const [view, setView] = createSignal<View>(readView());
     const [phoneOut, setPhoneOut] = createSignal(false);
     const [rail, setRail] = createSignal(readRail(localStorage.getItem(railKey)));
     const [snapping, setSnapping] = createSignal(false);
@@ -129,6 +141,7 @@ export function mount(
       editor?.placement.cancel();
       editor?.interaction.cancel();
       setView(next);
+      saveView(next);
       relayout();
     }
     function pause(on: boolean) {
@@ -139,6 +152,8 @@ export function mount(
       editor?.resetWorkspace();
       camera?.resetWorkspace();
       setRail(readRail(null));
+      setView("fit");
+      saveView("fit");
       relayout();
     }
 
@@ -252,6 +267,8 @@ export function mount(
           return engine.phone(!phoneOut());
         case "view-fit":
           return show("fit");
+        case "view-desktop":
+          return show("desktop");
         case "view-tablet":
           return show("tablet");
         case "view-phone":
