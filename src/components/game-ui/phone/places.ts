@@ -1,10 +1,10 @@
 import type { EncounterElement } from '@/routes/_authed/-components/scene-geometry'
-import type { TourStageId } from '@/routes/_authed/tour/-tourStages'
+import type { ExperienceStageId } from '@/routes/_authed/experience/-experienceStages'
 
 /** What the map calls the scenes, and the places in them that are worth a name. */
 export const SCENE_TITLES: Record<CurrentScene, string> = {
   main: 'The street',
-  tour: 'The tour',
+  experience: 'Experience',
   application: 'The application',
   pet: 'Personal projects',
   personal: 'The café',
@@ -24,7 +24,7 @@ const STOPS: Record<CurrentScene, Record<string, string>> = {
     temp2: 'Dance party',
     'last-door': 'The end',
   },
-  tour: {
+  experience: {
     door: 'Door to the street',
     stage1: 'The Journey Begins',
     stage2: 'Embracing the Front End',
@@ -63,4 +63,4 @@ export const stopAt = (stops: Stop[], x: number, pxPerUnit: number) =>
     .filter(({ distance }) => distance < NEAR)
     .sort((a, b) => a.distance - b.distance)[0]?.stop
 
-export const isStageWithCode = (key: string): key is TourStageId => /^stage[1-4]$/.test(key)
+export const isStageWithCode = (key: string): key is ExperienceStageId => /^stage[1-4]$/.test(key)

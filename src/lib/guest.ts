@@ -6,7 +6,7 @@ export type Look = { skin: number; hat: number }
 const PASS_KEY = 'prehog:guest'
 const LOOK_KEY = 'prehog:guest-look'
 const VISITOR_KEY = 'prehog:visitor'
-const GUEST_SCENES = new Set<CurrentScene>(['main', 'tour', 'application'])
+const GUEST_SCENES = new Set<CurrentScene>(['main', 'experience', 'application'])
 
 const browserStorage = () => (typeof window === 'undefined' ? undefined : window.localStorage)
 

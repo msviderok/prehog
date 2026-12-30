@@ -3,14 +3,19 @@ import { loadScene } from '../-components/liveScene'
 import { createFileRoute } from '@tanstack/solid-router'
 import { behaviours, encounters, Introduction, StageAudio } from './-scenery'
 
-export const Route = createFileRoute('/_authed/tour/')({
-  staticData: { scene: 'tour' },
-  loader: ({ context }) => loadScene(context, 'tour'),
+export const Route = createFileRoute('/_authed/experience/')({
+  staticData: { scene: 'experience' },
+  loader: ({ context }) => loadScene(context, 'experience'),
   component() {
     const loaded = Route.useLoaderData()
     return (
       <Scene.Root scene={loaded().revisions.layout.snapshot.scene}>
-        <Scene.Layout encounters={encounters} revisions={loaded().revisions} behaviours={behaviours} backdropContent={<Introduction />}>
+        <Scene.Layout
+          encounters={encounters}
+          revisions={loaded().revisions}
+          behaviours={behaviours}
+          backdropContent={<Introduction />}
+        >
           <StageAudio />
         </Scene.Layout>
       </Scene.Root>

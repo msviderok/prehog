@@ -1,24 +1,24 @@
-import type { TourStageId } from '@/routes/_authed/tour/-tourStages'
+import type { ExperienceStageId } from '@/routes/_authed/experience/-experienceStages'
 import { createSignal } from 'solid-js'
 import { isStageWithCode } from './places'
 
 const KEY = 'prehog:scanned-stages'
 
-function saved(): TourStageId[] {
+function saved(): ExperienceStageId[] {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(stored) ? stored.filter((id): id is TourStageId => isStageWithCode(String(id))) : []
+    return Array.isArray(stored) ? stored.filter((id): id is ExperienceStageId => isStageWithCode(String(id))) : []
   } catch {
     return []
   }
 }
 
-const [stages, setStages] = createSignal<readonly TourStageId[]>(typeof window === 'undefined' ? [] : saved())
+const [stages, setStages] = createSignal<readonly ExperienceStageId[]>(typeof window === 'undefined' ? [] : saved())
 
 /** The stages whose code this browser has read. Their sites stay on the phone. */
 export const scanned = {
   has: (key: string) => (stages() as readonly string[]).includes(key),
-  add(stage: TourStageId) {
+  add(stage: ExperienceStageId) {
     if (scanned.has(stage)) return
     setStages((all) => [...all, stage].sort())
     try {

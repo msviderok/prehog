@@ -7,7 +7,7 @@ import { useChoiceAction, type Choice } from './Choice'
 import { OutlineLines } from './Limelight'
 import './experience-door.css'
 
-const enterTour = { key: 'E', label: "See where I've worked", goTo: 'tour' } satisfies Choice
+const enterExperience = { key: 'E', label: "See where I've worked", goTo: 'experience' } satisfies Choice
 
 /** The edge of `.doorway`, and everything outside of it. */
 const DOOR = 'M215 572V295Q216 257 243 243H357Q384 257 385 295V572Z'
@@ -37,11 +37,11 @@ function DoorControl() {
     <KeycapButton.Keycap
       class="hit"
       type="button"
-      hotkey={enterTour.key}
+      hotkey={enterExperience.key}
       label=""
-      aria-label={enterTour.label}
+      aria-label={enterExperience.label}
       disabled={action.disabled()}
-      onPress={(event) => action.press(enterTour, event)}
+      onPress={(event) => action.press(enterExperience, event)}
     >
       <span class="valance" aria-hidden="true">
         <Key />

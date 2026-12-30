@@ -8,7 +8,7 @@ import { useGlobalState } from './GlobalStateContext'
 import { warmScene, warmSceneExtras } from './liveScene'
 import { markRevealed } from './Loading'
 
-const SCENES: CurrentScene[] = ['main', 'tour', 'application', 'personal', 'pet']
+const SCENES: CurrentScene[] = ['main', 'experience', 'application', 'personal', 'pet']
 
 export function useWarmScene() {
   const router = useRouter()

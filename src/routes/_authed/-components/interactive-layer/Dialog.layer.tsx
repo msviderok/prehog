@@ -11,12 +11,11 @@ export function DialogLayer() {
     const id = dialog.activeNodeId()
     return id ? gameState.scene(sceneName).nodes.slots[id]?.dialogContent : undefined
   })
-  const variant = () => slot()?.dialogVariant ?? 'scenery'
 
   return (
     <>
-      <DialogOverlay variant={variant()} />
-      <DialogContent variant={variant()} surface="paper" container={scene.viewportRef()}>
+      <DialogOverlay variant="scenery" />
+      <DialogContent variant="scenery" surface="paper" container={scene.viewportRef()}>
         <Show when={slot()?.component}>{(c) => <Dynamic component={c()} />}</Show>
       </DialogContent>
     </>

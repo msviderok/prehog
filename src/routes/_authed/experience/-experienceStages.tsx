@@ -1,41 +1,32 @@
 import type { Assets } from '@/routeAssets.gen'
-import type { Popover as PopoverPrimitive } from '@msviderok/base-ui-solid/popover'
 import type { JSX } from 'solid-js'
 import { SITE_DOMAINS, slugify } from './-browser/sites'
 import { createStageOneSites, createStageTwoSites } from './-browser/stageOneSites'
 import type { BrowserSite, LiveLink } from './-browser/types'
 
-export type TourStageId = 'stage1' | 'stage2' | 'stage3' | 'stage4'
+export type ExperienceStageId = 'stage1' | 'stage2' | 'stage3' | 'stage4'
 
-export type TourStageAssetName = Extract<
-  keyof Assets['/_authed/tour/'],
+export type ExperienceStageAssetName = Extract<
+  keyof Assets['/_authed/experience/'],
   'stage1.png' | 'stage2.png' | 'stage3.png' | 'stage4.png'
 >
 
-export interface TourStageConfig {
-  id: TourStageId
+export interface ExperienceStageConfig {
+  id: ExperienceStageId
   asset: {
-    name: TourStageAssetName
+    name: ExperienceStageAssetName
     alt: string
   }
-  popover: {
-    offsetX: number
-    title: string
-    titleItalic?: boolean
-    description: () => JSX.Element
-    positionerProps: PopoverPrimitive.Positioner.Props
-  }
-  period: {
-    from: string | number
-    to?: string | number
-    label?: string
-    offsetX: number
-  }
+  title: string
+  /** One line, for whoever walks up to it. */
+  hook: string
+  /** `label` is how it reads. Without one it is just `from`. */
+  period: { from: number; label?: string }
   sites: () => BrowserSite[]
 }
 
 function draftingSites(
-  stagePeriod: TourStageConfig['period'],
+  stagePeriod: ExperienceStageConfig['period'],
   sites: (Pick<BrowserSite, 'id' | 'name' | 'role' | 'subtitle' | 'intro'> & {
     projects: { title: string; href?: string; badge?: string; body: () => JSX.Element }[]
   })[],
@@ -69,39 +60,22 @@ function draftingSites(
   }))
 }
 
-const stageTwoPeriod = { from: 2019, to: 2020, label: '2019–2020', offsetX: -0.4 }
-const stageThreePeriod = { from: 2021, offsetX: -0.45 }
-const stageFourPeriod = { from: 2024, offsetX: -0.5 }
+const stageTwoPeriod = { from: 2019, label: '2019–2020' }
+const stageThreePeriod = { from: 2021 }
+const stageFourPeriod = { from: 2024 }
 
-export const TOUR_STAGES: TourStageConfig[] = [
+export const periodOf = ({ period }: ExperienceStageConfig) => period.label ?? String(period.from)
+
+export const EXPERIENCE_STAGES: ExperienceStageConfig[] = [
   {
     id: 'stage1',
     asset: {
       name: 'stage1.png',
       alt: 'Stage 1 — Early PHP and web foundations (2016)',
     },
-    popover: {
-      offsetX: 2.0,
-      title: 'The Journey Begins',
-      titleItalic: true,
-      description: () => (
-        <>
-          <p>It is spring of 2016.</p>
-          <p>I'm at the end of my second year of uni and I land my first ever programming job!</p>
-        </>
-      ),
-      positionerProps: {
-        side: 'right',
-        align: 'start',
-        class: 'max-w-[min(25rem,calc(100vw-3rem))]',
-        collisionAvoidance: { fallbackAxisSide: 'none', align: 'none', side: 'none' },
-      },
-    },
-    period: {
-      from: 2016,
-      label: '2016–2019',
-      offsetX: -0.4,
-    },
+    title: 'The Journey Begins',
+    hook: 'Spring 2016: second year of uni, and my first ever programming job.',
+    period: { from: 2016, label: '2016–2019' },
     sites: createStageOneSites,
   },
   {
@@ -110,21 +84,8 @@ export const TOUR_STAGES: TourStageConfig[] = [
       name: 'stage2.png',
       alt: 'Stage 2 — Embracing the Front End (2019–2020)',
     },
-    popover: {
-      offsetX: 0.0,
-      title: 'Embracing the Front End',
-      description: () => (
-        <p>
-          By the end of PettersonApps I was hooked on functional programming. Stage 2 is the year I stopped being a
-          generalist and went all in on the front end: first in Elm, then in React.
-        </p>
-      ),
-      positionerProps: {
-        side: 'top',
-        align: 'center',
-        class: 'max-w-[min(25rem,calc(100vw-3rem))]',
-      },
-    },
+    title: 'Embracing the Front End',
+    hook: 'The year I went all in on the front end. First Elm, then React.',
     period: stageTwoPeriod,
     sites: createStageTwoSites,
   },
@@ -134,16 +95,8 @@ export const TOUR_STAGES: TourStageConfig[] = [
       name: 'stage3.png',
       alt: 'Stage 3 — OverlayAnalytics era (2021)',
     },
-    popover: {
-      offsetX: 0.0,
-      title: 'OverlayAnalytics',
-      description: () => <p>Drafting slot: one-line framing for the 2021 OverlayAnalytics chapter.</p>,
-      positionerProps: {
-        side: 'top',
-        align: 'center',
-        class: 'max-w-[min(25rem,calc(100vw-3rem))]',
-      },
-    },
+    title: 'OverlayAnalytics',
+    hook: '2021: the OverlayAnalytics chapter.',
     period: stageThreePeriod,
     sites: () =>
       draftingSites(stageThreePeriod, [
@@ -188,16 +141,8 @@ export const TOUR_STAGES: TourStageConfig[] = [
       name: 'stage4.png',
       alt: 'Stage 4 — Valora and open-source UI primitives (2024)',
     },
-    popover: {
-      offsetX: 0.0,
-      title: 'Valora & Open Source',
-      description: () => <p>Drafting slot: one-line framing for the 2024 Valora &amp; OSS chapter.</p>,
-      positionerProps: {
-        side: 'top',
-        align: 'center',
-        class: 'max-w-[min(25rem,calc(100vw-3rem))]',
-      },
-    },
+    title: 'Valora & Open Source',
+    hook: '2024: Valora, and open-source UI primitives.',
     period: stageFourPeriod,
     sites: () =>
       draftingSites(stageFourPeriod, [

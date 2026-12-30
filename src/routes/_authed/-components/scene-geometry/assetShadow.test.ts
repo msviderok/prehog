@@ -16,9 +16,9 @@ test('art that already has a painted shadow does not get a second one', () => {
   expect(castsShadow({ ...at('temp2.png'), shadow: { enabled: true } })).toBe(true)
 })
 
-test('tour hogs keep their shadow on the backdrop plane', () => {
-  expect(castsShadow(at('stage1.png', '/_authed/tour/', 'backdrop'))).toBe(true)
-  expect(castsShadow(at('evolution.png', '/_authed/tour/', 'backdrop'))).toBe(false)
+test('experience hogs keep their shadow on the backdrop plane', () => {
+  expect(castsShadow(at('stage1.png', '/_authed/experience/', 'backdrop'))).toBe(true)
+  expect(castsShadow(at('evolution.png', '/_authed/experience/', 'backdrop'))).toBe(false)
 })
 
 test('the shadow is centered on the feet, not on the body, and follows a flip', async () => {

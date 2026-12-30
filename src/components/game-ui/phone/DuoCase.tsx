@@ -1,6 +1,6 @@
 import { SOUNDS } from '@/audio'
 import { sound } from '@/audio/sound'
-import type { TourStageId } from '@/routes/_authed/tour/-tourStages'
+import type { ExperienceStageId } from '@/routes/_authed/experience/-experienceStages'
 import { createEffect, createSignal, lazy, on, onCleanup, onMount, Show, Suspense, type ParentProps } from 'solid-js'
 import { duo } from './duo'
 import './duo.css'
@@ -9,7 +9,7 @@ import { phone } from './phone'
 import { scan } from './scan'
 import { Strip } from './Strip'
 
-const DuoSite = lazy(() => import('./DuoSite'))
+const StageSite = lazy(() => import('./StageSite'))
 
 type Phase = 'closed' | 'opening' | 'open' | 'closing'
 
@@ -26,7 +26,7 @@ const TURN: Keyframe[] = [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(
  */
 export function DuoCase(props: ParentProps<{ root: () => HTMLElement | undefined }>) {
   const [phase, setPhase] = createSignal<Phase>('closed')
-  const [stage, setStage] = createSignal<TourStageId>()
+  const [stage, setStage] = createSignal<ExperienceStageId>()
   const [ready, setReady] = createSignal(false)
   const wide = () => duo.site() !== undefined
   let cover!: HTMLDivElement
@@ -69,7 +69,7 @@ export function DuoCase(props: ParentProps<{ root: () => HTMLElement | undefined
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return rest()
     picture()
     const effects = SOUNDS.effects
-    ;(open ? effects.tourAssetLift : effects.tourAssetDrop).play()
+    ;(open ? effects.stageAssetLift : effects.stageAssetDrop).play()
     turning = cover.animate(TURN, {
       duration: open ? OPEN_MS : CLOSE_MS,
       delay: open && performance.now() - outSince < 300 ? HOLD_MS : 0,
@@ -87,7 +87,6 @@ export function DuoCase(props: ParentProps<{ root: () => HTMLElement | undefined
   }
 
   createEffect(on(phone.isOpen, (out) => out && (outSince = performance.now())))
-  createEffect(() => scan.busy() && void DuoSite.preload())
   createEffect(() => {
     const site = duo.site()
     if (site) setStage(site)
@@ -101,12 +100,8 @@ export function DuoCase(props: ParentProps<{ root: () => HTMLElement | undefined
   )
   // Left before the site was there.
   createEffect(() => !wide() && !opened && phase() === 'closed' && setStage(undefined))
-  createEffect(() => document.documentElement.toggleAttribute('data-duo-open', wide()))
-  onMount(() => void DuoSite.preload())
-  onCleanup(() => {
-    turning?.cancel()
-    document.documentElement.removeAttribute('data-duo-open')
-  })
+  onMount(() => void StageSite.preload())
+  onCleanup(() => turning?.cancel())
 
   return (
     <div class="duo" data-phase={phase()}>
@@ -117,7 +112,7 @@ export function DuoCase(props: ParentProps<{ root: () => HTMLElement | undefined
         <Show when={stage()} keyed>
           {(id) => (
             <Suspense>
-              <DuoSite stage={id} active={wide()} onReady={() => setReady(true)} />
+              <StageSite strip stage={id} active={wide()} onReady={() => setReady(true)} />
             </Suspense>
           )}
         </Show>
@@ -168,12 +163,11 @@ function Edge() {
         class="shutter"
         tabindex="-1"
         aria-label="Scan a code"
-        title={scan.near() ? 'Scan the code' : 'Scanned codes'}
+        title={scan.near() ? 'Open what is on the sign' : 'Scanned codes'}
         onClick={() => {
           const start = scan.near()
-          if (!start) return phone.go({ app: 'browser' })
-          phone.close()
-          start()
+          if (start) start()
+          else phone.go({ app: 'browser' })
         }}
       />
     </div>

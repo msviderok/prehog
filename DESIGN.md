@@ -7,7 +7,7 @@
 ## Surfaces (`data-surface`)
 
 - `hud` (default/omitted): dark charcoal tools, dropdowns, inputs, standard dialogs.
-- `paper` / `notebook`: `StageDialog`, reading cards, `Prose` (`.typeset`).
+- `paper` / `notebook`: reading cards, `Prose` (`.typeset`).
 - `scenery`: world popovers, markers, keycap prompts, game controls (`game-ui/chrome.css`).
 - Chats/calls share one chunky sage handheld look (`chrome.css`, `windows.css`, `phone.css`, `deck-controls.css`).
 
@@ -16,7 +16,8 @@
 - Viewport shape selects layout (`framing.ts`): taller-than-wide = **Split screen** (street 52%, console deck ≥236px below); else **Full screen**. Opening deck panels never resizes the street.
 - Deck touch targets ≥44px, fit 320px width; pad buttons never steal keyboard focus.
 - Phone (`game-ui/phone/`): overlays right side on wide screens (`phoneCover` shifts camera, street dims 22%), full screen on split screens. Tab/P/M open; Esc goes back then closes.
-- iHog Doo-Oh (`duo.ts`, `DuoCase.tsx`): real foldable proportions, buttons in a strip on the screen's right. Unfolds only for sites, with the tour's `HogBrowser`. Without room (split screens, under 640px wide or 481px tall) it is a plain phone.
+- iHog Doo-Oh (`duo.ts`, `DuoCase.tsx`): real foldable proportions, buttons in a strip on the screen's right. Unfolds only for sites, with `HogBrowser` (`StageSite.tsx`). Without room (split screens, under 640px wide or 481px tall) it is a plain phone.
+- All other phones turn on their side for a site where the Doo-Oh would have room to open (`land.ts`, `LandCase.tsx`, `land.css`): the whole body turns, the chin ends up on the right, the site stays upright. Without room they show the narrow `Browser.tsx`.
 - Limelight (`Limelight.tsx`): darkens street except the encounter target (`light`: `outline` | `bright` | `parts` | `none`). Run `node scripts/trace-outlines.mjs` when outlined art changes.
 - `/application` reuses street markers, light, bubbles, and names; no copied pictures (`cuts.ts`).
 - Automated contrast, surface-reset, overlay `data-surface`, font-role, `ui/` boundary, reduced-motion, `transition-all`, bare `text-muted`, phone 16px+ text-field, and coarse-pointer icon-button tap-area checks live in `scripts/verify-design-system.mjs` (`pnpm verify:ds`).

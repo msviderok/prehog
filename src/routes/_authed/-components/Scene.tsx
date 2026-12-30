@@ -286,7 +286,7 @@ export function LayoutAsset(props: { element: AssetElement; index: number; behav
           <Show when={castsShadow(props.element)}>
             <Asset
               data-asset-shadow=""
-              routeId="/_authed/tour/"
+              routeId="/_authed/experience/"
               asset="shadow.png"
               highlight={false}
               style={shadowStyle(image().size)}

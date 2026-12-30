@@ -30,7 +30,7 @@ type Scenery = {
 
 const scenery: Record<CurrentScene, () => Promise<Scenery>> = {
   main: () => import('../main/-scenery'),
-  tour: () => import('../tour/-scenery'),
+  experience: () => import('../experience/-scenery'),
   application: () => import('../application/-scenery'),
   pet: () => import('../pet/-scenery'),
   personal: () => import('../personal/-scenery'),

@@ -1,7 +1,7 @@
 import { Howl, Howler, type HowlOptions } from 'howler'
 import manifest from './manifest.json'
 import { sound } from './sound'
-import { createHoverWhooshLoop, createWhooshSound } from './whoosh'
+import { createWhooshSound } from './whoosh'
 
 function howl(name: keyof typeof manifest, options: Omit<HowlOptions, 'src' | 'format'> = {}) {
   const entry = manifest[name]
@@ -40,21 +40,14 @@ function createSounds() {
       markerEnter: howl('pop_3.webm', { volume: VOLUME * 0.25, rate: 0.85 }),
       markerLeave: howl('pop_3.webm', { volume: VOLUME * 0.2, rate: 0.55 }),
       markerPop: howl('pop_1.webm', { volume: VOLUME * 0.35, rate: 1.15 }),
+      scanLock: howl('pop_1.webm', { volume: VOLUME * 0.45, rate: 1.7 }),
       teleportEnter: howl('match_synth_1.webm', { volume: VOLUME * 0.4, rate: 1 }),
       teleportExit: howl('match_synth_2.webm', { volume: VOLUME * 0.4, rate: 1.1 }),
       voidOpen: howl('sci_fi_hover_high.webm', { volume: VOLUME * 0.3, rate: 1 }),
-      tourAssetLift: createWhooshSound({ duration: 0.3, startFreq: 280, endFreq: 980, peakGain: 0.22, q: 0.9 }),
-      tourAssetDrop: createWhooshSound({ duration: 0.26, startFreq: 820, endFreq: 240, peakGain: 0.18, q: 0.9 }),
-      tourAssetHover: createHoverWhooshLoop({
-        cycleSeconds: 2.2,
-        baseFreq: 420,
-        freqDepth: 200,
-        baseGain: 0.14,
-        gainDepth: 0.07,
-        q: 1.1,
-      }),
-      tourAssetFlyIn: createWhooshSound({ duration: 0.38, startFreq: 320, endFreq: 1300, peakGain: 0.32, q: 0.85 }),
-      tourAssetFlyOut: createWhooshSound({ duration: 0.34, startFreq: 1150, endFreq: 280, peakGain: 0.26, q: 0.85 }),
+      stageAssetLift: createWhooshSound({ duration: 0.3, startFreq: 280, endFreq: 980, peakGain: 0.22, q: 0.9 }),
+      stageAssetDrop: createWhooshSound({ duration: 0.26, startFreq: 820, endFreq: 240, peakGain: 0.18, q: 0.9 }),
+      stageAssetFlyIn: createWhooshSound({ duration: 0.38, startFreq: 320, endFreq: 1300, peakGain: 0.32, q: 0.85 }),
+      stageAssetFlyOut: createWhooshSound({ duration: 0.34, startFreq: 1150, endFreq: 280, peakGain: 0.26, q: 0.85 }),
     },
     ui: {
       cancel: howl('cancel.webm', { volume: VOLUME, rate: 1 }),
@@ -183,16 +176,14 @@ export const DEBUG_SOUND_ENTRIES: DebugSoundEntry[] = [
   makeDebugEntry('effects.markerEnter', 'Effects', 'markerEnter', SOUNDS.effects.markerEnter),
   makeDebugEntry('effects.markerLeave', 'Effects', 'markerLeave', SOUNDS.effects.markerLeave),
   makeDebugEntry('effects.markerPop', 'Effects', 'markerPop', SOUNDS.effects.markerPop),
+  makeDebugEntry('effects.scanLock', 'Effects', 'scanLock', SOUNDS.effects.scanLock),
   makeDebugEntry('effects.teleportEnter', 'Effects', 'teleportEnter', SOUNDS.effects.teleportEnter),
   makeDebugEntry('effects.teleportExit', 'Effects', 'teleportExit', SOUNDS.effects.teleportExit),
   makeDebugEntry('effects.voidOpen', 'Effects', 'voidOpen', SOUNDS.effects.voidOpen),
-  makeDebugEntry('effects.tourAssetLift', 'Effects', 'tourAssetLift', SOUNDS.effects.tourAssetLift),
-  makeDebugEntry('effects.tourAssetDrop', 'Effects', 'tourAssetDrop', SOUNDS.effects.tourAssetDrop),
-  makeDebugEntry('effects.tourAssetHover', 'Effects', 'tourAssetHover', SOUNDS.effects.tourAssetHover, {
-    isLoop: true,
-  }),
-  makeDebugEntry('effects.tourAssetFlyIn', 'Effects', 'tourAssetFlyIn', SOUNDS.effects.tourAssetFlyIn),
-  makeDebugEntry('effects.tourAssetFlyOut', 'Effects', 'tourAssetFlyOut', SOUNDS.effects.tourAssetFlyOut),
+  makeDebugEntry('effects.stageAssetLift', 'Effects', 'stageAssetLift', SOUNDS.effects.stageAssetLift),
+  makeDebugEntry('effects.stageAssetDrop', 'Effects', 'stageAssetDrop', SOUNDS.effects.stageAssetDrop),
+  makeDebugEntry('effects.stageAssetFlyIn', 'Effects', 'stageAssetFlyIn', SOUNDS.effects.stageAssetFlyIn),
+  makeDebugEntry('effects.stageAssetFlyOut', 'Effects', 'stageAssetFlyOut', SOUNDS.effects.stageAssetFlyOut),
   makeDebugEntry('effects.fire', 'Effects', 'fire', SOUNDS.effects.fire, { isLoop: true }),
   // UI
   makeDebugEntry('ui.cancel', 'UI', 'cancel', SOUNDS.ui.cancel),

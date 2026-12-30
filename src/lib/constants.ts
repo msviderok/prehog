@@ -1,5 +1,3 @@
-import type { Doc } from '../../convex/_generated/dataModel'
-
 /* The ratio of the game content height to the window height. */
 export const GAME_CONTENT_HEIGHT_RATIO = 1
 
@@ -73,7 +71,7 @@ export const PLAYER_HITBOX_SIZE = { width: 200, height: 300 } as const
 
 export const COMMON_SCENE_HEIGHT = 1080
 export const SCENE: Record<
-  Doc<'game_user_state'>['scene'],
+  CurrentScene,
   {
     /** @description In px */
     width: number
@@ -82,7 +80,7 @@ export const SCENE: Record<
   }
 > = {
   main: { width: 9785, height: COMMON_SCENE_HEIGHT },
-  tour: { width: 6000, height: COMMON_SCENE_HEIGHT },
+  experience: { width: 6000, height: COMMON_SCENE_HEIGHT },
   application: { width: 3840, height: COMMON_SCENE_HEIGHT },
   pet: { width: 5000, height: COMMON_SCENE_HEIGHT },
   personal: { width: 4200, height: COMMON_SCENE_HEIGHT },

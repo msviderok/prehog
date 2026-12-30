@@ -3,7 +3,7 @@ import { createSignal } from 'solid-js'
 import type { Layout, Point } from './scene-geometry'
 
 /** The encounters on the street that lead to the other scenes. */
-const DOORS = { tour: 'experience', application: 'application', pet: 'pet', personal: 'personal' } as const
+const DOORS = { experience: 'experience', application: 'application', pet: 'pet', personal: 'personal' } as const
 const GAP = 260
 
 export type Board = Record<CurrentScene, Point>

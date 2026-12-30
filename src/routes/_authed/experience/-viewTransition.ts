@@ -1,7 +1,7 @@
 import { SOUNDS } from '@/audio'
 import { batch, createSignal } from 'solid-js'
 
-export const TOUR_STAGE_ASSET_TRANSITION_NAME = 'tour-stage-asset'
+export const STAGE_ASSET_TRANSITION_NAME = 'stage-asset'
 
 const [transitioningStageId, setTransitioningStageId] = createSignal<string | null>(null)
 const [dialogAssetStageId, setDialogAssetStageId] = createSignal<string | null>(null)
@@ -24,7 +24,7 @@ export function isStageTransitionPending(stageId: string): boolean {
 }
 
 /**
- * True only while the scene asset for `stageId` should own `view-transition-name: tour-stage-asset`.
+ * True only while the scene asset for `stageId` should own `view-transition-name: stage-asset`.
  * Guarantees at most one element in the entire DOM has the name at any instant.
  */
 export function isStageSceneAssetTransitioning(stageId: string): boolean {
@@ -32,9 +32,9 @@ export function isStageSceneAssetTransitioning(stageId: string): boolean {
 }
 
 /**
- * True only while the dialog preview slot for `stageId` should own `view-transition-name: tour-stage-asset`.
+ * True only while the dialog preview slot for `stageId` should own `view-transition-name: stage-asset`.
  */
-export function isStageDialogAssetTransitioning(stageId: string): boolean {
+export function isStageAssetTransitioning(stageId: string): boolean {
   return transitioningStageId() === stageId && dialogAssetStageId() === stageId
 }
 
@@ -54,7 +54,7 @@ function settleTransition(token: number, transition: ViewTransition): void {
 
 export function openStageWithTransition(stageId: string, openDialog: () => void): void {
   const token = ++activeToken
-  SOUNDS.effects.tourAssetFlyIn.play()
+  SOUNDS.effects.stageAssetFlyIn.play()
 
   if (!canRunViewTransition()) {
     batch(() => {
@@ -87,7 +87,7 @@ export function openStageWithTransition(stageId: string, openDialog: () => void)
 
 export function closeStageWithTransition(stageId: string, closeDialog: () => void): void {
   const token = ++activeToken
-  SOUNDS.effects.tourAssetFlyOut.play()
+  SOUNDS.effects.stageAssetFlyOut.play()
 
   if (!canRunViewTransition()) {
     batch(() => {

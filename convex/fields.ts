@@ -1,7 +1,12 @@
 import { v } from 'convex/values'
 
+/**
+ * `tour` is what `experience` was called. Rows and open tabs may still have it, see `migrations.ts`. Read it through
+ * `model/scenes.ts`, and drop it once the migration has run everywhere.
+ */
 export const sceneSchema = v.union(
   v.literal('main'),
+  v.literal('experience'),
   v.literal('tour'),
   v.literal('application'),
   v.literal('pet'),

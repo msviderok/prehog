@@ -8,7 +8,7 @@ import { XIcon } from 'lucide-solid'
 import { createEffect, onCleanup, Show, untrack } from 'solid-js'
 
 const TITLE: Record<SignInReason, string> = {
-  tour: 'Sign in with @posthog.com to step inside',
+  experience: 'Sign in with @posthog.com to step inside',
   application: 'Sign in with @posthog.com to read my application',
   personal: 'Sign in with @posthog.com to grab a seat',
   pet: 'Sign in with @posthog.com to see my projects',

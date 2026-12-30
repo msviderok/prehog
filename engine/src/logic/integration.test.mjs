@@ -116,7 +116,7 @@ test("Reset workspace clears all preferences while preserving unrelated data", (
   ];
   for (const key of [...preserved, railKey, cameraKey, "prehog.engine.sections.v1"])
     values.set(key, "keep");
-  for (const key of ["layers.tour", "selection.main", "world.floor", "thumb", "overlays"])
+  for (const key of ["layers.experience", "selection.main", "world.floor", "thumb", "overlays"])
     remember(key, true);
   clearWorkspace();
   assert.deepEqual(

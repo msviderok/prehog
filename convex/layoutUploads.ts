@@ -2,8 +2,8 @@ import { ConvexError, v } from 'convex/values'
 import { internalMutation, internalQuery, query, type QueryCtx } from './_generated/server'
 import { admin } from './layoutPublishing'
 import { uploadFields } from './layoutPublishingFields'
-import { uploadFor } from './model/layouts'
-import { scenes, type Snapshot, type UploadSource } from '../engine-bridge/layout-types'
+import { draftFor, liveFor, uploadFor } from './model/layouts'
+import { scenes, type UploadSource } from '../engine-bridge/layout-types'
 
 export const authorize = internalQuery({
   args: {},
@@ -11,7 +11,10 @@ export const authorize = internalQuery({
 })
 
 function leaseFor(ctx: QueryCtx, sha256: string) {
-  return ctx.db.query('layout_upload_leases').withIndex('by_sha256', (q) => q.eq('sha256', sha256)).unique()
+  return ctx.db
+    .query('layout_upload_leases')
+    .withIndex('by_sha256', (q) => q.eq('sha256', sha256))
+    .unique()
 }
 
 const leaseArgs = { sha256: v.string(), lease: v.string() }
@@ -46,13 +49,10 @@ export const used = query({
   args: {},
   handler: async (ctx) => {
     const owner = await admin(ctx)
-    const snapshots = await Promise.all(scenes.flatMap((key) => [
-      ctx.db.query('layout_live').withIndex('by_key', (q) => q.eq('key', key)).unique(),
-      ctx.db.query('layout_drafts').withIndex('by_owner_key', (q) => q.eq('owner', owner).eq('key', key)).unique(),
-    ]))
+    const snapshots = await Promise.all(scenes.flatMap((key) => [liveFor(ctx, key), draftFor(ctx, owner, key)]))
     const images = new Map<string, { name: string; upload: UploadSource }>()
     for (const row of snapshots) {
-      const snapshot: Snapshot | undefined = row?.snapshot
+      const snapshot = row?.snapshot
       if (!snapshot || !('scene' in snapshot)) continue
       for (const element of snapshot.elements) {
         if (element.kind === 'asset' && element.upload && !images.has(element.asset))

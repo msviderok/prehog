@@ -103,10 +103,7 @@ declare global {
 
   type InteractiveNodeOf<K extends InteractiveNode['type']> = Extract<InteractiveNode, { type: K }>
 
-  type SceneryDialogSlotVariant = 'scenery' | 'scenery-fullscreen'
-
   interface Slot {
-    dialogVariant?: SceneryDialogSlotVariant
     ref: HTMLElement | undefined
     setRef: <T extends HTMLElement>(el: T) => void
     component: () => JSX.Element
@@ -118,7 +115,7 @@ declare global {
     Slot | undefined
   >
 
-  type CurrentScene = Doc<'game_user_state'>['scene']
+  type CurrentScene = import('../engine-bridge/layout-types').CurrentScene
   type LoadingStatus = 'not-initiated' | 'signed-out' | 'loading-clerk' | 'loading-game-state' | UserData
 
   type Left = -1
@@ -166,7 +163,6 @@ declare global {
     y: number
     floorPosition: Accessor<{ x: number; y: number }>
     floorStep: (step: number, scene: SceneCache) => void
-    autoWalkTo2D: (target: { x: number; y: number }) => Promise<boolean>
     autoWalkTo: (x: number) => Promise<void>
     /** Turns around without a step. */
     face: (direction: Left | Right) => void

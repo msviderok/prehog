@@ -47,7 +47,7 @@ function Place(props: { stop: Stop; here: boolean }) {
       <>
         <span class="pic">
           <Show when={stage} fallback={<MapPinIcon aria-hidden="true" />}>
-            {(id) => <img alt="" src={assets['/_authed/tour/'][`${id()}.png`].src} />}
+            {(id) => <img alt="" src={assets['/_authed/experience/'][`${id()}.png`].src} />}
           </Show>
         </span>
         <span class="name">{name}</span>

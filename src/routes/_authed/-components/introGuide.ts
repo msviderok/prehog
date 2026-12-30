@@ -18,7 +18,7 @@ export const PLANS: Record<TourTrack, readonly TourStop[]> = {
   full: ['experience', 'wardrobe', 'pet', 'application', 'drawboard', 'personal', 'temp2'],
 }
 /** The shops with a room behind them, and which room that is. */
-export const ROOMS: Partial<Record<TourStep, CurrentScene>> = { experience: 'tour', application: 'application' }
+export const ROOMS: Partial<Record<TourStep, CurrentScene>> = { experience: 'experience', application: 'application' }
 
 export function stepAfter(track: TourTrack, step: TourStep): TourStep {
   if (step === 'phone' || step === 'done') return 'done'

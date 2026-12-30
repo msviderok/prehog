@@ -1,7 +1,4 @@
 /* Restore the mockup defaults before the ported rules. */
-:where(.hb-scene) {
-  line-height: normal; /* The bezel subtitle and label inherit the mockup body line height. */
-}
 :where(.hb-win, .hb-win *) {
   border-style: none; /* Unbordered elements use the UA border style before ported borders. */
 }
@@ -21,53 +18,6 @@
   display: inline; /* New-tab and not-found illustrations use the UA display. */
 }
 
-/* Game viewport */
-.hb-scene {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  container: hb-scene / inline-size;
-  overflow: hidden;
-}
-
-/* Shared frame styles */
-.hb-stage-asset {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border: 2px solid var(--border);
-  border-radius: var(--radius-base);
-  background: color-mix(in oklch, var(--ph-light-beige) 75%, transparent);
-  padding: 3px;
-  box-shadow: var(--shadow-xs);
-}
-.hb-stage-asset img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-.hb-stagelbl {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.hb-stagelbl b {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hb-stagelbl span {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 .hb-frame {
   position: absolute;
   z-index: 1;
@@ -77,87 +27,6 @@
 .hb-frame > .hb-win {
   flex: 1;
   min-height: 0;
-}
-.hb-frame.hb-edge {
-  inset: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  background: none !important;
-}
-.hb-frame.hb-edge > .hb-win {
-  border-radius: 0;
-  box-shadow: none;
-  border: 0;
-}
-.hb-frame.hb-edge .hb-deco {
-  display: none !important;
-}
-
-/* F1 Console bezel */
-.hb-f1 {
-  inset: 16px;
-  padding: 10px 10px 0;
-  background: var(--ph-mustard-yellow);
-  border: 3px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-}
-.hb-f1 > .hb-win {
-  box-shadow: none;
-}
-.hb-f1 .hb-bezel {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 60px;
-  padding: 0 4px;
-}
-.hb-f1 .hb-led {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  background: var(--ph-soft-green);
-  margin-right: 4px;
-}
-
-/* F3m Built-in */
-.hb-stagechip {
-  display: none;
-  flex-shrink: 0;
-  align-self: center;
-  align-items: center;
-  gap: 6px;
-  margin-left: 8px;
-}
-.hb-stagebtn {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  padding: 2px;
-  border: 2px solid var(--border);
-  border-radius: var(--radius-base);
-  background: var(--notebook-bg);
-  cursor: pointer;
-}
-.hb-stagebtn img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-.hb-frame.hb-compact {
-  inset: 6px;
-  padding: 3px;
-  border-width: 2px;
-  box-shadow: var(--shadow-sm);
-}
-.hb-frame.hb-compact .hb-stagechip,
-.hb-frame.hb-edge .hb-stagechip {
-  display: flex;
 }
 @container hb-win (max-width: 479px) {
   .hb-nb.hb-reload {
@@ -207,70 +76,6 @@
   background: var(--ph-light-beige);
   border-bottom: 2px solid var(--border);
   flex-shrink: 0;
-}
-.hb-lights {
-  display: flex;
-  gap: 6px;
-  align-self: center;
-  margin-right: 14px;
-}
-.hb-light {
-  position: relative;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-2xs);
-  color: var(--ph-pure-black);
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    translate var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-.hb-light.hb-r {
-  background: var(--ph-warm-red);
-}
-.hb-light.hb-y {
-  background: var(--ph-mustard-yellow);
-}
-.hb-light.hb-g {
-  background: var(--ph-soft-green);
-}
-.hb-light.hb-y:disabled {
-  background: var(--ph-dark-grey);
-  box-shadow: none;
-  cursor: default;
-}
-.hb-light .hb-fs {
-  width: 10px;
-  height: 10px;
-  fill: currentColor;
-}
-.hb-light:active,
-.hb-light[aria-pressed='true'] {
-  translate: 1px 1px;
-  box-shadow: none;
-}
-.hb-light.hb-wobble {
-  animation: hb-wobble 320ms var(--ease-in-out);
-}
-@keyframes hb-wobble {
-  0%,
-  100% {
-    rotate: 0deg;
-  }
-  25% {
-    rotate: -14deg;
-  }
-  75% {
-    rotate: 14deg;
-  }
 }
 .hb-tip {
   position: absolute;

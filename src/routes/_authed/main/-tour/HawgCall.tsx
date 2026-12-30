@@ -5,7 +5,7 @@ import { createEffect, createSignal, onCleanup, Show } from 'solid-js'
 import './hawg.css'
 
 const CALLS: Partial<Record<CurrentScene, string>> = {
-  tour: 'Scan any sign, it unfolds. I’m outside when you’re done.',
+  experience: 'Scan any sign to open its site. I’m outside when you’re done.',
   application: 'The crew takes it from here. I’m outside, not touching anything.',
 }
 

@@ -2,20 +2,20 @@ import { SCENE } from '../../src/lib/constants'
 import type { AssetElement } from '../../engine-bridge/layout-types'
 import { encounter, levelLayout } from './data'
 
-function tourEncounter(key: string, x: number) {
-  const marker = encounter('tour', key, { x, y: 90 })
+function stageEncounter(key: string, x: number) {
+  const marker = encounter('experience', key, { x, y: 90 })
   // Include the fixed foot line while keeping the marker at its original visual position.
   return { ...marker, trigger: { ...marker.trigger, y2: 94 } }
 }
 
-export const layout = levelLayout('tour', 8, 80, [
+export const layout = levelLayout('experience', 8, 80, [
   {
     kind: 'asset',
     id: 'Plaster_08-256x256',
-    routeId: '/_authed/tour/',
+    routeId: '/_authed/experience/',
     asset: 'Plaster_08-256x256.png',
-    width: SCENE.tour.width,
-    height: SCENE.tour.height,
+    width: SCENE.experience.width,
+    height: SCENE.experience.height,
     opacity: 0.7,
     repeat: 'both',
     x: 0,
@@ -26,9 +26,9 @@ export const layout = levelLayout('tour', 8, 80, [
   {
     kind: 'asset',
     id: 'Wood_13-256x256',
-    routeId: '/_authed/tour/',
+    routeId: '/_authed/experience/',
     asset: 'Wood_13-256x256.png',
-    width: SCENE.tour.width,
+    width: SCENE.experience.width,
     height: 240,
     hue: 120,
     brightness: 0.6,
@@ -41,9 +41,9 @@ export const layout = levelLayout('tour', 8, 80, [
   {
     kind: 'asset',
     id: 'Dirt_05-128x128',
-    routeId: '/_authed/tour/',
+    routeId: '/_authed/experience/',
     asset: 'Dirt_05-128x128.png',
-    width: SCENE.tour.width,
+    width: SCENE.experience.width,
     height: 240,
     opacity: 0.5,
     repeat: 'both',
@@ -52,13 +52,13 @@ export const layout = levelLayout('tour', 8, 80, [
     scale: 1,
     plane: 'backdrop',
   },
-  ...[-40, SCENE.tour.width - 1000 + 40].map((left, index): AssetElement => ({
+  ...[-40, SCENE.experience.width - 1000 + 40].map((left, index): AssetElement => ({
     kind: 'asset',
     id: index === 0 ? 'left-beam' : 'right-beam',
     routeId: '/_authed/application/',
     asset: 'pilar.png',
-    x: (left / SCENE.tour.width) * 100,
-    y: ((SCENE.tour.height - 220 - 64) / SCENE.tour.height) * 100,
+    x: (left / SCENE.experience.width) * 100,
+    y: ((SCENE.experience.height - 220 - 64) / SCENE.experience.height) * 100,
     width: 1000,
     scale: 1,
     opacity: 0.7,
@@ -68,10 +68,10 @@ export const layout = levelLayout('tour', 8, 80, [
   {
     kind: 'asset',
     id: 'evolution',
-    routeId: '/_authed/tour/',
+    routeId: '/_authed/experience/',
     asset: 'evolution.png',
     brightness: 0.7,
-    x: ((SCENE.tour.width - 4163) / 2 / SCENE.tour.width) * 100,
+    x: ((SCENE.experience.width - 4163) / 2 / SCENE.experience.width) * 100,
     y: 50,
     scale: 1,
     plane: 'backdrop',
@@ -79,7 +79,7 @@ export const layout = levelLayout('tour', 8, 80, [
   {
     kind: 'asset',
     id: 'stage1',
-    routeId: '/_authed/tour/',
+    routeId: '/_authed/experience/',
     asset: 'stage1.png',
     x: 18,
     y: 30,
@@ -89,7 +89,7 @@ export const layout = levelLayout('tour', 8, 80, [
   {
     kind: 'asset',
     id: 'stage2',
-    routeId: '/_authed/tour/',
+    routeId: '/_authed/experience/',
     asset: 'stage2.png',
     x: 31.5,
     y: 25,
@@ -99,7 +99,7 @@ export const layout = levelLayout('tour', 8, 80, [
   {
     kind: 'asset',
     id: 'stage3',
-    routeId: '/_authed/tour/',
+    routeId: '/_authed/experience/',
     asset: 'stage3.png',
     x: 46,
     y: 20,
@@ -109,7 +109,7 @@ export const layout = levelLayout('tour', 8, 80, [
   {
     kind: 'asset',
     id: 'stage4',
-    routeId: '/_authed/tour/',
+    routeId: '/_authed/experience/',
     asset: 'stage4.png',
     x: 61.5,
     y: 20,
@@ -119,17 +119,17 @@ export const layout = levelLayout('tour', 8, 80, [
   {
     kind: 'asset',
     id: 'stage5',
-    routeId: '/_authed/tour/',
+    routeId: '/_authed/experience/',
     asset: 'stage4.png',
     x: 75,
     y: 20,
     scale: 1,
     plane: 'backdrop',
   },
-  tourEncounter('door', 3),
-  tourEncounter('stage1', 20),
-  tourEncounter('stage2', 34.5),
-  tourEncounter('stage3', 50),
-  tourEncounter('stage4', 65.4),
-  tourEncounter('stage5', 80.8),
+  stageEncounter('door', 3),
+  stageEncounter('stage1', 20),
+  stageEncounter('stage2', 34.5),
+  stageEncounter('stage3', 50),
+  stageEncounter('stage4', 65.4),
+  stageEncounter('stage5', 80.8),
 ])

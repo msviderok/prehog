@@ -31,14 +31,17 @@ import { Call, CallStrip, FullCall, ReturnBar } from './Call'
 import { Chat } from './Chat'
 import { Chats } from './Chats'
 import { DuoCase } from './DuoCase'
-import { coverOf, DUO, duo } from './duo'
+import { DUO, duo } from './duo'
 import { focusOn } from './focus'
 import { Home } from './Home'
+import { coverOf, land, onBigScreen } from './land'
+import { LandCase, LandScreen } from './LandCase'
 import { Logo, lookOf, Notch } from './looks'
 import { MapApp } from './MapApp'
 import { news } from './news'
 import { NewsCard, WatchNews } from './NewsCard'
 import './phone.css'
+import './land.css'
 import { phone, routeKey, type PhoneRoute } from './phone'
 import { Ping } from './Ping'
 import { scan } from './scan'
@@ -77,12 +80,16 @@ export function HogPhone() {
   const [root, setRoot] = createSignal<HTMLElement>()
   const [fullCall, setFullCall] = createSignal<HTMLElement>()
   const look = () => lookOf(player.phone())
-  createEffect(() => duo.measure(framing.layout(), !!look().duo))
-  /** Sites are on the big screen of the Doo-Oh. The small one keeps what it had. */
+  createEffect(() => {
+    duo.measure(framing.layout(), !!look().duo)
+    land.measure(framing.layout(), !!look().duo)
+  })
+  /** Sites are on the big screen, where there is room for one. The small one keeps what it had. */
   const onCover = createMemo<PhoneRoute>(
     (before) => (duo.site() === undefined && !isSite(phone.route()) ? phone.route() : before),
     { app: 'home' },
   )
+  const upright = () => (isSite(phone.route()) && (land.on() || land.hosted()) ? onCover() : phone.route())
   usePhoneState()
   usePhoneKeys(root, fullCall)
 
@@ -100,14 +107,17 @@ export function HogPhone() {
         data-look={look().id}
         data-frame-kind={look().frame?.kind}
         data-duo={duo.on() ? '' : undefined}
-        style={{ '--frame': look().frame && `url(${look().frame!.src})`, '--fit': duo.fit() || undefined }}
+        style={{
+          '--frame': look().frame && `url(${look().frame!.src})`,
+          '--fit': duo.fit() || land.fit() || undefined,
+        }}
         data-out={phone.isOpen() ? '' : undefined}
         inert={!phone.isOpen()}
       >
         <Show
           when={duo.on()}
           fallback={
-            <>
+            <LandCase root={root}>
               <div class="extras" aria-hidden="true">
                 <Dynamic component={look().Extras} />
               </div>
@@ -123,8 +133,9 @@ export function HogPhone() {
                   </Show>
                   <Status />
                   <ReturnBar />
-                  <Screens root={root} route={phone.route()} />
+                  <Screens root={root} route={upright()} />
                   <NewsCard onPhone />
+                  <LandScreen />
                 </div>
                 <Show when={look().frame}>
                   <div class="frame" aria-hidden="true" />
@@ -159,7 +170,7 @@ export function HogPhone() {
                   </button>
                 </div>
               </div>
-            </>
+            </LandCase>
           }
         >
           <DuoCase root={root}>
@@ -196,7 +207,7 @@ function usePhoneState() {
   })
   createEffect(on(phone.isOpen, (out) => void (!out && engine.setPhoneOut(false)), { defer: true }))
   createEffect(on(gameState.currentScene, () => phone.close(), { defer: true }))
-  createEffect(() => scan.busy() && void Browser.preload())
+  createEffect(() => scan.near() && void Browser.preload())
 
   createEffect(() => {
     const layout = framing.layout()
@@ -212,6 +223,7 @@ function usePhoneState() {
   })
   createEffect(() => {
     html.toggleAttribute('data-phone-open', phone.isOpen())
+    html.toggleAttribute('data-site-open', onBigScreen())
     const main = street()
     // The canvas of the engine works on the street under it.
     if (main) main.inert = phone.hasKeys() && !engine.isEditing()
@@ -250,6 +262,7 @@ function usePhoneState() {
     phone.block(true)
     framing.coverTo(0, true)
     html.removeAttribute('data-phone-open')
+    html.removeAttribute('data-site-open')
     html.style.removeProperty('--phone-width')
     const main = street()
     if (main) main.inert = false

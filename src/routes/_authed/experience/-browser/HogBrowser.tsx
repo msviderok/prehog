@@ -1,5 +1,5 @@
 import './browser.css'
-import { batch, createMemo, createSignal, onCleanup, onMount, Show, type JSX } from 'solid-js'
+import { batch, createMemo, createSignal, onCleanup, onMount, Show } from 'solid-js'
 import type { ActionTooltipController } from './ActionTooltip'
 import { BookmarksBar } from './BookmarksBar'
 import { BrowserActionsContext, type TermAnchor } from './HogLink'
@@ -9,7 +9,7 @@ import { homeRef, titleOf } from './sites'
 import * as history from './state'
 import { StatusBar } from './StatusBar'
 import { useBrowserSession } from './store'
-import { TabStrip, type BrowserStage } from './TabStrip'
+import { TabStrip } from './TabStrip'
 import { Toolbar } from './Toolbar'
 import type { BrowserSite, PageRef } from './types'
 
@@ -23,15 +23,11 @@ interface HogBrowserProps {
   actionTooltip: ActionTooltipController
   stageId: string
   sites: BrowserSite[]
-  stage: BrowserStage
-  stageAssetStyle?: JSX.CSSProperties
-  compact: boolean
-  edge: boolean
-  onCloseRequest: () => void
-  onEdgeToggle: () => void
-  escapeLatch: (consumeEscape: () => boolean) => void
-  /** On the big screen of a phone. The buttons go to `rail`, at the edge of that screen, and Back is the phone's. */
-  onPhone?: { rail: () => HTMLElement | undefined; register: (controls: BrowserControls) => void }
+  /** The picture on its icons and its empty pages. */
+  stageAsset: string
+  register: (controls: BrowserControls) => void
+  /** The buttons go here when the phone has a place for them. Back is not one of them, the phone has that already. */
+  rail?: () => HTMLElement | undefined
 }
 
 export function HogBrowser(props: HogBrowserProps) {
@@ -54,7 +50,6 @@ export function HogBrowser(props: HogBrowserProps) {
   let dismissOmnibox: (() => boolean) | undefined
   let tooltipTimer: ReturnType<typeof setTimeout> | undefined
   let termTimer: ReturnType<typeof setTimeout> | undefined
-  let escapedAt = -Infinity
 
   const saveCurrentScroll = () => {
     if (scroller) session.update(history.saveScroll(session.state(), scroller.scrollTop))
@@ -191,12 +186,6 @@ export function HogBrowser(props: HogBrowserProps) {
     return enabled
   }
 
-  const consumeEscape = () => {
-    const recent = performance.now() - escapedAt <= 500
-    escapedAt = -Infinity
-    return recent
-  }
-
   /** Closes what lies over the page. Returns whether there was anything. */
   function dismissTop() {
     const dismissedAction = props.actionTooltip.dismissAction()
@@ -214,7 +203,7 @@ export function HogBrowser(props: HogBrowserProps) {
     return true
   }
 
-  props.onPhone?.register({
+  props.register({
     dismiss: dismissTop,
     back() {
       if (tab().index === 0) return false
@@ -224,7 +213,6 @@ export function HogBrowser(props: HogBrowserProps) {
   })
 
   onMount(() => {
-    props.escapeLatch(consumeEscape)
     restoreScroll()
     const outsidePress = (event: PointerEvent) => {
       if (!(event.target instanceof Element)) return
@@ -244,10 +232,8 @@ export function HogBrowser(props: HogBrowserProps) {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !win.isConnected) return
       // The phone took it already.
-      if (props.onPhone && event.defaultPrevented) return
-      if (!dismissTop()) return
-      escapedAt = performance.now()
-      event.preventDefault()
+      if (event.defaultPrevented) return
+      if (dismissTop()) event.preventDefault()
     }
     document.addEventListener('pointerdown', outsidePress)
     window.addEventListener('keydown', handleEscape, true)
@@ -288,7 +274,7 @@ export function HogBrowser(props: HogBrowserProps) {
       value={{
         sites: props.sites,
         stageId: props.stageId,
-        stageAsset: props.stage.asset,
+        stageAsset: props.stageAsset,
         navigate,
         openTab,
         setStatus,
@@ -318,16 +304,6 @@ export function HogBrowser(props: HogBrowserProps) {
           add={add}
           menu={tabMenu()}
           setMenu={setTabMenu}
-          compact={props.compact}
-          stage={props.stage}
-          stageAssetStyle={props.stageAssetStyle}
-          edge={props.edge}
-          onCloseRequest={props.onCloseRequest}
-          onEdgeToggle={() => {
-            props.actionTooltip.dismissAll()
-            props.onEdgeToggle()
-          }}
-          showTip={props.actionTooltip.showTip}
         />
         <Toolbar
           actionTooltip={props.actionTooltip}
@@ -336,7 +312,7 @@ export function HogBrowser(props: HogBrowserProps) {
           back={() => changePage(history.goBack, true)}
           forward={() => changePage(history.goForward, true)}
           reload={playLoad}
-          rail={props.onPhone?.rail}
+          rail={props.rail}
           menu={settingsMenu()}
           setMenu={setSettingsMenu}
           sidebar={session.sidebar()}
@@ -355,8 +331,11 @@ export function HogBrowser(props: HogBrowserProps) {
         <div class="hb-viewport" ref={viewport}>
           <div
             class="hb-scroller"
-            {...(props.onPhone && { 'data-scroller': 'page', 'data-key': 'page', tabindex: 0, role: 'region' })}
-            aria-label={props.onPhone && titleOf(page(), props.sites)}
+            data-scroller="page"
+            data-key="page"
+            tabindex="0"
+            role="region"
+            aria-label={titleOf(page(), props.sites)}
             ref={scroller}
             onScroll={() => {
               hideTooltip()

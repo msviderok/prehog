@@ -154,9 +154,10 @@ const PAW = { hog: [58, 46], dyno: [61, 44], robohog: [57, 45], spidey: [58, 45]
 const pawOf = (skin: number) => PAW[SKINS_BY_INDEX[skin] ?? 'hog']
 
 /** Where the camera of the phone is while it scans, as a share of the player. `player.css` lifts it by 5.9px. */
-export const lensOf = (skin: number) => {
+export const lensOf = (skin: number, facing: FacingDirection = 'right') => {
   const [x, y] = pawOf(skin)
-  return { x: (x + 8) / 80, y: (y - 2) / 80 }
+  const fromLeft = (x + 8) / 80
+  return { x: facing === 'left' ? 1 - fromLeft : fromLeft, y: (y - 2) / 80 }
 }
 
 /** Drawn in 10 x 15 px. */

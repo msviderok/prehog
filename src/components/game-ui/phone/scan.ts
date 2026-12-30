@@ -1,35 +1,34 @@
-import type { TourStageId } from '@/routes/_authed/tour/-tourStages'
-import { createSignal } from 'solid-js'
+import { SOUNDS } from '@/audio'
+import type { ExperienceStageId } from '@/routes/_authed/experience/-experienceStages'
+import { batch, createSignal } from 'solid-js'
 import { phone } from './phone'
 import { scanned } from './scanned'
 
 /** A code on a sign: what the camera sees, and where it leads. */
 export interface Code {
-  stage: TourStageId
+  stage: ExperienceStageId
   years: string[]
   domain: string
 }
 
-/** First the camera looks for the code, then it has it. A code it has seen before is quicker. */
-const LOOK = { first: 620, again: 180 }
-const FOUND = { first: 620, again: 260 }
-
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+/** First the camera looks for the code, then it has it. */
+export const LOOK_MS = 400
+export const FOUND_MS = 400
 
 const [code, setCode] = createSignal<Code>()
 const [found, setFound] = createSignal(false)
-const [busy, setBusy] = createSignal(false)
 const [near, setNear] = createSignal<() => void>()
+let timer: ReturnType<typeof setTimeout> | undefined
 
+/** Everything about a scan ends with the camera, so putting the phone away in any way is enough to stop one. */
 const looking = () => phone.isOpen() && phone.route().app === 'scan'
 
 export const scan = {
   /** The code in front of the camera, for as long as the camera is on. */
   code: () => (looking() ? code() : undefined),
   found: () => looking() && found(),
-  /** From the first step towards the sign until the site is open. */
-  busy,
-  /** Starts to scan the code the hedgehog stands at, if there is one. */
+  busy: looking,
+  /** Opens the site of the sign the hedgehog stands at, if there is one. */
   near,
   /** Returns how to walk away from it. */
   standAt(start: () => void) {
@@ -37,26 +36,26 @@ export const scan = {
     return () => void setNear((now) => (now === start ? undefined : now))
   },
 
-  /** `walk` brings the hedgehog next to the sign. It returns `false` when they went somewhere else instead. */
-  async start(next: Code, walk: () => Promise<boolean>) {
-    if (busy() || !phone.available()) return
-    const pace = scanned.has(next.stage) ? 'again' : 'first'
-    setBusy(true)
-    try {
-      // The phone takes the controls, so it stays in the pocket until the hedgehog has arrived.
-      if (!(await walk())) return
+  /** Scans a code and opens its site. One that it has read before opens at once. */
+  start(next: Code) {
+    if (looking() || !phone.available()) return
+    clearTimeout(timer)
+    // Back goes to the street from here, wherever they were on the phone before.
+    if (scanned.has(next.stage)) return void phone.open({ app: 'browser', stage: next.stage }, { fresh: true })
+    batch(() => {
       setFound(false)
       setCode(next)
-      if (!phone.open({ app: 'scan', stage: next.stage })) return
-      await wait(LOOK[pace])
+      phone.open({ app: 'scan', stage: next.stage })
+    })
+    timer = setTimeout(() => {
       if (!looking()) return
       setFound(true)
-      await wait(FOUND[pace])
-      if (!looking()) return
-      scanned.add(next.stage)
-      phone.go({ app: 'browser', stage: next.stage }, { replace: true })
-    } finally {
-      setBusy(false)
-    }
+      SOUNDS.effects.scanLock.play()
+      timer = setTimeout(() => {
+        if (!looking()) return
+        scanned.add(next.stage)
+        phone.go({ app: 'browser', stage: next.stage }, { replace: true })
+      }, FOUND_MS)
+    }, LOOK_MS)
   },
 }

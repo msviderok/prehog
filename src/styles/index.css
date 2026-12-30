@@ -103,7 +103,7 @@
   color: var(--foreground);
 }
 
-/* Surface: Paper / Notebook (StageDialog, reading cards, prose) */
+/* Surface: Paper / Notebook (reading cards, prose) */
 [data-surface='paper'],
 [data-surface='notebook'] {
   --background: var(--notebook-bg);
