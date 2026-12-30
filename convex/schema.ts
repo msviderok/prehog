@@ -90,6 +90,8 @@ export default defineSchema({
     lastKnownXPosition: v.optional(
       v.object({
         main: v.optional(v.number()),
+        experience: v.optional(v.number()),
+        /** The old name, see `migrations.ts`. */
         tour: v.optional(v.number()),
         application: v.optional(v.number()),
         pet: v.optional(v.number()),

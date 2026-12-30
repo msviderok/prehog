@@ -1,26 +1,27 @@
 import { assets } from '@/routeAssets.gen'
-import { framing } from '@/routes/_authed/-components/framing/framing'
-import { useGlobalState } from '@/routes/_authed/-components/GlobalStateContext'
-import '@/routes/_authed/tour/-browser/browser.css'
-import { BrowserActionsContext, type TermAnchor } from '@/routes/_authed/tour/-browser/HogLink'
-import { PageFrame } from '@/routes/_authed/tour/-browser/pages/PageFrame'
-import { titleOf, urlOf } from '@/routes/_authed/tour/-browser/sites'
-import * as history from '@/routes/_authed/tour/-browser/state'
-import { useBrowserSession } from '@/routes/_authed/tour/-browser/store'
-import type { BrowserState } from '@/routes/_authed/tour/-browser/types'
-import { TOUR_STAGES, type TourStageConfig, type TourStageId } from '@/routes/_authed/tour/-tourStages'
-import { openStageWithTransition } from '@/routes/_authed/tour/-viewTransition'
-import { LockIcon, Maximize2Icon, QrCodeIcon } from 'lucide-solid'
+import '@/routes/_authed/experience/-browser/browser.css'
+import { BrowserActionsContext, type TermAnchor } from '@/routes/_authed/experience/-browser/HogLink'
+import { PageFrame } from '@/routes/_authed/experience/-browser/pages/PageFrame'
+import { titleOf, urlOf } from '@/routes/_authed/experience/-browser/sites'
+import * as history from '@/routes/_authed/experience/-browser/state'
+import { useBrowserSession } from '@/routes/_authed/experience/-browser/store'
+import type { BrowserState } from '@/routes/_authed/experience/-browser/types'
+import {
+  EXPERIENCE_STAGES,
+  type ExperienceStageConfig,
+  type ExperienceStageId,
+} from '@/routes/_authed/experience/-experienceStages'
+import { LockIcon, QrCodeIcon } from 'lucide-solid'
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js'
 import { Note, TitleBar } from './parts'
 import { phone } from './phone'
 import { scanned } from './scanned'
 
-const stageOf = (id: TourStageId) => TOUR_STAGES.find((stage) => stage.id === id)
-const pictureOf = (stage: TourStageConfig) => assets['/_authed/tour/'][stage.asset.name].src
+const stageOf = (id: ExperienceStageId) => EXPERIENCE_STAGES.find((stage) => stage.id === id)
+const pictureOf = (stage: ExperienceStageConfig) => assets['/_authed/experience/'][stage.asset.name].src
 
-/** The sites behind the codes. The same pages as in the big browser of the tour, and it stays on the same one. */
-export default function Browser(props: { stage?: TourStageId }) {
+/** The sites behind the codes. The same pages as on a big screen, and it stays on the same one. */
+export default function Browser(props: { stage?: ExperienceStageId }) {
   return (
     <Show when={props.stage && stageOf(props.stage)} fallback={<ScannedCodes />}>
       {(stage) => <Site stage={stage()} />}
@@ -37,7 +38,7 @@ function ScannedCodes() {
         <Note
           picture={<QrCodeIcon aria-hidden="true" />}
           title="Nothing scanned yet"
-          text="Every stage of the tour has a code on its sign. Walk up to one and scan it."
+          text="Every past job in Experience has a code on its sign. Walk up to one and scan it."
         />
       }
     >
@@ -54,7 +55,7 @@ function ScannedCodes() {
               <span class="pic">
                 <img alt="" src={pictureOf(stage)} />
               </span>
-              <span class="name">{stage.popover.title}</span>
+              <span class="name">{stage.title}</span>
               <span class="preview">
                 {stage
                   .sites()
@@ -69,8 +70,7 @@ function ScannedCodes() {
   )
 }
 
-function Site(props: { stage: TourStageConfig }) {
-  const { gameState, interaction } = useGlobalState()
+function Site(props: { stage: ExperienceStageConfig }) {
   const stage = props.stage
   const sites = stage.sites()
   const session = useBrowserSession(stage.id, sites)
@@ -79,7 +79,6 @@ function Site(props: { stage: TourStageConfig }) {
   const [term, setTerm] = createSignal<TermAnchor>()
   let scroller!: HTMLDivElement
   let termTimer: ReturnType<typeof setTimeout> | undefined
-  let handedOver = false
 
   const saveScroll = () => session.update(history.saveScroll(session.state(), scroller.scrollTop))
   const cancelTermTimer = () => clearTimeout(termTimer)
@@ -109,8 +108,7 @@ function Site(props: { stage: TourStageConfig }) {
   })
   onCleanup(() => {
     cancelTermTimer()
-    // From here on the big browser remembers where they are.
-    if (!handedOver) saveScroll()
+    saveScroll()
   })
   createEffect(
     on(
@@ -124,26 +122,6 @@ function Site(props: { stage: TourStageConfig }) {
       { defer: true },
     ),
   )
-
-  /** The big browser belongs to the stage, so there is one only where the stage is. Tall screens have no room for it. */
-  const node = () =>
-    framing.layout()?.frame === 'deck' || gameState.currentScene() !== 'tour'
-      ? undefined
-      : gameState.encounters().find(({ encounter }) => encounter === stage.id)
-  function expand(nodeId: string) {
-    saveScroll()
-    handedOver = true
-    phone.close()
-    openStageWithTransition(stage.id, () =>
-      interaction.start({
-        type: 'dialog',
-        nodeId,
-        onStart: () => {},
-        // Back in the hand, on the page they are on now.
-        onFinish: () => queueMicrotask(() => phone.open()),
-      }),
-    )
-  }
 
   const address = () => {
     const [domain, ...path] = urlOf(page(), sites).split('/')
@@ -178,20 +156,6 @@ function Site(props: { stage: TourStageConfig }) {
             </Show>
           </span>
         </p>
-        <Show when={node()}>
-          {(element) => (
-            <button
-              type="button"
-              class="window-button"
-              data-key="expand"
-              aria-label="Full screen"
-              title="Full screen"
-              onClick={() => expand(element().id)}
-            >
-              <Maximize2Icon aria-hidden="true" />
-            </button>
-          )}
-        </Show>
       </div>
       <Show when={sites.length > 1}>
         <div class="sites">

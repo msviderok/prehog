@@ -1,19 +1,10 @@
-import { For, Show, type JSX } from 'solid-js'
-import type { ShowActionTooltip } from './ActionTooltip'
+import { For, Show } from 'solid-js'
 import { Favicon } from './Favicon'
 import { useBrowserActions } from './HogLink'
 import { Icon } from './Icon'
 import { titleOf } from './sites'
 import { currentEntry } from './state'
 import type { BrowserState, BrowserTab } from './types'
-
-export interface BrowserStage {
-  asset: string
-  assetAlt: string
-  title: string
-  chapterLabel: string
-  periodLabel: string
-}
 
 export function TabStrip(props: {
   state: BrowserState
@@ -26,13 +17,6 @@ export function TabStrip(props: {
   add: () => void
   menu: boolean
   setMenu: (open: boolean) => void
-  compact: boolean
-  stage: BrowserStage
-  stageAssetStyle?: JSX.CSSProperties
-  edge: boolean
-  onCloseRequest: () => void
-  onEdgeToggle: () => void
-  showTip: ShowActionTooltip
 }) {
   const browser = useBrowserActions()
 
@@ -59,45 +43,6 @@ export function TabStrip(props: {
 
   return (
     <div class="hb-strip">
-      <div class="hb-lights">
-        <button
-          type="button"
-          class="hb-light hb-r"
-          aria-label="Close browser"
-          data-tip="Close browser"
-          onClick={props.onCloseRequest}
-        >
-          ×
-        </button>
-        <button
-          type="button"
-          class="hb-light hb-y"
-          aria-label="Minimize"
-          data-tip="Minimize"
-          disabled={props.edge}
-          onClick={(event) => {
-            const button = event.currentTarget
-            button.classList.remove('hb-wobble')
-            void button.offsetWidth
-            button.classList.add('hb-wobble')
-            props.showTip(button, 'Nice try', 1200)
-          }}
-        >
-          <Show when={!props.edge}>–</Show>
-        </button>
-        <button
-          type="button"
-          class="hb-light hb-g"
-          aria-label="Full screen"
-          aria-pressed={props.edge}
-          data-tip={props.edge ? 'Exit full screen' : 'Full screen'}
-          onClick={props.onEdgeToggle}
-        >
-          <svg class="hb-fs" viewBox="0 0 12 12" aria-hidden="true">
-            <path d={props.edge ? 'M5 5H1L5 1Z M7 7H11L7 11Z' : 'M2 2H7L2 7Z M10 10H5L10 5Z'} />
-          </svg>
-        </button>
-      </div>
       <div
         class="hb-tabs"
         role="tablist"
@@ -228,28 +173,6 @@ export function TabStrip(props: {
           </div>
         </div>
       </Show>
-      <Show when={props.compact}>
-        <StageChip stage={props.stage} assetStyle={props.stageAssetStyle} showTip={props.showTip} />
-      </Show>
-    </div>
-  )
-}
-
-function StageChip(props: { stage: BrowserStage; assetStyle?: JSX.CSSProperties; showTip: ShowActionTooltip }) {
-  const text = () => `${props.stage.title} · ${props.stage.periodLabel}`
-
-  return (
-    <div class="hb-stagechip">
-      <button
-        type="button"
-        class="hb-stagebtn"
-        aria-label={`${props.stage.title}, ${props.stage.periodLabel}`}
-        data-tip={text()}
-        style={props.assetStyle}
-        onClick={(event) => props.showTip(event.currentTarget, text(), 1600)}
-      >
-        <img src={props.stage.asset} alt="" />
-      </button>
     </div>
   )
 }

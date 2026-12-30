@@ -12,12 +12,12 @@ const WITHOUT_SHADOW = new Set([
   '/_authed/application/c_asset_ladder.png',
 ])
 
-// Tour hogs stand on the ground but live on the backdrop plane.
-const TOUR_STAGE = /^\/_authed\/tour\/stage\d+\.png$/
+// Experience hogs stand on the ground but live on the backdrop plane.
+const EXPERIENCE_STAGE = /^\/_authed\/experience\/stage\d+\.png$/
 
 /** An explicit per-asset toggle wins over the default. */
 export function castsShadow(asset: Pick<AssetElement, 'routeId' | 'asset' | 'plane' | 'shadow'>): boolean {
   if (asset.shadow) return asset.shadow.enabled
   const key = asset.routeId + asset.asset
-  return TOUR_STAGE.test(key) || (asset.plane === 'floor' && !WITHOUT_SHADOW.has(key))
+  return EXPERIENCE_STAGE.test(key) || (asset.plane === 'floor' && !WITHOUT_SHADOW.has(key))
 }

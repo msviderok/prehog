@@ -55,20 +55,12 @@ export function openTab(
   }
 }
 
-export function closeTab(
-  state: BrowserState,
-  id: string,
-  home: PageRef,
-  options?: { force?: boolean },
-): BrowserState {
+export function closeTab(state: BrowserState, id: string, home: PageRef, options?: { force?: boolean }): BrowserState {
   const index = state.tabs.findIndex((tab) => tab.id === id)
   if (index < 0) return state
   const closing = state.tabs[index]!
   if (closing.pinned && !options?.force) return state
-  const closedTabs = [{ tab: unpinned(closing), originalIndex: index }, ...state.closedTabs].slice(
-    0,
-    MAX_CLOSED_TABS,
-  )
+  const closedTabs = [{ tab: unpinned(closing), originalIndex: index }, ...state.closedTabs].slice(0, MAX_CLOSED_TABS)
   const tabs = state.tabs.filter((tab) => tab.id !== id)
   if (tabs.length === 0) {
     const tab = newTab(state.nextId, home)
@@ -113,9 +105,7 @@ export function reorderTab(state: BrowserState, id: string, toIndex: number): Br
   if (index < 0) return state
   const tab = state.tabs[index]!
   const count = pinnedCount(state.tabs)
-  const target = tab.pinned
-    ? clamp(toIndex, 0, count - 1)
-    : clamp(toIndex, count, state.tabs.length - 1)
+  const target = tab.pinned ? clamp(toIndex, 0, count - 1) : clamp(toIndex, count, state.tabs.length - 1)
   if (target === index) return state
   return { ...state, tabs: moveTo(state.tabs, index, target, tab) }
 }

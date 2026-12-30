@@ -15,10 +15,10 @@ import { Route as DesignSystemRouteImport } from './routes/design-system'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedApplicationIndexRouteImport } from './routes/_authed/application/index'
+import { Route as AuthedExperienceIndexRouteImport } from './routes/_authed/experience/index'
 import { Route as AuthedMainIndexRouteImport } from './routes/_authed/main/index'
 import { Route as AuthedPersonalIndexRouteImport } from './routes/_authed/personal/index'
 import { Route as AuthedPetIndexRouteImport } from './routes/_authed/pet/index'
-import { Route as AuthedTourIndexRouteImport } from './routes/_authed/tour/index'
 
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
@@ -49,6 +49,11 @@ const AuthedApplicationIndexRoute = AuthedApplicationIndexRouteImport.update({
   path: '/application/',
   getParentRoute: () => AuthedRouteRoute,
 } as any)
+const AuthedExperienceIndexRoute = AuthedExperienceIndexRouteImport.update({
+  id: '/experience/',
+  path: '/experience/',
+  getParentRoute: () => AuthedRouteRoute,
+} as any)
 const AuthedMainIndexRoute = AuthedMainIndexRouteImport.update({
   id: '/main/',
   path: '/main/',
@@ -64,11 +69,6 @@ const AuthedPetIndexRoute = AuthedPetIndexRouteImport.update({
   path: '/pet/',
   getParentRoute: () => AuthedRouteRoute,
 } as any)
-const AuthedTourIndexRoute = AuthedTourIndexRouteImport.update({
-  id: '/tour/',
-  path: '/tour/',
-  getParentRoute: () => AuthedRouteRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -76,10 +76,10 @@ export interface FileRoutesByFullPath {
   '/design-system': typeof DesignSystemRoute
   '/login': typeof LoginRoute
   '/application/': typeof AuthedApplicationIndexRoute
+  '/experience/': typeof AuthedExperienceIndexRoute
   '/main/': typeof AuthedMainIndexRoute
   '/personal/': typeof AuthedPersonalIndexRoute
   '/pet/': typeof AuthedPetIndexRoute
-  '/tour/': typeof AuthedTourIndexRoute
 }
 export interface FileRoutesByTo {
   '/$': typeof SplatRoute
@@ -87,10 +87,10 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/': typeof AuthedIndexRoute
   '/application': typeof AuthedApplicationIndexRoute
+  '/experience': typeof AuthedExperienceIndexRoute
   '/main': typeof AuthedMainIndexRoute
   '/personal': typeof AuthedPersonalIndexRoute
   '/pet': typeof AuthedPetIndexRoute
-  '/tour': typeof AuthedTourIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -100,10 +100,10 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/application/': typeof AuthedApplicationIndexRoute
+  '/_authed/experience/': typeof AuthedExperienceIndexRoute
   '/_authed/main/': typeof AuthedMainIndexRoute
   '/_authed/personal/': typeof AuthedPersonalIndexRoute
   '/_authed/pet/': typeof AuthedPetIndexRoute
-  '/_authed/tour/': typeof AuthedTourIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -113,10 +113,10 @@ export interface FileRouteTypes {
     | '/design-system'
     | '/login'
     | '/application/'
+    | '/experience/'
     | '/main/'
     | '/personal/'
     | '/pet/'
-    | '/tour/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$'
@@ -124,10 +124,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/'
     | '/application'
+    | '/experience'
     | '/main'
     | '/personal'
     | '/pet'
-    | '/tour'
   id:
     | '__root__'
     | '/_authed'
@@ -136,10 +136,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/_authed/'
     | '/_authed/application/'
+    | '/_authed/experience/'
     | '/_authed/main/'
     | '/_authed/personal/'
     | '/_authed/pet/'
-    | '/_authed/tour/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -193,6 +193,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AuthedApplicationIndexRouteImport
       parentRoute: typeof AuthedRouteRoute
     }
+    '/_authed/experience/': {
+      id: '/_authed/experience/'
+      path: '/experience'
+      fullPath: '/experience/'
+      preLoaderRoute: typeof AuthedExperienceIndexRouteImport
+      parentRoute: typeof AuthedRouteRoute
+    }
     '/_authed/main/': {
       id: '/_authed/main/'
       path: '/main'
@@ -214,32 +221,25 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AuthedPetIndexRouteImport
       parentRoute: typeof AuthedRouteRoute
     }
-    '/_authed/tour/': {
-      id: '/_authed/tour/'
-      path: '/tour'
-      fullPath: '/tour/'
-      preLoaderRoute: typeof AuthedTourIndexRouteImport
-      parentRoute: typeof AuthedRouteRoute
-    }
   }
 }
 
 interface AuthedRouteRouteChildren {
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedApplicationIndexRoute: typeof AuthedApplicationIndexRoute
+  AuthedExperienceIndexRoute: typeof AuthedExperienceIndexRoute
   AuthedMainIndexRoute: typeof AuthedMainIndexRoute
   AuthedPersonalIndexRoute: typeof AuthedPersonalIndexRoute
   AuthedPetIndexRoute: typeof AuthedPetIndexRoute
-  AuthedTourIndexRoute: typeof AuthedTourIndexRoute
 }
 
 const AuthedRouteRouteChildren: AuthedRouteRouteChildren = {
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedApplicationIndexRoute: AuthedApplicationIndexRoute,
+  AuthedExperienceIndexRoute: AuthedExperienceIndexRoute,
   AuthedMainIndexRoute: AuthedMainIndexRoute,
   AuthedPersonalIndexRoute: AuthedPersonalIndexRoute,
   AuthedPetIndexRoute: AuthedPetIndexRoute,
-  AuthedTourIndexRoute: AuthedTourIndexRoute,
 }
 
 const AuthedRouteRouteWithChildren = AuthedRouteRoute._addFileChildren(

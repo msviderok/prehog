@@ -26,7 +26,7 @@ export type UploadSource = {
   credit: LayoutCredit
 }
 
-export const scenes = ['main', 'tour', 'application', 'pet', 'personal'] as const
+export const scenes = ['main', 'experience', 'application', 'pet', 'personal'] as const
 export type CurrentScene = (typeof scenes)[number]
 export type LayoutKey = CurrentScene | 'perspective'
 export type Point = { x: number; y: number }

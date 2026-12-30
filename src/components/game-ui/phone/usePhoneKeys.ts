@@ -50,13 +50,18 @@ export function usePhoneKeys(root: () => HTMLElement | undefined, fullCall: () =
 
   function opened(event: KeyboardEvent, el: HTMLElement): boolean {
     const active = document.activeElement
+    const key = event.key.toLowerCase()
+    // They want to walk on, or just out of it. Either way the scan is over.
+    if (phone.route().app === 'scan' && !isField(active) && (WAYS[key] || key === 'escape')) {
+      phone.close()
+      return true
+    }
     const inside = el.contains(active)
     // A chat in a window, or a menu that hangs in another place.
     if (!inside && active && active !== document.body) return false
     // In Edit the keys are the engine's, until somebody is on the phone.
     if (!inside && engine.isEditing()) return false
     if (document.querySelector('[role="menu"]')) return false
-    const key = event.key.toLowerCase()
     if (phone.keysWait()) return true
     if (key === 'tab') {
       trapTab(el, event)

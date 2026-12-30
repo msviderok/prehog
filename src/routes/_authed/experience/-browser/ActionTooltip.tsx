@@ -117,13 +117,7 @@ export function ActionTooltip(props: { controller: ActionTooltipController }) {
       },
       options,
     )
-    frame.addEventListener(
-      'pointerdown',
-      (event) => {
-        if (!control(event.target)?.matches('.hb-light.hb-y, .hb-stagebtn')) controller.hideTip()
-      },
-      options,
-    )
+    frame.addEventListener('pointerdown', controller.hideTip, options)
     frame.addEventListener(
       'focusin',
       (event) => {

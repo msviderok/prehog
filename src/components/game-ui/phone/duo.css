@@ -162,41 +162,11 @@ html .hog-phone[data-duo][data-look] {
     pointer-events: none;
   }
   .site {
-    position: relative;
-    flex-direction: row;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
     border: 3px solid var(--ph-pure-black);
     border-radius: calc(var(--corner) - var(--rim) - var(--line));
-    background: var(--notebook-bg);
-    isolation: isolate;
-  }
-  /* The same as the browser: `--card` of the HUD, which doesn't reach out here. */
-  .site:has(> .hb-win.hb-dark) {
-    background: oklch(0.247 0.013 285.37);
-  }
-  .site > .hb-win {
-    min-width: 0;
-    border-top: 0;
-  }
-  .hb-lights {
-    display: none;
   }
   .hb-strip {
     padding-left: 44px;
-  }
-  .hb-scroller:focus-visible {
-    outline: 3px solid var(--ph-mustard-yellow);
-    outline-offset: -3px;
-    box-shadow: none;
-  }
-  /* The definitions float over the text here, as in the big browser. */
-  .hb-termpop {
-    right: auto;
-    bottom: auto;
-    left: auto;
-    max-width: 320px;
   }
 
   /* --- The strip. A part of the screen, not of the phone. --- */
@@ -389,14 +359,6 @@ html .hog-phone[data-duo][data-look] {
   .edge :is(.power, .shutter):active {
     translate: -3px 0;
   }
-}
-
-/* The street waits longer behind a big screen. */
-html[data-duo-open][data-phone-open] .hog-dim {
-  background: color-mix(in oklch, var(--ph-pure-black), transparent 58%);
-}
-html[data-duo-open] .hog-legend {
-  display: none;
 }
 
 /* Its two halves peek out of the pocket. */

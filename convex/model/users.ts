@@ -1,6 +1,7 @@
 import type { UserJSON } from '@clerk/backend'
 import { asyncMap } from 'convex-helpers'
 import { liveSpawn } from './layouts'
+import { currentKey } from './scenes'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { authMismtach, unauthenticated } from '../errors'
 import * as Calls from './calls'
@@ -45,7 +46,9 @@ export async function ensureUserExists(ctx: MutationCtx, userData: UserJSON | { 
 
     const patch: Partial<Pick<typeof user, 'gameUserPositionId' | 'gameUserStateId' | 'gameEventBatchesId'>> = {}
     if (!pos) {
-      patch.gameUserPositionId = await ctx.db.insert('game_user_positions', { x: (await liveSpawn(ctx, state?.scene ?? 'main')).x })
+      patch.gameUserPositionId = await ctx.db.insert('game_user_positions', {
+        x: (await liveSpawn(ctx, currentKey(state?.scene ?? 'main'))).x,
+      })
     }
     if (!state) {
       patch.gameUserStateId = await ctx.db.insert('game_user_state', {

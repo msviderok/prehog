@@ -17,7 +17,7 @@ export const BUILDINGS = [
  * the wall, whatever runs along it, and the floor.
  */
 export const EDGES: Record<Exclude<CurrentScene, 'main'>, { above: string; below: string; end: string }> = {
-  tour: {
+  experience: {
     above: '#907366',
     below: '#62605c',
     end: 'linear-gradient(#976b58 74.4%, #824b40 0 77.8%, #55372e 0 78.4%, #62605c 0)',

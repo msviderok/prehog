@@ -18,17 +18,17 @@ const globPaths = {
     query: '?url',
     import: 'default',
   }),
+  '/_authed/experience/': import.meta.glob<string>('/src/routes/_authed/experience/-assets/*', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }),
   '/_authed/main/': import.meta.glob<string>('/src/routes/_authed/main/-assets/*', {
     eager: true,
     query: '?url',
     import: 'default',
   }),
   '/_authed/pet/': import.meta.glob<string>('/src/routes/_authed/pet/-assets/*', {
-    eager: true,
-    query: '?url',
-    import: 'default',
-  }),
-  '/_authed/tour/': import.meta.glob<string>('/src/routes/_authed/tour/-assets/*', {
     eager: true,
     query: '?url',
     import: 'default',
@@ -237,6 +237,268 @@ export const assets = {
       src: globPaths['/_authed/application/']['/src/routes/_authed/application/-assets/truck_wheel.png']!,
     },
   },
+  '/_authed/experience/': {
+    'Brick_17-128x128.png': {
+      name: 'Brick_17-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Brick_17-128x128.png']!,
+    },
+    'Brick_18-128x128.png': {
+      name: 'Brick_18-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Brick_18-128x128.png']!,
+    },
+    'Brick_19-128x128.png': {
+      name: 'Brick_19-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Brick_19-128x128.png']!,
+    },
+    'Brick_20-128x128.png': {
+      name: 'Brick_20-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Brick_20-128x128.png']!,
+    },
+    'Dirt_05-128x128.png': {
+      name: 'Dirt_05-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Dirt_05-128x128.png']!,
+    },
+    'Plaster_07-128x128.png': {
+      name: 'Plaster_07-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Plaster_07-128x128.png']!,
+    },
+    'Plaster_08-128x128.png': {
+      name: 'Plaster_08-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Plaster_08-128x128.png']!,
+    },
+    'Plaster_08-256x256.png': {
+      name: 'Plaster_08-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Plaster_08-256x256.png']!,
+    },
+    'Stone_01-128x128.png': {
+      name: 'Stone_01-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Stone_01-128x128.png']!,
+    },
+    'Stone_02-128x128.png': {
+      name: 'Stone_02-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Stone_02-128x128.png']!,
+    },
+    'Stone_07-128x128.png': {
+      name: 'Stone_07-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Stone_07-128x128.png']!,
+    },
+    'Stone_08-128x128.png': {
+      name: 'Stone_08-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Stone_08-128x128.png']!,
+    },
+    'Stone_15-128x128.png': {
+      name: 'Stone_15-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Stone_15-128x128.png']!,
+    },
+    'Stone_16-128x128.png': {
+      name: 'Stone_16-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Stone_16-128x128.png']!,
+    },
+    'Tile_05-128x128.png': {
+      name: 'Tile_05-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_05-128x128.png']!,
+    },
+    'Tile_05-256x256.png': {
+      name: 'Tile_05-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_05-256x256.png']!,
+    },
+    'Tile_05-512x512.png': {
+      name: 'Tile_05-512x512.png',
+      size: { width: 512 as number, height: 512 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_05-512x512.png']!,
+    },
+    'Tile_06-128x128.png': {
+      name: 'Tile_06-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_06-128x128.png']!,
+    },
+    'Tile_06-256x256.png': {
+      name: 'Tile_06-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_06-256x256.png']!,
+    },
+    'Tile_06-512x512.png': {
+      name: 'Tile_06-512x512.png',
+      size: { width: 512 as number, height: 512 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_06-512x512.png']!,
+    },
+    'Tile_07-256x256.png': {
+      name: 'Tile_07-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_07-256x256.png']!,
+    },
+    'Tile_13-128x128.png': {
+      name: 'Tile_13-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_13-128x128.png']!,
+    },
+    'Tile_15-512x512.png': {
+      name: 'Tile_15-512x512.png',
+      size: { width: 512 as number, height: 512 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_15-512x512.png']!,
+    },
+    'Tile_16-512x512.png': {
+      name: 'Tile_16-512x512.png',
+      size: { width: 512 as number, height: 512 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Tile_16-512x512.png']!,
+    },
+    'Wood_01-256x256.png': {
+      name: 'Wood_01-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_01-256x256.png']!,
+    },
+    'Wood_02-256x256.png': {
+      name: 'Wood_02-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_02-256x256.png']!,
+    },
+    'Wood_03-256x256.png': {
+      name: 'Wood_03-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_03-256x256.png']!,
+    },
+    'Wood_04-256x256.png': {
+      name: 'Wood_04-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_04-256x256.png']!,
+    },
+    'Wood_05-256x256.png': {
+      name: 'Wood_05-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_05-256x256.png']!,
+    },
+    'Wood_06-256x256.png': {
+      name: 'Wood_06-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_06-256x256.png']!,
+    },
+    'Wood_07-256x256.png': {
+      name: 'Wood_07-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_07-256x256.png']!,
+    },
+    'Wood_08-256x256.png': {
+      name: 'Wood_08-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_08-256x256.png']!,
+    },
+    'Wood_09-256x256.png': {
+      name: 'Wood_09-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_09-256x256.png']!,
+    },
+    'Wood_10-256x256.png': {
+      name: 'Wood_10-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_10-256x256.png']!,
+    },
+    'Wood_11-256x256.png': {
+      name: 'Wood_11-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_11-256x256.png']!,
+    },
+    'Wood_12-128x128.png': {
+      name: 'Wood_12-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_12-128x128.png']!,
+    },
+    'Wood_12-256x256.png': {
+      name: 'Wood_12-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_12-256x256.png']!,
+    },
+    'Wood_13-128x128.png': {
+      name: 'Wood_13-128x128.png',
+      size: { width: 128 as number, height: 128 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_13-128x128.png']!,
+    },
+    'Wood_13-256x256.png': {
+      name: 'Wood_13-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_13-256x256.png']!,
+    },
+    'Wood_14-256x256.png': {
+      name: 'Wood_14-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_14-256x256.png']!,
+    },
+    'Wood_15-256x256.png': {
+      name: 'Wood_15-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_15-256x256.png']!,
+    },
+    'Wood_16-256x256.png': {
+      name: 'Wood_16-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_16-256x256.png']!,
+    },
+    'Wood_17-256x256.png': {
+      name: 'Wood_17-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_17-256x256.png']!,
+    },
+    'Wood_18-256x256.png': {
+      name: 'Wood_18-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_18-256x256.png']!,
+    },
+    'Wood_19-256x256.png': {
+      name: 'Wood_19-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_19-256x256.png']!,
+    },
+    'Wood_20-256x256.png': {
+      name: 'Wood_20-256x256.png',
+      size: { width: 256 as number, height: 256 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/Wood_20-256x256.png']!,
+    },
+    'evolution.png': {
+      name: 'evolution.png',
+      size: { width: 4163 as number, height: 397 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/evolution.png']!,
+    },
+    'shadow.png': {
+      name: 'shadow.png',
+      size: { width: 351 as number, height: 71 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/shadow.png']!,
+    },
+    'stage1.png': {
+      name: 'stage1.png',
+      size: { width: 420 as number, height: 374 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/stage1.png']!,
+    },
+    'stage2.png': {
+      name: 'stage2.png',
+      size: { width: 410 as number, height: 420 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/stage2.png']!,
+    },
+    'stage3.png': {
+      name: 'stage3.png',
+      size: { width: 440 as number, height: 480 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/stage3.png']!,
+    },
+    'stage4.png': {
+      name: 'stage4.png',
+      size: { width: 480 as number, height: 480 as number },
+      src: globPaths['/_authed/experience/']['/src/routes/_authed/experience/-assets/stage4.png']!,
+    },
+  },
   '/_authed/main/': {
     'application.png': {
       name: 'application.png',
@@ -374,268 +636,6 @@ export const assets = {
       name: 'stander.png',
       size: { width: 646 as number, height: 711 as number },
       src: globPaths['/_authed/pet/']['/src/routes/_authed/pet/-assets/stander.png']!,
-    },
-  },
-  '/_authed/tour/': {
-    'Brick_17-128x128.png': {
-      name: 'Brick_17-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Brick_17-128x128.png']!,
-    },
-    'Brick_18-128x128.png': {
-      name: 'Brick_18-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Brick_18-128x128.png']!,
-    },
-    'Brick_19-128x128.png': {
-      name: 'Brick_19-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Brick_19-128x128.png']!,
-    },
-    'Brick_20-128x128.png': {
-      name: 'Brick_20-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Brick_20-128x128.png']!,
-    },
-    'Dirt_05-128x128.png': {
-      name: 'Dirt_05-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Dirt_05-128x128.png']!,
-    },
-    'Plaster_07-128x128.png': {
-      name: 'Plaster_07-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Plaster_07-128x128.png']!,
-    },
-    'Plaster_08-128x128.png': {
-      name: 'Plaster_08-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Plaster_08-128x128.png']!,
-    },
-    'Plaster_08-256x256.png': {
-      name: 'Plaster_08-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Plaster_08-256x256.png']!,
-    },
-    'Stone_01-128x128.png': {
-      name: 'Stone_01-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Stone_01-128x128.png']!,
-    },
-    'Stone_02-128x128.png': {
-      name: 'Stone_02-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Stone_02-128x128.png']!,
-    },
-    'Stone_07-128x128.png': {
-      name: 'Stone_07-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Stone_07-128x128.png']!,
-    },
-    'Stone_08-128x128.png': {
-      name: 'Stone_08-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Stone_08-128x128.png']!,
-    },
-    'Stone_15-128x128.png': {
-      name: 'Stone_15-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Stone_15-128x128.png']!,
-    },
-    'Stone_16-128x128.png': {
-      name: 'Stone_16-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Stone_16-128x128.png']!,
-    },
-    'Tile_05-128x128.png': {
-      name: 'Tile_05-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_05-128x128.png']!,
-    },
-    'Tile_05-256x256.png': {
-      name: 'Tile_05-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_05-256x256.png']!,
-    },
-    'Tile_05-512x512.png': {
-      name: 'Tile_05-512x512.png',
-      size: { width: 512 as number, height: 512 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_05-512x512.png']!,
-    },
-    'Tile_06-128x128.png': {
-      name: 'Tile_06-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_06-128x128.png']!,
-    },
-    'Tile_06-256x256.png': {
-      name: 'Tile_06-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_06-256x256.png']!,
-    },
-    'Tile_06-512x512.png': {
-      name: 'Tile_06-512x512.png',
-      size: { width: 512 as number, height: 512 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_06-512x512.png']!,
-    },
-    'Tile_07-256x256.png': {
-      name: 'Tile_07-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_07-256x256.png']!,
-    },
-    'Tile_13-128x128.png': {
-      name: 'Tile_13-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_13-128x128.png']!,
-    },
-    'Tile_15-512x512.png': {
-      name: 'Tile_15-512x512.png',
-      size: { width: 512 as number, height: 512 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_15-512x512.png']!,
-    },
-    'Tile_16-512x512.png': {
-      name: 'Tile_16-512x512.png',
-      size: { width: 512 as number, height: 512 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Tile_16-512x512.png']!,
-    },
-    'Wood_01-256x256.png': {
-      name: 'Wood_01-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_01-256x256.png']!,
-    },
-    'Wood_02-256x256.png': {
-      name: 'Wood_02-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_02-256x256.png']!,
-    },
-    'Wood_03-256x256.png': {
-      name: 'Wood_03-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_03-256x256.png']!,
-    },
-    'Wood_04-256x256.png': {
-      name: 'Wood_04-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_04-256x256.png']!,
-    },
-    'Wood_05-256x256.png': {
-      name: 'Wood_05-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_05-256x256.png']!,
-    },
-    'Wood_06-256x256.png': {
-      name: 'Wood_06-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_06-256x256.png']!,
-    },
-    'Wood_07-256x256.png': {
-      name: 'Wood_07-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_07-256x256.png']!,
-    },
-    'Wood_08-256x256.png': {
-      name: 'Wood_08-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_08-256x256.png']!,
-    },
-    'Wood_09-256x256.png': {
-      name: 'Wood_09-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_09-256x256.png']!,
-    },
-    'Wood_10-256x256.png': {
-      name: 'Wood_10-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_10-256x256.png']!,
-    },
-    'Wood_11-256x256.png': {
-      name: 'Wood_11-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_11-256x256.png']!,
-    },
-    'Wood_12-128x128.png': {
-      name: 'Wood_12-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_12-128x128.png']!,
-    },
-    'Wood_12-256x256.png': {
-      name: 'Wood_12-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_12-256x256.png']!,
-    },
-    'Wood_13-128x128.png': {
-      name: 'Wood_13-128x128.png',
-      size: { width: 128 as number, height: 128 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_13-128x128.png']!,
-    },
-    'Wood_13-256x256.png': {
-      name: 'Wood_13-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_13-256x256.png']!,
-    },
-    'Wood_14-256x256.png': {
-      name: 'Wood_14-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_14-256x256.png']!,
-    },
-    'Wood_15-256x256.png': {
-      name: 'Wood_15-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_15-256x256.png']!,
-    },
-    'Wood_16-256x256.png': {
-      name: 'Wood_16-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_16-256x256.png']!,
-    },
-    'Wood_17-256x256.png': {
-      name: 'Wood_17-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_17-256x256.png']!,
-    },
-    'Wood_18-256x256.png': {
-      name: 'Wood_18-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_18-256x256.png']!,
-    },
-    'Wood_19-256x256.png': {
-      name: 'Wood_19-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_19-256x256.png']!,
-    },
-    'Wood_20-256x256.png': {
-      name: 'Wood_20-256x256.png',
-      size: { width: 256 as number, height: 256 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/Wood_20-256x256.png']!,
-    },
-    'evolution.png': {
-      name: 'evolution.png',
-      size: { width: 4163 as number, height: 397 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/evolution.png']!,
-    },
-    'shadow.png': {
-      name: 'shadow.png',
-      size: { width: 351 as number, height: 71 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/shadow.png']!,
-    },
-    'stage1.png': {
-      name: 'stage1.png',
-      size: { width: 420 as number, height: 374 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/stage1.png']!,
-    },
-    'stage2.png': {
-      name: 'stage2.png',
-      size: { width: 410 as number, height: 420 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/stage2.png']!,
-    },
-    'stage3.png': {
-      name: 'stage3.png',
-      size: { width: 440 as number, height: 480 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/stage3.png']!,
-    },
-    'stage4.png': {
-      name: 'stage4.png',
-      size: { width: 480 as number, height: 480 as number },
-      src: globPaths['/_authed/tour/']['/src/routes/_authed/tour/-assets/stage4.png']!,
     },
   },
 } as const

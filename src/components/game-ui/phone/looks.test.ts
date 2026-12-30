@@ -15,5 +15,7 @@ it('knows where the phone is in the paw of every skin', () => {
     expect(x).toBeLessThan(1)
     expect(y).toBeGreaterThan(0.3)
     expect(y).toBeLessThan(0.7)
+    // The picture is mirrored when they look the other way.
+    expect(lensOf(skin, 'left')).toEqual({ x: 1 - x, y })
   }
 })

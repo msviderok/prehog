@@ -5,8 +5,24 @@ A walkable, game-like site: a **Player** moves through **Scenes** and meets **En
 ## Language
 
 **Scene**:
-A self-contained place the **Player** walks through (main, tour, application, pet, personal), drawn in the shared **Perspective**.
+A self-contained place the **Player** walks through (main, **Experience**, application, pet, personal), drawn in the shared **Perspective**.
 _Avoid_: room, level, page
+
+**Experience**:
+The **Scene** showcasing past work and career stages, plus the closing PostHog imagination finale.
+_Avoid_: tour (the **Scene**), walkthrour
+
+**Experience Stage**:
+One milestone pedestal in **Experience**—either a scannable past-work chapter or the closing PostHog imagination finale.
+_Avoid_: stage (unqualified, which collides with the viewport stage), chapter
+
+**Stage Sign**:
+The wall plaque mounted on an **Experience Stage**, carrying a scannable QR code and year range for past-work stages or a non-QR capstone plaque for the finale.
+_Avoid_: poster, QR card
+
+**Tour**:
+Hawg's guided walk down the main **Scene**, introducing stops along the street and handing off into **Scenes** like **Experience**.
+_Avoid_: intro guide, walkthrough
 
 **Perspective**:
 The single depth model all **Scenes** share: things nearer the bottom of the **Floor** are drawn larger and in front. It is the model the application **Scene** established.

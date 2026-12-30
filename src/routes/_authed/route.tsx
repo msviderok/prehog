@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_authed')({
   async beforeLoad({ context, matches, location }) {
     if (matches.some((m) => m.staticData.scene && m.staticData.scene === sceneTravel.to())) return
 
-    // Guests can explore the street, Experience (`tour`), and `application`; other doors require an account.
+    // Guests can explore the street, `experience`, and `application`; other doors require an account.
     if (guest.playing()) {
       boot.step('spot', 2, 3)
       if (!matches.some((m) => m.staticData.scene && guest.canVisit(m.staticData.scene)))

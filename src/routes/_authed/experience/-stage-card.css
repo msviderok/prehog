@@ -1,0 +1,23 @@
+/* The colors and the balloon come from `encounter-ui.css`. */
+.stage-card {
+  h3 {
+    font-size: 20px;
+  }
+  .choices {
+    align-items: center;
+    justify-content: space-between;
+  }
+  .scanned {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: color-mix(in oklch, var(--ink), var(--paper) 35%);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .scanned svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 3.5;
+  }
+}

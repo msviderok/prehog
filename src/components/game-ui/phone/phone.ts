@@ -1,12 +1,12 @@
 import type { Id } from '@/convex/dataModel'
-import type { TourStageId } from '@/routes/_authed/tour/-tourStages'
+import type { ExperienceStageId } from '@/routes/_authed/experience/-experienceStages'
 import { batch, createSignal } from 'solid-js'
 
 export type PhoneRoute =
   | { app: 'home' | 'chats' | 'call' | 'ping' | 'account' | 'map' | 'audio-sync' }
   | { app: 'chat'; chatId: Id<'chats'> }
-  | { app: 'scan'; stage: TourStageId }
-  | { app: 'browser'; stage?: TourStageId }
+  | { app: 'scan'; stage: ExperienceStageId }
+  | { app: 'browser'; stage?: ExperienceStageId }
 /** Where a call is shown. `classic` is a window on the street, `full` takes the whole screen. */
 export type CallPlace = 'phone' | 'classic' | 'full'
 /** What a screen looked like when it was left. */
@@ -47,14 +47,14 @@ export function createPhone() {
     },
     available: () => !blocked(),
 
-    /** Takes it out where it was left, on the call if there is one, or on `next`. */
-    open(next?: PhoneRoute) {
+    /** Takes it out where it was left, on the call if there is one, or on `next`. `fresh` forgets how they got there. */
+    open(next?: PhoneRoute, { fresh = false } = {}) {
       if (blocked()) return false
       const rest = without('scan')
       batch(() => {
         if (next?.app === 'call' || (!next && onCall() && callPlace() === 'phone')) {
           setStack([...without('scan', 'call'), CALL])
-        } else if (!next || routeKey(next) === routeKey(rest.at(-1)!)) setStack(rest)
+        } else if (!next || (!fresh && routeKey(next) === routeKey(rest.at(-1)!))) setStack(rest)
         else setStack(next.app === 'home' ? [HOME] : [HOME, next])
         setOpen(true)
       })

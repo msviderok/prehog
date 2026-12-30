@@ -1,6 +1,7 @@
 import { v, type Infer } from 'convex/values'
 import type {
   AssetElement,
+  CurrentScene,
   EncounterElement,
   Layout,
   LayoutKey,
@@ -100,6 +101,9 @@ export const snapshot = v.union(layout, perspective)
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 type Assert<T extends true> = T
+/** What is stored may also have the old name of a scene, see `model/scenes.ts`. */
+type Stored<T> = T extends { scene: CurrentScene } ? Omit<T, 'scene'> & { scene: CurrentScene | 'tour' } : T
+type Flat<T> = { [K in keyof T]: T[K] }
 export type ValidatorTypesMatch = Assert<
   Equal<
     [
@@ -107,10 +111,10 @@ export type ValidatorTypesMatch = Assert<
       Infer<typeof assetElement>,
       Infer<typeof encounterElement>,
       Infer<typeof obstacleElement>,
-      Infer<typeof layout>,
+      Flat<Infer<typeof layout>>,
       Perspective extends Infer<typeof perspective> ? true : false,
       Snapshot extends Infer<typeof snapshot> ? true : false,
     ],
-    [LayoutKey, AssetElement, EncounterElement, ObstacleElement, Layout, true, true]
+    [LayoutKey | 'tour', AssetElement, EncounterElement, ObstacleElement, Flat<Stored<Layout>>, true, true]
   >
 >

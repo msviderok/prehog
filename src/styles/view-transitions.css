@@ -203,14 +203,14 @@ html:active-view-transition-type(warp-backwards) {
   }
 }
 
-/* Tour stage asset -> StageDialog shared-element transition */
-::view-transition-group(tour-stage-asset) {
+/* The hedgehog of the last Experience Stage -> its place in `PostHogImaginationDialog` */
+::view-transition-group(stage-asset) {
   animation-duration: var(--duration-normal, 200ms);
   animation-timing-function: var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
-::view-transition-old(tour-stage-asset),
-::view-transition-new(tour-stage-asset) {
+::view-transition-old(stage-asset),
+::view-transition-new(stage-asset) {
   height: 100%;
   object-fit: contain;
 }

@@ -40,7 +40,7 @@ beforeEach(() => {
 describe('scene warming', () => {
   it('waits for each picture the layout shows, once, and skips disabled ones', async () => {
     const { warmScene } = await fresh()
-    const warm = warmScene('tour', () => undefined, live)
+    const warm = warmScene('experience', () => undefined, live)
     await warm.loaded
     expect(decoded).toEqual(['a.png', 'b.png'])
     expect(warm.progress).toEqual([2, 2])
@@ -48,9 +48,9 @@ describe('scene warming', () => {
 
   it('serves a warmed scene to the route without asking the server again', async () => {
     const { warmScene, loadScene } = await fresh()
-    await warmScene('tour', () => undefined, live).loaded
-    const loaded = await loadScene({ convexHttpClient: http as unknown as ConvexHttpClient }, 'tour')
-    expect(loaded.revisions.layout.snapshot.scene).toBe('tour')
+    await warmScene('experience', () => undefined, live).loaded
+    const loaded = await loadScene({ convexHttpClient: http as unknown as ConvexHttpClient }, 'experience')
+    expect(loaded.revisions.layout.snapshot.scene).toBe('experience')
     expect(http.query).not.toHaveBeenCalled()
   })
 

@@ -1,0 +1,135 @@
+/* The paper lies on the sign of `evolution.png`, over the two lines that are drawn there. Its grey is the grey of the
+   drawn sign. Sizes are px of the scene. */
+.stage-sign {
+  position: absolute;
+  z-index: 2;
+  color: var(--ph-pure-black);
+  pointer-events: none;
+  user-select: none;
+  transform-style: preserve-3d;
+
+  .paper {
+    position: absolute;
+    top: -3px;
+    left: -64px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 128px;
+    height: 74px;
+    padding: 0 4px 0 6px;
+    background: oklch(0.7656 0 0);
+  }
+  .paper > svg {
+    flex: none;
+    width: 61px;
+    height: 61px;
+  }
+  .paper b {
+    flex: 1;
+    font: 700 17.5px/1.1 var(--font-sans);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* They have been to its site. The years make room for the stamp. */
+  .paper:has(.stamp) b {
+    padding-bottom: 17px;
+  }
+  .stamp {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    display: grid;
+    place-items: center;
+    width: 19px;
+    height: 19px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    color: color-mix(in oklch, var(--ph-dark-cornflower-blue), var(--ph-pure-black) 20%);
+    opacity: 0.8;
+    rotate: -14deg;
+  }
+  .stamp svg {
+    width: 11px;
+    height: 11px;
+    stroke-width: 4;
+  }
+
+  .capstone {
+    background: var(--ph-mustard-yellow);
+    box-shadow: inset 0 0 0 3px color-mix(in oklch, var(--ph-mustard-yellow), var(--ph-pure-black) 28%);
+  }
+  .finale {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    margin-left: 4px;
+    border-radius: 50%;
+    background: var(--ph-pure-black);
+    color: var(--ph-mustard-yellow);
+  }
+  .finale svg {
+    width: 32px;
+    height: 32px;
+    stroke-width: 2.25;
+  }
+
+  /* The phone looks at the code. */
+  .reading {
+    position: absolute;
+    top: -3px;
+    left: -64px;
+    opacity: 1;
+    transition: opacity 140ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  .beam {
+    position: absolute;
+    overflow: visible;
+    width: 1px;
+    height: 1px;
+  }
+  .beam polygon {
+    fill: color-mix(in oklch, var(--ph-mustard-yellow), transparent 48%);
+  }
+  .corners {
+    position: absolute;
+    top: -5px;
+    left: -6px;
+    width: 84px;
+    height: 84px;
+    max-width: none;
+    opacity: 0;
+    scale: 1.35;
+    transition:
+      opacity 90ms var(--ease-out),
+      scale 180ms var(--ease-out);
+  }
+  .corners path {
+    fill: none;
+    stroke: var(--ph-mustard-yellow);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* No beam to see from here, so the corners alone say what the phone looks at. */
+  .reading[data-close] .corners {
+    opacity: 0.7;
+  }
+  .reading[data-found] .corners {
+    opacity: 1;
+    scale: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reading,
+    .corners {
+      transition: none;
+    }
+  }
+}

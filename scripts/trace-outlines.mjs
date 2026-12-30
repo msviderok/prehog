@@ -13,7 +13,7 @@ const PIECES = {
     'street_painter.png',
     'street_classroom.png',
   ],
-  '/_authed/tour/': ['stage1.png', 'stage2.png', 'stage3.png', 'stage4.png'],
+  '/_authed/experience/': ['stage1.png', 'stage2.png', 'stage3.png', 'stage4.png'],
 }
 const OUTPUT = 'src/routes/_authed/-components/scene-geometry/outlines.gen.json'
 /** Gaps up to twice this wide are bridged, or the line would follow every single spike. In px of the picture. */

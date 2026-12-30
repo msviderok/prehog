@@ -52,12 +52,7 @@ interface _SceneCache {
     views: Map<InteractiveNode['type'], Map<string, InteractiveNode>>
     slots: Store<Record<string, NodeSlots>>
     setSlots: SetStoreFunction<Record<string, NodeSlots>>
-    registerSlot(
-      interactiveNodeId: string,
-      slot: keyof NodeSlots,
-      component: () => JSX.Element,
-      dialogVariant?: SceneryDialogSlotVariant,
-    ): void
+    registerSlot(interactiveNodeId: string, slot: keyof NodeSlots, component: () => JSX.Element): void
     register<T extends InteractiveNode>(id: string, node: T): void
     get<
       K extends InteractiveNode['type'] | undefined = undefined,
@@ -104,7 +99,7 @@ function defineEnumNames<T extends PropertyKey>() {
   ): Names => enumValues
 }
 
-const SCENE_NAMES = defineEnumNames<CurrentScene>()(['main', 'tour', 'application', 'pet', 'personal'])
+const SCENE_NAMES = defineEnumNames<CurrentScene>()(['main', 'experience', 'application', 'pet', 'personal'])
 const NODE_VIEW_NAMES = defineEnumNames<InteractiveNode['type']>()(['player', 'popover'])
 
 export class GameState {
@@ -216,18 +211,12 @@ export class GameState {
             const view = this.views.get(node.type) ?? new Map()
             view.set(id, node)
           },
-          registerSlot(
-            interactiveNodeId: string,
-            slot: keyof NodeSlots,
-            component: () => JSX.Element,
-            dialogVariant?: SceneryDialogSlotVariant,
-          ) {
+          registerSlot(interactiveNodeId: string, slot: keyof NodeSlots, component: () => JSX.Element) {
             const [containerRef, setContainerRef] = createSignal<HTMLElement>()
             setSlots(interactiveNodeId, slot, () => ({
               ref: undefined,
               setRef: (el) => setSlots(interactiveNodeId, slot, 'ref', el),
               component,
-              dialogVariant,
               containerRef,
               setContainerRef,
             }))

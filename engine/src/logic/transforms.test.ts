@@ -24,7 +24,7 @@ const asset: AssetElement = {
   scale: 1,
 };
 const layout: Layout = {
-  scene: "tour",
+  scene: "experience",
   elements: [],
   floor: { top: 40, left: 0, right: 100, bottom: 90 },
   spawn: { x: 10, y: 70 },
@@ -218,8 +218,8 @@ test("cross-scene copies get fresh IDs and preserve transforms, offsets, cropped
   const bounds = enclosing(pasted.map((item) => layerBox(item, item.upload ?? natural, size)))!;
   close(bounds.x + bounds.width / 2, 50);
   close(bounds.y + bounds.height / 2, 50);
-  assert.isUndefined(validateSnapshot("tour", { ...layout, elements: pasted }, true));
-  assert.isString(validateSnapshot("tour", { ...layout, elements: pasted }));
+  assert.isUndefined(validateSnapshot("experience", { ...layout, elements: pasted }, true));
+  assert.isString(validateSnapshot("experience", { ...layout, elements: pasted }));
 });
 test("duplicate repeats the last adjusted displacement only for that selection", () => {
   const clip = createClipboard(),

@@ -568,7 +568,6 @@ function createMovement(
   type Input = MoveInput & { dx?: number; dy?: number }
   let touchInput: Input | null = null
   let vector = { x: 0, y: 0 }
-  let goal: { x: number; y: number } | undefined
   let autoInput: { direction: -1 | 1; run: boolean } | undefined
   let stopAutoWalk: (() => void) | undefined
   let hop = grounded
@@ -756,50 +755,13 @@ function createMovement(
   function floorStep(pixels: number, cache: SceneCache) {
     const player = getPlayer()
     const { geometry, worldUnitX, worldUnitY } = cache.static
-    const dx = goal ? (goal.x - player.x) * worldUnitX : vector.x
-    const dy = goal ? (goal.y - player.y) * worldUnitY : vector.y * VERTICAL_SPEED
+    const dx = vector.x
+    const dy = vector.y * VERTICAL_SPEED
     const length = Math.hypot(dx, dy / VERTICAL_SPEED)
     const speed = pixels * player.__gameloop.speed
-    const ratio = length ? (goal ? Math.min(length, speed) : speed) / length : 0
+    const ratio = length ? speed / length : 0
     const point = geometry.move(player, { x: (dx * ratio) / worldUnitX, y: (dy * ratio) / worldUnitY })
     player.updatePosition(point.x, cache, point.y)
-  }
-
-  async function autoWalkTo2D(target: { x: number; y: number }): Promise<boolean> {
-    stopAutoWalk?.()
-    const player = getPlayer()
-    if (player.isLocked()) return false
-    const distance = () => Math.hypot(target.x - player.x, target.y - player.y)
-    let remaining = distance()
-    if (remaining <= 0.5) return true
-    let since = performance.now()
-    return new Promise((resolve) => {
-      let frame: number
-      const finish = (arrived: boolean) => {
-        cancelAnimationFrame(frame)
-        goal = undefined
-        stopAutoWalk = undefined
-        autoInput = undefined
-        syncMovement()
-        resolve(arrived)
-      }
-      const poll = (now: number) => {
-        const next = distance()
-        if (next <= 0.5) return finish(true)
-        if (now - since >= 250) {
-          if (remaining - next < 0.05) return finish(false)
-          since = now
-          remaining = next
-        }
-        frame = requestAnimationFrame(poll)
-      }
-      stopAutoWalk = () => finish(false)
-      goal = target
-      touchInput = null
-      autoInput = { direction: target.x < player.x ? -1 : 1, run: remaining > 20 }
-      syncMovement()
-      frame = requestAnimationFrame(poll)
-    })
   }
 
   async function autoWalkTo(x: number): Promise<void> {
@@ -851,7 +813,6 @@ function createMovement(
 
   return {
     autoWalkTo,
-    autoWalkTo2D,
     face,
     floorStep,
     jump,

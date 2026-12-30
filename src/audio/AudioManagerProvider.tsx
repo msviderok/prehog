@@ -30,7 +30,7 @@ export function AudioManagerProvider(props: ParentProps) {
   const { data: currentScene } = useStableQuery(api.gameState.currentScene, {}, saved)
   const walkingScene = createMemo(() => (guest.playing() ? guestSteps().scene : currentScene()?.scene))
   const soundWalking = createMemo(() => {
-    const audio = walkingScene() === 'tour' ? SOUNDS.footsteps.stone : SOUNDS.footsteps.concrete
+    const audio = walkingScene() === 'experience' ? SOUNDS.footsteps.stone : SOUNDS.footsteps.concrete
     return { audio }
   })
   const [footstepSettings, setFootstepSettings] = createSignal<FootstepSettings>(DEFAULT_FOOTSTEP_SETTINGS)

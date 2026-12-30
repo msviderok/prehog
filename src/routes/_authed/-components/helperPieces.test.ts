@@ -19,11 +19,14 @@ it('puts the helpers into a street that was saved without them', () => {
 it('leaves a layout alone once it has any helper, so moving and removing them sticks', () => {
   const one: Layout = { ...old, elements: [...old.elements, { ...HELPER_PIECES[0]!, x: 1, disabled: true }] }
   expect(withHelperPieces(one)).toBe(one)
-  const copy: Layout = { ...old, elements: [...old.elements, { ...HELPER_PIECES[0]!, id: 'copy', behaviour: 'helper_wardrobe' }] }
+  const copy: Layout = {
+    ...old,
+    elements: [...old.elements, { ...HELPER_PIECES[0]!, id: 'copy', behaviour: 'helper_wardrobe' }],
+  }
   expect(withHelperPieces(copy)).toBe(copy)
 })
 
 it('has nothing to add elsewhere', () => {
-  expect(withHelperPieces(layouts.tour)).toBe(layouts.tour)
+  expect(withHelperPieces(layouts.experience)).toBe(layouts.experience)
   expect(withHelperPieces(layouts.main)).toBe(layouts.main)
 })

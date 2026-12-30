@@ -260,13 +260,24 @@ describe('sanitizeBrowserState', () => {
     const raw = {
       tabs: [
         { id: 't7', entries: [{ ref: home }], index: 5, pinned: false },
-        { id: 't2', entries: [{ ref: post, scrollTop: 10 }, { ref: other, scrollTop: 'x' }], index: -3, pinned: true },
+        {
+          id: 't2',
+          entries: [
+            { ref: post, scrollTop: 10 },
+            { ref: other, scrollTop: 'x' },
+          ],
+          index: -3,
+          pinned: true,
+        },
         { id: 'bad', entries: [] },
         { id: 't3', entries: [{ ref: { kind: 7 } }] },
       ],
       activeId: 'gone',
       nextId: 'nope',
-      closedTabs: [{ tab: { id: 't9', entries: [{ ref: home, scrollTop: 0 }], index: 0, pinned: true }, originalIndex: 1 }, 'junk'],
+      closedTabs: [
+        { tab: { id: 't9', entries: [{ ref: home, scrollTop: 0 }], index: 0, pinned: true }, originalIndex: 1 },
+        'junk',
+      ],
     }
     const state = sanitizeBrowserState(raw, home)
     expect(ids(state)).toEqual(['t2', 't7'])
@@ -282,7 +293,9 @@ describe('sanitizeBrowserState', () => {
     expect(state.tabs[1]).toEqual({ id: 't7', entries: [{ ref: home, scrollTop: 0 }], index: 0 })
     expect(state.activeId).toBe('t2')
     expect(state.nextId).toBe(10)
-    expect(state.closedTabs).toEqual([{ tab: { id: 't9', entries: [{ ref: home, scrollTop: 0 }], index: 0 }, originalIndex: 1 }])
+    expect(state.closedTabs).toEqual([
+      { tab: { id: 't9', entries: [{ ref: home, scrollTop: 0 }], index: 0 }, originalIndex: 1 },
+    ])
   })
 
   it('caps closed tabs and keeps a valid larger nextId', () => {
@@ -294,7 +307,11 @@ describe('sanitizeBrowserState', () => {
   })
 
   it('does not mutate frozen input', () => {
-    const raw = freeze({ tabs: [{ id: 't1', entries: [{ ref: home }], index: 9, pinned: false }], activeId: 't1', nextId: 1 })
+    const raw = freeze({
+      tabs: [{ id: 't1', entries: [{ ref: home }], index: 9, pinned: false }],
+      activeId: 't1',
+      nextId: 1,
+    })
     const snapshot = structuredClone(raw)
     expect(() => sanitizeBrowserState(raw, home)).not.toThrow()
     expect(raw).toEqual(snapshot)

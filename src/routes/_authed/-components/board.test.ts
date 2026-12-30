@@ -15,9 +15,9 @@ it('puts every scene in a row of its own, below the door that leads there', () =
     elements: [door('personal', 80), door('experience', 10), door('pet', 40), door('application', 50)],
   })
   expect(board.main).toEqual({ x: 0, y: 0 })
-  expect(board.tour.x).toBe(979)
+  expect(board.experience.x).toBe(979)
   const rows = Object.entries(board).sort(([, a], [, b]) => a.y - b.y)
-  expect(rows.map(([scene]) => scene)).toEqual(['main', 'tour', 'pet', 'application', 'personal'])
+  expect(rows.map(([scene]) => scene)).toEqual(['main', 'experience', 'pet', 'application', 'personal'])
   expect(new Set(rows.map(([, { y }]) => y)).size).toBe(5)
 })
 

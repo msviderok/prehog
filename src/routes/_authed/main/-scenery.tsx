@@ -106,7 +106,7 @@ export const encounters = {
   intro: (point) => <HawgEncounter point={point} />,
   experience: (point) => (
     <InteractiveNode.Root id={point.id}>
-      <InteractiveNode.Preload.Route route="tour" />
+      <InteractiveNode.Preload.Route route="experience" />
       <InteractiveNode.Marker.Root {...point} />
     </InteractiveNode.Root>
   ),

@@ -9,7 +9,7 @@ const placed = (packId, originalHash) => ({
 const use = imageUse([
   ["main", { elements: [placed("1-2", "a"), placed("1-2", "a"), { kind: "asset" }] }],
   ["pet", { elements: [placed("1-2", "a"), { kind: "obstacle" }] }],
-  ["tour", null],
+  ["experience", null],
 ]);
 const images = [
   { file: "Art/a.png", sha256: "a" },

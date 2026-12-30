@@ -50,7 +50,7 @@ const isTyping = (event: Event) =>
 
 const ROUTES = [
   { label: 'Main', scene: 'main', to: '/main' },
-  { label: 'Tour', scene: 'tour', to: '/tour' },
+  { label: 'Experience', scene: 'experience', to: '/experience' },
   { label: 'App', scene: 'application', to: '/application' },
   { label: 'Pet', scene: 'pet', to: '/pet' },
   { label: 'Personal', scene: 'personal', to: '/personal' },

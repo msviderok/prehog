@@ -1,8 +1,9 @@
 import { ConvexError, v } from 'convex/values'
 import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import type { Doc, Id } from './_generated/dataModel'
+import type { Doc } from './_generated/dataModel'
 import * as Users from './model/users'
-import { uploadFor } from './model/layouts'
+import { draftFor, liveFor as headFor, uploadFor } from './model/layouts'
+import { currentKey, currentSnapshot } from './model/scenes'
 import { layoutKey, snapshot as snapshotValidator } from './layoutPublishingFields'
 import { scenes, validateSnapshot, type LayoutKey, type Snapshot } from '../engine-bridge/layout-types'
 import { changeSummary, normalizeSnapshot } from '../engine-bridge/revision'
@@ -19,26 +20,12 @@ export async function admin(ctx: QueryCtx) {
   return user._id
 }
 
-function draftFor(ctx: QueryCtx, owner: Id<'users'>, key: LayoutKey) {
-  return ctx.db
-    .query('layout_drafts')
-    .withIndex('by_owner_key', (q) => q.eq('owner', owner).eq('key', key))
-    .unique()
-}
-
-function headFor(ctx: QueryCtx, key: LayoutKey) {
-  return ctx.db
-    .query('layout_live')
-    .withIndex('by_key', (q) => q.eq('key', key))
-    .unique()
-}
-
 function draftSummary({
   version,
   updatedAt,
   snapshot,
 }: Pick<Doc<'layout_drafts'>, 'version' | 'updatedAt' | 'snapshot'>) {
-  return { version, updatedAt, snapshot: normalizeSnapshot(snapshot) }
+  return { version, updatedAt, snapshot: normalizeSnapshot(currentSnapshot(snapshot)) }
 }
 
 function expectDraft(draft: Doc<'layout_drafts'> | null, expected: number) {
@@ -79,15 +66,16 @@ async function checkUploads(ctx: QueryCtx, snapshot: Snapshot) {
 
 export const live = query({
   args: { key: layoutKey },
-  handler: async (ctx, { key }) => {
-    const head = await headFor(ctx, key)
-    return head && { revision: head.revision, snapshot: normalizeSnapshot(head.snapshot) }
+  handler: async (ctx, args) => {
+    const head = await headFor(ctx, currentKey(args.key))
+    return head && { revision: head.revision, snapshot: normalizeSnapshot(currentSnapshot(head.snapshot)) }
   },
 })
 
 export const state = query({
   args: { key: layoutKey },
-  handler: async (ctx, { key }) => {
+  handler: async (ctx, args) => {
+    const key = currentKey(args.key)
     const owner = await admin(ctx)
     const [draft, head] = await Promise.all([draftFor(ctx, owner, key), headFor(ctx, key)])
     return { draft: draft && draftSummary(draft), head: head?.revision ?? 0 }
@@ -96,7 +84,8 @@ export const state = query({
 
 export const history = query({
   args: { key: layoutKey, before: v.optional(v.number()) },
-  handler: async (ctx, { key, before }) => {
+  handler: async (ctx, { before, ...args }) => {
+    const key = currentKey(args.key)
     await admin(ctx)
     if (before !== undefined && (!Number.isSafeInteger(before) || before < 1)) fail('Invalid revision.')
     const revisions = await ctx.db
@@ -124,14 +113,15 @@ export const history = query({
 /** One published revision's snapshot, so the engine can compare and restore a draft. Admin only. */
 export const revision = query({
   args: { key: layoutKey, revision: v.number() },
-  handler: async (ctx, { key, revision: requested }) => {
+  handler: async (ctx, { revision: requested, ...args }) => {
+    const key = currentKey(args.key)
     await admin(ctx)
     if (!Number.isSafeInteger(requested) || requested < 1) fail('Invalid revision.')
     const row = await ctx.db
       .query('layout_revisions')
       .withIndex('by_key_revision', (q) => q.eq('key', key).eq('revision', requested))
       .unique()
-    return row && { revision: row.revision, snapshot: normalizeSnapshot(row.snapshot) }
+    return row && { revision: row.revision, snapshot: normalizeSnapshot(currentSnapshot(row.snapshot)) }
   },
 })
 
@@ -142,7 +132,9 @@ export const saveDraft = mutation({
     expectedDraft: v.number(),
     expectedHead: v.optional(v.number()),
   },
-  handler: async (ctx, { key, snapshot, expectedDraft, expectedHead }) => {
+  handler: async (ctx, { expectedDraft, expectedHead, ...args }) => {
+    const key = currentKey(args.key)
+    const snapshot = currentSnapshot(args.snapshot)
     const owner = await admin(ctx)
     const draft = await draftFor(ctx, owner, key)
     expectDraft(draft, expectedDraft)
@@ -186,7 +178,7 @@ async function advance(
   await ctx.db.insert('layout_revisions', {
     ...fields,
     date: Date.now(),
-    changes: changeSummary(head?.snapshot ?? null, snapshot),
+    changes: changeSummary(head ? currentSnapshot(head.snapshot) : null, snapshot),
     ...(description && { description }),
     ...(autosaved && { autosaved }),
     ...(restoredFrom !== undefined && { restoredFrom }),
@@ -206,7 +198,9 @@ const autosaveWindowMs = 10 * 60 * 1000
 export const saveLive = mutation({
   args: { key: layoutKey, snapshot: snapshotValidator },
   returns: v.number(),
-  handler: async (ctx, { key, snapshot }) => {
+  handler: async (ctx, args) => {
+    const key = currentKey(args.key)
+    const snapshot = currentSnapshot(args.snapshot)
     await admin(ctx)
     await checkUploads(ctx, snapshot)
     const head = await headFor(ctx, key)
@@ -233,7 +227,8 @@ export const publish = mutation({
     description: v.optional(v.string()),
     confirmed: v.literal(true),
   },
-  handler: async (ctx, { key, expectedDraft, expectedHead, description }) => {
+  handler: async (ctx, { expectedDraft, expectedHead, description, ...args }) => {
+    const key = currentKey(args.key)
     const owner = await admin(ctx)
     const [draft, head] = await Promise.all([draftFor(ctx, owner, key), headFor(ctx, key)])
     expectHead(head, expectedHead)
@@ -241,13 +236,14 @@ export const publish = mutation({
     if (!draft) fail('Save a draft first.')
     const note = description?.trim()
     if (note && note.length > 280) fail('Keep the revision description within 280 characters.')
-    return advance(ctx, key, head, draft.snapshot, undefined, note)
+    return advance(ctx, key, head, currentSnapshot(draft.snapshot), undefined, note)
   },
 })
 
 export const rollback = mutation({
   args: { key: layoutKey, revision: v.number(), expectedHead: v.number(), confirmed: v.literal(true) },
-  handler: async (ctx, { key, revision: requested, expectedHead }) => {
+  handler: async (ctx, { revision: requested, expectedHead, ...args }) => {
+    const key = currentKey(args.key)
     await admin(ctx)
     const head = await headFor(ctx, key)
     expectHead(head, expectedHead)
@@ -258,7 +254,7 @@ export const rollback = mutation({
       .withIndex('by_key_revision', (q) => q.eq('key', key).eq('revision', requested))
       .unique()
     if (!previous) fail('Revision unavailable.')
-    return advance(ctx, key, head, previous.snapshot, requested)
+    return advance(ctx, key, head, currentSnapshot(previous.snapshot), requested)
   },
 })
 
@@ -268,7 +264,7 @@ export const seedLayouts = internalMutation({
     resetDev: v.optional(v.boolean()),
     snapshots: v.object({
       main: snapshotValidator,
-      tour: snapshotValidator,
+      experience: snapshotValidator,
       application: snapshotValidator,
       pet: snapshotValidator,
       personal: snapshotValidator,
@@ -292,8 +288,7 @@ export const seedLayouts = internalMutation({
         skipped.push(key)
         continue
       }
-      validate(key, snapshots[key])
-      await advance(ctx, key, null, snapshots[key])
+      await advance(ctx, key, null, currentSnapshot(snapshots[key]))
       seeded.push(key)
     }
     return { seeded, skipped }

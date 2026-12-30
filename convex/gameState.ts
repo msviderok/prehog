@@ -3,9 +3,11 @@ import { BATCHING_INTERVAL_MS, HAT_INDEX, PHONES_COUNT } from '../src/lib/consta
 import { env, mutation, query } from './_generated/server'
 import { sceneSchema } from './fields'
 import { liveSpawn } from './model/layouts'
+import { currentKey, currentXPositions, OLD_SCENE } from './model/scenes'
 import * as Users from './model/users'
 import { badData } from './errors'
 import type { Doc } from './_generated/dataModel'
+import type { CurrentScene } from '../engine-bridge/layout-types'
 
 function pickInitialData(pos: Doc<'game_user_positions'> | null, state: Doc<'game_user_state'> | null) {
   return {
@@ -16,7 +18,7 @@ function pickInitialData(pos: Doc<'game_user_positions'> | null, state: Doc<'gam
     hat: state?.hat ?? 0,
     skin: state?.skin ?? 0,
     phone: state?.phone ?? 0,
-    scene: state?.scene ?? ('main' as const),
+    scene: currentKey(state?.scene ?? 'main'),
   }
 }
 
@@ -116,7 +118,11 @@ export const getPlayerGameState = query({
   handler: async (ctx, args) => {
     const user = (await ctx.db.get('users', args.userId))!
     const state = (await ctx.db.get('game_user_state', user.gameUserStateId))!
-    return state
+    return {
+      ...state,
+      scene: currentKey(state.scene),
+      lastKnownXPosition: currentXPositions(state.lastKnownXPosition),
+    }
   },
 })
 
@@ -159,39 +165,42 @@ export const setScene = mutation({
   },
   handler: async (ctx, args) => {
     const user = await Users.getCurrentUser(ctx)
-    const spawn = await liveSpawn(ctx, args.scene)
+    const scene = currentKey(args.scene)
+    const spawn = await liveSpawn(ctx, scene)
     const currentState = (await ctx.db.get('game_user_state', user.gameUserStateId))!
     const currentPosition = (await ctx.db.get('game_user_positions', user.gameUserPositionId))!
+    const left = currentKey(currentState.scene)
+    const positions = currentXPositions(currentState.lastKnownXPosition)
 
     await ctx.db.patch('game_user_state', user.gameUserStateId, {
-      scene: args.scene,
+      scene,
       isRunning: false,
       isWalking: false,
       phoneOut: false,
       movementDir: 'right',
       y: spawn.y,
       lastKnownXPosition: {
-        ...currentState.lastKnownXPosition,
-        [currentState.scene]: args.x ?? currentPosition.x,
+        ...positions,
+        [left]: args.x ?? currentPosition.x,
       },
     })
 
     await ctx.db.patch('game_event_batches', user.gameEventBatchesId, { batch: [] })
     await ctx.db.patch('game_user_positions', user.gameUserPositionId, {
-      x: currentState.lastKnownXPosition?.[args.scene] ?? spawn.x,
+      x: positions?.[scene] ?? spawn.x,
       y: undefined,
     })
 
     const existingLastKnownX = await ctx.db
       .query('game_user_last_known_x')
-      .withIndex('by_user_scene', (q) => q.eq('userId', user._id).eq('scene', currentState.scene))
+      .withIndex('by_user_scene', (q) => q.eq('userId', user._id).eq('scene', left))
       .first()
     if (existingLastKnownX) {
       await ctx.db.patch('game_user_last_known_x', existingLastKnownX._id, { x: args.x })
     } else {
       await ctx.db.insert('game_user_last_known_x', {
         userId: user._id,
-        scene: currentState.scene,
+        scene: left,
         x: args.x ?? currentPosition.x,
       })
     }
@@ -202,7 +211,8 @@ export const currentScene = query({
   handler: async (ctx) => {
     const user = await Users.getCurrentUser(ctx)
     const state = (await ctx.db.get('game_user_state', user.gameUserStateId))!
-    return { scene: state.scene, lastKnownXPosition: state.lastKnownXPosition?.[state.scene] }
+    const scene = currentKey(state.scene)
+    return { scene, lastKnownXPosition: currentXPositions(state.lastKnownXPosition)?.[scene] }
   },
 })
 
@@ -247,10 +257,11 @@ export const updateMyPosition = mutation({
     const user = await Users.getCurrentUser(ctx)
     if (Number.isNaN(args.x)) {
       const state = (await ctx.db.get('game_user_state', user.gameUserStateId))!
-      const initialX = (await liveSpawn(ctx, state.scene)).x
+      const scene = currentKey(state.scene)
+      const initialX = (await liveSpawn(ctx, scene)).x
       await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: initialX, y: undefined })
       await ctx.db.patch('game_user_state', user.gameUserStateId, {
-        lastKnownXPosition: { ...state.lastKnownXPosition, [state.scene]: initialX },
+        lastKnownXPosition: { ...currentXPositions(state.lastKnownXPosition), [scene]: initialX },
       })
     } else {
       await ctx.db.patch('game_user_positions', user.gameUserPositionId, { x: args.x, y: args.y })
@@ -322,9 +333,10 @@ export const getLastKnownXPositions = query({
       .query('game_user_last_known_x')
       .withIndex('by_user', (q) => q.eq('userId', user._id))
       .collect()
-    return lastKnownX.reduce(
-      (acc, pos) => ((acc[pos.scene] = pos.x), acc),
-      {} as Partial<Record<(typeof lastKnownX)[number]['scene'], number | undefined>>,
-    )
+    const positions: Partial<Record<CurrentScene, number>> = {}
+    // A row with the new name wins over the one it replaces.
+    for (const { scene, x } of lastKnownX) if (scene === OLD_SCENE) positions.experience = x
+    for (const { scene, x } of lastKnownX) if (scene !== OLD_SCENE) positions[scene] = x
+    return positions
   },
 })

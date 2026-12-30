@@ -203,7 +203,7 @@ it('validates snapshots while permitting scenery outside the Floor', async () =>
   await expect(
     admin.mutation(publishing.saveDraft, { ...save, snapshot: { ...main, spawn: { x: 0, y: 80 } } }),
   ).rejects.toThrow('Spawn must be inside')
-  await expect(admin.mutation(publishing.saveDraft, { ...save, key: 'tour' })).rejects.toThrow('must match')
+  await expect(admin.mutation(publishing.saveDraft, { ...save, key: 'experience' })).rejects.toThrow('must match')
   await expect(
     admin.mutation(publishing.saveDraft, {
       ...save,
@@ -217,7 +217,7 @@ it('seeds each key once and skips an existing head', async () => {
   const { t } = await setup()
   const snapshots = {
     main,
-    tour: { ...main, scene: 'tour' },
+    experience: { ...main, scene: 'experience' },
     application: { ...main, scene: 'application' },
     pet: { ...main, scene: 'pet' },
     personal: { ...main, scene: 'personal' },
@@ -234,7 +234,7 @@ it('guards DEV reset and replaces drafts, history and live Layouts together', as
   const { t, admin } = await setup()
   const snapshots = {
     main,
-    tour: { ...main, scene: 'tour' },
+    experience: { ...main, scene: 'experience' },
     application: { ...main, scene: 'application' },
     pet: { ...main, scene: 'pet' },
     personal: { ...main, scene: 'personal' },
